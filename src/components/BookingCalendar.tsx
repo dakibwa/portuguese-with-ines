@@ -878,8 +878,10 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
   const [paymentConfigurationError, setPaymentConfigurationError] = useState("");
   const [paymentConsent, setPaymentConsent] = useState(false);
   // Where they live, chosen on this booking by this account; until then,
-  // what their account last said (28 November 2026). Never guessed.
-  const [residenceDraft, setResidenceDraft] = useState<{ studentId: string; code: string } | null>(null);
+  // what their account last said (28 November 2026). Never guessed. It holds
+  // only while their saved answer is the one it was chosen over: one saved
+  // since, under Edit details or by a booking, wins.
+  const [residenceDraft, setResidenceDraft] = useState<{ studentId: string; over: string; code: string } | null>(null);
   const [payment, setPayment] = useState<{ clientSecret: string } | null>(null);
   const [paymentError, setPaymentError] = useState("");
   const [paymentAttempt, setPaymentAttempt] = useState(0);
@@ -2212,7 +2214,10 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
   // Dan: "we should make them have to decide"). Only where the Worker can
   // keep the answer: an account that says nothing about it is not asked.
   const asksResidence = form.location === "online" && typeof student?.residence === "string";
-  const residence = (residenceDraft && residenceDraft.studentId === student?.id ? residenceDraft.code : student?.residence) ?? "";
+  const savedResidence = student?.residence ?? "";
+  const residence = residenceDraft && residenceDraft.studentId === student?.id && residenceDraft.over === savedResidence
+    ? residenceDraft.code
+    : savedResidence;
   const canSubmit =
     Boolean(chosen && lessonType && student) &&
     !submitting &&
@@ -2340,6 +2345,8 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
       setCalendarPageStart("");
       setStep(date ? "time" : "day");
       setForm({ ...emptyForm, location: lastLocation });
+      // A new booking starts from their saved answer, never an abandoned one.
+      setResidenceDraft(null);
     });
     orientTo("booking-bar-heading", true);
   }
@@ -5160,7 +5167,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                           <ResidenceSelect
                             ariaDescribedBy="booking-residence-hint"
                             disabled={submitting}
-                            onChange={(code) => setResidenceDraft(student ? { studentId: student.id, code } : null)}
+                            onChange={(code) => setResidenceDraft(student ? { studentId: student.id, over: savedResidence, code } : null)}
                             suggested={loadedAccount?.connectionCountry}
                             value={residence}
                           />
