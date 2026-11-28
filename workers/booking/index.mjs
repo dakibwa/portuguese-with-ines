@@ -81,13 +81,14 @@ import {
 import { asTutor, currentTutor, tutorOf } from "./tutor.mjs";
 import { envForTutor, everyTutor, tutorForRequest } from "./directory.mjs";
 import { bookingReference, createManageToken, readManageToken, safeEqual } from "./tokens.mjs";
-import { receiptLines, receiptMonth } from "./receipts.mjs";
+import { receiptLines, receiptMonth, yearTotals } from "./receipts.mjs";
 import { ExpressionProblem, expressionsRequest } from "./expressions.mjs";
 import { approvedTranslations, pendingTranslationCount, submitTranslation, translationsMissing, translationsReview } from "./expression-translations.mjs";
 import { HomeworkProblem, HOMEWORK_PHOTO_BODY_LIMIT, teacherHomework, studentHomework, homeworkReturns, notifyHomeworkSubmissions, studentNotes, saveStudentPlan } from "./homework.mjs";
 import { closedExpressions, expressionsOpenToStudents, pickExpression, studentExpressions } from "./student-expressions.mjs";
 import { findRecurringCode, studentRates, studentLessonType, lessonPriceSnapshot, lessonPriceSnapshotSql, studentTypePriceSql, priceForMove, teacherRate, withDerived, rateLimitAddress, takeRateLimit, recentBookingUsage, bookingBudget, prepareBookingMarkers } from "./rates.mjs";
 import { nifProblem, normaliseNif } from "./nif.mjs";
+import { DOMESTIC_VAT, connectionCountry, countryName, normaliseCountry, receiptVat } from "./residence.mjs";
 import { formatEuros } from "./money.mjs";
 import { bookingSelection, claimSelection } from "./selection.mjs";
 import { calendarOwnsTeacherInvites, calendarConnectionStatus, startCalendarConnection, finishCalendarConnection, prepareMeeting, meetingUrl, markMeetingNotified, syncPendingMeetings } from "./meeting-service.mjs";
@@ -1149,6 +1150,9 @@ function publicStudent(row) {
     // Only once migration 0022 has added the column, so the site offers the
     // choice of splat only where it can be saved.
     ...("mark" in row ? { mark: row.mark ?? "" } : {}),
+    // Where they usually live, for their receipts (migration 0039); empty
+    // until they say, which receipts treat as Portugal.
+    residence: row.residence_country ?? "",
     // A card at Stripe, and whether it pays for every lesson (saved from the
     // account) or only the bookings it was saved at (migration 0023).
     hasCard: Boolean(row.stripe_customer_id && row.stripe_payment_method),
@@ -1647,7 +1651,7 @@ async function teacherStudentList(env, studentId = null) {
   const now = new Date().toISOString();
   const [{ results }, { results: declinedRows }, { results: rates }] = await Promise.all([
     env.DB.prepare(
-      `SELECT s.id, s.name, s.email, s.phone, COALESCE(s.nif, '') AS nif, s.created_at, COALESCE(s.mark, '') AS mark, s.awaiting_welcome,
+      `SELECT s.id, s.name, s.email, s.phone, COALESCE(s.nif, '') AS nif, COALESCE(s.residence_country, '') AS residence, s.created_at, COALESCE(s.mark, '') AS mark, s.awaiting_welcome,
          ${dormantSql("s")} AS dormant, s.dormant_emailed_at,
          (COALESCE(s.stripe_customer_id, '') != '' AND COALESCE(s.stripe_payment_method, '') != '') AS has_card,
          s.card_consent_at,
@@ -1712,6 +1716,7 @@ async function teacherStudentList(env, studentId = null) {
     email: hasEmail(row) ? row.email : "",
     phone: row.phone,
     nif: row.nif ?? "",
+    residence: row.residence ?? "",
     mark: row.mark ?? "",
     signedIn: Boolean(row.signed_in),
     awaitingWelcome: Boolean(row.awaiting_welcome) && !row.signed_in,
@@ -2705,6 +2710,13 @@ async function studentNif(env, studentId) {
   return student?.nif ?? "";
 }
 
+/** Their NIF and where they live, read together at payment time for the receipt reminder. */
+async function studentTax(env, studentId) {
+  if (!studentId) return { nif: "", residence: "" };
+  const student = await env.DB.prepare("SELECT nif, residence_country FROM students WHERE id = ?").bind(studentId).first();
+  return { nif: student?.nif ?? "", residence: student?.residence_country ?? "" };
+}
+
 
 async function notifyLessonCharged(env, { row, lessonType, amountCents, noShow = false, missingOnly = false }) {
   const settings = await loadSettings(env);
@@ -2734,7 +2746,7 @@ async function notifyPaid(env, { row, lessonType, settings, teacherEmail, amount
   if (!studentOwed && !teacherOwed) return [];
   const start = new Date(row.starts_at);
   const amount = formatEuros(amountCents);
-  const nif = await studentNif(env, row.student_id);
+  const { nif, residence } = await studentTax(env, row.student_id);
   const sends = [];
   if (studentOwed) {
     const receipt = paymentReceipt({ tutor: tutorOf(env),
@@ -2749,7 +2761,10 @@ async function notifyPaid(env, { row, lessonType, settings, teacherEmail, amount
   if (teacherOwed) {
     const received = paymentReceivedTeacher({ tutor: tutorOf(env),
       studentName: row.student_name, item, amount, lessonName: lessonName(lessonType), longWhen: formatInZone(start, homeZone()),
-      shortWhen: formatShort(start, homeZone()), reference: row.reference, nif, noticeHours: settings.minimumNoticeHours
+      shortWhen: formatShort(start, homeZone()), reference: row.reference, nif, noticeHours: settings.minimumNoticeHours,
+      // The VAT her receipt takes, from where the lesson was and where the
+      // student says they live (28 November 2026).
+      online: row.location === "online", livesIn: countryName(residence), vat: receiptVat(row.location, residence)
     });
     sends.push(deliver(env, {
       to: teacherEmail, subject: received.subject, ...teacher, bookingId: row.id, replyTo: row.student_email, content: received.content
@@ -3107,9 +3122,10 @@ async function handleHealth(request, env) {
   try {
     const row = await env.DB.prepare("SELECT COUNT(*) AS count FROM lesson_types WHERE active = 1").first();
     lessonTypes = row?.count ?? 0;
-    // Sign-up writes nif (migration 0017) and every Google sign-in and password
-    // reset writes email_verified_at (0020), so the absence of either is an outage.
-    await env.DB.prepare("SELECT nif, email_verified_at FROM students LIMIT 0").first();
+    // Sign-up writes nif (migration 0017), every Google sign-in and password
+    // reset writes email_verified_at (0020), and receipts read where a student
+    // lives (0039), so the absence of any is an outage.
+    await env.DB.prepare("SELECT nif, email_verified_at, residence_country, residence_set_by FROM students LIMIT 0").first();
     settings = await loadSettings(env);
     teacherEmail = env.TEACHER_EMAIL || settings.teacherEmail;
   } catch {
@@ -3239,6 +3255,11 @@ async function handleCreate(request, env, ctx) {
   const notes = cleanText(body.notes, 1000);
   const location = normaliseLocation(body.location);
   const timezone = isValidTimeZone(body.timezone) ? body.timezone : student.timezone;
+  // Booking online, the student says where they live, and their receipts
+  // follow it (28 November 2026). A page from before sends nothing, which
+  // leaves what they said last.
+  const residence = "residence" in body ? residenceFields(request, body.residence, "student") : null;
+  if ("residence" in body && !residence) return fail(RESIDENCE_PROBLEM, 400, request, env);
 
   let lessonType = await loadLessonType(env, cleanText(body.lessonType, 40) || "single");
   if (!lessonType) return fail("That lesson type is not available.", 400, request, env);
@@ -3299,6 +3320,13 @@ async function handleCreate(request, env, ctx) {
    */
   if ((recent?.acts ?? 0) >= 5 || (recent?.lessons ?? 0) >= 26) {
     return fail(`That's several bookings in a short time. Please email ${tutorOf(env).shortName} directly instead.`, 429, request, env);
+  }
+
+  // Said once more with every online booking, so it is current when the
+  // receipts are issued. It stands even if this time is then refused.
+  if (residence) {
+    await env.DB.prepare(`UPDATE students SET ${residence.fields.join(", ")} WHERE id = ? AND session_version = ?
+      AND NOT EXISTS (SELECT 1 FROM revoked_sessions WHERE token_hash = ?)`).bind(...residence.values, ...sessionIdentity).run();
   }
 
   const check = await isSlotBookable(env, { startAt: body.startAt, lessonType, now, location });
@@ -6190,6 +6218,9 @@ async function handleMe(request, env) {
   if (!current || current.id !== student.id || current.session_version !== student.session_version) return fail("Please sign in again.", 401, request, env);
   return json(
     { student: publicStudent(student), bookings, series, sameDayFeeCents: settings.sameDayChangeFeeCents, minimumNoticeHours: settings.minimumNoticeHours, cardsAccepted: cardsTaken(env, settings),
+      // Where their connection is, so asking where they live can offer it
+      // first. Only a suggestion: travel and VPNs make it wrong for some.
+      connectionCountry: connectionCountry(request),
       outstandingLessons: cardsTaken(env, settings) ? (outstandingRows ?? []).map((row) => row.id) : [],
       // The card they saved, so agreeing to put lessons to come on it needs
       // no card details again; empty with none.
@@ -6394,6 +6425,23 @@ function studentDetails(body) {
   return { phone: cleanText(body.phone, 40), nif, mark };
 }
 
+const RESIDENCE_PROBLEM = "Choose the country you live in from the list.";
+
+/**
+ * Where a student lives, as the columns that record it: the country, when
+ * and by whom it was given, and where their connection was then (28 November
+ * 2026). Null for a country not on the list. Inês recording what a student
+ * told her keeps no connection country, since hers says nothing about theirs.
+ */
+function residenceFields(request, value, by) {
+  const country = normaliseCountry(value);
+  if (country === null) return null;
+  return {
+    fields: ["residence_country = ?", "residence_declared_at = ?", "residence_set_by = ?", "residence_connection_country = ?"],
+    values: [country, new Date().toISOString(), by, by === "student" ? connectionCountry(request) : ""]
+  };
+}
+
 /**
  * Inês's prices for one student, as sent: a length mapped to cents, or to
  * null for the standard price again. Lengths left out are not touched.
@@ -6520,6 +6568,11 @@ async function handleUpdateMe(request, env) {
   if ("mark" in body) {
     if (!STUDENT_MARKS.has(body.mark)) return fail("Choose one of the splats.", 400, request, env);
     fields.push("mark = ?"); values.push(body.mark);
+  }
+  if ("residence" in body) {
+    const residence = residenceFields(request, body.residence, "student");
+    if (!residence) return fail(RESIDENCE_PROBLEM, 400, request, env);
+    fields.push(...residence.fields); values.push(...residence.values);
   }
 
   if (fields.length) {
@@ -7633,19 +7686,29 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     if (!month) return fail("Choose a month as YYYY-MM.", 400, request, env);
     const from = zonedToUtc(month.year, month.month, 1, 0);
     const to = month.month === 12 ? zonedToUtc(month.year + 1, 1, 1, 0) : zonedToUtc(month.year, month.month + 1, 1, 0);
-    const { results } = await env.DB.prepare(
-      `SELECT b.*, l.duration_minutes, l.price_cents, COALESCE(s.nif, '') AS student_nif
+    const lessonsBetween = (start, end) => env.DB.prepare(
+      `SELECT b.*, l.duration_minutes, l.price_cents, COALESCE(s.nif, '') AS student_nif, COALESCE(s.residence_country, '') AS student_residence
        FROM bookings b JOIN lesson_types l ON l.id = b.lesson_type_id LEFT JOIN students s ON s.id = b.student_id
        WHERE b.starts_at >= ? AND b.starts_at < ? AND b.status IN ('confirmed', 'cancelled')
        ORDER BY b.starts_at`
-    ).bind(from.toISOString(), to.toISOString()).all();
-    const receipts = receiptLines(results ?? [], new Date(), (await loadSettings(env)).sameDayChangeFeeCents);
+    ).bind(start.toISOString(), end.toISOString()).all();
+    // The whole year too, for how far it has come towards the limit of her
+    // exemption, which counts only what is taxed in Portugal (28 November 2026).
+    const [{ results }, { results: yearRows }, settings] = await Promise.all([
+      lessonsBetween(from, to), lessonsBetween(zonedToUtc(month.year, 1, 1, 0), zonedToUtc(month.year + 1, 1, 1, 0)), loadSettings(env)
+    ]);
+    const receipts = receiptLines(results ?? [], new Date(), settings.sameDayChangeFeeCents);
     return json({
       month: `${month.year}-${String(month.month).padStart(2, "0")}`,
       receipts,
       totals: {
         readyCents: receipts.filter((line) => line.ready).reduce((sum, line) => sum + (line.amountCents ?? 0), 0),
         ready: receipts.filter((line) => line.ready).length
+      },
+      year: {
+        year: month.year,
+        ...yearTotals(receiptLines(yearRows ?? [], new Date(), settings.sameDayChangeFeeCents)),
+        limitCents: DOMESTIC_VAT.limitCents
       }
     }, 200, request, env);
   }
@@ -7732,6 +7795,9 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     if (details.problem) return fail(details.problem, 400, request, env);
     if (!("phone" in body)) details.phone = student.phone;
     if (!("nif" in body)) details.nif = student.nif;
+    // Where they live, when they have told her rather than the site.
+    const residence = "residence" in body ? residenceFields(request, body.residence, "teacher") : null;
+    if ("residence" in body && !residence) return fail(RESIDENCE_PROBLEM, 400, request, env);
     const current = hasEmail(student) ? student.email : "";
     const email = "email" in body ? normaliseEmail(body.email) : current;
     if (email && !isEmail(email)) return fail("Please check the student's email address.", 400, request, env);
@@ -7759,6 +7825,10 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     // stay awaiting their welcome until she sends it.
     const [updated] = await env.DB.batch([
       rewrite,
+      // Only once the rewrite above has landed, as their lessons' names are.
+      ...(residence ? [env.DB.prepare(
+        `UPDATE students SET ${residence.fields.join(", ")} WHERE id = ? AND name = ? AND phone = ? AND email = ? AND session_version = ? AND (${authorization.sql})`
+      ).bind(...residence.values, student.id, name, details.phone, stored, (student.session_version ?? 0) + (moving ? 1 : 0), ...authorization.values)] : []),
       ...(moving ? forgetPendingAccess(env, student.id, { email: stored, sessionVersion: (student.session_version ?? 0) + 1 }) : []),
       env.DB.prepare(
         `UPDATE bookings SET student_name = ?, student_phone = ?${moving ? ", student_email = ?" : ""} WHERE student_id = ?

@@ -9,6 +9,8 @@ import { LessonForm } from "@/components/teacher/LessonForm";
 import { StudentDashboard, FactRow } from "@/components/teacher/StudentDashboard";
 import { StudentPrice } from "@/components/teacher/StudentPrice";
 import { WhatsAppInvite } from "@/components/teacher/WhatsAppInvite";
+import { ResidenceSelect } from "@/components/ResidenceSelect";
+import { countryName } from "@/lib/countries";
 import { setStudentDormant, updateStudentDetails, type AdminStudent } from "@/lib/admin-api";
 import { dateKey, dateLabel, hasLessons, type StudentProgress } from "@/lib/teacher-calendar";
 import { formatMoneyCents } from "@/lib/booking-api";
@@ -43,16 +45,18 @@ function ProgressChecks({ progress }: { progress: StudentProgress }) {
   </ul>;
 }
 
-type Details = { name: string; email: string; phone: string; nif: string };
+type Details = { name: string; email: string; phone: string; nif: string; residence: string };
 
 /**
  * Who they are, changed together where it reads (10 November 2026, Dan: one
- * pencil by Details, not one on every line): their name, email, phone and NIF
- * as fields, each named at its left, saved by the one tick. A signed-in
- * student's email is theirs to change, so it is only read here.
+ * pencil by Details, not one on every line): their name, email, phone, NIF and
+ * where they live as fields, each named at its left, saved by the one tick. A
+ * signed-in student's email is theirs to change, so it is only read here.
+ * Where they live is theirs to say when they book online; she records it here
+ * only when they have told her instead (28 November 2026).
  */
 function DetailsEdit({ student, onSave, onClose, onBusy }: { student: AdminStudent; onSave: (details: Partial<Details>) => Promise<void>; onClose: () => void; onBusy: (busy: boolean) => void }) {
-  const saved: Details = { name: student.name, email: student.email ?? "", phone: student.phone ?? "", nif: student.nif ?? "" };
+  const saved: Details = { name: student.name, email: student.email ?? "", phone: student.phone ?? "", nif: student.nif ?? "", residence: student.residence ?? "" };
   const [draft, setDraft] = useState(saved);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -64,7 +68,7 @@ function DetailsEdit({ student, onSave, onClose, onBusy }: { student: AdminStude
     onSubmit={async event => {
       event.preventDefault();
       if (busy) return;
-      const next: Details = { name: draft.name.trim(), email: draft.email.trim(), phone: draft.phone.trim(), nif: draft.nif.trim() };
+      const next: Details = { name: draft.name.trim(), email: draft.email.trim(), phone: draft.phone.trim(), nif: draft.nif.trim(), residence: draft.residence };
       // Only what she changed is sent: the rest is as her list last read it,
       // and sending that back would undo what the student has saved since.
       const changed = (Object.keys(next) as (keyof Details)[]).filter(key => next[key] !== saved[key]);
@@ -80,6 +84,10 @@ function DetailsEdit({ student, onSave, onClose, onBusy }: { student: AdminStude
       : field("email", "Email", { type: "email", inputMode: "email", placeholder: "name@example.com", required: Boolean(student.email) })}
     {field("phone", "Phone", { type: "tel", inputMode: "tel" })}
     {field("nif", "NIF", { inputMode: "numeric", placeholder: "For receipts" })}
+    {student.residence !== undefined ? <label>
+      <span>Lives in</span>
+      <ResidenceSelect disabled={busy} onChange={code => setDraft({ ...draft, residence: code })} required={false} value={draft.residence} />
+    </label> : null}
     <EditActions busy={busy} onCancel={onClose} saveLabel="Save details" />
     {error ? <p className="teacher-inline-error" role="alert">{error}</p> : null}
   </form>;
@@ -378,6 +386,7 @@ export function StudentSetupRow({ student, progress, token, step: requestedStep,
                 <span className={`teacher-fact__line${student.email ? "" : " teacher-fact__empty"}`}>{student.email || "No email yet"}</span>
                 {student.phone ? <span className="teacher-fact__line">{student.phone}</span> : null}
                 {student.nif ? <span className="teacher-fact__line">NIF {student.nif}</span> : null}
+                {student.residence ? <span className="teacher-fact__line">Lives in {countryName(student.residence)}</span> : null}
               </>}
             </FactRow>
             <FactRow label="Price" labelId={`${paneId}-price-label`}

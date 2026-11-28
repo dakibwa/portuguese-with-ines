@@ -13,6 +13,12 @@ export type Student = {
   /** Optional Portuguese tax number for receipts; empty when none was given. */
   nif?: string;
   /**
+   * Where they usually live, as a country code (src/lib/countries.ts), which
+   * the VAT on receipts for online lessons follows; empty until they say.
+   * Absent from a Worker that can't save it.
+   */
+  residence?: string;
+  /**
    * The splat the student wears beside their name (src/lib/student-marks.ts);
    * empty for their initial. Absent until the Worker can save one.
    */
@@ -220,7 +226,7 @@ async function post<T>(path: string, body: unknown, token?: string): Promise<T> 
 function validStudent(value: unknown): value is Student {
   return isApiRecord(value) && typeof value.id === "string" && Boolean(value.id) &&
     typeof value.name === "string" && typeof value.email === "string" &&
-    ["nif", "mark", "phone", "timezone"].every((field) => value[field] == null || typeof value[field] === "string") &&
+    ["nif", "residence", "mark", "phone", "timezone"].every((field) => value[field] == null || typeof value[field] === "string") &&
     (value.role === undefined || value.role === "student" || value.role === "teacher");
 }
 
@@ -326,7 +332,7 @@ export function resetPassword(token: string, password: string) {
   return post<{ student: Student; session: string }>("/auth/reset", { token, password }).then(validateSignInReply);
 }
 
-export function updateProfile(token: string, input: { name?: string; phone?: string; nif?: string; mark?: string; timezone?: string }) {
+export function updateProfile(token: string, input: { name?: string; phone?: string; nif?: string; residence?: string; mark?: string; timezone?: string }) {
   return post<{ student: Student }>("/me", input, token).then(validateStudentReply);
 }
 
@@ -378,6 +384,8 @@ type Account = {
   outstandingLessons?: string[];
   /** The card they saved, to agree with and not enter again; empty or absent with none. */
   savedCardKey?: string;
+  /** The country their connection is in, offered first when they say where they live; empty when unknown. */
+  connectionCountry?: string;
 };
 
 function isAccount(data: unknown): data is Account {
@@ -386,7 +394,8 @@ function isAccount(data: unknown): data is Account {
       isApiRecord(series) && typeof series.id === "string" && Boolean(series.id)
     ))) &&
     (data.outstandingLessons === undefined || (Array.isArray(data.outstandingLessons) && data.outstandingLessons.every((id) => typeof id === "string" && Boolean(id)))) &&
-    (data.savedCardKey === undefined || typeof data.savedCardKey === "string");
+    (data.savedCardKey === undefined || typeof data.savedCardKey === "string") &&
+    (data.connectionCountry === undefined || typeof data.connectionCountry === "string");
 }
 
 /** The account this session last read here, if it is recent enough to show while asking again. */

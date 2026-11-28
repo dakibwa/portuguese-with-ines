@@ -17,7 +17,7 @@
  * line, `Online · 60 minutes · €25`, with how it is paid beneath it; a run's
  * dates are a list, its promise of links said once under them; the footer is
  * at most three short facts, the change-and-fee rule in the site's own words.
- * Labels stay only where the label is the point: Reference, NIF, Notes, the
+ * Labels stay only where the label is the point: Reference, NIF, VAT, Notes, the
  * student on Inês's copies, a new address, what a lesson was before.
  *
  *   studentBooked        01 02 05 06   lessonBookedTeacher   03 04 07 08 17
@@ -36,7 +36,8 @@
  * Subjects, and the headings and preheaders of her payment emails, are read by
  * her inbox filters and fatura-recibo automation ("same-day fee" especially),
  * so they are kept word for word. Change them only together with that. The
- * `NIF` row and the `Reference` row are read the same way.
+ * `NIF` row and the `Reference` row are read the same way, and so, on her
+ * payment emails, are `VAT`, `Lives in`, `Receipt note` and `Check first`.
  */
 
 import { splitWhen } from "./email.mjs";
@@ -73,6 +74,22 @@ const hello = (first, tutor) => `${tutor.language.phrases.hello} ${first},`;
 /** Her receipt automation reads this row on every email about a student's lessons. */
 export function nifRow(nif) {
   return { label: "NIF", value: nif || "Not given (consumidor final)" };
+}
+
+/**
+ * The VAT her receipt for a payment takes (28 November 2026): the code and
+ * its wording as Portal das Finanças prints them; for an online lesson, where
+ * the student says they live; the note a receipt for someone abroad carries;
+ * and, for someone living elsewhere in the EU, what to check before issuing.
+ */
+export function vatRows({ online = false, livesIn = "", vat = null } = {}) {
+  if (!vat) return [];
+  return [
+    { label: "VAT", value: `${vat.code} · ${vat.reason}` },
+    ...(online ? [{ label: "Lives in", value: livesIn || "Not given (treated as Portugal)" }] : []),
+    ...(vat.note ? [{ label: "Receipt note", value: vat.note }] : []),
+    ...(vat.check ? [{ label: "Check first", value: vat.check }] : [])
+  ];
 }
 
 /** The student beside her copy: name, address (or that there is none yet), phone. */
@@ -767,7 +784,7 @@ export function paymentReceipt({ tutor = currentTutor(), first, item, amount, le
  * note's words name the document she issues, so they are kept too, as is
  * the labelled Lesson row her records have always had.
  */
-export function paymentReceivedTeacher({ studentName, item, amount, lessonName, longWhen, shortWhen, reference, nif, noticeHours }) {
+export function paymentReceivedTeacher({ studentName, item, amount, lessonName, longWhen, shortWhen, reference, nif, noticeHours, online = false, livesIn = "", vat = null }) {
   const fee = item === "fee";
   return {
     subject: fee ? `Payment received — ${studentName}, ${amount} same-day fee` : `Payment received — ${studentName}, ${shortWhen}`,
@@ -781,7 +798,8 @@ export function paymentReceivedTeacher({ studentName, item, amount, lessonName, 
       rows: [
         { label: "Lesson", value: `${lessonName} · ${longWhen}` },
         { label: "Reference", value: reference },
-        nifRow(nif)
+        nifRow(nif),
+        ...vatRows({ online, livesIn, vat })
       ],
       footer: SIGN_OFF
     }

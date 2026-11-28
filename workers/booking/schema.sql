@@ -64,6 +64,14 @@ CREATE TABLE IF NOT EXISTS students (
   -- Optional Portuguese tax number, 9 digits, for the fatura-recibo Inês
   -- issues (migration 0017). Empty means consumidor final.
   nif           TEXT NOT NULL DEFAULT '',
+  -- Where they usually live, as an ISO country code, for the VAT code on
+  -- receipts for online lessons (migration 0039); empty is treated as
+  -- Portugal. When it was given, by whom ('student' or 'teacher'), and the
+  -- country their connection came from then, kept as evidence.
+  residence_country TEXT NOT NULL DEFAULT '',
+  residence_declared_at TEXT,
+  residence_set_by TEXT NOT NULL DEFAULT '',
+  residence_connection_country TEXT NOT NULL DEFAULT '',
   -- The splat the student chose to wear beside their name in their account
   -- (migration 0022); empty shows their initial instead.
   mark          TEXT NOT NULL DEFAULT '',

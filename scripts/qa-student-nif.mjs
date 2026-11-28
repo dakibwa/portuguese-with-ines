@@ -5,7 +5,7 @@ import { chromium, expect } from "@playwright/test";
 const base = process.env.QA_BASE_URL;
 if (!base) throw new Error("Supply QA_BASE_URL explicitly.");
 const browser = await chromium.launch({ headless: true });
-const student = { id: "student-nif", name: "Ana Martins", email: "ana@example.invalid", phone: "", nif: "", timezone: "Europe/Lisbon", role: "student" };
+const student = { id: "student-nif", name: "Ana Martins", email: "ana@example.invalid", phone: "", nif: "", residence: "", timezone: "Europe/Lisbon", role: "student" };
 const teacher = { ...student, id: "teacher", name: "Inês", email: "teacher@example.invalid", role: "teacher" };
 const lesson = (id, name, startsAt, nif) => ({
   id, reference: `TEST-${id}`, lesson_name: "60 minutes", student_name: name, student_email: `${id}@example.invalid`,
@@ -120,6 +120,7 @@ try {
       me: { ...student, nif: "" },
       reply: (endpoint, body) => {
         if (endpoint !== "/me" || !body) return null;
+        if ("residence" in body) return { json: { student: { ...student, nif: saved, residence: body.residence } } };
         if (body.nif === "12345") return { status: 400, json: { error: "A NIF has 9 digits. Check it, or leave it blank." } };
         saved = body.nif.replace(/\D/g, "");
         return { json: { student: { ...student, nif: saved } } };
@@ -169,29 +170,86 @@ try {
     await expect(editor).toContainText("Saved. Your receipts won’t show a NIF.");
     await expect(nifRow).toContainText("Not added");
     assert.deepEqual(details.posts.filter((post) => post.endpoint === "/me").map((post) => post.body), [{ nif: "123 456 789" }, { nif: "12345" }, { nif: "" }]);
+    // Where they live, which their receipts' VAT follows: chosen from the
+    // list, nothing chosen for them, and saved on its own.
+    const residenceRow = editor.locator('.my-lessons__fact[data-field="residence"]');
+    await expect(residenceRow).toContainText("Not added");
+    await residenceRow.getByRole("button", { name: "Add where you live", exact: true }).click();
+    const residence = residenceRow.getByRole("combobox", { name: "Where you live" });
+    await oneBlueBoundary(residence);
+    await expect(residence).toHaveValue("");
+    const saveResidence = residenceRow.getByRole("button", { name: "Save where you live", exact: true });
+    await expect(saveResidence).toBeDisabled();
+    await residence.selectOption("IE");
+    await saveResidence.click();
+    await expect(editor).toContainText("Saved. Receipts for your online lessons follow where you live.");
+    await expect(residenceRow).toContainText("Ireland");
+    assert.ok(await noOverflow(details.page));
+    assert.deepEqual(details.posts.filter((post) => post.endpoint === "/me").at(-1).body, { residence: "IE" });
     assert.deepEqual(details.errors, []);
     await details.page.close();
 
+    // Lessons Inês adds online are booked by nobody, so Your lessons asks
+    // once, above their lessons, until they answer.
+    const online = {
+      reference: "TEST-ONLINE", status: "confirmed", startAt: "2026-09-09T14:00:00.000Z", endAt: "2026-09-09T15:00:00.000Z",
+      lessonType: { id: "single", name: "Single lesson", durationMinutes: 60, priceCents: 2500 }, location: "online", notes: "",
+      paymentStatus: "scheduled", isPast: false, seriesId: null, manageToken: "fixture-online", sameDayFeeApplies: false,
+      addedByTeacher: true, paidByHand: false,
+    };
+    let lives = "";
+    const asked = await open(width, "/book/?view=lessons", {
+      session: "qa-nif-session",
+      reply: (endpoint, body) => endpoint !== "/me" ? null
+        : body ? (lives = body.residence, { json: { student: { ...student, residence: lives } } })
+        : { json: { student: { ...student, residence: lives }, bookings: [online], series: [], sameDayFeeCents: 500, connectionCountry: "US" } },
+    });
+    const prompt = asked.page.locator(".residence-prompt");
+    await expect(prompt.getByRole("heading", { name: "Where do you live?" })).toBeVisible();
+    const promptChoice = prompt.getByRole("combobox");
+    await expect(promptChoice).toHaveValue("");
+    await expect(prompt.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+    assert.ok(await noOverflow(asked.page));
+    await promptChoice.selectOption("US");
+    await prompt.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(asked.page.locator(".residence-saved")).toContainText("United States");
+    await expect(prompt).toHaveCount(0);
+    assert.deepEqual(asked.posts.map((post) => post.body), [{ residence: "US" }]);
+    assert.deepEqual(asked.errors, []);
+    await asked.page.close();
+
     // Inês, and her receipt automation, see each receipt's NIF or that there is none, in Receipts.
-    const receipt = (id, name, nif) => ({
+    const receipt = (id, name, nif, vat = {}) => ({
       id: `${id}:lesson`, bookingId: id, reference: `TEST-${id}`, kind: "lesson", label: "60-minute lesson",
       lessonStartsAt: "2026-09-01T13:00:00Z", studentName: name, studentEmail: `${id}@example.invalid`, nif,
       amountCents: 2500, method: "by hand", state: "paid", ready: true, stripePaymentIntent: "",
+      place: "porto", livesIn: "", livesInName: "", vatCode: "M10", vatReason: "IVA – Regime de isenção – Artigo 53.º n.º 1 do CIVA", vatNote: "", vatCheck: "", ...vat,
     });
+    const abroad = { place: "online", vatCode: "M44", vatReason: "IVA – Regras específicas – artigo 6.º", vatNote: "Prestação de ensino online a particular residente fora de Portugal." };
     const schedule = await open(width, "/schedule/", {
       session: "qa-nif-teacher",
       me: teacher,
       reply: (endpoint) => endpoint === "/admin/bookings"
         ? { json: { bookings: [lesson("with-nif", "Beatriz", "2026-09-07T13:00:00Z", "123456789"), lesson("without-nif", "Carla", "2026-09-07T15:00:00Z", "")] } }
         : endpoint === "/admin/receipts"
-          ? { json: { month: "2026-09", receipts: [receipt("with-nif", "Beatriz", "123456789"), receipt("without-nif", "Carla", "")], totals: { ready: 2, readyCents: 5000 } } }
+          ? { json: { month: "2026-09", receipts: [
+            receipt("with-nif", "Beatriz", "123456789"), receipt("without-nif", "Carla", ""),
+            receipt("in-the-us", "Adam", "", { ...abroad, livesIn: "US", livesInName: "United States" }),
+            receipt("in-ireland", "Alana", "", { ...abroad, livesIn: "IE", livesInName: "Ireland", vatCheck: "Lives in Ireland, in the EU, where VAT may be due. Ask your accountant before issuing this one." }),
+          ], totals: { ready: 4, readyCents: 10000 }, year: { year: 2026, portugalCents: 824000, abroadCents: 31000, limitCents: 1500000 } } }
           : null,
     });
     await schedule.page.locator("#teacher-week-title").waitFor();
     await schedule.page.getByRole("tab", { name: "Receipts", exact: true }).click();
     await expect(schedule.page.locator('[data-receipt-id="with-nif:lesson"]')).toContainText("123456789");
     await expect(schedule.page.locator('[data-receipt-id="without-nif:lesson"]')).toContainText("Consumidor final");
-    await expect(schedule.page.locator(".teacher-receipts")).toContainText("2 receipts to issue · €50");
+    await expect(schedule.page.locator(".teacher-receipts")).toContainText("4 receipts to issue · €100");
+    // Each receipt's VAT, from where the lesson was and where the student lives.
+    await expect(schedule.page.locator('[data-receipt-id="with-nif:lesson"] td[data-label="VAT"]')).toHaveText("M10");
+    await expect(schedule.page.locator('[data-receipt-id="in-the-us:lesson"] td[data-label="VAT"]')).toHaveText("M44Online · United States");
+    await expect(schedule.page.locator('[data-receipt-id="in-ireland:lesson"] td[data-label="VAT"]')).toContainText("Check first");
+    await expect(schedule.page.locator(".teacher-receipts__summary")).toContainText("1 to check with your accountant first");
+    await expect(schedule.page.locator(".teacher-receipts__summary")).toContainText("2026 so far: €8,240 taxed in Portugal, of your €15,000 limit · €310 from students abroad, which doesn’t count");
     assert.ok(await noOverflow(schedule.page), "Receipts fit the phone");
     await schedule.page.getByRole("tab", { name: "Timetable", exact: true }).click();
     await schedule.page.getByRole("button", { name: /^Carla, .*View lesson$/ }).click();
@@ -202,7 +260,7 @@ try {
     assert.deepEqual(schedule.errors, []);
     await schedule.page.close();
   }
-  console.log("Student NIF passed: optional sign-up field, refused typo, edit/clear in details and Inês's Receipts, one blue focus boundary on each form's fields; desktop/mobile.");
+  console.log("Student NIF passed: optional sign-up field, refused typo, edit/clear in details, where they live in details and asked above their lessons, Inês's Receipts with each VAT code and the year's limit, one blue focus boundary on each form's fields; desktop/mobile.");
 } finally {
   await browser.close();
 }

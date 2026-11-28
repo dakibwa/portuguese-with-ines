@@ -18,6 +18,7 @@ import {
   Globe,
   CircleX,
   Mail,
+  MapPin,
   MessageSquareText,
   Pencil,
   Plus,
@@ -30,6 +31,7 @@ import { AccountMenu, AccountSignature, type AccountSection } from "@/components
 import { CalendarBookingPrompt } from "@/components/CalendarBookingPrompt";
 import { PastLessons } from "@/components/PastLessons";
 import { CHARGED_EACH, CHARGED_IT, FeeFacts } from "@/components/FeeFacts";
+import { ResidenceSelect } from "@/components/ResidenceSelect";
 import { deferred } from "@/lib/deferred";
 /*
  * Loaded when it is needed, not before. The sign-in panel — with the Google
@@ -875,6 +877,9 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
   const lessonTypesRequest = useRef(0);
   const [paymentConfigurationError, setPaymentConfigurationError] = useState("");
   const [paymentConsent, setPaymentConsent] = useState(false);
+  // Where they live, chosen on this booking by this account; until then,
+  // what their account last said (28 November 2026). Never guessed.
+  const [residenceDraft, setResidenceDraft] = useState<{ studentId: string; code: string } | null>(null);
   const [payment, setPayment] = useState<{ clientSecret: string } | null>(null);
   const [paymentError, setPaymentError] = useState("");
   const [paymentAttempt, setPaymentAttempt] = useState(0);
@@ -2202,9 +2207,16 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
   // A lesson at a price Inês set to €0 asks for no card and no agreement to pay.
   const freeLesson = lessonType?.price_cents === 0;
   const needsPaymentConsent = postpay && !freeLesson;
+  // An online lesson is taxed where the student lives, so booking one asks
+  // them, each time, prefilled with what they said last (28 November 2026,
+  // Dan: "we should make them have to decide"). Only where the Worker can
+  // keep the answer: an account that says nothing about it is not asked.
+  const asksResidence = form.location === "online" && typeof student?.residence === "string";
+  const residence = (residenceDraft && residenceDraft.studentId === student?.id ? residenceDraft.code : student?.residence) ?? "";
   const canSubmit =
     Boolean(chosen && lessonType && student) &&
     !submitting &&
+    (!asksResidence || Boolean(residence)) &&
     (lessonType?.id === "trial" || ratesReady) &&
     !previewing &&
     !loadingSlots &&
@@ -2413,6 +2425,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
         ...(choiceStarts.length > 1 ? { startAts: choiceStarts } : {}),
         location: form.location,
         timezone: studentZone,
+        ...(asksResidence ? { residence } : {}),
         paymentConsent,
         expectedPriceCents: lessonType.price_cents,
         // Omitted entirely for a one-off: `null` means "every week" on the wire.
@@ -5138,6 +5151,24 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                     ) : null}
 
                     <div className="booking-confirmation-columns">
+                      {asksResidence ? (
+                        <label className="booking-confirmation-residence">
+                          <span>
+                            <MapPin size={16} aria-hidden="true" />
+                            Where you live
+                          </span>
+                          <ResidenceSelect
+                            ariaDescribedBy="booking-residence-hint"
+                            disabled={submitting}
+                            onChange={(code) => setResidenceDraft(student ? { studentId: student.id, code } : null)}
+                            suggested={loadedAccount?.connectionCountry}
+                            value={residence}
+                          />
+                          <small id="booking-residence-hint">
+                            For your receipt: the country you usually live in, not where you are for the lesson.
+                          </small>
+                        </label>
+                      ) : null}
                       <label className="booking-confirmation-notes">
                         <span>
                           <MessageSquareText size={16} aria-hidden="true" />

@@ -54,7 +54,7 @@ export function TermsPrivacyInformation() {
         for marketing or optional data use.
       </p>
       <ul>
-        <li><strong>What we need.</strong> Online booking needs your name, email, sign-in details, time zone and booking history for your account, lessons and booking messages. Your phone number, notes and NIF are optional. If you give a NIF, it goes on the receipts Inês issues through Portal das Finanças.</li>
+        <li><strong>What we need.</strong> Online booking needs your name, email, sign-in details, time zone and booking history for your account, lessons and booking messages. Your phone number, notes and NIF are optional. If you give a NIF, it goes on the receipts Inês issues through Portal das Finanças. For online lessons we ask which country you live in, because the tax on your receipts depends on it, and keep it with the date you said it and the country your internet connection was in at the time, as evidence for those receipts.</li>
         <li><strong>Why.</strong> To provide lessons under our contract, meet financial record-keeping laws and prevent misuse or handle disputes (our legitimate interests).</li>
         <li><strong>How long.</strong> Account and booking records stay until you ask Inês to close your account or delete them. Financial records normally stay for 10 years under Portuguese tax law. Records needed for unpaid fees or disputes may stay until resolved. These duties can limit deletion.</li>
         <li><strong>Who helps us.</strong> Cloudflare hosts the site and records; Resend sends emails; Google handles optional sign-in, email and online lesson meetings; Stripe handles payments. We never store full card details.</li>

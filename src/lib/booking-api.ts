@@ -346,6 +346,8 @@ export function createBooking(
     startAts?: string[];
     location: "online" | "porto";
     timezone: string;
+    /** Where the student lives, sent with every online booking: their receipts' VAT follows it. */
+    residence?: string;
     /** Omitted entirely for a one-off lesson. */
     repeat?: RepeatChoice;
     /** Required whenever the saved-card, after-lesson payment mode is active. */

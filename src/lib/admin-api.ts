@@ -11,6 +11,8 @@ export type AdminStudent = {
   phone: string;
   /** Nine digits for their receipts; empty for consumidor final. */
   nif?: string;
+  /** Where they live, as a country code, for their receipts' VAT; empty until said (treated as Portugal). */
+  residence?: string;
   /** The splat they chose for their account; empty for their initial. */
   mark?: string;
   /** Has ever signed in, or set a password or Google sign-in. */
@@ -421,11 +423,26 @@ export type ReceiptLine = {
   state: "paid" | "refunded" | "due" | "charging";
   ready: boolean;
   stripePaymentIntent: string;
+  /** Where the lesson was. */
+  place?: "online" | "porto";
+  /** Where the student says they live, as a country code; empty where they haven't said (treated as Portugal). */
+  livesIn?: string;
+  livesInName?: string;
+  /** The VAT the receipt takes: its code and wording as Portal das Finanças prints them. */
+  vatCode?: string;
+  vatReason?: string;
+  /** The note a receipt for someone abroad carries; empty otherwise. */
+  vatNote?: string;
+  /** What to check before issuing it (someone living elsewhere in the EU); empty when nothing. */
+  vatCheck?: string;
 };
+
+/** The year so far: paid amounts taxed in Portugal, which count towards her exemption's limit, and online for students abroad, which don't. */
+export type ReceiptYear = { year: number; portugalCents: number; abroadCents: number; limitCents: number | null };
 
 /** A Porto month's receipts ("2026-10"), as her automation reads them too. */
 export function fetchReceipts(token: string, month: string) {
-  return adminRequest<{ month: string; receipts: ReceiptLine[]; totals: { ready: number; readyCents: number } }>(
+  return adminRequest<{ month: string; receipts: ReceiptLine[]; totals: { ready: number; readyCents: number }; year?: ReceiptYear }>(
     token,
     `/admin/receipts?month=${encodeURIComponent(month)}`,
   ).then(data => {
@@ -525,7 +542,7 @@ export function addStudent(token: string, input: StudentDetailsInput & { prices?
 }
 
 /** Their details: the ones she changed, the rest left as they are. Their email can change only until they first sign in. */
-export function updateStudentDetails(token: string, studentId: string, input: Partial<Omit<StudentDetailsInput, "mark">>) {
+export function updateStudentDetails(token: string, studentId: string, input: Partial<Omit<StudentDetailsInput, "mark"> & { residence: string }>) {
   return adminRequest<{ student: AdminStudent }>(token, `/admin/students/${encodeURIComponent(studentId)}/details`, {
     method: "POST",
     body: JSON.stringify(input),

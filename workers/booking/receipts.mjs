@@ -9,10 +9,14 @@
  * stable `id`, so an automation can remember which it has issued. `ready` is
  * true once the money is in: charged to the card, or paid to her by hand for a
  * lesson that has happened.
+ *
+ * Each line also says where its lesson was, where the student says they live
+ * and the VAT its receipt takes (28 November 2026): see residence.mjs.
  */
 
 import { realEmail } from "./no-email.mjs";
 import { PAID_BY_HAND_MARK } from "./policy.mjs";
+import { DOMESTIC_VAT, countryName, normaliseCountry, receiptVat } from "./residence.mjs";
 
 const LESSON_STATES = {
   paid: "paid",
@@ -47,13 +51,24 @@ export function receiptLines(rows, now = new Date(), noShowCents = null) {
   const lines = [];
   for (const row of rows) {
     const ended = Date.parse(row.ends_at) <= now.getTime();
+    const livesIn = normaliseCountry(row.student_residence) || "";
+    const vat = receiptVat(row.location, livesIn);
     const base = {
       reference: row.reference,
       lessonStartsAt: row.starts_at,
       studentName: row.student_name,
       studentEmail: realEmail(row.student_email),
       nif: row.student_nif || "",
-      bookingId: row.id
+      bookingId: row.id,
+      place: row.location === "porto" ? "porto" : "online",
+      // An ISO code, or empty where the student hasn't said (treated as Portugal).
+      livesIn,
+      livesInName: countryName(livesIn),
+      vatCode: vat.code,
+      vatReason: vat.reason,
+      // The receipt's note for someone abroad, and what to check first.
+      vatNote: vat.note,
+      vatCheck: vat.check
     };
     const noShow = row.attendance_status === "no_show";
     let state = LESSON_STATES[row.payment_status] ?? null;
@@ -106,6 +121,21 @@ export function receiptLines(rows, now = new Date(), noShowCents = null) {
     }
   }
   return lines.sort((a, b) => a.lessonStartsAt.localeCompare(b.lessonStartsAt) || a.id.localeCompare(b.id));
+}
+
+/**
+ * What a year's paid lines came to, split by where they are taxed: in
+ * Portugal, which counts towards the limit of her exemption, and online for
+ * students living abroad, which does not (PIV 29777).
+ */
+export function yearTotals(lines) {
+  const totals = { portugalCents: 0, abroadCents: 0 };
+  for (const line of lines) {
+    if (!line.ready) continue;
+    if (line.vatCode === DOMESTIC_VAT.code) totals.portugalCents += line.amountCents ?? 0;
+    else totals.abroadCents += line.amountCents ?? 0;
+  }
+  return totals;
 }
 
 /** "2026-10" for a Porto month, or null. */
