@@ -3134,6 +3134,28 @@ p.lesson-when > span {
   field-sizing: content;
 }
 
+/* Where you live, above the note on an online lesson (28 November 2026): a
+   field the note's height, and one quiet line under it saying what for. */
+.booking-confirmation-columns > .booking-confirmation-residence {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+}
+
+.booking-confirmation-residence select {
+  min-height: 2.95rem;
+  padding-top: 0.6rem;
+  padding-bottom: 0.6rem;
+}
+
+.booking-confirmation-residence > small {
+  margin-top: 0.4rem;
+  color: var(--lavender-ink);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
 .booking-confirmation-payment {
   display: grid;
   gap: 0.7rem;
@@ -3168,12 +3190,14 @@ p.lesson-when > span {
 }
 
 .student-details-form input,
-.student-details-form textarea {
+.student-details-form textarea,
+.student-details-form select {
   width: 100%;
   border: 1px solid var(--rule);
   border-radius: var(--squiggle-field);
   padding: 0.8rem;
   background: var(--raised);
+  color: var(--ink);
   font: inherit;
 }
 
@@ -3186,7 +3210,8 @@ p.lesson-when > span {
   resize: vertical;
 }
 
-.student-details-form textarea:focus-visible {
+.student-details-form textarea:focus-visible,
+.student-details-form select:focus-visible {
   border: 2px solid var(--blue-deep);
   outline: 0;
   box-shadow: none;
@@ -4019,18 +4044,19 @@ p.lesson-when > span {
   text-transform: uppercase;
 }
 
-.my-lessons__details input {
+.my-lessons__details :is(input, select) {
   width: 100%;
   min-height: 44px;
   border: 1px solid var(--rule);
   border-radius: var(--squiggle-field);
   padding: 0 0.85rem;
   background: var(--raised);
+  color: var(--ink);
   font: inherit;
 }
 
 /* The booking notes' single blue boundary, never a ring outside the border. */
-.my-lessons__details input:focus-visible {
+.my-lessons__details :is(input, select):focus-visible {
   border: 2px solid var(--blue-deep);
   outline: 0;
   box-shadow: none;
@@ -4262,7 +4288,7 @@ p.lesson-when > span {
   gap: 0.5rem;
 }
 
-.my-lessons__edit > input {
+.my-lessons__edit > :is(input, select) {
   flex: 1 1 11rem;
   width: auto;
   min-width: 0;
@@ -4338,7 +4364,7 @@ p.lesson-when > span {
     grid-row: 1;
   }
 
-  .my-lessons__edit > input {
+  .my-lessons__edit > :is(input, select) {
     max-width: none;
   }
 }
@@ -6189,10 +6215,13 @@ p.lesson-when > span {
 }
 
 /* Add your email, for a student let in from a WhatsApp link: the card
-   prompt's own shape, its address and button on one row where they fit. */
+   prompt's own shape, its address and button on one row where they fit.
+   Where do you live (28 November 2026) is the same card, a country in the
+   address's place. */
 /* Open, its address takes the card's whole width beneath the line, as a
    card's terms do, never a column indented under the icon. */
-.email-prompt .email-prompt__form {
+.email-prompt .email-prompt__form,
+.residence-prompt .email-prompt__form {
   grid-column: 1 / -1;
   margin-top: 0.85rem;
   display: flex;
@@ -6206,17 +6235,18 @@ p.lesson-when > span {
   min-width: 0;
 }
 
-.email-prompt__form input {
+.email-prompt__form :is(input, select) {
   width: 100%;
   min-height: 44px;
   border: 1px solid var(--rule);
   border-radius: var(--squiggle-field);
   padding: 0.55rem 0.85rem;
   background: var(--raised);
+  color: var(--ink);
   font: inherit;
 }
 
-.email-prompt__form input:focus-visible {
+.email-prompt__form :is(input, select):focus-visible {
   border: 2px solid var(--blue-deep);
   outline: 0;
   box-shadow: none;

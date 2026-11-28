@@ -936,7 +936,7 @@ await test("decline recovery-link outage retries without charging again or sendi
     db.prepare("UPDATE bookings SET same_day_fee_status='paid',same_day_fee_cents=500,same_day_fee_payment_intent='pi_fee_first_attempt' WHERE id='payment-mail-first-attempt'").run();
     const originalPrepare = DB.prepare;
     DB.prepare = sql => {
-      if (sql === "SELECT nif FROM students WHERE id = ?") {
+      if (sql === "SELECT nif, residence_country FROM students WHERE id = ?") {
         DB.prepare = originalPrepare;
         throw new Error("Isolated interruption before the first receipt row");
       }
@@ -5455,6 +5455,76 @@ await test("her receipts list each amount paid or due for a month's lessons, wit
     assert.equal(mine.find((line) => line.id === "r-fee:fee").stripePaymentIntent, "pi_fee");
   } finally {
     db.prepare("DELETE FROM bookings WHERE student_id = 'receipts'").run();
+  }
+});
+await test("a student says where they live, their receipts' VAT follows it, and Inês can record it for them", async () => {
+  await enrol("abroad");
+  // A request from a connection Cloudflare places in `country`, as the Worker sees it live.
+  const from = (country, path, init = {}) => {
+    const request = new Request(`https://api.example${path}`, { ...init, headers: { Origin: "https://lesson.example", Authorization: `Bearer ${sessions.abroad}`,
+      ...(init.body ? { "Content-Type": "application/json" } : {}) } });
+    Object.defineProperty(request, "cf", { value: { country } });
+    return worker.fetch(request, env, ctx);
+  };
+  const stored = () => ({ ...db.prepare("SELECT residence_country, residence_set_by, residence_connection_country FROM students WHERE id = 'abroad'").get() });
+  const lines = async () => {
+    const reply = await (await call("/admin/receipts?month=2026-08", { method: "GET", user: "teacher" })).json();
+    return { year: reply.year, mine: reply.receipts.filter((line) => line.bookingId.startsWith("abroad-")) };
+  };
+  try {
+    assert.equal((await call("/me", { user: "abroad", body: { residence: "Atlantis" } })).status, 400, "only a country on the list");
+    const saved = await from("GB", "/me", { method: "POST", body: JSON.stringify({ residence: "us" }) });
+    assert.equal(saved.status, 200, await saved.clone().text());
+    assert.equal((await saved.json()).student.residence, "US");
+    assert.deepEqual(stored(), { residence_country: "US", residence_set_by: "student", residence_connection_country: "GB" },
+      "where their connection was is kept beside what they said, and never decides it");
+    assert.equal((await (await from("IE", "/me", { method: "GET" })).json()).connectionCountry, "IE", "offered first when they choose");
+
+    // Online for someone in the US: M44 and its note, outside the limit. In Porto: her exemption, whoever it is for.
+    booking("abroad-online", { owner: "abroad", payment: "paid", start: "2026-08-03T09:00:00.000Z", end: "2026-08-03T10:00:00.000Z" });
+    booking("abroad-porto", { owner: "abroad", payment: "paid", start: "2026-08-04T09:00:00.000Z", end: "2026-08-04T10:00:00.000Z" });
+    db.prepare("UPDATE bookings SET location = 'porto' WHERE id = 'abroad-porto'").run();
+    db.prepare("UPDATE bookings SET charged_cents = amount_cents WHERE student_id = 'abroad'").run();
+    const before = await lines();
+    assert.deepEqual(before.mine.map((line) => [line.id, line.place, line.livesIn, line.vatCode, line.vatCheck]), [
+      ["abroad-online:lesson", "online", "US", "M44", ""],
+      ["abroad-porto:lesson", "porto", "US", "M10", ""]
+    ]);
+    assert.match(before.mine[0].vatNote, /residente fora de Portugal \(Estados Unidos\)/);
+    assert.equal(before.year.year, 2026);
+    assert.equal(before.year.limitCents, 1500000);
+
+    // Booking online says it again. A country off the list is refused before anything is booked.
+    const day = "2026-10-19";
+    const open = (await (await call(`/availability?lessonType=single&from=${day}&to=${day}`, { method: "GET", user: null })).json()).slotsByDate[day] ?? [];
+    assert.ok(open.length, "a time to book");
+    const lessons = () => db.prepare("SELECT COUNT(*) AS n FROM bookings WHERE student_id = 'abroad'").get().n;
+    const count = lessons();
+    const payload = { lessonType: "single", startAt: open[0].startAt, location: "online", timezone: "Europe/Dublin", paymentConsent: true };
+    assert.equal((await from("IE", "/bookings", { method: "POST", body: JSON.stringify({ ...payload, residence: "Atlantis" }) })).status, 400);
+    assert.equal(lessons(), count);
+    assert.equal(stored().residence_country, "US");
+    const booked = await from("IE", "/bookings", { method: "POST", body: JSON.stringify({ ...payload, residence: "IE" }) });
+    assert.equal(booked.status, 201, await booked.clone().text());
+    assert.deepEqual(stored(), { residence_country: "IE", residence_set_by: "student", residence_connection_country: "IE" });
+    const after = await lines();
+    assert.match(after.mine[0].vatCheck, /^Lives in Ireland, in the EU, where VAT may be due\./, "elsewhere in the EU, she checks first");
+    assert.equal(after.mine[1].vatCode, "M10");
+    // A page from before this change sends no country, and what they said stands.
+    const older = await call("/bookings", { user: "abroad", body: { ...payload, startAt: open.at(-1).startAt } });
+    assert.ok([201, 409].includes(older.status), await older.clone().text());
+    assert.equal(stored().residence_country, "IE");
+
+    // Inês records what a student told her; her connection says nothing about theirs.
+    const recorded = await call("/admin/students/abroad/details", { user: "teacher", body: { residence: "BR" } });
+    assert.equal(recorded.status, 200, await recorded.clone().text());
+    assert.equal((await recorded.json()).student.residence, "BR");
+    assert.deepEqual(stored(), { residence_country: "BR", residence_set_by: "teacher", residence_connection_country: "" });
+    assert.equal((await call("/admin/students/abroad/details", { user: "teacher", body: { residence: "Atlantis" } })).status, 400);
+    assert.equal((await call("/admin/students/abroad/details", { user: "alice", body: { residence: "PT" } })).status, 401, "only Inês");
+    assert.equal(stored().residence_country, "BR");
+  } finally {
+    db.prepare("DELETE FROM bookings WHERE student_id = 'abroad'").run();
   }
 });
 await test("only a teacher can manage expressions; drafts, exact text, publication and order survive safely", async () => {

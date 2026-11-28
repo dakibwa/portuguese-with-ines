@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Download } from "lucide-react";
-import { fetchReceipts, type ReceiptLine } from "@/lib/admin-api";
+import { fetchReceipts, type ReceiptLine, type ReceiptYear } from "@/lib/admin-api";
 import { MonthLabel, TeacherPager } from "@/components/teacher/TeacherPager";
 import { readSession } from "@/lib/auth-api";
 import { formatMoneyCents, formatSlotTime } from "@/lib/booking-api";
@@ -27,10 +27,17 @@ function paidLabel(line: ReceiptLine) {
   return line.method === "by hand" ? "Paid by hand" : "Paid by card";
 }
 
+/** Where the student lives, for a lesson whose VAT depends on it: online. */
+function livesIn(line: ReceiptLine) {
+  if (line.place !== "online") return "";
+  return line.livesInName || "Not given (treated as Portugal)";
+}
+
 /** One row per amount, in the order her automation can issue them. */
 function csv(lines: ReceiptLine[]) {
   const rows = [
-    ["id", "lesson_date", "lesson_time", "student", "email", "nif", "item", "amount_eur", "paid", "ready", "stripe_payment"],
+    ["id", "lesson_date", "lesson_time", "student", "email", "nif", "item", "amount_eur", "paid", "ready", "stripe_payment",
+      "place", "lives_in", "vat_code", "vat_reason", "vat_note", "check_first"],
     ...lines.map((line) => [
       line.id,
       dateKey(new Date(line.lessonStartsAt)),
@@ -43,6 +50,12 @@ function csv(lines: ReceiptLine[]) {
       paidLabel(line),
       line.ready ? "yes" : "no",
       line.stripePaymentIntent,
+      line.place === "porto" ? "In Porto" : line.place === "online" ? "Online" : "",
+      livesIn(line),
+      line.vatCode ?? "",
+      line.vatReason ?? "",
+      line.vatNote ?? "",
+      line.vatCheck ?? "",
     ]),
   ];
   return rows.map((row) => row.map(csvCell).join(",")).join("\n");
@@ -53,12 +66,14 @@ function csv(lines: ReceiptLine[]) {
  * that makes her automation as easy as possible"): every amount paid or still
  * to be paid for that month's lessons, with the NIF to issue to. Her
  * automation can read the same lines from the Worker, or this table, or the
- * CSV; each line carries a stable id.
+ * CSV; each line carries a stable id. Each also carries the VAT its receipt
+ * takes, from where the lesson was and where the student says they live, and
+ * the year so far is set against the limit of her exemption (28 November 2026).
  */
 export function ReceiptsTab({ token, today }: { token: string; today: string }) {
   const thisMonth = today.slice(0, 7);
   const [month, setMonth] = useState(thisMonth);
-  const [data, setData] = useState<{ month: string; receipts: ReceiptLine[] } | null>(null);
+  const [data, setData] = useState<{ month: string; receipts: ReceiptLine[]; year?: ReceiptYear } | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const monthTitleRef = useRef<HTMLHeadingElement>(null);
@@ -67,7 +82,7 @@ export function ReceiptsTab({ token, today }: { token: string; today: string }) 
   // to issue yet, the tab opens on the month just ended when that one has
   // receipts waiting (2 November 2026). Only on opening, never as she pages.
   const opened = useRef(false);
-  const lastMonth = useRef<{ month: string; receipts: ReceiptLine[] } | null>(null);
+  const lastMonth = useRef<{ month: string; receipts: ReceiptLine[]; year?: ReceiptYear } | null>(null);
   useEffect(() => {
     let active = true;
     setData(null);
@@ -98,6 +113,8 @@ export function ReceiptsTab({ token, today }: { token: string; today: string }) 
   const ready = lines.filter((line) => line.ready);
   const waiting = lines.filter((line) => !line.ready && line.state !== "refunded");
   const total = ready.reduce((sum, line) => sum + (line.amountCents ?? 0), 0);
+  const year = data?.month === month ? data.year : undefined;
+  const toCheck = lines.filter((line) => line.vatCheck).length;
 
   function download() {
     // The byte-order mark tells Excel it is UTF-8, so "João" doesn't come out garbled.
@@ -142,6 +159,13 @@ export function ReceiptsTab({ token, today }: { token: string; today: string }) 
             <ul className="booking-payment-facts">
               <li><strong>{ready.length} {ready.length === 1 ? "receipt" : "receipts"} to issue</strong> · {formatMoneyCents(total)}</li>
               {waiting.length ? <li>{waiting.length} still to be paid</li> : null}
+              {toCheck ? <li>{toCheck === 1 ? "1 to check with your accountant first" : `${toCheck} to check with your accountant first`}: a student living elsewhere in the EU</li> : null}
+              {year?.limitCents ? (
+                <li>
+                  {year.year} so far: {formatMoneyCents(year.portugalCents)} taxed in Portugal, of your {formatMoneyCents(year.limitCents)} limit
+                  {year.abroadCents ? <> · {formatMoneyCents(year.abroadCents)} from students abroad, which doesn&rsquo;t count</> : null}
+                </li>
+              ) : null}
             </ul>
             <button className="teacher-quiet" onClick={download} type="button">
               <Download size={15} aria-hidden="true" />
@@ -157,6 +181,7 @@ export function ReceiptsTab({ token, today }: { token: string; today: string }) 
                 <th scope="col">Lesson</th>
                 <th scope="col">Student</th>
                 <th scope="col">NIF</th>
+                <th scope="col">VAT</th>
                 <th scope="col">For</th>
                 <th scope="col">Amount</th>
                 <th scope="col">Status</th>
@@ -170,6 +195,7 @@ export function ReceiptsTab({ token, today }: { token: string; today: string }) 
                   data-nif={line.nif}
                   data-ready={line.ready ? "true" : "false"}
                   data-receipt-id={line.id}
+                  data-vat-code={line.vatCode ?? ""}
                   key={line.id}
                 >
                   <td data-label="Lesson">
@@ -178,6 +204,11 @@ export function ReceiptsTab({ token, today }: { token: string; today: string }) 
                   </td>
                   <td data-label="Student">{line.studentName}</td>
                   <td data-label="NIF">{line.nif || "Consumidor final"}</td>
+                  <td data-label="VAT">
+                    {line.vatCode ?? ""}
+                    {livesIn(line) ? <span className="teacher-receipts__where">Online · {livesIn(line)}</span> : null}
+                    {line.vatCheck ? <span className="teacher-receipts__check">Check first</span> : null}
+                  </td>
                   <td data-label="For">{line.label}</td>
                   <td data-label="Amount">{line.amountCents === null ? "Not set yet" : formatMoneyCents(line.amountCents)}</td>
                   <td data-label="Status"><span className={`teacher-receipts__state is-${line.ready ? "ready" : line.state}`}>{paidLabel(line)}</span></td>

@@ -27,7 +27,9 @@ import {
 import { verifyGoogleIdToken } from "./google.mjs";
 import { hashPassword, verifyPassword, passwordProblem } from "./auth.mjs";
 import { nifProblem, normaliseNif } from "./nif.mjs";
-import { receiptLines } from "./receipts.mjs";
+import { receiptLines, yearTotals } from "./receipts.mjs";
+import { COUNTRY_CODES, normaliseCountry, receiptVat } from "./residence.mjs";
+import { readFileSync } from "node:fs";
 import { formatEuros } from "./money.mjs";
 import { buildCalendarInvite, buildCalendarSeriesInvite, calendarUid } from "./ics.mjs";
 import { normaliseWeeks, occurrenceInstants, outstandingFor, planOccurrences, slotOf, SERIES_LENGTHS } from "./series.mjs";
@@ -1855,7 +1857,18 @@ await test("sixteen templates cover every email, each in both colour schemes and
   assert.match(stopped.text, /removed from your calendar\. One lesson was too close to cancel and stays as it was\./);
   // The clock is named once, over the cancelled dates; the lesson still on follows on the same clock.
   assert.match(stopped.text, /\nCancelled · Porto time\nTuesday 13 October, 17:00\n\nStill booked\nTuesday 6 October, 17:00\n/);
-  // Her receipt automation reads these words: kept exactly.
+  // Her receipt automation reads these words: kept exactly. The VAT rows
+  // follow the NIF, and the subject, heading and preheader are unchanged.
+  const abroad = templates.paymentReceivedTeacher({ ...lesson, ...money, item: "lesson", online: true, livesIn: "Ireland", vat: receiptVat("online", "IE") });
+  const abroadText = renderEmail(abroad.content).text;
+  assert.match(abroadText, /^VAT: M44 · IVA – Regras específicas – artigo 6\.º$/m);
+  assert.match(abroadText, /^Lives in: Ireland$/m);
+  assert.match(abroadText, /^Receipt note: Prestação de ensino online a particular residente fora de Portugal \(Irlanda\)\./m);
+  assert.match(abroadText, /^Check first: Lives in Ireland, in the EU, where VAT may be due\./m);
+  assert.equal(abroad.content.heading, "A lesson was paid");
+  const inPorto = renderEmail(templates.paymentReceivedTeacher({ ...lesson, ...money, item: "lesson", vat: receiptVat("porto", "IE") }).content).text;
+  assert.match(inPorto, /^VAT: M10 · IVA – Regime de isenção – Artigo 53\.º n\.º 1 do CIVA$/m);
+  assert.doesNotMatch(inPorto, /Lives in|Receipt note|Check first/);
   const fee = templates.paymentReceivedTeacher({ ...lesson, ...money, item: "fee" });
   assert.equal(fee.subject, "Payment received — Ana Silva, €5 same-day fee");
   assert.equal(fee.content.heading, "A same-day fee was paid");
@@ -1872,6 +1885,47 @@ await test("a no-show still charging shows on Receipts at the no-show amount, no
   // Once claimed, the stored request's amount is the one it takes.
   assert.equal(receiptLines([{ ...row, payment_status: "processing", charge_request: JSON.stringify({ amountCents: 400 }) }], new Date("2026-10-02T00:00:00.000Z"), 500)[0].amountCents, 400);
 });
+await test("a receipt's VAT follows where the lesson was and where the student says they live", () => {
+  // In Porto, or online for someone in Portugal or who hasn't said: her own exemption.
+  for (const [place, livesIn] of [["porto", "US"], ["online", "PT"], ["online", ""], ["online", "pt"]]) {
+    assert.deepEqual([receiptVat(place, livesIn).code, receiptVat(place, livesIn).note, receiptVat(place, livesIn).check], ["M10", "", ""], `${place} ${livesIn}`);
+  }
+  // Online for someone living outside the EU: M44, the note she used on 14 September, nothing to check.
+  const us = receiptVat("online", "US");
+  assert.equal(us.code, "M44");
+  assert.equal(us.reason, "IVA – Regras específicas – artigo 6.º");
+  assert.match(us.note, /^Prestação de ensino online a particular residente fora de Portugal \(Estados Unidos\)\. IVA não devido em Portugal nos termos do artigo 6\.º, n\.º 9, alínea i\), do CIVA\.$/);
+  assert.equal(us.check, "");
+  assert.equal(receiptVat("online", "GB").check, "");
+  // Elsewhere in the EU, and Monaco, VAT may be due there: she checks first.
+  for (const eu of ["IE", "ES", "DE", "MC"]) assert.match(receiptVat("online", eu).check, /in the EU, where VAT may be due/, eu);
+  // Places outside the EU's VAT area keep their own code and need no check.
+  for (const outside of ["AX", "GP", "RE", "CH", "NO"]) assert.equal(receiptVat("online", outside).check, "", outside);
+  assert.equal(normaliseCountry("Atlantis"), null);
+  assert.equal(normaliseCountry(" ie "), "IE");
+
+  // Each line carries it, and the year's paid lines split by where they are taxed.
+  const lesson = { reference: "PT-1", starts_at: "2026-10-01T09:00:00.000Z", ends_at: "2026-10-01T10:00:00.000Z", student_name: "Adam",
+    student_email: "adam@example.invalid", student_nif: "", status: "confirmed", payment_status: "paid", amount_cents: 2500, charged_cents: 2500,
+    same_day_fee_status: "paid", same_day_fee_cents: 500, duration_minutes: 60, price_cents: 2500, lesson_type_id: "single" };
+  const lines = receiptLines([
+    { ...lesson, id: "abroad", location: "online", student_residence: "US" },
+    { ...lesson, id: "porto", location: "porto", student_residence: "US", same_day_fee_status: "not_required" }
+  ], new Date("2026-10-02T00:00:00.000Z"), 500);
+  assert.deepEqual(lines.map((line) => [line.id, line.place, line.livesIn, line.livesInName, line.vatCode]), [
+    ["abroad:fee", "online", "US", "United States", "M44"],
+    ["abroad:lesson", "online", "US", "United States", "M44"],
+    ["porto:lesson", "porto", "US", "United States", "M10"]
+  ], "a late change fee takes its lesson's VAT");
+  assert.deepEqual(yearTotals(lines), { portugalCents: 2500, abroadCents: 3000 });
+
+  // The site offers exactly the countries the Worker accepts, or a student could choose one the booking refuses.
+  const site = readFileSync(new URL("../../src/lib/countries.ts", import.meta.url), "utf8");
+  const list = site.slice(site.indexOf("COUNTRY_CODES"), site.indexOf("];", site.indexOf("COUNTRY_CODES")));
+  const offered = [...list.matchAll(/"([A-Z]{2})"/g)].map((match) => match[1]);
+  assert.deepEqual(offered, COUNTRY_CODES);
+});
+
 await test("a welcome tells a weekly run as one line, its gaps and a changed lesson as their own, and says how many it leaves out", () => {
   const thursday = { weekday: 4, minuteOfDay: 17 * 60 }; // 17:00 in Porto
   // October 2026 plus overflow: day 36 is 5 November. Porto is an hour ahead of UTC until 25 October.

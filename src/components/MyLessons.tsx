@@ -2,7 +2,7 @@
 
 import { CancelEdit, EditActions, EditValue } from "@/components/teacher/EditControls";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, Mail } from "lucide-react";
+import { AlertCircle, CheckCircle2, Mail, MapPin } from "lucide-react";
 import { AccountAvatar, AccountMenu, type AccountSection } from "@/components/AccountMenu";
 import { CardPrompt, CardTerms, type CardUpcoming } from "@/components/CardOnFile";
 import {
@@ -25,6 +25,8 @@ import {
   redeemRecurringRate
 } from "@/lib/booking-api";
 import { STUDENT_MARKS } from "@/lib/student-marks";
+import { ResidenceSelect } from "@/components/ResidenceSelect";
+import { countryName } from "@/lib/countries";
 import { TUTOR_NAME, TUTOR_OBJECT } from "@/lib/tutor";
 import { hasStudentSide } from "@/lib/account-workspace";
 import { deferred } from "@/lib/deferred";
@@ -38,8 +40,11 @@ const RATE_LENGTHS = [60, 90] as const;
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 function accountDetails(student?: Student | null) {
-  return { name: student?.name ?? "", email: student?.email ?? "", nif: student?.nif ?? "" };
+  return { name: student?.name ?? "", email: student?.email ?? "", nif: student?.nif ?? "", residence: student?.residence ?? "" };
 }
+
+/** How long after an online lesson its receipt may still be issued, so where they live is still asked. */
+const RESIDENCE_ASK_DAYS = 45;
 
 /*
  * The outstanding lessons a student left out of the card step (11 November
@@ -69,6 +74,40 @@ function rememberLeftOut(studentId: string, ids: string[]) {
 }
 
 /**
+ * Where do you live, above their lessons until they answer (28 November
+ * 2026): the email prompt's card, a country in the address's place.
+ */
+function ResidencePrompt({ suggested, saving, onSave }: { suggested: string; saving: boolean; onSave: (code: string) => void }) {
+  const [code, setCode] = useState("");
+  return (
+    <section aria-labelledby="residence-prompt-heading" className="card-prompt card-prompt--open residence-prompt">
+      <span aria-hidden="true" className="card-prompt__icon">
+        <MapPin size={20} />
+      </span>
+      <div className="card-prompt__body">
+        <h3 id="residence-prompt-heading">Where do you live?</h3>
+        <p>Your receipts for online lessons depend on it: the country you usually live in, not where you are for a lesson.</p>
+        <form
+          className="email-prompt__form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!saving && code) onSave(code);
+          }}
+        >
+          <label>
+            <span className="visually-hidden">Where you live</span>
+            <ResidenceSelect disabled={saving} onChange={setCode} suggested={suggested} value={code} />
+          </label>
+          <button className="button button--blue button--compact" disabled={saving || !code} type="submit">
+            {saving ? "Saving…" : "Save"}
+          </button>
+        </form>
+      </div>
+    </section>
+  );
+}
+
+/**
  * The account's own cards, a lesson's homework and Your details, each headed
  * like the Your lessons calendar card with the name's menu beneath its
  * heading. Which one shows is the booking page's choice (`section`); on Your
@@ -90,7 +129,7 @@ export function MyLessons({
   section = "upcoming"
 }: {
   /** The account the booking page has just loaded, so arriving doesn't ask for it twice. */
-  initialAccount?: { student: Student; bookings: MyBooking[]; series?: LessonSeries[]; cardsAccepted?: boolean; sameDayFeeCents?: number; minimumNoticeHours?: number; outstandingLessons?: string[]; savedCardKey?: string } | null;
+  initialAccount?: { student: Student; bookings: MyBooking[]; series?: LessonSeries[]; cardsAccepted?: boolean; sameDayFeeCents?: number; minimumNoticeHours?: number; outstandingLessons?: string[]; savedCardKey?: string; connectionCountry?: string } | null;
   /** The calendar's minute clock keeps history current without another account read. */
   clock: number;
   /** The account's own prices, as last read or changed here, so booking prices with them. */
@@ -140,8 +179,13 @@ export function MyLessons({
   useEffect(() => { latestDetails.current = details; }, [details]);
   const [savingName, setSavingName] = useState(false);
   const [savingNif, setSavingNif] = useState(false);
+  const [savingResidence, setSavingResidence] = useState(false);
+  // Said from the prompt above their lessons, which then makes way for this.
+  const [residenceSaved, setResidenceSaved] = useState(false);
+  // The country their connection is in, offered first when they choose.
+  const [connectionCountry, setConnectionCountry] = useState(initialAccount?.connectionCountry ?? "");
   // Your details shows each value with its own Change; one opens at a time.
-  const [openField, setOpenField] = useState<"name" | "email" | "nif" | "mark" | "card" | null>(null);
+  const [openField, setOpenField] = useState<"name" | "email" | "nif" | "residence" | "mark" | "card" | null>(null);
   const [savingMark, setSavingMark] = useState<string | null>(null);
   // Just chosen: the new splat lands in its row (11 October 2026, at Dan's
   // request: choosing one felt abrupt).
@@ -182,6 +226,7 @@ export function MyLessons({
     setCardsAccepted(Boolean(initialAccount.cardsAccepted));
     setOutstanding(initialAccount.outstandingLessons ?? []);
     setSavedCardKey(initialAccount.savedCardKey ?? "");
+    setConnectionCountry(initialAccount.connectionCountry ?? "");
     setCardRules({ feeCents: initialAccount.sameDayFeeCents, noticeHours: initialAccount.minimumNoticeHours });
     setStudent((current) => current && {
       ...current,
@@ -257,7 +302,7 @@ export function MyLessons({
     const closed = lastOpenField.current;
     lastOpenField.current = openField;
     if (openField && openField !== "mark" && openField !== "card") {
-      detailsRef.current?.querySelector<HTMLInputElement>(`[data-field="${openField}"] input`)?.focus({ preventScroll: true });
+      detailsRef.current?.querySelector<HTMLElement>(`[data-field="${openField}"] :is(input, select)`)?.focus({ preventScroll: true });
     } else if (!openField && closed && (document.activeElement === document.body || !document.activeElement)) {
       detailsRef.current?.querySelector<HTMLElement>(`[data-field="${closed}"] [data-edit]`)?.focus({ preventScroll: true });
     }
@@ -322,6 +367,7 @@ export function MyLessons({
       setCardsAccepted(Boolean(data.cardsAccepted));
       setOutstanding(data.outstandingLessons ?? []);
       setSavedCardKey(data.savedCardKey ?? "");
+      setConnectionCountry(data.connectionCountry ?? "");
       setCardRules({ feeCents: data.sameDayFeeCents, noticeHours: data.minimumNoticeHours });
     } catch (caught) {
       if (request !== accountRequest.current || readSession() !== session) return;
@@ -452,6 +498,34 @@ export function MyLessons({
       setError(caught instanceof Error ? caught.message : "That couldn’t be saved.");
     } finally {
       setSavingNif(false);
+    }
+  }
+
+  /**
+   * Where they live, from Your details or the prompt above their lessons (28
+   * November 2026). Only it is sent; the endpoint keeps every other field.
+   */
+  async function saveResidence(code: string, fromPrompt = false) {
+    const session = readSession();
+    setSavingResidence(true);
+    setError("");
+    setDetailsNote("");
+    try {
+      const result = await updateProfile(session, { residence: code });
+      if (readSession() !== session) return;
+      profileVersion.current += 1;
+      const saved = result.student.residence ?? "";
+      setStudent((current) => current && { ...current, residence: saved });
+      onStudentChange?.({ residence: saved });
+      setDetails((current) => current.residence === code ? { ...current, residence: saved } : current);
+      if (latestDetails.current.residence === code) setOpenField((field) => field === "residence" ? null : field);
+      if (fromPrompt) setResidenceSaved(true);
+      else setDetailsNote("Saved. Receipts for your online lessons follow where you live.");
+    } catch (caught) {
+      if (readSession() !== session) return;
+      setError(caught instanceof Error ? caught.message : "That couldn’t be saved.");
+    } finally {
+      setSavingResidence(false);
     }
   }
 
@@ -586,7 +660,7 @@ export function MyLessons({
 
   // Opening a detail starts from what is saved, so a draft abandoned with
   // Cancel never comes back.
-  const openDetail = (field: "name" | "email" | "nif" | "mark" | "card") => {
+  const openDetail = (field: "name" | "email" | "nif" | "residence" | "mark" | "card") => {
     setError("");
     setDetailsNote("");
     if (field === "name") setDetails((current) => ({ ...current, name: student.name }));
@@ -595,6 +669,7 @@ export function MyLessons({
       setDetails((current) => ({ ...current, email: student.email }));
     }
     if (field === "nif") setDetails((current) => ({ ...current, nif: student.nif ?? "" }));
+    if (field === "residence") setDetails((current) => ({ ...current, residence: student.residence ?? "" }));
     setOpenField(field);
   };
 
@@ -862,6 +937,44 @@ export function MyLessons({
               </span>
             )}
           </div>
+
+          {/* Where they live, which the VAT on receipts for online lessons
+              follows (28 November 2026). Only where the Worker keeps it. */}
+          {student.residence !== undefined ? (
+            <div className="my-lessons__fact" data-field="residence">
+              <span className="my-lessons__fact-label">Where you live</span>
+              {openField === "residence" ? (
+                <form
+                  className="my-lessons__edit"
+                  onKeyDown={cancelOnEscape}
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (!savingResidence && details.residence && details.residence !== student.residence) void saveResidence(details.residence);
+                  }}
+                >
+                  <ResidenceSelect
+                    ariaLabel="Where you live"
+                    disabled={savingResidence}
+                    onChange={(code) => setDetails((current) => ({ ...current, residence: code }))}
+                    suggested={connectionCountry}
+                    value={details.residence}
+                  />
+                  <EditActions
+                    busy={savingResidence}
+                    onCancel={() => setOpenField(null)}
+                    saveDisabled={!details.residence || details.residence === student.residence}
+                    saveLabel="Save where you live"
+                  />
+                </form>
+              ) : (
+                <span className="my-lessons__fact-value">
+                  <EditValue empty={!student.residence} field="residence" label={student.residence ? "Change where you live" : "Add where you live"} onEdit={() => openDetail("residence")}>
+                    {student.residence ? countryName(student.residence) : "Not added"}
+                  </EditValue>
+                </span>
+              )}
+            </div>
+          ) : null}
         </div>
 
         {/* Only some students have a code, so nothing here suggests they should:
@@ -999,6 +1112,20 @@ export function MyLessons({
       </div>
     </section>
   ) : null;
+  // Where they live, asked once of anyone with an online lesson to come or
+  // just had and nothing said yet (28 November 2026). Most online lessons are
+  // ones Inês adds, which no booking step asks about, so it waits here, after
+  // their email and card, until they answer.
+  const askResidence = student.residence === "" && hasStudentSide(student) && bookings.some((booking) =>
+    booking.location === "online" && booking.status === "confirmed" && Date.parse(booking.endAt) > clock - RESIDENCE_ASK_DAYS * 86_400_000);
+  const residencePrompt = askResidence ? (
+    <ResidencePrompt onSave={(code) => void saveResidence(code, true)} saving={savingResidence} suggested={connectionCountry} />
+  ) : residenceSaved && student.residence ? (
+    <div className="booking-outcome residence-saved" role="status">
+      <CheckCircle2 size={20} aria-hidden="true" />
+      <p>Saved. Your receipts follow where you live: {countryName(student.residence)}. You can change it under Edit details.</p>
+    </div>
+  ) : null;
   // What agreeing goes on to pay for (2 November 2026, Dan: make it obvious
   // it covers their weekly lessons too): each weekly run once, as its day and
   // Porto time, and any single lesson Inês added still to come.
@@ -1034,8 +1161,9 @@ export function MyLessons({
       {cardNote}
       {/* One card at a time above their lessons (2 November 2026, Dan: "super
           smooth"): their email first, then the card to confirm, then a
-          reminder to open the email's link if it is still waiting. */}
-      {emailStep ? emailPrompt : cardPrompt ?? emailPrompt}
+          reminder to open the email's link if it is still waiting, then where
+          they live (28 November 2026). */}
+      {emailStep ? emailPrompt : cardPrompt ?? emailPrompt ?? residencePrompt}
       {alert}
     </>
   );

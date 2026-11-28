@@ -26,7 +26,7 @@ Each piece in one line: what it is, then the first line of what you write. Writt
 - **EmailPrompt** Add your email: asked first when a student with no email arrives, with their lessons held back until it is sent.
 - **LessonDialog** A booked lesson opened from the calendar: what and when, Join Google Meet, Change or Cancel, and, for a weekly one, Manage weekly lessons.
 - **PastLessons** Lessons already had, newest first, under the calendar in Your lessons.
-- **YourDetails** Edit details: the student's splat, name, email, card and NIF, each with a Change, and the code disclosure.
+- **YourDetails** Edit details: the student's splat, name, email, card, NIF and where they live, each with a Change, and the code disclosure.
 - **YourLessons** A student's home on the site: their name and Book a lesson on one row, the next lesson, then the month with every booked and weekly lesson on it.
 
 ## Brand

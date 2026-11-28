@@ -50,11 +50,12 @@ Inês on /schedule                     (her own account, role=teacher)
                                                      nobody is told, and it is open at the
                                                      student's price until it is paid
   → POST /admin/students                             set a student up (details, optional prices); nothing emailed
-  → POST /admin/students/:id/details                 their name, email, phone, NIF and splat; email only
-                                                     until they first sign in
+  → POST /admin/students/:id/details                 their name, email, phone, NIF, where they live and splat;
+                                                     email only until they first sign in
   → POST /admin/students/:id/prices                  her price for a student per length; null is standard, 0 is free
   → GET  /admin/receipts?month=YYYY-MM               every amount paid or due for a Porto month's lessons,
-                                                     with the NIF to issue to (her Receipts tab and automation)
+                                                     with the NIF to issue to and the VAT it takes, and the
+                                                     year so far (her Receipts tab and automation)
   → POST /admin/needs-you/dismiss                    dismiss one Needs you notice that only informs, on all her devices
   → POST /admin/students/:id/welcome                 email a student a fresh sign-in link
   → POST /admin/students/:id/invite-link             make a sign-in link for her to send on WhatsApp;
@@ -1598,6 +1599,60 @@ while validation runs. Inês's own future bookings and changes also check the sa
   `workers/booking/migrations/0017-student-nif.sql` applied first. `/health`
   reports `schema` until the column exists, so the site's release gate refuses
   to publish against an unmigrated database.
+
+### Where students live, for VAT
+
+On 28 November 2026 Dan and Inês asked for the site to handle tax for
+students abroad, with the student, not Inês, saying where they live ("put it
+on the onus of the student"; "we should make them have to decide").
+
+- **The rule.** A lesson in Porto is taxed in Portugal, whoever it is for. An
+  online lesson for a private student is taxed where the student usually
+  lives (CIVA art. 6.º n.º 9 i) and n.º 10 i), since DL 33/2025): someone
+  living in Portugal is under her own exemption (M10), someone living outside
+  Portugal is not taxed in Portugal (M44, `IVA – Regras específicas – artigo
+  6.º`). A lesson from a holiday changes nothing: it is where they usually
+  live, not where they are on the day. Online lessons for students abroad do
+  not count towards the €15,000 limit of her exemption (PIV 29777). For a
+  student living elsewhere in the EU that country's VAT may be due, which is
+  the one case her accountant has to look at first.
+- **Who says it.** The student, as a country (`students.residence_country`,
+  migration 0039): asked with every online booking on the confirm step,
+  prefilled with what they said last and never guessed, with Portugal, then
+  the country their connection is in, then every country; under *Edit
+  details*; and once, above Your lessons, for anyone with an online lesson in
+  the last 45 days or to come who hasn't said, since most online lessons are
+  ones Inês adds. In Porto it is not asked. Inês can record it in a student's
+  details when they tell her instead. Nothing given is treated as Portugal.
+- **Evidence.** With each answer the Worker keeps when it was given
+  (`residence_declared_at`), by whom (`residence_set_by`: `student` or
+  `teacher`) and the country Cloudflare placed the student's connection in
+  at that moment (`residence_connection_country`). The connection's country
+  is only a suggestion and evidence: travel and VPNs make it wrong for some,
+  and the law asks where they live.
+- **What follows from it.** `workers/booking/residence.mjs` turns where the
+  lesson was and where the student lives into the receipt's VAT: its code
+  and wording as Portal das Finanças prints them, the note for a receipt to
+  someone abroad (`Prestação de ensino online a particular residente fora de
+  Portugal (…). IVA não devido em Portugal nos termos do artigo 6.º, n.º 9,
+  alínea i), do CIVA.`), and, for someone living elsewhere in the EU, a check
+  first. Each receipt line carries `place`, `livesIn`, `livesInName`,
+  `vatCode`, `vatReason`, `vatNote` and `vatCheck`; a late change fee takes
+  its lesson's VAT. `GET /admin/receipts` also answers `year`: the paid
+  amounts so far that year taxed in Portugal and those for students abroad,
+  with the limit. Inês's payment emails carry `VAT`, and for an online lesson
+  `Lives in`, `Receipt note` and `Check first`, after the `NIF` row; their
+  subject, heading and preheader are unchanged. Her Receipts tab shows the
+  code under VAT, the year against the limit, and the same columns in its CSV.
+- **Her treatment at home.** `DOMESTIC_VAT` in `residence.mjs` is M10 (the
+  art. 53.º exemption), as Dan's 15 September guidance and her receipts so
+  far use. Her Finanças registration (`Enquadramento em IVA`) decides it and
+  had not been confirmed on 28 November; it is the one line to change if it
+  says otherwise.
+- **Release order.** Apply `migrations/0039-student-residence.sql` before
+  deploying the Worker: `/health` reports `schema` until the columns exist.
+  An older page sends no country and an account without the field is never
+  asked, so the Worker can go first.
 
 ### How far ahead you can book
 

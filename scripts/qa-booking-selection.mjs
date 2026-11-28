@@ -18,7 +18,8 @@ try {
     // A student on Porto's clock: elsewhere every time shows on the browser's
     // own, so exact time labels would depend on the machine running the check.
     const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce", timezoneId: "Europe/Lisbon" });
-    const student = { id: "selection-preview", name: "Preview Student", email: "preview@example.invalid", phone: "", timezone: "Europe/Lisbon", role: "student" };
+    // Nothing said yet about where they live, so their first online booking asks.
+    const student = { id: "selection-preview", name: "Preview Student", email: "preview@example.invalid", phone: "", timezone: "Europe/Lisbon", role: "student", residence: "" };
     const requests = [];
     let bookings = [], series = [], rejectNext = false, rates = { 60: 1500 }, onlineOnly = true;
     const availabilityPlaces = [];
@@ -26,7 +27,7 @@ try {
     await context.addInitScript(() => localStorage.setItem("ines-student-session", "isolated-selection-fixture"));
     await context.route("**/me/expressions", route => route.fulfill({ json: { expression: null, canPick: false, hasPublished: false, shuffleLabels: [] } }));
     await context.route("**/me/homework", route => route.fulfill({ json: { homework: [] } }));
-    await context.route("**/me", route => json(route, { student, bookings, series, sameDayFeeCents: 500, cardsAccepted: true }));
+    await context.route("**/me", route => json(route, { student, bookings, series, sameDayFeeCents: 500, cardsAccepted: true, connectionCountry: "US" }));
     await context.route("**/me/recurring-rates", route => json(route, { rates }));
     let pendingTerms;
     let holdTerms = width === 390;
@@ -61,6 +62,8 @@ try {
     await context.route("**/bookings", route => {
       const body = route.request().postDataJSON();
       requests.push(body);
+      // The Worker keeps where they live, as it says it with each online booking.
+      if (typeof body.residence === "string") student.residence = body.residence;
       if (rejectNext) { rejectNext = false; return json(route, { error: "A selected time has just been taken. Nothing has been booked; please review your dates." }, 409); }
       const starts = body.startAts ?? [body.startAt];
       const repeating = "repeat" in body;
@@ -165,9 +168,18 @@ try {
     await page.getByRole("button", { name: "10:00", exact: true }).click();
     assert.deepEqual(requests, [], "Switching places never submits an unavailable lesson");
     await page.getByRole("button", { name: "Agree to terms & privacy", exact: true }).click();
+    // Online, they say where they live: nothing is chosen for them, Portugal
+    // and their connection's country come first, and booking waits for it.
+    const residence = page.getByRole("combobox", { name: "Where you live" });
+    await expect(residence).toHaveValue("");
+    assert.deepEqual(await residence.locator("option").evaluateAll(options => options.slice(1, 3).map(option => option.value)), ["PT", "US"]);
+    await expect(page.getByRole("button", { name: "Book lesson & agree to pay", exact: true })).toBeDisabled();
+    await residence.selectOption("US");
+    await checkOverflow();
     await page.getByRole("button", { name: "Book lesson & agree to pay", exact: true }).click();
     await page.getByRole("heading", { name: "You’re booked in.", exact: true }).waitFor();
-    assert.deepEqual(Object.keys(requests.at(-1)).sort(), ["expectedPriceCents", "lessonType", "location", "notes", "paymentConsent", "startAt", "timezone"]);
+    assert.deepEqual(Object.keys(requests.at(-1)).sort(), ["expectedPriceCents", "lessonType", "location", "notes", "paymentConsent", "residence", "startAt", "timezone"]);
+    assert.equal(requests.at(-1).residence, "US");
     assert.equal(requests.at(-1).location, "online");
     assert.equal(requests.at(-1).startAt, "2026-09-14T09:00:00.000Z");
     onlineOnly = false; bookings = []; series = [];
@@ -211,6 +223,7 @@ try {
     await page.getByRole("heading", { name: "You’re booked in.", exact: true }).waitFor();
     assert.deepEqual(requests.at(-1).startAts.map(start => start.slice(0, 10)).sort(), ["2026-09-16", "2026-09-17", "2026-09-30"]);
     assert.equal(requests.at(-1).expectedPriceCents, 1500, "The student's own price applies to one-off lessons too");
+    assert.equal(requests.at(-1).residence, "US", "Each online booking says again where they live, as they said last");
     assert.equal(requests.at(-1).paymentConsent, true, "The short control preserves the server's payment authorisation");
     assert.equal("repeat" in requests.at(-1), false);
     bookings = []; series = [];
