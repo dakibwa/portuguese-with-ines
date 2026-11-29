@@ -196,7 +196,7 @@ function welcomeNote(welcome) {
 
 /** What her copy says when the student has not been emailed. */
 function notEmailed(name, noEmailYet) {
-  return `${name} hasn't been emailed: ${noEmailYet ? "add their email under Edit details, then send their welcome" : "send their welcome from Students when you're ready"}.`;
+  return `${name} hasn’t been emailed: ${noEmailYet ? "add their email under Edit details, then send their welcome" : "send their welcome from Students when you’re ready"}.`;
 }
 
 /** Her copy of an email a student was sent, or was not. */
@@ -587,7 +587,7 @@ export function studentMoved({ tutor = currentTutor(), first, byTeacher, lengthC
 export function lessonMovedTeacher({ tutor = currentTutor(), student, byTeacher, held = false, lengthChanged = false, fromMinutes, minutes, previousWhen = "", late = false,
   lateNote = "", notice, lesson, lessonName, place, meetingUrl, reference, when, heroNote = "", shortWhen, run = null, change = null }) {
   const name = student.name;
-  const told = (who = name) => `${who} ${held ? who === "They" ? "haven't been emailed yet" : "hasn't been emailed yet" : who === "They" ? "have been told" : "has been told"}, and your calendar has been updated.`;
+  const told = (who = name) => `${who} ${held ? who === "They" ? "haven’t been emailed yet" : "hasn’t been emailed yet" : who === "They" ? "have been told" : "has been told"}, and your calendar has been updated.`;
   // What the lesson was, on her clock, beside what it is now: its date, place and length as they changed.
   const before = ({ time = false, place: from = "", length = false }) => [
     time && previousWhen ? listDate(previousWhen) : "",
@@ -600,7 +600,7 @@ export function lessonMovedTeacher({ tutor = currentTutor(), student, byTeacher,
       content: {
         heading: "You changed these lessons",
         preheader: `${name} · ${run.repeats.value}`,
-        intro: `${name}'s lessons are now ${nowWords(change, tutor, { run: true })}.${teacherKeptNote(run.kept)} ${told("They")}`,
+        intro: `${name}’s lessons are now ${nowWords(change, tutor, { run: true })}.${teacherKeptNote(run.kept)} ${told("They")}`,
         hero: when,
         rows: [...runRows({ lesson, place, repeats: run.repeats, occurrences: run.occurrences, forTeacher: true }), ...keptRows(run.kept), ...studentRows(student)],
         footer: SIGN_OFF
@@ -630,7 +630,7 @@ export function lessonMovedTeacher({ tutor = currentTutor(), student, byTeacher,
         heading: longer ? "You changed these lessons" : "Weekly lessons moved",
         preheader: `${name} · ${run.repeats.value}`,
         intro: longer
-          ? `${name}'s lessons are now ${minutes} minutes. ${told("They")}`
+          ? `${name}’s lessons are now ${minutes} minutes. ${told("They")}`
           : `${name} moved their weekly lessons.${keptNote(run.kept, "move")} The updated lessons will appear in your calendar.`,
         callout: run.skippedNote,
         hero: when,
@@ -718,7 +718,7 @@ export function lessonCancelledTeacher({ student, byTeacher, held = false, late 
         heading: byTeacher ? "You cancelled these lessons" : "Weekly lessons cancelled",
         preheader: `${name} · ${run.count}`,
         intro: byTeacher
-          ? `${name} ${held ? "hadn't been emailed about these lessons" : "has been told"}, and they are off your calendar.`
+          ? `${name} ${held ? "hadn’t been emailed about these lessons" : "has been told"}, and they are off your calendar.`
           : `${name} cancelled the rest of their weekly lessons. They are off your calendar.${keptNote(run.kept, "cancel")}`,
         message: byTeacher && message ? { label: "Your message to the student", body: message } : null,
         rows: [{ title: run.zone ? `Cancelled · ${run.zone}` : "Cancelled" }, ...dateFacts(run.dates), ...keptRows(run.kept), ...studentRows(student, { withPhone: false })],
@@ -732,7 +732,7 @@ export function lessonCancelledTeacher({ student, byTeacher, held = false, late 
       heading: byTeacher ? "You cancelled this lesson" : late ? `Cancelled less than ${notice} before` : "Lesson cancelled",
       preheader: `${name} · ${lessonName} · ${when}`,
       intro: byTeacher
-        ? `${name} ${held ? "hadn't been emailed about this lesson" : "has been told"}, and the lesson is off your calendar.`
+        ? `${name} ${held ? "hadn’t been emailed about this lesson" : "has been told"}, and the lesson is off your calendar.`
         : `${name} cancelled their lesson. It is off your calendar.`,
       message: message ? { label: "Your message to the student", body: message } : null,
       callout: note,
@@ -766,7 +766,7 @@ export function paymentReceipt({ tutor = currentTutor(), first, item, amount, le
         : item === "no-show"
           ? `${hello(first, tutor)} ${tutor.shortName} marked this lesson as a no-show. Your saved card was charged ${amount} instead of the lesson price.`
           : `${hello(first, tutor)} your lesson is finished. ${amount} was charged to your saved card.`,
-      callout: fee ? "You will not be charged this fee again for the same lesson." : "",
+      callout: fee ? "You won’t be charged this fee again for the same lesson." : "",
       rows: [
         { fact: lessonLine({ lesson, when: shortWhen }) },
         { label: "Reference", value: reference },
@@ -809,11 +809,11 @@ export function paymentReceivedTeacher({ studentName, item, amount, lessonName, 
 /** 29 30 — the saved card was declined: a secure link to pay. The amount is in the introduction and on the button. */
 export function paymentFailed({ tutor = currentTutor(), first, item, amount, lesson, lessonName, shortWhen, reference, payUrl }) {
   return {
-    subject: `${item === "fee" ? "Late change fee" : item === "no-show" ? "No-show fee" : "Lesson payment"} — the card didn't go through`,
+    subject: `${item === "fee" ? "Late change fee" : item === "no-show" ? "No-show fee" : "Lesson payment"} — the card didn’t go through`,
     content: {
-      heading: "The card didn't go through",
+      heading: "The card didn’t go through",
       preheader: `${lessonName} · ${amount} still to pay`,
-      intro: `${hello(first, tutor)} we couldn't charge the ${amount} ${ITEM[item]} to your saved card. Please pay with the secure button.`,
+      intro: `${hello(first, tutor)} we couldn’t charge the ${amount} ${ITEM[item]} to your saved card. Please pay with the secure button.`,
       rows: [
         { fact: lessonLine({ lesson, when: shortWhen }) },
         { label: "Reference", value: reference }
@@ -931,7 +931,7 @@ export function emailChangeNotice({ tutor = currentTutor(), first, email }) {
       heading: "A change was requested",
       preheader: "Your address has not changed yet.",
       intro: `${hello(first, tutor)} someone signed in to your account and asked to change its email address.`,
-      callout: `If this wasn't you, change your password now and tell ${tutor.shortName}.`,
+      callout: `If this wasn’t you, change your password now and tell ${tutor.shortName}.`,
       rows: [{ label: "Requested address", value: email }, { fact: "Nothing has changed yet. It changes only if that address confirms it." }],
       footer: SIGN_OFF
     }

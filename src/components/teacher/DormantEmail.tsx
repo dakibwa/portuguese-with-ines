@@ -132,7 +132,7 @@ export function DefaultComeBackEmail({ token, onSaved, onClose }: {
     <h3 id="teacher-come-back-default-title">Default come-back email</h3>
     <button className="teacher-dialog-close" aria-label="Close" disabled={busy} onClick={onClose} type="button"><X size={20} aria-hidden="true" /></button>
     <ul className="booking-payment-facts teacher-setup__help">
-      <li>Each dormant student’s email starts “Olá” and their first name, then this.</li>
+      <li>Each dormant student’s email starts with “Olá” and their first name, then this.</li>
       <li>You can still change anyone’s before you send it.</li>
     </ul>
     {words ? <form className="teacher-form" onSubmit={event => { event.preventDefault(); void save(); }}>

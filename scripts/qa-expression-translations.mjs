@@ -93,7 +93,7 @@ try {
     await expect(panel).toContainText("478 characters left");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scroll on a phone");
     await panel.getByRole("button", { name: "Send to Inês", exact: true }).click();
-    await expect(panel.getByRole("status")).toHaveText("Thanks! Inês will check it before it appears.");
+    await expect(panel.getByRole("status")).toHaveText("Thank you. Inês will check it before it appears.");
     assert.equal(translations.length, 1);
 
     // Inês sees it waiting in her collection, and approves it.

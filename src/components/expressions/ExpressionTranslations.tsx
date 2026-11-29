@@ -121,13 +121,13 @@ function TranslationForm({ expressionId, token }: { expressionId: string; token:
       // them to sign in again, with a word about adding translations.
       if (caught instanceof AuthApiError && caught.status === 401) { setState("ready"); return; }
       setState("ready");
-      setError(caught instanceof Error ? caught.message : "Yours couldn’t be sent. Please try again.");
+      setError(caught instanceof Error ? caught.message : "Your translation couldn’t be sent. Please try again.");
     } finally {
       pending.current = false;
     }
   }
 
-  if (state === "sent") return <p className="expression-translations__thanks" role="status">Thanks! {TUTOR_NAME} will check it before it appears.</p>;
+  if (state === "sent") return <p className="expression-translations__thanks" role="status">Thank you. {TUTOR_NAME} will check it before it appears.</p>;
   const left = TRANSLATION_LIMITS.text - text.length;
   return (
     <form className="expression-translations__form" onSubmit={(event) => void submit(event)}>

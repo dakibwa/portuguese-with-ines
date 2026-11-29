@@ -3,7 +3,7 @@ import "../workspace.css";
 import { BookingFlow } from "@/components/BookingFlow";
 
 export const metadata: Metadata = {
-  title: "Your lesson | Português com a Inês",
+  title: "Your lesson · Português com a Inês",
   description: "Change or cancel your Portuguese lesson.",
   robots: { index: false, follow: false }
 };

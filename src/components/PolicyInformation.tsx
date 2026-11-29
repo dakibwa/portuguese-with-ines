@@ -1,4 +1,5 @@
 import { CONTACT_WHATSAPP_NUMBER, CONTACT_WHATSAPP_URL, LESSON_CHANGE_DEADLINE, NOTICE_HOURS, SAME_DAY_FEE_LABEL } from "@/lib/config";
+import { HOMEWORK } from "@/lib/tutor";
 
 export function TermsPrivacyInformation() {
   return (
@@ -32,7 +33,7 @@ export function TermsPrivacyInformation() {
         Email Inês your name and booking reference; she handles these requests personally.
       </p>
       <p>
-        Where this legal right applies, there is no {SAME_DAY_FEE_LABEL} cancellation fee. Any refund you are legally owed
+        Where this legal right applies, there is no {SAME_DAY_FEE_LABEL} late change fee. Any refund you are legally owed
         is due within 14 days of your notice.
       </p>
       <p>
@@ -57,15 +58,25 @@ export function TermsPrivacyInformation() {
         <li><strong>What we need.</strong> Online booking needs your name, email, sign-in details, time zone and booking history for your account, lessons and booking messages. Your phone number, notes and NIF are optional. If you give a NIF, it goes on the receipts Inês issues through Portal das Finanças. For online lessons we ask which country you live in, because the tax on your receipts depends on it, and keep it with the date you said it and the country your internet connection was in at the time, as evidence for those receipts.</li>
         <li><strong>Why.</strong> To provide lessons under our contract, meet financial record-keeping laws and prevent misuse or handle disputes (our legitimate interests).</li>
         <li><strong>How long.</strong> Account and booking records stay until you ask Inês to close your account or delete them. Financial records normally stay for 10 years under Portuguese tax law. Records needed for unpaid fees or disputes may stay until resolved. These duties can limit deletion.</li>
-        <li><strong>Who helps us.</strong> Cloudflare hosts the site and records; Resend sends emails; Google handles optional sign-in, email and online lesson meetings; Stripe handles payments. We never store full card details.</li>
-        <li><strong>Homework.</strong> Inês can use Anthropic’s Claude to read lesson-note photos and prepare homework, which she checks before sharing. When you submit online, short answers are checked against her answer key and written answers may be sent to Anthropic for suggested feedback. Inês checks and approves all marks before you receive them, and she gets an email saying you have sent your homework, without your answers. Keep personal details out of your answers. The site keeps lesson notes, sheets, saved answers, your latest submission and feedback with your account; it does not keep photos. Your work is visible to you and Inês. Anthropic does not use this content to train its models by default and keeps it only for a limited time, longer where safety or the law requires. Read <a href="https://privacy.anthropic.com/">Anthropic’s Privacy Center</a>.</li>
-        <li><strong>Browser storage.</strong> Used for sign-in, security and checkout. No advertising analytics.</li>
+        <li><strong>Who helps us.</strong> Cloudflare hosts the site and records; Resend sends emails; Google handles optional sign-in, email and online lesson meetings; Stripe handles payments{HOMEWORK ? "; Anthropic processes homework text and lesson-note photos when online homework is used" : ""}. We never store full card details.</li>
+        {HOMEWORK ? (
+          <li><strong>Homework.</strong> Inês can use Anthropic’s Claude to read lesson-note photos and prepare homework, which she checks before sharing. When you submit online, short answers are checked against her answer key and written answers may be sent to Anthropic for suggested feedback. Inês checks and approves all marks before you receive them, and she gets an email saying you have sent your homework, without your answers. Keep personal details out of your answers. The site keeps lesson notes, sheets, saved answers, your latest submission and feedback with your account; it does not keep photos. Your work is visible to you and Inês. Anthropic does not use this content to train its models by default and keeps it only for a limited time, longer where safety or the law requires. Read <a href="https://privacy.anthropic.com/">Anthropic’s Privacy Center</a>.</li>
+        ) : null}
+        <li><strong>Browser storage.</strong> Used for sign-in, security, checkout and your saved preferences. No advertising analytics.</li>
         <li>
           <strong>Data abroad.</strong> Providers may handle data outside the European Economic Area (EEA), including the US.
           Their terms explain EU adequacy decisions (including the EU–US Data Privacy Framework) and EU standard
           contractual clauses where applicable. Read the safeguards: <a href="https://www.cloudflare.com/cloudflare-customer-dpa/">Cloudflare</a>,
-          {" "}<a href="https://resend.com/legal/dpa">Resend</a>, <a href="https://policies.google.com/privacy/frameworks?hl=en">Google</a> and
-          {" "}<a href="https://stripe.com/privacy">Stripe</a>. Ask Inês for copies.
+          {" "}<a href="https://resend.com/legal/dpa">Resend</a>, <a href="https://policies.google.com/privacy/frameworks?hl=en">Google</a>
+          {HOMEWORK ? (
+            <>
+              , <a href="https://stripe.com/privacy">Stripe</a> and <a href="https://privacy.anthropic.com/">Anthropic</a>
+            </>
+          ) : (
+            <>
+              {" "}and <a href="https://stripe.com/privacy">Stripe</a>
+            </>
+          )}. Ask Inês for copies.
         </li>
         <li><strong>Your data rights.</strong> Contact Inês to access, correct, delete or transfer your data, limit its use or object to it. You can also complain to <a href="https://www.cnpd.pt/">CNPD</a>, Portugal’s data protection authority.</li>
       </ul>

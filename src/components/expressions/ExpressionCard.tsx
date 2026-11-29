@@ -54,7 +54,7 @@ export function ExpressionMeanings({ item }: { item: ExpressionInput }) {
     item.literalEn ? { key: "literal", label: "Tradução à letra", text: item.literalEn, lang: "en" } : null,
     item.meaningPt ? { key: "meaning", label: "Quer dizer", text: item.meaningPt } : null,
     item.meaningEn ? { key: "english", label: "Em inglês", text: item.meaningEn, lang: "en" } : null,
-    item.notes ? { key: "notes", label: "Notas e/ou origem", text: item.notes } : null,
+    item.notes ? { key: "notes", label: "Origem e notas", text: item.notes } : null,
   ].filter((fact) => fact !== null);
   if (!facts.length) return null;
   return (

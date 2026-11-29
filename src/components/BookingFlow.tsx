@@ -105,7 +105,7 @@ export function BookingFlow({ initialView = "book" }: { initialView?: BookingVie
                   <a href={CONTACT_WHATSAPP_URL} target="_blank" rel="noreferrer">
                     message {TUTOR_NAME}<span className="visually-hidden"> (opens in a new tab)</span>
                   </a>{" "}
-                  and she&rsquo;ll arrange a lesson with you.
+                  to arrange a lesson.
                 </p>
               </div>
             )}

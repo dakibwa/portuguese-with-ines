@@ -1079,7 +1079,7 @@ export function MyLessons({
       <div className="card-prompt__body">
         <h3 id="email-prompt-heading">{emailPending ? "Check your email" : "Add your email"}</h3>
         {emailPending ? (
-          <p>Open the link we sent to <strong>{emailPending}</strong> on this phone.</p>
+          <p>Open the link we sent to <strong>{emailPending}</strong> on this phone or computer.</p>
         ) : (
           <>
             <p>So you can sign in on any phone or computer.</p>

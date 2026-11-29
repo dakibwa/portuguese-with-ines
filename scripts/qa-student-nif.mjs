@@ -63,7 +63,7 @@ try {
     const signUp = await open(width, "/book/?view=lessons", {
       reply: (endpoint) => {
         if (endpoint !== "/auth/register") return null;
-        if (++attempts === 1) return { status: 400, json: { error: "That NIF isn't valid. Check the digits, or leave it blank." } };
+        if (++attempts === 1) return { status: 400, json: { error: "That NIF isn’t valid. Check the digits, or leave it blank." } };
         return { status: 201, json: { student: { ...student, nif: "123456789" }, session: "qa-nif-session" } };
       },
     });
@@ -80,7 +80,7 @@ try {
     await nif.fill(" 123456788 ");
     await oneBlueBoundary(nif);
     await form.getByRole("button", { name: "Create my account", exact: true }).click();
-    await expect(form.getByRole("alert")).toContainText("That NIF isn't valid");
+    await expect(form.getByRole("alert")).toHaveText(/That NIF isn’t valid/);
     assert.ok(await noOverflow(signUp.page));
     await nif.fill("PT 123 456 789");
     await form.getByRole("button", { name: "Create my account", exact: true }).click();

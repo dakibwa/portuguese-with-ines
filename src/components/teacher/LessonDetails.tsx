@@ -95,10 +95,10 @@ function keptLine(kept: KeptLesson[]) {
  * already marked as paid Ines should be able to change it").
  */
 function lengthHeld(lesson: AdminBooking, cents: number) {
-  if (lesson.payment_status === "paid") return "it's already paid";
+  if (lesson.payment_status === "paid") return "it’s already paid";
   if (lesson.payment_status === "payment_due") return "it has a payment due";
   if (lesson.payment_status === "processing" || lesson.charge_started_at) return "its payment is going through";
-  if (lesson.payment_status === "free" && cents > 0) return "it's free";
+  if (lesson.payment_status === "free" && cents > 0) return "it’s free";
   return "";
 }
 
@@ -106,7 +106,7 @@ function lengthHeld(lesson: AdminBooking, cents: number) {
 function changeHeld(lesson: AdminBooking, length: "single" | "long" | null, cents: number) {
   if (lesson.payment_status === "processing" || lesson.charge_started_at || lesson.same_day_fee_status === "processing") return "its payment is going through";
   if (!length || lesson.lesson_type_id === length) return "";
-  return lesson.lesson_type_id === "trial" ? "it's a trial lesson" : lengthHeld(lesson, cents);
+  return lesson.lesson_type_id === "trial" ? "it’s a trial lesson" : lengthHeld(lesson, cents);
 }
 
 /**
@@ -114,11 +114,11 @@ function changeHeld(lesson: AdminBooking, length: "single" | "long" | null, cent
  * decides it, or "": only one with nothing on a card can (11 November 2026).
  */
 function pastHeld(lesson: AdminBooking) {
-  if (lesson.payment_status === "paid") return "it's already paid";
+  if (lesson.payment_status === "paid") return "it’s already paid";
   if (lesson.payment_status === "payment_due") return "it has a payment due";
   if (lesson.payment_status === "processing" || lesson.charge_started_at) return "its payment is going through";
-  if (lesson.payment_status === "free") return "it's free";
-  if (lesson.payment_status === "scheduled") return "it's on their card";
+  if (lesson.payment_status === "free") return "it’s free";
+  if (lesson.payment_status === "scheduled") return "it’s on their card";
   if (lesson.payment_status === "not_required" || lesson.payment_status === "recorded") return "";
   return "its payment is going through";
 }

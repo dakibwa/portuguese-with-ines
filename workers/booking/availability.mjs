@@ -390,7 +390,7 @@ export async function isSlotBookable(
   { startAt, lessonType, now, ignoreBookingId = null, ignoreSeriesId = null, ignoreHoldsOf = null, ignoreHorizon = false, location = "online" }
 ) {
   const start = new Date(startAt);
-  if (Number.isNaN(start.getTime())) return { ok: false, reason: "That time could not be understood." };
+  if (Number.isNaN(start.getTime())) return { ok: false, reason: "That time couldn’t be understood." };
 
   const key = dateKey(start, homeZone());
   const { slotsByDate, settings: checkedSettings, hours } = await computeAvailability(env, {
@@ -424,13 +424,13 @@ export async function isSlotBookable(
     const hours = settings.minimumNoticeHours;
     return {
       ok: false,
-      reason: `That's too soon. ${tutorOf(env).shortName} needs at least ${hours} hour${hours === 1 ? "" : "s"}' notice. Please choose a later time.`
+      reason: `That’s too soon. ${tutorOf(env).shortName} needs at least ${hours} hour${hours === 1 ? "" : "s"}’ notice. Please choose a later time.`
     };
   }
 
   const horizonKey = addDaysToKey(dateKey(now, homeZone()), settings.bookingHorizonDays);
   if (!ignoreHorizon && key > horizonKey) {
-    return { ok: false, reason: "That's further ahead than booking is open. Please choose an earlier date." };
+    return { ok: false, reason: "That’s further ahead than booking is open. Please choose an earlier date." };
   }
 
   const hoursProblem = hours?.problem(start, endAt);
