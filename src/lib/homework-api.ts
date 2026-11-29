@@ -52,7 +52,7 @@ function isProgress(value: unknown): value is HomeworkProgress {
       p.submission.answers && typeof p.submission.answers === "object" && !Array.isArray(p.submission.answers) && Object.values(p.submission.answers).every(a => typeof a === "string") &&
       (!p.submission.marks || Object.values(p.submission.marks).every(m => m && ["correct", "retry", "review"].includes(m.status) && typeof m.feedback === "string")))));
 }
-const invalid = () => new Error("Homework could not be loaded. Please try again.");
+const invalid = () => new Error("Homework couldn’t be loaded. Please try again.");
 
 async function request(token: string, path: string, body?: unknown, signal?: AbortSignal) {
   const response = await fetch(`${BOOKING_API_BASE_URL}${path}`, {
@@ -62,7 +62,7 @@ async function request(token: string, path: string, body?: unknown, signal?: Abo
   });
   const data = await response.json().catch(() => null);
   if (response.status === 401) forgetSession(token);
-  if (!response.ok) throw new Error(typeof data?.error === "string" ? data.error : "Homework could not be saved. Please try again.");
+  if (!response.ok) throw new Error(typeof data?.error === "string" ? data.error : "Homework couldn’t be saved. Please try again.");
   if (!data || typeof data !== "object") throw invalid();
   return data;
 }
@@ -102,7 +102,7 @@ export async function prepareHomeworkPhoto(file: File): Promise<string> {
   if (!file.type.startsWith("image/") || file.size > 20 * 1024 * 1024) throw new Error("Choose a photo smaller than 20 MB.");
   let bitmap: ImageBitmap;
   try { bitmap = await createImageBitmap(file); }
-  catch { throw new Error("This photo format could not be opened. Try a JPEG, PNG or a screenshot of the photo."); }
+  catch { throw new Error("This photo format couldn’t be opened. Try a JPEG, PNG or a screenshot of the photo."); }
   try {
     if (bitmap.width * bitmap.height > 64_000_000) throw new Error("Choose a smaller photo of the lesson notes.");
     const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
@@ -110,7 +110,7 @@ export async function prepareHomeworkPhoto(file: File): Promise<string> {
     canvas.width = Math.round(bitmap.width * scale);
     canvas.height = Math.round(bitmap.height * scale);
     const context = canvas.getContext("2d");
-    if (!context) throw new Error("This photo could not be opened. Try another one.");
+    if (!context) throw new Error("This photo couldn’t be opened. Try another one.");
     context.fillStyle = "white"; context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     const data = canvas.toDataURL("image/jpeg", 0.86);

@@ -307,7 +307,7 @@ await test("the seeded 14-hour rule filters availability and protects booking an
 
     const early = await call("/bookings", { body: { lessonType: "single", startAt: "2026-09-05T23:30:00Z" } });
     assert.equal(early.status, 409);
-    assert.match(await early.text(), /at least 14 hours' notice/);
+    assert.match(await early.text(), /at least 14 hours’ notice/);
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM bookings").get().n, 0);
 
     const exact = await call("/bookings", { body: { lessonType: "single", startAt: "2026-09-06T00:00:00Z" } });
@@ -316,7 +316,7 @@ await test("the seeded 14-hour rule filters availability and protects booking an
     createdId = db.prepare("SELECT id FROM bookings WHERE reference=?").get(confirmed.booking.reference).id;
     const move = await call(`/bookings/${confirmed.manageToken}/reschedule`, { body: { startAt: "2026-09-05T23:30:00Z" } });
     assert.equal(move.status, 409);
-    assert.match(await move.text(), /at least 14 hours' notice/);
+    assert.match(await move.text(), /at least 14 hours’ notice/);
     assert.equal(db.prepare("SELECT starts_at FROM bookings WHERE id=?").get(createdId).starts_at, "2026-09-06T00:00:00.000Z");
     await drain();
   } finally {
@@ -519,11 +519,11 @@ await test("an unknown code is refused without naming a length, and a named leng
   await enrol("finn");
   const unknown = await call("/me/recurring-rates", { user: "finn", body: { code: "NOPE15" } });
   assert.equal(unknown.status, 400);
-  assert.equal((await unknown.json()).error, "We don't recognise that code. Check it with Inês.");
+  assert.equal((await unknown.json()).error, "We don’t recognise that code. Check it with Inês.");
   // Booking names the length it is pricing, and a code for the other length isn't one it can use.
   const wrongLength = await call("/me/recurring-rates", { user: "finn", body: { code: "DEMO27", durationMinutes: 60 } });
   assert.equal(wrongLength.status, 400);
-  assert.equal((await wrongLength.json()).error, "That code isn't available for this lesson length. Check the code with Inês.");
+  assert.equal((await wrongLength.json()).error, "That code isn’t available for this lesson length. Check the code with Inês.");
   for (const durationMinutes of [45, "60", 0, false]) {
     assert.equal((await call("/me/recurring-rates", { user: "finn", body: { code: "TEST15", durationMinutes } })).status, 400, String(durationMinutes));
   }
@@ -2345,7 +2345,7 @@ await test("sign-up keeps an optional NIF, tidied, and refuses a mistyped one wi
   assert.equal(db.prepare("SELECT nif FROM students WHERE email='nif-given@example.invalid'").get().nif, "123456789");
   const typo = await signUp("nif-typo@example.invalid", "123456788");
   assert.equal(typo.status, 400);
-  assert.match(await typo.text(), /isn't valid/);
+  assert.match(await typo.text(), /isn’t valid/);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM students WHERE email='nif-typo@example.invalid'").get().n, 0);
   const none = await signUp("nif-none@example.invalid");
   assert.equal(none.status, 201);
@@ -3086,7 +3086,7 @@ await test("switching only between online and Porto during a lesson is a late ch
   for (const body of [{ startAt: "2026-09-05T18:30:00.000Z" }, { startAt: "2026-09-05T18:00:00.000Z", lessonType: "long" }]) {
     const refused = await call(path, { body });
     assert.equal(refused.status, 409);
-    assert.match(await refused.text(), /at least 14 hours' notice/);
+    assert.match(await refused.text(), /at least 14 hours’ notice/);
   }
   // A lesson booked before the daily finish rule can still switch place at its original time.
   const outsideId = linkedBooking("switch-outside-hours", { start: "2026-09-16T20:00:00.000Z", end: "2026-09-16T21:00:00.000Z" });
@@ -6496,7 +6496,7 @@ await test("she marks students dormant and sends them her own come-back email, o
     // Her words: the standard ones until she saves her own.
     const standard = await (await call("/admin/dormant-email", { method: "GET", user: "teacher" })).json();
     assert.equal(standard.subject, standard.standard.subject);
-    assert.ok(standard.message.includes("new website"));
+    assert.ok(standard.message.includes("website"));
     assert.equal((await call("/admin/dormant-email", { user: "teacher", body: { subject: " ", message: "Hi" } })).status, 400);
     assert.equal((await call("/admin/dormant-email", { user: "alice", body: { subject: "Hi", message: "Hi" } })).status, 401);
     const words = { subject: "Saudades!  Come back for a lesson?", message: "It’s been too long.\r\n\r\n\r\nSee you <b>soon</b>,\nInês" };
@@ -6600,7 +6600,7 @@ await test("Inês changes a weekly run's length from one lesson on, and cancels 
     const reply = await changed.json();
     assert.deepEqual(reply.changed, ["2026-12-08T10:00:00.000Z", "2026-12-29T10:00:00.000Z", "2027-01-05T10:00:00.000Z"]);
     assert.deepEqual(reply.kept, [
-      { startsAt: "2026-12-15T10:00:00.000Z", reason: "it's already paid" },
+      { startsAt: "2026-12-15T10:00:00.000Z", reason: "it’s already paid" },
       { startsAt: "2026-12-22T10:00:00.000Z", reason: "it would run into another lesson" }
     ]);
     assert.deepEqual(rows().map((row) => [row.lesson_type_id, row.ends_at.slice(11, 16), row.amount_cents]), [
@@ -6700,7 +6700,7 @@ await testWithTeachingWeek("Inês changes when, how long and where for every wee
     assert.deepEqual(reply.changed, ["2026-10-15T17:00:00.000Z", "2026-10-22T17:00:00.000Z",
       ...["11-12", "11-19", "11-26", "12-03", "12-10", "12-17", "12-24"].map((day) => `2026-${day}T18:00:00.000Z`)]);
     assert.deepEqual(reply.kept, [
-      { startsAt: "2026-10-28T17:15:00.000Z", reason: "it's already paid" },
+      { startsAt: "2026-10-28T17:15:00.000Z", reason: "it’s already paid" },
       { startsAt: "2026-11-04T17:15:00.000Z", reason: "it would run into another lesson" }
     ], "a week that can take only part of the change takes none of it");
     const after = rows();
@@ -6762,7 +6762,7 @@ await testWithTeachingWeek("Inês changes one lesson's time and place together; 
     // Paid, it can move but cannot take another length, so it takes none of it.
     const both = await call(path, { user: "teacher", body: { startAt: "2026-10-09T09:00:00.000Z", lessonType: "long", expectedPriceCents: 3000, following: false } });
     assert.equal(both.status, 409);
-    assert.equal((await both.json()).error, "This lesson stays as it was: it's already paid.");
+    assert.equal((await both.json()).error, "This lesson stays as it was: it’s already paid.");
     assert.equal(db.prepare("SELECT starts_at FROM bookings WHERE id=?").get(lesson.id).starts_at, lesson.starts_at);
 
     // Friday at 10:00 in Porto, in person: overlap is the only thing that stops her.
@@ -6846,8 +6846,8 @@ await test("her change corrects a lesson already had, a record included, quietly
     assert.deepEqual(row("fix-ticked"), ["2026-09-04T09:00:00.000Z", "2026-09-04T10:30:00.000Z", "long", "porto", 3000, "not_required"]);
     assert.equal(db.prepare("SELECT payment_consent_version FROM bookings WHERE id='fix-ticked'").get().payment_consent_version, "paid-by-hand");
     // On their card, it keeps what it is.
-    assert.deepEqual(await error(await change("fix-card", longer)), [409, "This lesson keeps its length: it's on their card."]);
-    assert.deepEqual(await error(await change("fix-card", { location: "porto" })), [409, "This lesson stays as it was: it's on their card."]);
+    assert.deepEqual(await error(await change("fix-card", longer)), [409, "This lesson keeps its length: it’s on their card."]);
+    assert.deepEqual(await error(await change("fix-card", { location: "porto" })), [409, "This lesson stays as it was: it’s on their card."]);
     assert.deepEqual(row("fix-card").slice(2), ["single", "online", 2000, "scheduled"]);
     await drain();
     assert.deepEqual(sentEmails, [], "nobody is emailed");
@@ -7436,7 +7436,7 @@ await testWithTeachingWeek("Pay by card is offered and started only for a lesson
       assert.equal(await cardOfferOf(manage), undefined, name);
       const response = await lessonCardStart(manage, "lesson", patch.amount_cents ?? 2500);
       assert.equal(response.status, 409, name);
-      assert.match((await response.json()).error, /can't be paid by card here/, name);
+      assert.match((await response.json()).error, /can’t be paid by card here/, name);
       assert.deepEqual(lessonCardState(id), before, `${name}: nothing is written`);
       forgetLessonCardLimits();
     }
@@ -7445,7 +7445,7 @@ await testWithTeachingWeek("Pay by card is offered and started only for a lesson
     assert.deepEqual(await cardOfferOf(manage), { priceCents: 2500, everyWeek: false, replacesCard: false });
     const before = lessonCardState(id);
     for (const [body, status, problem] of [
-      [{ scope: "run", expectedPriceCents: 2500 }, 409, /weekly lessons can't be paid by card/],
+      [{ scope: "run", expectedPriceCents: 2500 }, 409, /weekly lessons can’t be paid by card/],
       [{ scope: "lesson", expectedPriceCents: 1500 }, 409, /price has changed/],
       [{ scope: "everything", expectedPriceCents: 2500 }, 400, /Choose this lesson or every week/]
     ]) {
@@ -7458,7 +7458,7 @@ await testWithTeachingWeek("Pay by card is offered and started only for a lesson
     assert.equal(await cardOfferOf(manage), undefined);
     const standing = await lessonCardStart(manage, "lesson", 2500);
     assert.equal(standing.status, 409);
-    assert.match((await standing.json()).error, /can't be paid by card here/);
+    assert.match((await standing.json()).error, /can’t be paid by card here/);
     db.prepare("UPDATE students SET card_consent_at=NULL, stripe_customer_id=NULL, stripe_payment_method=NULL WHERE id=?").run(id);
     // Cards switched off: neither offered nor started.
     db.prepare("INSERT OR REPLACE INTO settings VALUES ('payment_mode','off')").run();

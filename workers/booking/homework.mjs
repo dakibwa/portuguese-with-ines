@@ -146,10 +146,10 @@ async function ai(env, bookingId, system, content, schema, name, authorization =
       throw new HomeworkProblem(response.status === 429 || response.status === 529 ? "The homework service is busy. Try again later." : "The homework service is unavailable. Your saved work is safe.", 503);
     }
     const result = await boundedJson(response);
-    if (result.stop_reason === "refusal") throw new HomeworkProblem("This material could not be processed. You can type the lesson notes instead.", 422);
+    if (result.stop_reason === "refusal") throw new HomeworkProblem("This material couldn’t be processed. You can type the lesson notes instead.", 422);
     if (result.stop_reason === "max_tokens") throw new HomeworkProblem("The homework result was too long. Try shorter notes.", 502);
     const call = (result.content ?? []).find(block => block.type === "tool_use" && block.name === name);
-    if (!object(call?.input)) throw new HomeworkProblem("The homework result could not be read. Try again.", 502);
+    if (!object(call?.input)) throw new HomeworkProblem("The homework result couldn’t be read. Try again.", 502);
     return call.input;
   } catch (error) {
     if (error instanceof HomeworkProblem || error?.status === 401) throw error;
@@ -173,9 +173,9 @@ function photo(value) {
   const match = value.match(/^data:image\/(jpeg|png);base64,([A-Za-z0-9+/]+={0,2})$/);
   if (!match) throw new HomeworkProblem("Choose a JPEG or PNG photo.");
   let bytes;
-  try { bytes = atob(match[2]); } catch { throw new HomeworkProblem("This photo could not be read."); }
+  try { bytes = atob(match[2]); } catch { throw new HomeworkProblem("This photo couldn’t be read."); }
   const valid = match[1] === "jpeg" ? bytes.startsWith("\xff\xd8\xff") : bytes.startsWith("\x89PNG\r\n\x1a\n");
-  if (!valid || bytes.length > 2097152) throw new HomeworkProblem("This photo could not be read. Choose a JPEG or PNG smaller than 2 MB.");
+  if (!valid || bytes.length > 2097152) throw new HomeworkProblem("This photo couldn’t be read. Choose a JPEG or PNG smaller than 2 MB.");
   return value;
 }
 
@@ -275,7 +275,7 @@ export async function teacherHomework(env, method, bookingId, action, body, auth
       [...images.map(image), { type: "text", text: "Transcribe only the lesson material." }],
       record({ notes: str, uncertain: { type: "array", items: str } }), "lesson_transcription", authorization);
     await authorization?.assert();
-    if (!object(result) || !Array.isArray(result.uncertain) || result.uncertain.length > 20) throw new HomeworkProblem("The photo could not be read reliably. Type the notes or try another photo.", 502);
+    if (!object(result) || !Array.isArray(result.uncertain) || result.uncertain.length > 20) throw new HomeworkProblem("The photo couldn’t be read reliably. Type the notes or try another photo.", 502);
     return { notes: text(result.notes, 10000, "the transcription", true), uncertain: result.uncertain.map(item => text(item, 300, "an uncertain reading")) };
   }
   if (action === "generate") {
@@ -482,7 +482,7 @@ async function submitHomework(env, studentId, bookingId, row, saved, answers, au
   } catch {
     // Provider failures, exhausted budget and invalid output all preserve the
     // submission for Inês. They must never manufacture a grade or retry a bill.
-    submission.markingNote = "Automatic marking could not finish. Check the written answers.";
+    submission.markingNote = "Automatic marking couldn’t finish. Check the written answers.";
   }
   submission.state = "submitted";
   const finished = await env.DB.prepare("UPDATE homework_progress SET submission_json = ?, updated_at = ? WHERE booking_id = ? AND student_id = ? AND updated_at = ?")

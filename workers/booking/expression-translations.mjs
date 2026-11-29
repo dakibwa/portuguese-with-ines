@@ -67,7 +67,7 @@ export async function submitTranslation(db, studentId, expressionId, body, autho
     problem("That expression was not found.", 404);
   }
   const { sent } = await db.prepare("SELECT COUNT(*) AS sent FROM expression_translations WHERE student_id = ? AND created_at > ?").bind(studentId, since).first();
-  if (sent >= DAILY_TRANSLATIONS) problem("That’s plenty of translations for today. Thank you! Please send more tomorrow.", 429);
+  if (sent >= DAILY_TRANSLATIONS) problem("That’s plenty of translations for today. Thank you, and please send more tomorrow.", 429);
   problem("Please sign in again.", 401);
 }
 

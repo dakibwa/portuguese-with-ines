@@ -132,7 +132,7 @@ export function bookingPaymentProblem({ paymentRequired, stripeIsReady, paymentC
   if (paymentRequired && !stripeIsReady) {
     return {
       status: 503,
-      message: `Payment isn't available just now. Please try again in a few minutes, or message ${tutor.shortName}.`
+      message: `Payment isn’t available just now. Please try again in a few minutes, or message ${tutor.shortName}.`
     };
   }
   if (paymentRequired && paymentConsent !== true) {
@@ -530,7 +530,7 @@ export async function notify(env, { event, row, lessonType, settings, manageUrl,
           minutes: lessonType.duration_minutes, late: Boolean(row.same_day_change), change,
           previousWhen: previousStartsAt ? formatInZone(new Date(previousStartsAt), homeZone()) : "",
           lateNote: row.same_day_change
-            ? `This was changed less than ${notice} before the lesson, so the ${fee} fee ${automaticSameDayFee ? "is charged automatically to the student's saved card" : "is due"}.`
+            ? `This was changed less than ${notice} before the lesson, so the ${fee} fee ${automaticSameDayFee ? "is charged automatically to the student’s saved card" : "is due"}.`
             : ""
         })
       : lessonCancelledTeacher({ tutor: tutorOf(env),
@@ -1332,8 +1332,8 @@ function paidTickProblem(row) {
   if (row.payment_status === RECORDED) return "";
   if (["scheduled", "not_required"].includes(row.payment_status) && !row.charge_started_at) return "";
   if (row.payment_status === "paid") return "This lesson is already paid by card.";
-  if (row.payment_status === "payment_due") return "This lesson's card payment is due, with a payment link sent. It can't be marked paid by hand.";
-  return "This lesson's payment is being processed, so it can't be marked paid by hand.";
+  if (row.payment_status === "payment_due") return "This lesson’s card payment is due, with a payment link sent. It can’t be marked paid by hand.";
+  return "This lesson’s payment is being processed, so it can’t be marked paid by hand.";
 }
 
 /**
@@ -1577,7 +1577,7 @@ export function dormantEmail(tutor = currentTutor()) {
   return {
     subject: `It’s been a while! Book your next lesson with ${tutor.shortName}`,
     message: "It’s been a while since your last lesson, and I’d love to see you again.\n\n" +
-      "I now have a new website where you can see when I’m free and book a lesson whenever it suits you.\n\n" +
+      "I have a website where you can see when I’m free and book a lesson whenever it suits you.\n\n" +
       `${tutor.language.phrases.goodbye},\n${tutor.shortName}`
   };
 }
@@ -1886,7 +1886,7 @@ async function handleCardBookingPreview(request, env) {
     return fail(`${ids?.length > 1 ? "These lessons are" : "This lesson is"} no longer waiting for card approval. Please check with ${tutorOf(env).shortName} before paying.`, 409, request, env);
   }
   const settings = await loadSettings(env);
-  if (!cardsTaken(env, settings)) return fail("Cards can't be added just now. Please try again later.", 503, request, env);
+  if (!cardsTaken(env, settings)) return fail("Cards can’t be added just now. Please try again later.", 503, request, env);
   return json({ booking: cardBookingSummary(rows[0]), bookings: rows.map(cardBookingSummary), savedCardKey: await savedCardKey(student),
     sameDayFeeCents: settings.sameDayChangeFeeCents, minimumNoticeHours: settings.minimumNoticeHours }, 200, request, env);
 }
@@ -1906,7 +1906,7 @@ async function handleStudentCard(request, env) {
     return fail("To add a card, first sign in with a link from your email: sign out, then choose “Email me a sign-in link”.", 403, request, env);
   }
   const settings = await loadSettings(env);
-  if (!cardsTaken(env, settings)) return fail("Cards can't be added just now. Please try again later.", 503, request, env);
+  if (!cardsTaken(env, settings)) return fail("Cards can’t be added just now. Please try again later.", 503, request, env);
   const body = await readJson(request);
   if (body.consent !== true) return fail("Please agree to the card terms first.", 400, request, env);
   // The lessons as the student reviewed them: one (`booking`) or several (`bookings`).
@@ -1947,7 +1947,7 @@ async function handleStudentCard(request, env) {
     return json({ checkoutUrl: session.url }, 200, request, env);
   } catch (error) {
     console.error("stripe-student-card", String(error?.message ?? error));
-    return fail("We couldn't open the card form just now. Please try again in a moment.", 502, request, env);
+    return fail("We couldn’t open the card form just now. Please try again in a moment.", 502, request, env);
   }
 }
 
@@ -2003,7 +2003,7 @@ async function savedSetupCard(env, session, label, ...context) {
     intent = await retrieveSetupIntent(env, session.setup_intent);
   } catch (error) {
     console.error(label, ...context, String(error?.message ?? error));
-    return { refusal: new Response("Card setup could not be verified.", { status: 502 }) };
+    return { refusal: new Response("Card setup couldn’t be verified.", { status: 502 }) };
   }
   const paymentMethod = typeof intent?.payment_method === "string" ? intent.payment_method : intent?.payment_method?.id;
   const customer = typeof intent?.customer === "string" ? intent.customer : intent?.customer?.id;
@@ -2609,7 +2609,7 @@ export function lessonChargePlan(row, lessonType, settings) {
 export function noShowProblem(row, now = new Date()) {
   if (row.status !== "confirmed") return "Only a confirmed lesson can be marked as a no-show.";
   if (row.payment_status !== "scheduled") {
-    return "That lesson's payment has already started, so its attendance can no longer be changed.";
+    return "That lesson’s payment has already started, so its attendance can no longer be changed.";
   }
   if (now < new Date(row.starts_at)) return "Wait until the lesson starts before marking a no-show.";
   // The lesson's charge waits for this window, so the two never overlap.
@@ -3302,7 +3302,7 @@ async function handleCreate(request, env, ctx) {
       .first();
     if ((prior?.n ?? 0) > 0) {
       return fail(
-        `The trial is for your first lesson with ${tutorOf(env).shortName}. You've already had a lesson, so choose a single lesson instead.`,
+        `The trial is for your first lesson with ${tutorOf(env).shortName}. You’ve already had a lesson, so choose a single lesson instead.`,
         400,
         request,
         env
@@ -3319,7 +3319,7 @@ async function handleCreate(request, env, ctx) {
    * and no more than about two terms' worth of lessons, in an hour.
    */
   if ((recent?.acts ?? 0) >= 5 || (recent?.lessons ?? 0) >= 26) {
-    return fail(`That's several bookings in a short time. Please email ${tutorOf(env).shortName} directly instead.`, 429, request, env);
+    return fail(`That’s several bookings in a short time. Please email ${tutorOf(env).shortName} directly instead.`, 429, request, env);
   }
 
   // Said once more with every online booking, so it is current when the
@@ -3361,7 +3361,7 @@ async function handleCreate(request, env, ctx) {
   if (needsCardSetup) {
     const ip = rateLimitAddress(request.headers.get("CF-Connecting-IP"));
     if (!await takeRateLimit(env, `hold:${ip}`, 8, 3600)) {
-      return fail(`That's several bookings in a short time. Please email ${tutorOf(env).shortName} directly instead.`, 429, request, env);
+      return fail(`That’s several bookings in a short time. Please email ${tutorOf(env).shortName} directly instead.`, 429, request, env);
     }
   }
 
@@ -3383,7 +3383,7 @@ async function handleCreate(request, env, ctx) {
   }
   const plannedLessons = repeatPlan?.bookable.length ?? 1;
   if (recent.lessons + plannedLessons > 26) {
-    return fail("That's several bookings in a short time. Please wait an hour before adding more.", 429, request, env);
+    return fail("That’s several bookings in a short time. Please wait an hour before adding more.", 429, request, env);
   }
 
   const id = crypto.randomUUID();
@@ -3437,7 +3437,7 @@ async function handleCreate(request, env, ctx) {
     if (!await sameStudentSession(request, env, student)) return fail("Please sign in again.", 401, request, env);
     const usage = await recentBookingUsage(env, student.id, now);
     if (usage.acts >= 5 || usage.lessons + plannedLessons > 26) {
-      return fail("That's several bookings in a short time. Please wait an hour before adding more.", 429, request, env);
+      return fail("That’s several bookings in a short time. Please wait an hour before adding more.", 429, request, env);
     }
     return fail("That time or your lesson price has changed. Please review before confirming.", 409, request, env);
   }
@@ -3488,7 +3488,7 @@ async function handleCreate(request, env, ctx) {
         // Never leave a dead hold behind when checkout could not even be created.
         await env.DB.prepare("DELETE FROM bookings WHERE id = ?").bind(id).run();
         console.error("stripe-setup", String(error?.message ?? error));
-        return fail("We couldn't save the card just now. Please try again in a moment.", 502, request, env);
+        return fail("We couldn’t save the card just now. Please try again in a moment.", 502, request, env);
       }
     }
 
@@ -3614,7 +3614,7 @@ async function handleCreate(request, env, ctx) {
           await env.DB.prepare("DELETE FROM bookings WHERE series_id = ? OR id = ?").bind(seriesId, id).run();
           await env.DB.prepare("DELETE FROM booking_series WHERE id = ?").bind(seriesId).run();
           console.error("stripe-series-setup", String(error?.message ?? error));
-          return fail("We couldn't save the card just now. Please try again in a moment.", 502, request, env);
+          return fail("We couldn’t save the card just now. Please try again in a moment.", 502, request, env);
         }
       }
 
@@ -3725,13 +3725,13 @@ async function handleCreateSelection(request, env, ctx, {
     );
   }
   if (recentLessons + plannedRows.length > 26) {
-    return fail("That's several bookings in a short time. Please wait an hour before adding more.", 429, request, env);
+    return fail("That’s several bookings in a short time. Please wait an hour before adding more.", 429, request, env);
   }
   if (!await claimSelection(env, { rows: plannedRows, series, now, bufferMinutes: settings.lessonBufferMinutes, sessionIdentity, priceSnapshot, availabilityRevision, minimumNoticeHours: settings.minimumNoticeHours })) {
     if (!await sameStudentSession(request, env, student)) return fail("Please sign in again.", 401, request, env);
     const usage = await recentBookingUsage(env, student.id, now);
     if (usage.acts >= 5 || usage.lessons + plannedRows.length > 26) {
-      return fail("That's several bookings in a short time. Please wait an hour before adding more.", 429, request, env);
+      return fail("That’s several bookings in a short time. Please wait an hour before adding more.", 429, request, env);
     }
     return fail("A selected time or your lesson price has changed. Nothing has been booked; please review before confirming.", 409, request, env);
   }
@@ -3769,7 +3769,7 @@ async function handleCreateSelection(request, env, ctx, {
         ...series.map((entry) => env.DB.prepare("DELETE FROM booking_series WHERE id = ? AND NOT EXISTS (SELECT 1 FROM bookings WHERE series_id = ?)").bind(entry.id, entry.id))
       ]);
       console.error("stripe-selection-setup", String(error?.message ?? error));
-      return fail("We couldn't save the card just now. Nothing has been booked; please try again in a moment.", 502, request, env);
+      return fail("We couldn’t save the card just now. Nothing has been booked; please try again in a moment.", 502, request, env);
     }
   }
   if (!await sameStudentSession(request, env, student)) return fail("Please sign in again.", 401, request, env);
@@ -4006,7 +4006,7 @@ async function handleSeriesPreview(request, env) {
   if (!lessonType) return fail("That lesson type is not available.", 400, request, env);
 
   const start = new Date(body.startAt);
-  if (Number.isNaN(start.getTime())) return fail("That time could not be understood.", 400, request, env);
+  if (Number.isNaN(start.getTime())) return fail("That time couldn’t be understood.", 400, request, env);
 
   const slot = slotOf(start);
   const now = new Date();
@@ -4049,7 +4049,7 @@ async function handleStopSeries(request, env, ctx, seriesId) {
   const series = await env.DB.prepare("SELECT * FROM booking_series WHERE id = ? AND student_id = ?")
     .bind(seriesId, student.id)
     .first();
-  if (!series) return fail("That repeating booking could not be found.", 404, request, env);
+  if (!series) return fail("That repeating booking couldn’t be found.", 404, request, env);
 
   const body = await readJson(request);
   const bearer = (request.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
@@ -4166,7 +4166,7 @@ async function handleRescheduleSeries(request, env, ctx, seriesId) {
   )
     .bind(seriesId, student.id)
     .first();
-  if (!series) return fail("That recurring lesson could not be found.", 404, request, env);
+  if (!series) return fail("That recurring lesson couldn’t be found.", 404, request, env);
 
   let now = new Date();
   let nowIso = now.toISOString();
@@ -4196,7 +4196,7 @@ async function handleRescheduleSeries(request, env, ctx, seriesId) {
   const body = await readJson(request);
   if (!await sameStudentSession(request, env, student)) return fail("Please sign in again.", 401, request, env);
   const requestedStart = new Date(body.startAt);
-  if (Number.isNaN(requestedStart.getTime())) return fail("That time could not be understood.", 400, request, env);
+  if (Number.isNaN(requestedStart.getTime())) return fail("That time couldn’t be understood.", 400, request, env);
 
   const previousLessonType = await env.DB.prepare("SELECT * FROM lesson_types WHERE id = ?")
     .bind(series.lesson_type_id)
@@ -4238,7 +4238,7 @@ async function handleRescheduleSeries(request, env, ctx, seriesId) {
     minuteOfDay: requestedSlot.minuteOfDay,
     count: 1
   })[0]);
-  if (occurrences.some((occurrence) => !occurrence)) return fail("That weekly schedule could not be understood.", 400, request, env);
+  if (occurrences.some((occurrence) => !occurrence)) return fail("That weekly schedule couldn’t be understood.", 400, request, env);
   // The bookmark keeps its week as well, so the top-up carries on from where
   // it had got to and never adds again a week it had already considered.
   const lastWeek = weeks[weeks.length - 1];
@@ -4557,7 +4557,7 @@ async function handleReschedule(request, env, ctx, token) {
   let policy = changePolicy(row, now, settings.minimumNoticeHours);
   if (policy.locked) {
     return fail(
-      `This lesson is less than ${settings.minimumNoticeHours} hours away, so it can't be moved. If something has happened, reply to your confirmation email and ${tutorOf(env).shortName} will help.`,
+      `This lesson is less than ${settings.minimumNoticeHours} hours away, so it can’t be moved. If something has happened, reply to your confirmation email and ${tutorOf(env).shortName} will help.`,
       409,
       request,
       env
@@ -4697,7 +4697,7 @@ async function handleReschedule(request, env, ctx, token) {
     // Say which it was, rather than blaming the slot for a cancellation.
     const current = await env.DB.prepare("SELECT status FROM bookings WHERE id = ?").bind(row.id).first();
     if (current?.status === "cancelled") {
-      return fail("That lesson has been cancelled, so it can't be moved.", 409, request, env);
+      return fail("That lesson has been cancelled, so it can’t be moved.", 409, request, env);
     }
     return fail("That lesson has just changed. Please reload and try again.", 409, request, env);
   }
@@ -4866,7 +4866,7 @@ async function handleCancel(request, env, ctx, token) {
 
   if (policy.locked) {
     return fail(
-      `This lesson is less than ${settings.minimumNoticeHours} hours away, so it can't be cancelled. If something has happened, reply to your confirmation email and ${tutorOf(env).shortName} will help.`,
+      `This lesson is less than ${settings.minimumNoticeHours} hours away, so it can’t be cancelled. If something has happened, reply to your confirmation email and ${tutorOf(env).shortName} will help.`,
       409,
       request,
       env
@@ -4880,7 +4880,7 @@ async function handleCancel(request, env, ctx, token) {
     if (!await claimRefund(env, row, "student", null, null, null, settings.availabilityRevision)) return fail("That lesson or its change terms have just changed. Please reload.", 409, request, env);
     const updated = await completeRefund(env, row.id);
     if (!updated) return fail("Your cancellation request is recorded. The refund is being confirmed; the lesson stays reserved and locked until then. Please check back shortly.", 503, request, env);
-    if (updated.refused) return fail(`This lesson's payment couldn't be refunded, so it hasn't been cancelled. Please message ${tutorOf(env).shortName}.`, 409, request, env);
+    if (updated.refused) return fail(`This lesson’s payment couldn’t be refunded, so it hasn’t been cancelled. Please message ${tutorOf(env).shortName}.`, 409, request, env);
     const lessonType = await env.DB.prepare("SELECT * FROM lesson_types WHERE id = ?").bind(row.lesson_type_id).first();
     ctx.waitUntil(notify(env, { event: "cancelled", row: updated, lessonType, settings, manageUrl: "" }));
     return json({ booking: publicBooking(updated, lessonType, settings), sameDayFeeApplied: false }, 200, request, env);
@@ -4969,7 +4969,7 @@ function managedBooking(row, lessonType, settings) {
 async function rebookTerms(env, row, settings, now = new Date(), known = {}) {
   const tutor = tutorOf(env);
   const refuse = (problem, status = 409) => ({ problem, status });
-  if (row.status !== "cancelled") return refuse("This lesson hasn't been cancelled.");
+  if (row.status !== "cancelled") return refuse("This lesson hasn’t been cancelled.");
   if (row.cancelled_by !== "student") return refuse(`Only a lesson you cancelled yourself can be booked again here, so please message ${tutor.shortName}.`);
   if (Number(row.same_day_change) !== 0 || row.same_day_fee_status !== "not_required") {
     return refuse(`This lesson was cancelled late, so please message ${tutor.shortName} to book it again.`);
@@ -4989,26 +4989,26 @@ async function rebookTerms(env, row, settings, now = new Date(), known = {}) {
   // and share one price look-up per lesson type, rather than asking per row.
   const student = known.student?.id === row.student_id && isStudentLike(known.student) ? known.student
     : row.student_id ? await env.DB.prepare(`SELECT * FROM students WHERE id = ? AND ${studentLikeSql()}`).bind(row.student_id).first() : null;
-  if (!student) return refuse(`This lesson can't be booked again here, so please message ${tutor.shortName}.`);
+  if (!student) return refuse(`This lesson can’t be booked again here, so please message ${tutor.shortName}.`);
   // The trial is a first lesson, here as when booking: once they have another
   // lesson the claim refuses it, so it is not offered and says why if asked.
   if (row.lesson_type_id === "trial" && await env.DB.prepare(
     "SELECT 1 FROM bookings WHERE student_id = ? AND status != 'cancelled' LIMIT 1"
   ).bind(student.id).first()) {
-    return refuse(`The trial is for your first lesson with ${tutor.shortName}. You've already had a lesson, so choose a single lesson instead.`);
+    return refuse(`The trial is for your first lesson with ${tutor.shortName}. You’ve already had a lesson, so choose a single lesson instead.`);
   }
   const priced = known.lessonTypes?.get(row.lesson_type_id) ??
     loadLessonType(env, row.lesson_type_id).then((type) => type ? studentLessonType(env, student.id, type) : null);
   known.lessonTypes?.set(row.lesson_type_id, priced);
   const lessonType = await priced;
-  if (!lessonType) return refuse(`This lesson can't be booked again here, so please message ${tutor.shortName}.`);
+  if (!lessonType) return refuse(`This lesson can’t be booked again here, so please message ${tutor.shortName}.`);
   const priceCents = lessonType.price_cents;
   // Booked with no card and no agreement to pay, it comes back only while free.
   if (row.payment_status === FREE && priceCents !== 0) return refuse("This lesson is no longer free, so please book it from the calendar.");
 
   // Report newly taken time off specifically before checking the remaining working hours.
   if (await inTimeOff(env, row.starts_at, row.ends_at)) {
-    return refuse(`${tutor.shortName} has taken that time off since, so it can't be booked again.`);
+    return refuse(`${tutor.shortName} has taken that time off since, so it can’t be booked again.`);
   }
   const date = dateKey(new Date(row.starts_at));
   const hours = await loadTeachingHours(env, date, date, settings.slotIntervalMinutes);
@@ -5032,7 +5032,7 @@ async function rebookTerms(env, row, settings, now = new Date(), known = {}) {
     return refuse("Online payment is being updated. Please try again shortly.", 503);
   } else if (settings.paymentMode === "postpay") {
     // As a new booking of theirs today: on their saved card, agreed now.
-    if (!stripeReady(env)) return refuse(`Payment isn't available just now, so please try again in a few minutes or message ${tutor.shortName}.`, 503);
+    if (!stripeReady(env)) return refuse(`Payment isn’t available just now, so please try again in a few minutes or message ${tutor.shortName}.`, 503);
     if (!student.stripe_customer_id || !student.stripe_payment_method) {
       return refuse("You have no saved card now, so please book this lesson from the calendar, where you can add one.");
     }
@@ -5209,11 +5209,11 @@ async function handleLessonCard(request, env, token) {
   if (body.scope !== "lesson" && body.scope !== "run") return fail("Choose this lesson or every week.", 400, request, env);
   const settings = await loadSettings(env);
   const tutor = tutorOf(env);
-  if (!cardsTaken(env, settings)) return fail("Cards can't be added just now. Please try again later.", 503, request, env);
+  if (!cardsTaken(env, settings)) return fail("Cards can’t be added just now. Please try again later.", 503, request, env);
   const offer = await lessonCardOffer(env, row, settings);
-  if (!offer) return fail(`This lesson can't be paid by card here, so please message ${tutor.shortName}.`, 409, request, env);
+  if (!offer) return fail(`This lesson can’t be paid by card here, so please message ${tutor.shortName}.`, 409, request, env);
   if (body.scope === "run" && !offer.everyWeek) {
-    return fail(`Your weekly lessons can't be paid by card here, so please message ${tutor.shortName}.`, 409, request, env);
+    return fail(`Your weekly lessons can’t be paid by card here, so please message ${tutor.shortName}.`, 409, request, env);
   }
   if (body.expectedPriceCents !== offer.priceCents) {
     return fail("Your lesson price has changed, so please reload and check it before adding your card.", 409, request, env);
@@ -5230,7 +5230,7 @@ async function handleLessonCard(request, env, token) {
     return json({ url: session.url }, 200, request, env);
   } catch (error) {
     console.error("stripe-lesson-card", String(error?.message ?? error));
-    return fail("We couldn't open the card form just now. Please try again in a moment.", 502, request, env);
+    return fail("We couldn’t open the card form just now. Please try again in a moment.", 502, request, env);
   }
 }
 
@@ -5388,7 +5388,7 @@ async function handleStripeWebhook(request, env, ctx) {
     if (!session.id || session.id !== expectedSession) return new Response("Customer does not match booking.", { status: 400 });
     let original;
     try { original = await retrieveCheckoutSession(env, expectedSession); }
-    catch { return new Response("Checkout ownership could not be verified.", { status: 503 }); }
+    catch { return new Response("Checkout ownership couldn’t be verified.", { status: 503 }); }
     const originalProblem = purpose === "card_setup" ? setupSessionProblem(original, row)
       : checkoutSessionProblem(original, { ...row, stripe_session_id: expectedSession,
         amount_cents: sameDayFee ? row.same_day_fee_cents : row.charged_cents ?? row.amount_cents });
@@ -5449,7 +5449,7 @@ async function handleStripeWebhook(request, env, ctx) {
     const paid = sameDayFee
       ? settled?.same_day_fee_status === "paid" && settled?.same_day_fee_payment_intent === session.payment_intent
       : settled?.payment_status === "paid" && settled?.stripe_payment_intent === session.payment_intent;
-    if (!paid) return new Response("Booking could not be settled.", { status: 409 });
+    if (!paid) return new Response("Booking couldn’t be settled.", { status: 409 });
 
     const lessonType = await env.DB.prepare("SELECT * FROM lesson_types WHERE id = ?")
       .bind(settled.lesson_type_id)
@@ -5807,7 +5807,7 @@ async function handleGoogleSignIn(request, env) {
 
   const body = await readJson(request);
   const profile = await verifyGoogleIdToken(body.credential, clientId);
-  if (!profile) return fail("That Google sign-in could not be verified. Please try again.", 401, request, env);
+  if (!profile) return fail("That Google sign-in couldn’t be verified. Please try again.", 401, request, env);
 
   const now = new Date().toISOString();
 
@@ -6025,8 +6025,8 @@ async function handleRecurringRates(request, env) {
     if (!rate) {
       return fail(
         named
-          ? `That code isn't available for this lesson length. Check the code with ${tutorOf(env).shortName}.`
-          : `We don't recognise that code. Check it with ${tutorOf(env).shortName}.`,
+          ? `That code isn’t available for this lesson length. Check the code with ${tutorOf(env).shortName}.`
+          : `We don’t recognise that code. Check it with ${tutorOf(env).shortName}.`,
         400,
         request,
         env
@@ -6250,8 +6250,8 @@ async function handleRequestEmailChange(request, env, ctx) {
 
   const body = await readJson(request);
   const email = normaliseEmail(body.email);
-  if (!isEmail(email)) return fail("That email address doesn't look right.", 400, request, env);
-  if (email === student.email) return fail("That's already your email address.", 400, request, env);
+  if (!isEmail(email)) return fail("That email address doesn’t look right.", 400, request, env);
+  if (email === student.email) return fail("That’s already your email address.", 400, request, env);
 
   // Each request mails an address the account has not proved it owns, so both
   // the sender and the recipient are bounded. Checked before the taken/free
@@ -6260,7 +6260,7 @@ async function handleRequestEmailChange(request, env, ctx) {
     !await takeRateLimit(env, `email-change:${student.id}`, 3, 3600) ||
     !await takeRateLimit(env, `email-change-to:${email}`, 3, 3600)
   ) {
-    return fail("That's several requests in a short time. Please try again in an hour.", 429, request, env);
+    return fail("That’s several requests in a short time. Please try again in an hour.", 429, request, env);
   }
 
   const taken = await env.DB.prepare("SELECT id FROM students WHERE email = ?").bind(email).first();
@@ -6448,7 +6448,7 @@ function residenceFields(request, value, by) {
  */
 function studentPrices(value) {
   if (value === undefined) return { prices: {} };
-  if (!value || typeof value !== "object" || Array.isArray(value)) return { problem: "Those prices couldn't be read." };
+  if (!value || typeof value !== "object" || Array.isArray(value)) return { problem: "Those prices couldn’t be read." };
   const prices = {};
   for (const minutes of [60, 90]) {
     if (!(String(minutes) in value)) continue;
@@ -6691,7 +6691,7 @@ async function teacherCancelLesson(env, row, cancellationMessage, authorization)
     await authorization.assert();
     const updated = await completeRefund(env, row.id);
     if (updated?.refused) {
-      return { problem: `Stripe wouldn't refund this lesson's payment, so it is still booked and paid. Stripe said: “${updated.refused.replace(/\.$/, "")}”. Check the payment in Stripe.`, status: 409 };
+      return { problem: `Stripe wouldn’t refund this lesson’s payment, so it is still booked and paid. Stripe said: “${updated.refused.replace(/\.$/, "")}”. Check the payment in Stripe.`, status: 409 };
     }
     return updated ? { row: updated } : {
       problem: "The cancellation request is recorded. Its refund is awaiting confirmation; the lesson stays reserved and locked. Review the payment in Stripe before any further action.",
@@ -6747,7 +6747,7 @@ async function teacherCancelLesson(env, row, cancellationMessage, authorization)
  * the rest, as when they stop a run themselves.
  */
 async function teacherCancelFollowing(request, env, ctx, row, message, authorization) {
-  if (!row.series_id) return fail("This lesson isn't part of a weekly run.", 400, request, env);
+  if (!row.series_id) return fail("This lesson isn’t part of a weekly run.", 400, request, env);
   const now = new Date();
   if (Date.parse(row.starts_at) <= now.getTime()) return fail("Cancel weekly lessons from one still to come.", 409, request, env);
 
@@ -6796,7 +6796,7 @@ async function teacherCancelFollowing(request, env, ctx, row, message, authoriza
 const RESTORABLE_PAYMENTS = ["not_required", "scheduled", FREE];
 
 export function restoreProblem(row, now = new Date()) {
-  if (row.status !== "cancelled") return "That lesson isn't cancelled.";
+  if (row.status !== "cancelled") return "That lesson isn’t cancelled.";
   if (row.cancelled_by !== "teacher") return "Only a lesson you cancelled can be put back. They can book it again from their own link.";
   if (Date.parse(row.starts_at) <= now.getTime()) return "Its time has passed, so it stays cancelled.";
   if (row.payment_status === "refunded") return "Its payment was refunded, so add it as a new lesson instead.";
@@ -6806,7 +6806,7 @@ export function restoreProblem(row, now = new Date()) {
 
 async function teacherRestoreLesson(request, env, ctx, id, authorization) {
   const row = await env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(id).first();
-  if (!row) return fail("That booking could not be found.", 404, request, env);
+  if (!row) return fail("That booking couldn’t be found.", 404, request, env);
   const now = new Date();
   const problem = restoreProblem(row, now) || authorization.hours.problem(row.starts_at, row.ends_at);
   if (problem) return fail(problem, 409, request, env);
@@ -6817,7 +6817,7 @@ async function teacherRestoreLesson(request, env, ctx, id, authorization) {
   )
     .bind(row.id, now.toISOString(), row.starts_at, row.ends_at)
     .first();
-  if (clash) return fail(`Another lesson has that time now (${clash.reference}), so it can't go back.`, 409, request, env);
+  if (clash) return fail(`Another lesson has that time now (${clash.reference}), so it can’t go back.`, 409, request, env);
 
   // The decision and the write are one statement (see prepareSlotClaim): the
   // time is still free, it is still her cancellation as read, and a trial is
@@ -6866,10 +6866,10 @@ function lengthKeptReason(row, currentLessonType, lessonType, amountCents) {
   // paid to her directly does.
   const terms = row.payment_status === RECORDED || paidToHerByHand(row) ? { ...row, payment_status: "not_required", payment_consent_version: null } : row;
   if (!lessonTypeChangeProblem(terms, currentLessonType, lessonType) && !freeLengthProblem(terms, amountCents) && !row.charge_started_at) return "";
-  if (currentLessonType.id === "trial") return "it's a trial lesson";
-  if (row.payment_status === "paid" || row.payment_consent_version === PAID_BY_HAND_MARK) return "it's already paid";
+  if (currentLessonType.id === "trial") return "it’s a trial lesson";
+  if (row.payment_status === "paid" || row.payment_consent_version === PAID_BY_HAND_MARK) return "it’s already paid";
   if (row.payment_status === "payment_due") return "it has a payment due";
-  if (row.payment_status === FREE) return "it's free";
+  if (row.payment_status === FREE) return "it’s free";
   return "its payment is going through";
 }
 
@@ -6882,11 +6882,11 @@ function lengthKeptReason(row, currentLessonType, lessonType, amountCents) {
  * for, and one a card has paid keeps what was paid for.
  */
 function pastChangeProblem(row) {
-  if (row.payment_status === "paid") return "it's already paid";
+  if (row.payment_status === "paid") return "it’s already paid";
   if (row.payment_status === "payment_due") return "it has a payment due";
   if (row.payment_status === "processing" || row.charge_started_at) return "its payment is going through";
-  if (row.payment_status === FREE) return "it's free";
-  if (row.payment_status === "scheduled") return "it's on their card";
+  if (row.payment_status === FREE) return "it’s free";
+  if (row.payment_status === "scheduled") return "it’s on their card";
   if (row.payment_status === "not_required" || row.payment_status === RECORDED) return "";
   return "its payment is going through";
 }
@@ -6932,12 +6932,12 @@ async function lessonsBetween(env, from, to) {
  */
 async function teacherChangeLength(request, env, ctx, bookingId, body, authorization) {
   const row = await env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(bookingId).first();
-  if (!row || row.status !== "confirmed") return fail("That lesson could not be found.", 404, request, env);
+  if (!row || row.status !== "confirmed") return fail("That lesson couldn’t be found.", 404, request, env);
   // One already had is corrected quietly: see `pastChangeProblem`.
   const past = Date.parse(row.starts_at) <= Date.now();
   const following = body.following === true;
   if (past && following) return fail(PAST_FOLLOWING, 400, request, env);
-  if (following && !row.series_id) return fail("This lesson isn't part of a weekly run.", 400, request, env);
+  if (following && !row.series_id) return fail("This lesson isn’t part of a weekly run.", 400, request, env);
   const lessonType = await loadLessonType(env, cleanText(body.lessonType, 40));
   if (!lessonType || lessonType.id === "trial") return fail("Choose 60 or 90 minutes.", 400, request, env);
   const amountCents = (await studentLessonType(env, row.student_id, lessonType)).price_cents;
@@ -7090,19 +7090,19 @@ function daysBetweenKeys(fromKey, toKey) {
  */
 async function teacherChangeLesson(request, env, ctx, bookingId, body, authorization) {
   const row = await env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(bookingId).first();
-  if (!row || row.status !== "confirmed") return fail("That lesson could not be found.", 404, request, env);
+  if (!row || row.status !== "confirmed") return fail("That lesson couldn’t be found.", 404, request, env);
   const nowMs = Date.now();
   // One already had (a record included) is corrected within the past, on
   // its own and quietly: see `pastChangeProblem`.
   const past = Date.parse(row.starts_at) <= nowMs;
   const following = body.following === true;
   if (past && following) return fail(PAST_FOLLOWING, 400, request, env);
-  if (following && !row.series_id) return fail("This lesson isn't part of a weekly run.", 400, request, env);
+  if (following && !row.series_id) return fail("This lesson isn’t part of a weekly run.", 400, request, env);
 
   let start = null;
   if (body.startAt !== undefined && body.startAt !== null) {
     start = new Date(body.startAt);
-    if (typeof body.startAt !== "string" || Number.isNaN(start.getTime())) return fail("That time could not be understood.", 400, request, env);
+    if (typeof body.startAt !== "string" || Number.isNaN(start.getTime())) return fail("That time couldn’t be understood.", 400, request, env);
     if (past && start.getTime() > nowMs) return fail(PAST_STAYS, 409, request, env);
     if (!past && start.getTime() <= nowMs) return fail("Choose a time still to come.", 409, request, env);
   }
@@ -7160,7 +7160,7 @@ async function teacherChangeLesson(request, env, ctx, bookingId, body, authoriza
       const parsed = parseDateKey(key);
       const instant = zonedToUtc(parsed.year, parsed.month, parsed.day, toSlot.minuteOfDay, homeZone());
       const actual = slotOf(instant);
-      if (actual.dateKey !== key || actual.minuteOfDay !== toSlot.minuteOfDay) reason = "that time doesn't exist when the clocks change";
+      if (actual.dateKey !== key || actual.minuteOfDay !== toSlot.minuteOfDay) reason = "that time doesn’t exist when the clocks change";
       startAt = instant.toISOString();
     }
     const nextLocation = location ?? lesson.location;
@@ -7612,14 +7612,14 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     const blocks = "blocks" in body ? normaliseBlockedSpans(body.blocks) : undefined;
     // Sent as the times she chose; kept as the starts they give at her interval.
     const extra = "extra" in body ? normaliseBlockedSpans(body.extra) : undefined;
-    if (blocks === null || extra === null) return fail("Those times could not be saved. Please reload and try again.", 400, request, env);
+    if (blocks === null || extra === null) return fail("Those times couldn’t be saved. Please reload and try again.", 400, request, env);
     if (dayOff === undefined && blocks === undefined && extra === undefined) return fail("Nothing to change.", 400, request, env);
     // As with her weekly hours: the date's whole set is replaced by what one
     // page holds, so the page names the rows it last read for this date
     // (`expectedIds`) and is refused once another device has changed them.
     if (body.expectedIds !== undefined) {
       if (!Array.isArray(body.expectedIds) || !body.expectedIds.every(Number.isInteger)) {
-        return fail("Those times could not be saved. Please reload and try again.", 400, request, env);
+        return fail("Those times couldn’t be saved. Please reload and try again.", 400, request, env);
       }
       const { results: held } = await env.DB.prepare("SELECT id FROM availability_exceptions WHERE date = ? AND weekday IS NULL").bind(body.date).all();
       const rows = (ids) => [...ids].sort((a, b) => a - b).join(",");
@@ -7729,7 +7729,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
   // this keeps only their keys.
   if (request.method === "POST" && path === "/admin/needs-you/dismiss") {
     const key = adminBody.key;
-    if (typeof key !== "string" || key.length > 100 || !DISMISS_KEY.test(key)) return fail("That notice could not be dismissed.", 400, request, env);
+    if (typeof key !== "string" || key.length > 100 || !DISMISS_KEY.test(key)) return fail("That notice couldn’t be dismissed.", 400, request, env);
     const result = await dismissNotice(env, key, authorization);
     if (!result.meta.changes) await authorization.assert();
     return json({ ok: true, dismissed: await dismissedNotices(env) }, 200, request, env);
@@ -7742,8 +7742,8 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     const body = adminBody;
     const email = normaliseEmail(body.email);
     const name = cleanText(body.name, 120);
-    if (email && !isEmail(email)) return fail("Please check the student's email address.", 400, request, env);
-    if (!name) return fail("Please give the student's name.", 400, request, env);
+    if (email && !isEmail(email)) return fail("Please check the student’s email address.", 400, request, env);
+    if (!name) return fail("Please give the student’s name.", 400, request, env);
     const details = studentDetails(body);
     if (details.problem) return fail(details.problem, 400, request, env);
     const priced = studentPrices(body.prices);
@@ -7784,13 +7784,13 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
   const detailedStudent = path.match(/^\/admin\/students\/([^/]+)\/details$/);
   if (detailedStudent && request.method === "POST") {
     const student = await env.DB.prepare(`SELECT * FROM students WHERE id = ? AND ${studentLikeSql()}`).bind(detailedStudent[1]).first();
-    if (!student) return fail("That student could not be found.", 404, request, env);
+    if (!student) return fail("That student couldn’t be found.", 404, request, env);
     const body = adminBody;
     // Only what she sends is written, as a student's own save is: her page
     // holds their details as her list last read them, and sending them all
     // back blanked a NIF or phone the student had added in the meantime.
     const name = "name" in body ? cleanText(body.name, 120) : student.name;
-    if (!name) return fail("Please give the student's name.", 400, request, env);
+    if (!name) return fail("Please give the student’s name.", 400, request, env);
     const details = studentDetails(body);
     if (details.problem) return fail(details.problem, 400, request, env);
     if (!("phone" in body)) details.phone = student.phone;
@@ -7800,12 +7800,12 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     if ("residence" in body && !residence) return fail(RESIDENCE_PROBLEM, 400, request, env);
     const current = hasEmail(student) ? student.email : "";
     const email = "email" in body ? normaliseEmail(body.email) : current;
-    if (email && !isEmail(email)) return fail("Please check the student's email address.", 400, request, env);
+    if (email && !isEmail(email)) return fail("Please check the student’s email address.", 400, request, env);
     const moving = email !== current;
     if (moving && (student.password_hash || student.google_sub || student.last_login_at)) {
       return fail("They sign in with that email, so they can change it from their account.", 409, request, env);
     }
-    if (moving && !email) return fail("Please give the student's email address.", 400, request, env);
+    if (moving && !email) return fail("Please give the student’s email address.", 400, request, env);
     const stored = email || student.email;
     // The address only moves while they have still never signed in, checked
     // in the same write so a sign-in landing meanwhile keeps their address.
@@ -7857,7 +7857,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
   const pricedStudent = path.match(/^\/admin\/students\/([^/]+)\/prices$/);
   if (pricedStudent && request.method === "POST") {
     const student = await env.DB.prepare(`SELECT id FROM students WHERE id = ? AND ${studentLikeSql()}`).bind(pricedStudent[1]).first();
-    if (!student) return fail("That student could not be found.", 404, request, env);
+    if (!student) return fail("That student couldn’t be found.", 404, request, env);
     const priced = studentPrices((adminBody).prices);
     if (priced.problem) return fail(priced.problem, 400, request, env);
     const updated = await setStudentPrices(env, student.id, priced.prices, authorization);
@@ -7881,7 +7881,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     // No email needed (2 November 2026): she sends it on WhatsApp, and the
     // one Sign in it carries is what verifies them before any card is saved.
     if (!student || (!byStudent && !opened)) return fail("This lesson is no longer waiting to be paid.", 409, request, env);
-    if (!cardsTaken(env, await loadSettings(env))) return fail("Cards can't be added just now.", 503, request, env);
+    if (!cardsTaken(env, await loadSettings(env))) return fail("Cards can’t be added just now.", 503, request, env);
     if (request.method === "GET") {
       return json({ lessons: (await cardLessonChoices(env, student.id, opened?.id ?? "")).map(cardBookingSummary) }, 200, request, env);
     }
@@ -7907,7 +7907,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
   const inviteLink = path.match(/^\/admin\/students\/([^/]+)\/invite-link$/);
   if (inviteLink && request.method === "POST") {
     const student = await env.DB.prepare(`SELECT * FROM students WHERE id = ? AND ${studentLikeSql()}`).bind(inviteLink[1]).first();
-    if (!student) return fail("That student could not be found.", 404, request, env);
+    if (!student) return fail("That student couldn’t be found.", 404, request, env);
     if (student.role === "teacher") return fail("They already sign in as a teacher, so there is no link to send.", 409, request, env);
     if (!await takeRateLimit(env, `invite-link:${student.id}`, 10, 3600)) return fail("Please wait before creating another link.", 429, request, env);
     const owner = welcomeAuthorization(env, student, authorization);
@@ -7924,7 +7924,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     const student = await env.DB.prepare(`SELECT * FROM students WHERE id = ? AND ${studentLikeSql()}`)
       .bind(welcomeStudent[1])
       .first();
-    if (!student) return fail("That student could not be found.", 404, request, env);
+    if (!student) return fail("That student couldn’t be found.", 404, request, env);
     // A teacher who is also a student already signs in as themselves, and a
     // welcome's link is a student's way in, which they are never sent.
     if (student.role === "teacher") return fail("They already sign in as a teacher, so there is no welcome to send.", 409, request, env);
@@ -7959,7 +7959,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     const sent = await sendWelcome(env, { student, settings, welcome, lessons: await welcomeLessons(env, student.id), dedupeKey, authorization: owner });
     if (!sent.ok) {
       await owner.assert();
-      return fail(sent.pending ? "Their welcome is already being sent. Please wait before trying again." : "The email could not be sent just now. Please try again.", sent.pending ? 409 : 502, request, env);
+      return fail(sent.pending ? "Their welcome is already being sent. Please wait before trying again." : "The email couldn’t be sent just now. Please try again.", sent.pending ? 409 : 502, request, env);
     }
     // Only the address and account version this welcome reached may begin
     // receiving lesson emails. A corrected address still awaits its welcome.
@@ -7980,7 +7980,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
   const notedStudent = path.match(/^\/admin\/students\/([^/]+)\/(notes|plan)$/);
   if (notedStudent && request.method === (notedStudent[2] === "notes" ? "GET" : "POST")) {
     const student = await env.DB.prepare(`SELECT id FROM students WHERE id = ? AND ${studentLikeSql()}`).bind(notedStudent[1]).first();
-    if (!student) return fail("That student could not be found.", 404, request, env);
+    if (!student) return fail("That student couldn’t be found.", 404, request, env);
     return homeworkReply(request, env, async () => notedStudent[2] === "notes"
       ? studentNotes(env, student.id) : saveStudentPlan(env, student.id, adminBody, authorization));
   }
@@ -7989,7 +7989,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
   if (dormantStudent && request.method === "POST") {
     if (typeof adminBody.dormant !== "boolean") return fail("Say whether they are dormant.", 400, request, env);
     const student = await env.DB.prepare(`SELECT id FROM students WHERE id = ? AND ${studentLikeSql()}`).bind(dormantStudent[1]).first();
-    if (!student) return fail("That student could not be found.", 404, request, env);
+    if (!student) return fail("That student couldn’t be found.", 404, request, env);
     const now = new Date().toISOString();
     const changed = adminBody.dormant
       ? await env.DB.prepare(`UPDATE students SET dormant_at = ? WHERE id = ? AND NOT EXISTS (SELECT 1 FROM bookings b
@@ -8026,7 +8026,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     if (words.problem) return fail(words.problem, 400, request, env);
     const student = await env.DB.prepare(`SELECT s.*, ${dormantSql("s")} AS dormant FROM students s WHERE s.id = ? AND ${studentLikeSql("s")}`)
       .bind(dormantInviteFor[1]).first();
-    if (!student) return fail("That student could not be found.", 404, request, env);
+    if (!student) return fail("That student couldn’t be found.", 404, request, env);
     if (!student.dormant) return fail("They aren’t dormant any more.", 409, request, env);
     if (!hasEmail(student)) return fail("Add their email first, so the email has somewhere to go.", 400, request, env);
     const owner = dormantAuthorization(env, student, authorization);
@@ -8054,7 +8054,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     }
     if (!sent.ok) {
       await owner.assert();
-      return fail("The email could not be sent just now. Please try again.", 502, request, env);
+      return fail("The email couldn’t be sent just now. Please try again.", 502, request, env);
     }
     // It brought them in, as her welcome would have, so their lesson emails
     // may go from now on.
@@ -8085,7 +8085,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
 
     // A time is its text: `new Date(null)` is 1970, which was recorded as an unpaid lesson.
     const start = new Date(body.startAt);
-    if (typeof body.startAt !== "string" || Number.isNaN(start.getTime())) return fail("That time could not be understood.", 400, request, env);
+    if (typeof body.startAt !== "string" || Number.isNaN(start.getTime())) return fail("That time couldn’t be understood.", 400, request, env);
     const endsAt = new Date(start.getTime() + lessonType.duration_minutes * 60000);
 
     /*
@@ -8286,11 +8286,11 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
   const adminReschedule = path.match(/^\/admin\/bookings\/([^/]+)\/reschedule$/);
   if (adminReschedule && request.method === "POST") {
     const row = await env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(adminReschedule[1]).first();
-    if (!row) return fail("That booking could not be found.", 404, request, env);
+    if (!row) return fail("That booking couldn’t be found.", 404, request, env);
 
     const body = adminBody;
     const start = new Date(body.startAt);
-    if (typeof body.startAt !== "string" || Number.isNaN(start.getTime())) return fail("That time could not be understood.", 400, request, env);
+    if (typeof body.startAt !== "string" || Number.isNaN(start.getTime())) return fail("That time couldn’t be understood.", 400, request, env);
     // A lesson already had stays in the past, as through her one change: a
     // lesson to come is added, and announced, as one. Moved on, one a card had
     // paid could be cancelled from its link for a refund, and a record would
@@ -8376,7 +8376,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
   const adminCancel = path.match(/^\/admin\/bookings\/([^/]+)\/cancel$/);
   if (adminCancel && request.method === "POST") {
     const row = await env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(adminCancel[1]).first();
-    if (!row) return fail("That booking could not be found.", 404, request, env);
+    if (!row) return fail("That booking couldn’t be found.", 404, request, env);
     if (row.status === "cancelled") return fail("That lesson is already cancelled.", 409, request, env);
 
     const body = adminBody;
@@ -8423,7 +8423,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
   const adminNoShow = path.match(/^\/admin\/bookings\/([^/]+)\/no-show$/);
   if (adminNoShow && request.method === "POST") {
     const row = await env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(adminNoShow[1]).first();
-    if (!row) return fail("That booking could not be found.", 404, request, env);
+    if (!row) return fail("That booking couldn’t be found.", 404, request, env);
 
     const body = adminBody;
     const now = new Date();
@@ -8460,7 +8460,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
   const adminPaid = path.match(/^\/admin\/bookings\/([^/]+)\/paid$/);
   if (adminPaid && request.method === "POST") {
     const row = await env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(adminPaid[1]).first();
-    if (!row) return fail("That booking could not be found.", 404, request, env);
+    if (!row) return fail("That booking couldn’t be found.", 404, request, env);
     const body = adminBody;
     if (typeof body.paid !== "boolean") return fail("Say whether it is paid.", 400, request, env);
     const problem = paidTickProblem(row);
@@ -8521,7 +8521,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     const body = adminBody;
     if (body.refunded !== true) return fail("Confirm that you have refunded the student directly.", 400, request, env);
     const row = await env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(adminRefundByHand[1]).first();
-    if (!row) return fail("That booking could not be found.", 404, request, env);
+    if (!row) return fail("That booking couldn’t be found.", 404, request, env);
     if (row.status !== "cancelled" || row.payment_consent_version !== PAID_BY_HAND_MARK ||
         row.stripe_payment_intent || row.charge_started_at || !["not_required", RECORDED, "refunded"].includes(row.payment_status)) {
       return fail("Only a cancelled lesson paid by hand can have a direct refund recorded.", 409, request, env);

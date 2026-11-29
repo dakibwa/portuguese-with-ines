@@ -303,7 +303,7 @@ await test("14-hour notice hides early slots, allows the boundary and rejects a 
       ...input, startAt: boundary, now: new Date(input.now.getTime() + 1)
     });
     assert.equal(stale.ok, false);
-    assert.match(stale.reason, /at least 14 hours' notice/);
+    assert.match(stale.reason, /at least 14 hours’ notice/);
   }
 });
 
@@ -673,7 +673,7 @@ await test("saved-card charging fails closed and every booking requires explicit
     bookingPaymentProblem({ paymentRequired: true, stripeIsReady: false, paymentConsent: true }),
     {
       status: 503,
-      message: "Payment isn't available just now. Please try again in a few minutes, or message Inês."
+      message: "Payment isn’t available just now. Please try again in a few minutes, or message Inês."
     }
   );
   assert.equal(
@@ -1023,7 +1023,7 @@ await test("a NIF is optional, pasted formats are tidied and the check digit cat
   // Remainders 0 and 1 both give a check digit of 0.
   for (const valid of ["123456789", "130000000", "220000000"]) assert.equal(nifProblem(valid), null, `refused: ${valid}`);
   for (const typo of ["123456788", "132456789", "130000001", "012345678", "000000000"]) {
-    assert.match(nifProblem(typo), /isn't valid/, `accepted: ${typo}`);
+    assert.match(nifProblem(typo), /isn’t valid/, `accepted: ${typo}`);
   }
   for (const shape of ["12345678", "1234567890", "12345678a"]) assert.match(nifProblem(shape), /9 digits/, `accepted: ${shape}`);
 });

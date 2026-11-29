@@ -21,5 +21,5 @@ export function nifProblem(nif) {
   const sum = [...nif.slice(0, 8)].reduce((total, digit, index) => total + Number(digit) * (9 - index), 0);
   const check = 11 - (sum % 11);
   const valid = nif[0] !== "0" && (check > 9 ? 0 : check) === Number(nif[8]);
-  return valid ? null : "That NIF isn't valid. Check the digits, or leave it blank.";
+  return valid ? null : "That NIF isn’t valid. Check the digits, or leave it blank.";
 }

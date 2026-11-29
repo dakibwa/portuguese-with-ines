@@ -101,7 +101,7 @@ export function AuthPanel({
   const headingNamesTab = !heading || heading === "Sign in";
   const introText =
     mode === "forgot"
-      ? `Give us the email you booked with and we’ll send you a link to choose a new password. ${RESET_LINK_LIFETIME}`
+      ? `Enter the email you booked with and we’ll send you a link to choose a new password. ${RESET_LINK_LIFETIME}`
       : mode === "link"
         ? `We’ll email you a link. Open it to sign in, no password needed. ${SIGN_IN_LINK_LIFETIME}`
       : mode === "register" && !keepCopy

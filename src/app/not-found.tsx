@@ -3,7 +3,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 
 export const metadata: Metadata = {
-  title: "This page could not be found | Português com a Inês"
+  title: "This page could not be found · Português com a Inês"
 };
 
 /**

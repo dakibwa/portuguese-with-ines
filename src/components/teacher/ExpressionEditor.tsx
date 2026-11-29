@@ -106,7 +106,7 @@ export function ExpressionEditor({ expression, onSave, onDelete, onClose, onReve
     { key: "literal", field: "literalEn", label: "Tradução à letra", lang: "en", max: 500 },
     { key: "meaning", field: "meaningPt", label: "Quer dizer", lang: LANGUAGE_CODE, max: 2000 },
     { key: "english", field: "meaningEn", label: "Em inglês", lang: "en", max: 2000 },
-    { key: "notes", field: "notes", label: "Notas e/ou origem", lang: LANGUAGE_CODE, max: 2000 },
+    { key: "notes", field: "notes", label: "Origem e notas", lang: LANGUAGE_CODE, max: 2000 },
   ] as const;
 
   return (

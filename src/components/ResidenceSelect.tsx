@@ -46,7 +46,7 @@ export function ResidenceSelect({
     >
       <option disabled value="">Choose a country</option>
       {near.map(({ code, name: country }) => <option key={code} value={code}>{country}</option>)}
-      <optgroup label="Every country">
+      <optgroup label="Other countries">
         {rest.map(({ code, name: country }) => <option key={code} value={code}>{country}</option>)}
       </optgroup>
     </select>

@@ -119,7 +119,7 @@ export function planSeriesCancellation(rows, now = new Date(), noticeHours = cur
 export function lessonTypeChangeProblem(row, currentLessonType, nextLessonType, tutor = currentTutor()) {
   if (currentLessonType.id === nextLessonType.id) return "";
   if (currentLessonType.id === "trial" || nextLessonType.id === "trial") {
-    return "A trial lesson can't be changed into another lesson length. Choose a new date and time, or cancel it and book another lesson.";
+    return "A trial lesson can’t be changed into another lesson length. Choose a new date and time, or cancel it and book another lesson.";
   }
 
   // Paid to Inês by hand for this length: another length is hers to arrange.
@@ -135,5 +135,5 @@ export function lessonTypeChangeProblem(row, currentLessonType, nextLessonType, 
   if (row.payment_status === "payment_due") {
     return "This lesson already has a payment due. Pay or cancel it before choosing another lesson length.";
   }
-  return "This lesson's length can't be changed while its payment is being processed.";
+  return "This lesson’s length can’t be changed while its payment is being processed.";
 }
