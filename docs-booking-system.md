@@ -1746,9 +1746,11 @@ than as one long scroll.
   website directly or reply to her. Prices, card requirements and the signed
   one-click link are in both HTML and plain text.
 - `email/receipt-kit/README.md` and `scripts/build-receipt-email-kit.mjs` provide
-  the matching Gmail/Codex receipt-email kit. It attaches the original fiscal
-  PDF issued by Inês's separate automation; it does not issue documents or send
-  customer receipts from the booking Worker.
+  the matching receipt-email kit for Inês's receipts task: a scheduled task in
+  her own Claude app, set up from Dan's brief of 30 November 2026 in place of
+  her ChatGPT one. It attaches the original fiscal PDF that task issues in
+  Faturas e Recibos; the booking Worker never issues documents or sends
+  customer receipts.
 - **Everything a student typed is escaped.** Callers send `\n`, never `<br>`,
   and the template turns it into a break, so a name, an address or a lesson
   note never reaches Inês's inbox as markup; she is the one person who reads
