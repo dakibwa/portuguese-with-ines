@@ -22,7 +22,7 @@ const navigation: NavItem[] = [
   { href: "/approach", id: "approach", label: "Approach", note: "How the lessons work", mark: "/visuals/v2-splats/conversation-splat-generated-v2.webp" },
   { href: "/lessons", id: "lessons", label: "Lessons", note: "Prices and lesson lengths", mark: "/visuals/v2-splats/lesson-format-splat-v2.svg" },
   { href: "/faq", id: "faq", label: "FAQ", note: "Questions before booking", mark: "/visuals/v2-splats/faq-answers-splat-v2.svg" },
-  { href: "/book", id: "book", label: "Booking", note: "Book or manage your lessons", mark: "/visuals/v2-splats/booking-availability-splat-v2.svg" }
+  { href: "/book/", id: "book", label: "Booking", note: "Book or manage your lessons", mark: "/visuals/v2-splats/booking-availability-splat-v2.svg" }
 ];
 
 /**

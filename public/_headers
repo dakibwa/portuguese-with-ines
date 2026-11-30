@@ -72,5 +72,8 @@
 /schedule/
   Cache-Control: public, max-age=600, must-revalidate
 
+/idioms/
+  Cache-Control: public, max-age=600, must-revalidate
+
 /reset-password/
   Cache-Control: public, max-age=600, must-revalidate

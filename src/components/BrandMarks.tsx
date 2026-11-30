@@ -1,3 +1,4 @@
+import { ImagePreload } from "@/components/ImagePreload";
 import { publicAssetPath } from "@/lib/paths";
 
 type AssetMarkProps = {
@@ -19,11 +20,12 @@ type AssetMarkProps = {
  * and on a throttled phone the hero's download time was the whole LCP story.
  * The WebP stays as the fallback for the few browsers without AVIF.
  *
- * A priority mark also preloads its AVIF variants. The <picture> is in the
- * static HTML, but on a slow connection the request still queued ~400ms behind
- * the stylesheet and font; a preload link at the top of <head> (React hoists
- * these) starts it with the first wave. type="image/avif" makes non-AVIF
- * browsers skip the preload instead of downloading an image they cannot show.
+ * A priority mark also preloads its AVIF variants through ImagePreload. The
+ * <picture> is in the static HTML, but on a slow connection the request still
+ * queued ~400ms behind the stylesheet and font; a preload link in <head> starts
+ * it with the first wave without leaking :HL hints into prefetched RSC payloads
+ * on other routes. type="image/avif" makes non-AVIF browsers skip the preload
+ * instead of downloading an image they cannot show.
  */
 export function AssetMark({
   asset,
@@ -44,25 +46,8 @@ export function AssetMark({
       className={["asset-mark", lands ? "asset-mark--lands" : "", className ?? ""].filter(Boolean).join(" ")}
       aria-hidden="true"
     >
-      {priority && mobileAvifPath ? (
-        <link
-          rel="preload"
-          as="image"
-          href={mobileAvifPath}
-          media="(max-width: 720px)"
-          type="image/avif"
-          fetchPriority="high"
-        />
-      ) : null}
-      {priority && avifPath ? (
-        <link
-          rel="preload"
-          as="image"
-          href={avifPath}
-          media={mobileAvifPath ? "(min-width: 721px)" : undefined}
-          type="image/avif"
-          fetchPriority="high"
-        />
+      {priority && (mobileAvifPath || avifPath) ? (
+        <ImagePreload avifPath={avifPath} mobileAvifPath={mobileAvifPath} />
       ) : null}
       <picture className="asset-mark__picture">
         {mobileAvifPath ? (
