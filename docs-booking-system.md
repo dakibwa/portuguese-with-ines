@@ -2850,6 +2850,9 @@ updates by the UID, and students and receipts quote the reference.
 
 ### More than one tutor
 
+The teaching platform this was built for now has its own private repository,
+which ports this code there. This repository serves Inês alone.
+
 One Worker can serve several tutors. `workers/booking/directory.mjs` lists them
 (`TUTORS`), and each has their own D1 database, bound under the name in their
 record's `database`. Inês's is `DB`.
