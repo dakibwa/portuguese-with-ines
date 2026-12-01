@@ -239,14 +239,11 @@ reachable stayed.
 
 ## Security maintenance
 
-As of 11 November 2026, Next and its ESLint configuration are pinned to
-16.4.6. The lockfile also updates the lint and Wrangler dependencies, clearing
-the reported high-severity development-tool advisories.
-`npm audit --omit=dev` reports zero known vulnerabilities. The full audit has
-no high or critical findings; its seven moderate package warnings come from
-one [Minimatch advisory](https://github.com/isaacs/minimatch/security/advisories/GHSA-g3hv-75wg-m249)
-in TypeScript ESLint. Its current release, 8.72.2, still requires Minimatch 10;
-the upstream fix is in 11. No transitive major-version override is applied.
+Next and its ESLint configuration are pinned to 16.4.6, and the lockfile keeps
+`cross-spawn` at 7.1.2 for
+[GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m). Both
+`npm audit --omit=dev` and the full `npm audit` report zero known
+vulnerabilities, with no transitive major-version overrides applied.
 
 The Next update includes fixes for
 [image optimization](https://github.com/vercel/next.js/security/advisories/GHSA-2464-fhr4-w9xw),
