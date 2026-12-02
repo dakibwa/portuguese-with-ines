@@ -1867,7 +1867,7 @@ await test("sixteen templates cover every email, each in both colour schemes and
   assert.match(abroadText, /^Check first: Lives in Ireland, in the EU, where VAT may be due\./m);
   assert.equal(abroad.content.heading, "A lesson was paid");
   const inPorto = renderEmail(templates.paymentReceivedTeacher({ ...lesson, ...money, item: "lesson", vat: receiptVat("porto", "IE") }).content).text;
-  assert.match(inPorto, /^VAT: M10 · IVA – Regime de isenção – Artigo 53\.º n\.º 1 do CIVA$/m);
+  assert.match(inPorto, /^VAT: M07 · Isento artigo 9\.º do CIVA$/m);
   assert.doesNotMatch(inPorto, /Lives in|Receipt note|Check first/);
   const fee = templates.paymentReceivedTeacher({ ...lesson, ...money, item: "fee" });
   assert.equal(fee.subject, "Payment received — Ana Silva, €5 same-day fee");
@@ -1888,7 +1888,7 @@ await test("a no-show still charging shows on Receipts at the no-show amount, no
 await test("a receipt's VAT follows where the lesson was and where the student says they live", () => {
   // In Porto, or online for someone in Portugal or who hasn't said: her own exemption.
   for (const [place, livesIn] of [["porto", "US"], ["online", "PT"], ["online", ""], ["online", "pt"]]) {
-    assert.deepEqual([receiptVat(place, livesIn).code, receiptVat(place, livesIn).note, receiptVat(place, livesIn).check], ["M10", "", ""], `${place} ${livesIn}`);
+    assert.deepEqual([receiptVat(place, livesIn).code, receiptVat(place, livesIn).reason, receiptVat(place, livesIn).note, receiptVat(place, livesIn).check], ["M07", "Isento artigo 9.º do CIVA", "", ""], `${place} ${livesIn}`);
   }
   // Online for someone living outside the EU: M44, the note she used on 14 September, nothing to check.
   const us = receiptVat("online", "US");
@@ -1915,7 +1915,7 @@ await test("a receipt's VAT follows where the lesson was and where the student s
   assert.deepEqual(lines.map((line) => [line.id, line.place, line.livesIn, line.livesInName, line.vatCode]), [
     ["abroad:fee", "online", "US", "United States", "M44"],
     ["abroad:lesson", "online", "US", "United States", "M44"],
-    ["porto:lesson", "porto", "US", "United States", "M10"]
+    ["porto:lesson", "porto", "US", "United States", "M07"]
   ], "a late change fee takes its lesson's VAT");
   assert.deepEqual(yearTotals(lines), { portugalCents: 2500, abroadCents: 3000 });
 

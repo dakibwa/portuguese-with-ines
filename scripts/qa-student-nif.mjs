@@ -223,7 +223,7 @@ try {
       id: `${id}:lesson`, bookingId: id, reference: `TEST-${id}`, kind: "lesson", label: "60-minute lesson",
       lessonStartsAt: "2026-09-01T13:00:00Z", studentName: name, studentEmail: `${id}@example.invalid`, nif,
       amountCents: 2500, method: "by hand", state: "paid", ready: true, stripePaymentIntent: "",
-      place: "porto", livesIn: "", livesInName: "", vatCode: "M10", vatReason: "IVA – Regime de isenção – Artigo 53.º n.º 1 do CIVA", vatNote: "", vatCheck: "", ...vat,
+      place: "porto", livesIn: "", livesInName: "", vatCode: "M07", vatReason: "Isento artigo 9.º do CIVA", vatNote: "", vatCheck: "", ...vat,
     });
     const abroad = { place: "online", vatCode: "M44", vatReason: "IVA – Regras específicas – artigo 6.º", vatNote: "Prestação de ensino online a particular residente fora de Portugal." };
     const schedule = await open(width, "/schedule/", {
@@ -245,7 +245,7 @@ try {
     await expect(schedule.page.locator('[data-receipt-id="without-nif:lesson"]')).toContainText("Consumidor final");
     await expect(schedule.page.locator(".teacher-receipts")).toContainText("4 receipts to issue · €100");
     // Each receipt's VAT, from where the lesson was and where the student lives.
-    await expect(schedule.page.locator('[data-receipt-id="with-nif:lesson"] td[data-label="VAT"]')).toHaveText("M10");
+    await expect(schedule.page.locator('[data-receipt-id="with-nif:lesson"] td[data-label="VAT"]')).toHaveText("M07");
     await expect(schedule.page.locator('[data-receipt-id="in-the-us:lesson"] td[data-label="VAT"]')).toHaveText("M44Online · United States");
     await expect(schedule.page.locator('[data-receipt-id="in-ireland:lesson"] td[data-label="VAT"]')).toContainText("Check first");
     await expect(schedule.page.locator(".teacher-receipts__summary")).toContainText("1 to check with your accountant first");

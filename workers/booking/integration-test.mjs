@@ -5488,8 +5488,9 @@ await test("a student says where they live, their receipts' VAT follows it, and 
     const before = await lines();
     assert.deepEqual(before.mine.map((line) => [line.id, line.place, line.livesIn, line.vatCode, line.vatCheck]), [
       ["abroad-online:lesson", "online", "US", "M44", ""],
-      ["abroad-porto:lesson", "porto", "US", "M10", ""]
+      ["abroad-porto:lesson", "porto", "US", "M07", ""]
     ]);
+    assert.equal(before.mine[1].vatReason, "Isento artigo 9.º do CIVA");
     assert.match(before.mine[0].vatNote, /residente fora de Portugal \(Estados Unidos\)/);
     assert.equal(before.year.year, 2026);
     assert.equal(before.year.limitCents, 1500000);
@@ -5509,7 +5510,7 @@ await test("a student says where they live, their receipts' VAT follows it, and 
     assert.deepEqual(stored(), { residence_country: "IE", residence_set_by: "student", residence_connection_country: "IE" });
     const after = await lines();
     assert.match(after.mine[0].vatCheck, /^Lives in Ireland, in the EU, where VAT may be due\./, "elsewhere in the EU, she checks first");
-    assert.equal(after.mine[1].vatCode, "M10");
+    assert.equal(after.mine[1].vatCode, "M07");
     // A page from before this change sends no country, and what they said stands.
     const older = await call("/bookings", { user: "abroad", body: { ...payload, startAt: open.at(-1).startAt } });
     assert.ok([201, 409].includes(older.status), await older.clone().text());

@@ -82,12 +82,14 @@ function regionName(code, locale) {
 export const countryName = (code) => (code ? regionName(code, "en-GB") : "");
 
 /**
- * Her domestic treatment. Dan's 15 September guidance and her receipts so far
- * use the small-business exemption (art. 53.º, M10); her Finanças
- * registration is what decides it, so this is the one line to change if it
- * says otherwise.
+ * Her domestic treatment. On 2 December 2026 her accountant confirmed that
+ * Portuguese lessons are exempt under art. 9.º (M07), while art. 53.º (M10)
+ * applies only to her cleaning activity. Whether no-show and late change fees
+ * follow art. 9.º, and whether lesson income counts towards the €15,000
+ * art. 53.º limit, are still being confirmed with her accountant, so fees keep
+ * taking their lesson's code and `limitCents` stays in place for now.
  */
-export const DOMESTIC_VAT = { code: "M10", reason: "IVA – Regime de isenção – Artigo 53.º n.º 1 do CIVA", limitCents: 1_500_000 };
+export const DOMESTIC_VAT = { code: "M07", reason: "Isento artigo 9.º do CIVA", limitCents: 1_500_000 };
 const ABROAD_VAT = { code: "M44", reason: "IVA – Regras específicas – artigo 6.º" };
 
 /**
