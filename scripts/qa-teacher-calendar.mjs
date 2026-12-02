@@ -561,7 +561,7 @@ try {
     await expect(off).toHaveAttribute("aria-checked", "true");
     await expect(online).toHaveAttribute("aria-checked", "false");
     await expect.poll(() => state.onlineOnlyPeriods).toEqual([]);
-    assert.deepEqual(dayWrites(state).at(-1), { date: "2026-09-09", dayOff: true });
+    await expect.poll(() => dayWrites(state).at(-1)).toEqual({ date: "2026-09-09", dayOff: true });
     assert.deepEqual(dayRowsRead(state), [], "The date had nothing on it when her page read it");
     await online.click();
     await expect(online).toHaveAttribute("aria-checked", "true");
