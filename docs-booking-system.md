@@ -1609,7 +1609,8 @@ on the onus of the student"; "we should make them have to decide").
 - **The rule.** A lesson in Porto is taxed in Portugal, whoever it is for. An
   online lesson for a private student is taxed where the student usually
   lives (CIVA art. 6.º n.º 9 i) and n.º 10 i), since DL 33/2025): someone
-  living in Portugal is under her own exemption (M10), someone living outside
+  living in Portugal is under her artigo 9.º exemption (M07, `Isento artigo
+  9.º do CIVA`), someone living outside
   Portugal is not taxed in Portugal (M44, `IVA – Regras específicas – artigo
   6.º`). A lesson from a holiday changes nothing: it is where they usually
   live, not where they are on the day. Online lessons for students abroad do
@@ -1644,11 +1645,14 @@ on the onus of the student"; "we should make them have to decide").
   `Lives in`, `Receipt note` and `Check first`, after the `NIF` row; their
   subject, heading and preheader are unchanged. Her Receipts tab shows the
   code under VAT, the year against the limit, and the same columns in its CSV.
-- **Her treatment at home.** `DOMESTIC_VAT` in `residence.mjs` is M10 (the
-  art. 53.º exemption), as Dan's 15 September guidance and her receipts so
-  far use. Her Finanças registration (`Enquadramento em IVA`) decides it and
-  had not been confirmed on 28 November; it is the one line to change if it
-  says otherwise.
+- **Her treatment at home.** `DOMESTIC_VAT` in `residence.mjs` is M07
+  (`Isento artigo 9.º do CIVA`). On 2 December 2026 her accountant confirmed
+  that Portuguese lessons are exempt under CIVA art. 9.º while art. 53.º (M10)
+  applies only to her cleaning activity. Two points remain with her accountant:
+  whether no-show and late change fees also go under art. 9.º (they still take
+  their lesson's code for now) and whether the €15,000 art. 53.º year-so-far
+  line should count lesson income (`limitCents` stays in place until
+  confirmed).
 - **Release order.** Apply `migrations/0039-student-residence.sql` before
   deploying the Worker: `/health` reports `schema` until the columns exist.
   An older page sends no country and an account without the field is never
