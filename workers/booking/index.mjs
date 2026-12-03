@@ -2282,11 +2282,14 @@ async function answer(request, env, ctx) {
     if (!tutorOf(env).features?.expressions && EXPRESSIONS_PATH.test(path)) return fail("Not found.", 404, request, env);
     if (!env.BOOKING_TOKEN_SECRET) return fail("The booking service is not fully configured.", 500, request, env);
 
-    if (request.method === "POST" && path !== "/stripe/webhook") {
+    if (request.method !== "GET" && request.method !== "HEAD" && path !== "/stripe/webhook") {
       const origin = request.headers.get("Origin");
-      const allowed = String(env.ALLOWED_ORIGIN ?? "").split(",").map((value) => value.trim());
+      const allowed = String(env.ALLOWED_ORIGIN ?? "").split(",").map((value) => value.trim()).filter(Boolean);
       if (origin && !allowed.includes(origin)) return fail("This origin is not allowed.", 403, request, env);
       if (request.headers.get("Sec-Fetch-Site") === "cross-site" && !origin) return fail("Origin required.", 403, request, env);
+    }
+
+    if (request.method === "POST" && path !== "/stripe/webhook") {
       if (!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json")) {
         return fail("Send a JSON request.", 415, request, env);
       }
