@@ -551,6 +551,11 @@ await test("a code the catalogue lists for two lengths is never guessed at, and 
 });
 await test("cross-site writes, unsupported content types and oversized streamed JSON fail", async () => {
   assert.equal((await call("/me", { origin: "https://attacker.example" })).status, 403);
+  assert.equal((await call("/admin/expression-translations/1", { user: "teacher", method: "DELETE", origin: "https://attacker.example" })).status, 403);
+  assert.equal((await worker.fetch(new Request("https://api.example/admin/expression-translations/1", {
+    method: "DELETE",
+    headers: { "Sec-Fetch-Site": "cross-site", Authorization: `Bearer ${sessions.teacher}` }
+  }), env, ctx)).status, 403);
   assert.equal((await call("/me", { headers: { "Content-Type": "text/plain" } })).status, 415);
   assert.equal((await call("/me", { raw: JSON.stringify({ name: "a".repeat(40000) }) })).status, 413);
 });
