@@ -239,8 +239,10 @@ reachable stayed.
 
 ## Security maintenance
 
-Next and its ESLint configuration are pinned to 16.4.6, and the lockfile keeps
-`cross-spawn` at 7.1.2 for
+Next and its ESLint configuration are pinned to 16.4.6, `wrangler` is on
+`^4.171.0` (bringing `ws` 8.23.1 for
+[GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)), and
+the lockfile keeps `cross-spawn` at 7.1.2 for
 [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m). Both
 `npm audit --omit=dev` and the full `npm audit` report zero known
 vulnerabilities, with no transitive major-version overrides applied.
