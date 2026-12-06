@@ -6,11 +6,21 @@ import { BookingFlow } from "@/components/BookingFlow";
 import { BOOKING_READ_TIMEOUT_MS, BOOKING_API_BASE_URL, BOOKING_TIME_ZONE, MAX_BOOKING_HORIZON_DAYS } from "@/lib/config";
 import { LANGUAGE } from "@/lib/tutor";
 
-export const metadata: Metadata = pageMetadata({
-  title: `Book a ${LANGUAGE} lesson`,
-  description: "Choose a lesson, find a time and book online.",
-  path: "/book/"
-});
+/**
+ * Kept out of search, like /booking and /my-lessons. Once the calendar draws,
+ * the page is dates, times and a price with no sentences, so Google indexed
+ * the four content pages and reported this one from the sitemap as a Soft 404
+ * (3 December 2026). Those pages carry search and send people here; its own
+ * links are still followed.
+ */
+export const metadata: Metadata = {
+  ...pageMetadata({
+    title: `Book a ${LANGUAGE} lesson`,
+    description: "Choose a lesson, find a time and book online.",
+    path: "/book/"
+  }),
+  robots: { index: false, follow: true }
+};
 
 /**
  * Ask for what the first screen needs before React exists.

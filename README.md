@@ -11,7 +11,9 @@ five responsive routes:
 - `/lessons` — lesson formats and prices
 - `/faq` — booking, lesson, location, payment, rescheduling, and level answers
 - `/book` — one workspace for booking, seeing every upcoming lesson on a
-  calendar, and moving or cancelling without leaving the page
+  calendar, and moving or cancelling without leaving the page (noindex and
+  out of the sitemap: a calendar with no sentences reads to Google as a Soft
+  404, so the four pages above carry search and send people here)
 - `/booking` — backwards-compatible entry for older emailed management links;
   it resolves into the `/book` workspace (noindex)
 - `/my-lessons` — backwards-compatible account entry; it resolves into the
