@@ -63,6 +63,7 @@ export default function LessonsPage() {
                   <Link
                     className={`button button--compact lesson-product__link ${product.id === "trial" ? "button--coral" : "button--outline"}`}
                     href={`/book/?lesson=${product.id}`}
+                    prefetch={false}
                   >
                     {product.bookingLabel}
                   </Link>
@@ -79,7 +80,7 @@ export default function LessonsPage() {
             <p>You’ll see the price and how to pay before you confirm your lesson.</p>
           </div>
           <div className="lessons-closing__actions">
-            <Link className="button button--coral button--compact" href="/book/?view=book">Book a lesson</Link>
+            <Link className="button button--coral button--compact" href="/book/?view=book" prefetch={false}>Book a lesson</Link>
             <Link className="button button--outline-light button--compact" href="/faq#faq-payment">
               Payment questions
             </Link>

@@ -43,7 +43,7 @@ export default function Home() {
             <div className="editorial-rule" aria-hidden="true" />
             <p>One to one, at your pace.<br />Online or in person.</p>
             <div className="home-hero__actions">
-              <Link className="button button--coral" href="/book/?view=book">
+              <Link className="button button--coral" href="/book/?view=book" prefetch={false}>
                 Book a lesson
               </Link>
               <nav className="home-hero__links" aria-label="Learn more about lessons">

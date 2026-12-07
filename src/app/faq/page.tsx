@@ -236,7 +236,7 @@ export default function FAQPage() {
             <a className="button button--coral button--compact" href={CONTACT_WHATSAPP_URL} target="_blank" rel="noreferrer">
               Message on WhatsApp<span className="visually-hidden"> (opens in a new tab)</span>
             </a>
-            <Link className="button button--outline button--compact" href="/book/?view=book">
+            <Link className="button button--outline button--compact" href="/book/?view=book" prefetch={false}>
               Book a lesson
             </Link>
           </div>
