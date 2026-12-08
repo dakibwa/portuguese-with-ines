@@ -2743,7 +2743,8 @@ balance rather than with the student: the lesson is given back booked and paid,
 the refund is no longer asked about, and its claim stays `failed`, which keeps
 it in `manualPaymentReconciliation` (her Needs you) until a new cancellation
 replaces it. That new refund names the failed one in its idempotency key, so
-Stripe never answers it with the failed refund's saved response. Her cancellation of a paid lesson also waives a late change fee
+Stripe never answers it with the failed refund's saved response.
+Her cancellation of a paid lesson also waives a late change fee
 still owed on it, once its payment page can take nothing, as her cancellation
 of an unpaid one does.
 Teacher creation uses the same atomic slot claim as student creation, and all
