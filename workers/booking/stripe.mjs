@@ -433,8 +433,8 @@ export function createCheckoutSession(
  *
  * `amountCents` allows a bounded refund when a lesson's policy calls for one;
  * omitting it refunds whatever remains refundable on that PaymentIntent.
- * `generation` is the refund this one replaces after Stripe failed it. For a
- * day Stripe answers a reused key with its saved first answer, so a new
+ * `generation` is a per-claim token minted when replacing a failed refund. For
+ * a day Stripe answers a reused key with its saved first answer, so each new
  * attempt needs a key of its own, as a replaced recovery session does.
  */
 export function refundPayment(env, { bookingId, paymentIntent, amountCents, generation = "" }) {

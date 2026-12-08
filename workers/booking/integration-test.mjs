@@ -1596,16 +1596,68 @@ await test("a refund Stripe accepts and later fails or cancels gives the lesson 
       assert.ok(await waiting(), "it waits in her Needs you");
       assert.equal(db.prepare("SELECT COUNT(*) AS n FROM email_log WHERE booking_id=? AND kind LIKE '%cancelled'").get(id).n, 0,
         "nobody is told a lesson was cancelled that was not");
-      // Cancelling again is a new refund under its own key, never the failed one's saved answer replayed.
+      // Cancelling again is a new refund under its own fresh key, never the failed one's saved answer replayed.
+      // If Stripe refuses that retry outright (e.g. insufficient balance), Needs you stays and a third attempt
+      // still gets a distinct fresh key rather than deleting the row and replaying attempt 1.
+      refundRefusal = "insufficient_funds";
+      const sentRefused = refunds.length;
+      const refusedRetry = await call(`/admin/bookings/${id}/cancel`, { user: "teacher" });
+      assert.equal(refusedRetry.status, 409, await refusedRetry.clone().text());
+      const [secondKey] = refunds.slice(sentRefused).map(({ key }) => key);
+      assert.ok(secondKey?.startsWith(`ines:refund:${id}:`) && secondKey !== `ines:refund:${id}`, "retry uses its own generation key");
+      assert.deepEqual(lesson(), { status: "confirmed", payment_status: "paid" });
+      assert.deepEqual(claim(), { status: "failed", stripe_refund_id: null }, "failed retry keeps claim failed for Needs you");
+      assert.ok(await waiting(), "failed retry stays in her Needs you");
+
+      refundRefusal = "";
       [refundStatus, refundFailure] = ["succeeded", ""];
       const sent = refunds.length;
       const cancelled = await call(`/admin/bookings/${id}/cancel`, { user: "teacher" });
       assert.equal(cancelled.status, 200, await cancelled.clone().text());
-      assert.deepEqual(refunds.slice(sent).map(({ key }) => key), [`ines:refund:${id}:${accepted}`]);
+      const [thirdKey] = refunds.slice(sent).map(({ key }) => key);
+      assert.ok(thirdKey?.startsWith(`ines:refund:${id}:`) && thirdKey !== secondKey, "next attempt after refused retry gets a fresh key");
       assert.deepEqual(lesson(), { status: "cancelled", payment_status: "refunded" });
       assert.equal(claim().status, "completed");
       assert.equal(await waiting(), false, "done, so it leaves her Needs you");
-    } finally { [refundStatus, refundFailure] = ["succeeded", ""]; }
+    } finally { [refundStatus, refundFailure, refundRefusal] = ["succeeded", "", ""]; }
+  }
+});
+await test("a stalled refund sweep from an older generation cannot clobber or roll back a newer refund claim", async () => {
+  const id = linkedBooking("refund-stalled-fence", { payment: "paid" });
+  db.prepare("UPDATE bookings SET stripe_payment_intent='pi_refund_fence' WHERE id=?").run(id);
+  const beforeFetch = globalThis.fetch;
+  try {
+    refundStatus = "pending";
+    assert.equal((await call(`/bookings/${await token(id)}/cancel`)).status, 503);
+    const firstRefundId = db.prepare("SELECT stripe_refund_id FROM booking_refunds WHERE booking_id=?").get(id).stripe_refund_id;
+    assert.ok(firstRefundId);
+    // Worker A starts polling `firstRefundId` at T1 and stalls while Worker B finishes failing it at T2,
+    // and then a fresh cancel starts Claim #2 (with `re_second` pending).
+    db.prepare("UPDATE booking_refunds SET attempted_at='2026-09-05T09:00:00.000Z' WHERE booking_id=?").run(id);
+    let stalled = false;
+    globalThis.fetch = async (url, options) => {
+      if (!stalled && String(url) === `https://api.stripe.com/v1/refunds/${firstRefundId}`) {
+        stalled = true;
+        // Worker B runs 15 min later and marks `firstRefundId` failed, then a fresh cancel claims Attempt #2.
+        [refundStatus, refundFailure] = ["failed", "expired_or_canceled_card"];
+        await retryRefunds(env, new Date("2026-09-05T09:30:00.000Z"));
+        [refundStatus, refundFailure] = ["pending", ""];
+        assert.equal((await call(`/admin/bookings/${id}/cancel`, { user: "teacher" })).status, 503);
+        // Now Worker A wakes up with the stale failed answer for `firstRefundId`.
+        return Response.json({ id: firstRefundId, status: "failed", failure_reason: "expired_or_canceled_card" });
+      }
+      return beforeFetch(url, options);
+    };
+    await retryRefunds(env, new Date("2026-09-05T09:15:00.000Z"));
+    assert.equal(stalled, true);
+    const bookingRow = { ...db.prepare("SELECT status, payment_status FROM bookings WHERE id=?").get(id) };
+    const claimRow = { ...db.prepare("SELECT status, stripe_refund_id FROM booking_refunds WHERE booking_id=?").get(id) };
+    assert.deepEqual(bookingRow, { status: "confirmed", payment_status: "processing" }, "stale worker cannot roll back Claim #2");
+    assert.equal(claimRow.status, "pending", "stale worker cannot mark Claim #2 failed");
+    assert.notEqual(claimRow.stripe_refund_id, firstRefundId, "stale worker cannot overwrite Claim #2's refund id");
+  } finally {
+    globalThis.fetch = beforeFetch;
+    [refundStatus, refundFailure] = ["succeeded", ""];
   }
 });
 await test("whole-series duration changes require the displayed rate while unchanged durations preserve mixed prices", async () => {
