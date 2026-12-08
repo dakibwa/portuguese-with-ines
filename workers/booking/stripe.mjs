@@ -60,6 +60,7 @@ async function stripeRequest(env, path, body, { idempotencyKey = "" } = {}) {
 
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
+    logKeyRejected(response.status, path);
     const error = new Error(payload?.error?.message ?? `Stripe returned ${response.status}`);
     error.stripeStatus = response.status;
     error.stripeType = payload?.error?.type ?? "";
@@ -70,14 +71,27 @@ async function stripeRequest(env, path, body, { idempotencyKey = "" } = {}) {
 }
 
 /**
+ * A key Stripe will not take (401), or a restricted key without the
+ * permission for a request (403), is ours to put right and is nothing to do
+ * with a student's card. Every request fails the same way until it is fixed,
+ * so each one is a tagged line to alert on, without Stripe's message.
+ */
+function logKeyRejected(status, path) {
+  if (status === 401 || status === 403) console.error("stripe-key-rejected", status, path.split("?")[0]);
+}
+
+/**
  * A timeout or Stripe server response is not proof that money did not move.
  * Retrying the same idempotency key is safe; opening a second payment path is
- * not. Ordinary 4xx responses are definitive and can use hosted recovery.
+ * not. A rejected key (401, 403) is retried too: Stripe ran nothing, and once
+ * the key is fixed the same request goes through, so it must never be taken
+ * for a declined card, which emails the student a pay-now link. Other 4xx
+ * responses are definitive and can use hosted recovery.
  */
 export function stripeProblemIsRetryable(error) {
   const status = Number(error?.stripeStatus ?? 0);
   return error?.stripeType === "idempotency_error" || status === 0 || (status >= 300 && status < 400) ||
-    status === 409 || status === 429 || status >= 500;
+    status === 401 || status === 403 || status === 409 || status === 429 || status >= 500;
 }
 
 /**
@@ -97,6 +111,7 @@ async function stripeGet(env, path) {
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
+    logKeyRejected(response.status, path);
     throw new Error(payload?.error?.message ?? `Stripe returned ${response.status}`);
   }
   return payload;
@@ -418,8 +433,11 @@ export function createCheckoutSession(
  *
  * `amountCents` allows a bounded refund when a lesson's policy calls for one;
  * omitting it refunds whatever remains refundable on that PaymentIntent.
+ * `generation` is a per-claim token minted when replacing a failed refund. For
+ * a day Stripe answers a reused key with its saved first answer, so each new
+ * attempt needs a key of its own, as a replaced recovery session does.
  */
-export function refundPayment(env, { bookingId, paymentIntent, amountCents }) {
+export function refundPayment(env, { bookingId, paymentIntent, amountCents, generation = "" }) {
   // Omitting Stripe's amount means a full refund. Never let a supplied zero
   // (or another invalid bounded amount) silently become a full refund.
   if (amountCents !== undefined && (!Number.isSafeInteger(amountCents) || amountCents <= 0)) {
@@ -428,7 +446,7 @@ export function refundPayment(env, { bookingId, paymentIntent, amountCents }) {
   return stripeRequest(env, "/refunds", {
     payment_intent: paymentIntent,
     ...(amountCents !== undefined ? { amount: amountCents } : {})
-  }, { idempotencyKey: `ines:refund:${bookingId}` });
+  }, { idempotencyKey: `ines:refund:${bookingId}${generation ? `:${generation}` : ""}` });
 }
 
 /**

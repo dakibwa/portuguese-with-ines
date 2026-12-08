@@ -145,7 +145,8 @@ export type AdminBooking = {
 };
 
 /**
- * A payment or refund Stripe never confirmed, for Inês to check in Stripe.
+ * A payment or refund Stripe never confirmed, or a refund it failed, for Inês
+ * to check in Stripe.
  * Only the id and reference are required; an older Worker sends nothing else.
  */
 export type PaymentReview = {

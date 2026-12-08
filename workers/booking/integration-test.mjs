@@ -29,6 +29,8 @@ const refunds = [];
 let duringRefund = null;
 let refundUnavailable = false;
 let refundStatus = "succeeded";
+// Why Stripe says a refund it accepted later failed or was cancelled.
+let refundFailure = "";
 // Stripe's error code for a refund it refuses outright, when a test sets one.
 let refundRefusal = "";
 let refundLookups = 0;
@@ -70,7 +72,7 @@ globalThis.fetch = async (url, options) => {
   }
   if (String(url).startsWith("https://api.stripe.com/v1/refunds/")) {
     refundLookups++;
-    return Response.json({ id: String(url).split("/").at(-1), status: refundStatus });
+    return Response.json({ id: String(url).split("/").at(-1), status: refundStatus, ...(refundFailure ? { failure_reason: refundFailure } : {}) });
   }
   if (String(url) === "https://api.stripe.com/v1/refunds") {
     refunds.push({ body: options.body, key: options.headers["Idempotency-Key"] });
@@ -1088,6 +1090,48 @@ await test("ambiguous retry freezes card and money; idempotency errors never ope
   db.prepare("INSERT OR REPLACE INTO settings VALUES ('same_day_change_fee_cents','500')").run();
   chargeError = null;
 });
+await test("a Stripe key it rejects (401, 403) keeps the charge waiting to retry: never a decline, a pay-now link or an email to the student", async () => {
+  for (const status of [401, 403]) {
+    const id = `key-rejected-${status}`;
+    booking(id, { start: "2026-09-05T02:00:00.000Z", end: "2026-09-05T03:00:00.000Z" });
+    db.prepare("UPDATE bookings SET same_day_fee_status='scheduled',same_day_fee_cents=500 WHERE id=?").run(id);
+    const lesson = () => ({ ...db.prepare("SELECT payment_status,same_day_fee_status FROM bookings WHERE id=?").get(id) });
+    const attempts = () => charges.filter(({ key }) => key.startsWith(`ines:charge:${id}:`)).map(({ key, body }) => ({ key, body }));
+    const checkouts = checkoutRequests.length;
+    // An expired or rolled key (401), or a restricted key that lost a
+    // permission (403), answers only this lesson's charges here.
+    let rejection = { status, type: "invalid_request_error" };
+    const beforeFetch = globalThis.fetch;
+    globalThis.fetch = (url, options) => {
+      chargeError = String(options?.headers?.["Idempotency-Key"] ?? "").startsWith(`ines:charge:${id}:`) ? rejection : null;
+      return beforeFetch(url, options);
+    };
+    try {
+      await chargeDueLessons(env); await chargeDueSameDayFees(env);
+      assert.equal(attempts().length, 2);
+      assert.deepEqual(lesson(), { payment_status: "processing", same_day_fee_status: "processing" }, "both claims wait; neither is payment_due");
+      assert.equal(checkoutRequests.length, checkouts, "no pay-now link is made");
+      assert.equal(db.prepare("SELECT COUNT(*) AS n FROM email_log WHERE booking_id=?").get(id).n, 0, "the student is told nothing about their card");
+      const { students } = await (await call("/admin/students", { method: "GET", user: "teacher" })).json();
+      assert.deepEqual(students.find((row) => row.id === "alice").cardDeclined.filter((row) => row.bookingId === id), [],
+        "nor is it a declined card in her Needs you");
+      // Once the key is put right, the stale claims retry the same frozen requests.
+      rejection = null;
+      for (const sweep of [chargeDueLessons, chargeDueSameDayFees]) {
+        db.prepare("UPDATE bookings SET updated_at='2026-09-05T09:00:00.000Z' WHERE id=?").run(id);
+        await sweep(env);
+      }
+      assert.deepEqual(lesson(), { payment_status: "paid", same_day_fee_status: "paid" });
+      assert.deepEqual(attempts().slice(2), attempts().slice(0, 2));
+      await drain();
+    } finally {
+      globalThis.fetch = beforeFetch;
+      chargeError = null;
+      db.prepare("DELETE FROM email_log WHERE booking_id=?").run(id);
+      db.prepare("DELETE FROM bookings WHERE id=?").run(id);
+    }
+  }
+});
 await test("durable recovery only replaces a provider-expired session and remains single-path under concurrency", async () => {
   const id = linkedBooking("expired-recovery", { payment: "payment_due" });
   db.prepare("UPDATE bookings SET stripe_session_id='cs_old' WHERE reference='expired-recovery'").run();
@@ -1458,7 +1502,7 @@ await test("a move winning before the refund claim prevents any refund call", as
   const id = linkedBooking("refund-lost", { payment: "paid" });
   db.prepare("UPDATE bookings SET stripe_payment_intent='pi_refund_lost' WHERE reference='refund-lost'").run();
   beforeRun = (sql) => {
-    if (sql.startsWith("INSERT OR IGNORE INTO booking_refunds")) {
+    if (sql.startsWith("INSERT INTO booking_refunds")) {
       beforeRun = null;
       db.prepare("UPDATE bookings SET sequence=sequence+1,starts_at='2026-09-09T08:00:00.000Z',ends_at='2026-09-09T09:00:00.000Z' WHERE reference='refund-lost'").run();
     }
@@ -1521,6 +1565,100 @@ await test("a refund Stripe refuses outright gives the lesson back, or cancels i
     assert.equal((await call(`/admin/bookings/${id}/cancel`, { user: "teacher" })).status, 200);
     assert.deepEqual(lesson(), { status: "cancelled", payment_status: "refunded", same_day_fee_status: "not_required" });
   } finally { refundRefusal = ""; }
+});
+await test("a refund Stripe accepts and later fails or cancels gives the lesson back, waits in her Needs you and is not asked about again", async () => {
+  for (const [outcome, reason] of [["failed", "expired_or_canceled_card"], ["canceled", "merchant_request"]]) {
+    const id = linkedBooking(`refund-${outcome}`, { payment: "paid" });
+    db.prepare("UPDATE bookings SET stripe_payment_intent=? WHERE id=?").run(`pi_refund_${outcome}`, id);
+    const lesson = () => ({ ...db.prepare("SELECT status, payment_status FROM bookings WHERE id=?").get(id) });
+    const claim = () => ({ ...db.prepare("SELECT status, stripe_refund_id FROM booking_refunds WHERE booking_id=?").get(id) });
+    const waiting = async () => (await (await call("/admin/bookings", { method: "GET", user: "teacher" })).json())
+      .manualPaymentReconciliation.some((row) => row.id === id);
+    const sweep = async () => {
+      db.prepare("UPDATE booking_refunds SET attempted_at='2026-09-05T09:00:00.000Z' WHERE booking_id=?").run(id);
+      await retryRefunds(env);
+    };
+    try {
+      refundStatus = "pending";
+      assert.equal((await call(`/bookings/${await token(id)}/cancel`)).status, 503);
+      const accepted = claim().stripe_refund_id;
+      assert.ok(accepted);
+      // Stripe took the refund, then the card's bank sent the money back (or
+      // it was cancelled in Stripe): it is in her balance, not the student's.
+      [refundStatus, refundFailure] = [outcome, reason];
+      const lookups = refundLookups;
+      await sweep();
+      assert.deepEqual(lesson(), { status: "confirmed", payment_status: "paid" }, "booked and paid again, no longer locked");
+      assert.deepEqual(claim(), { status: "failed", stripe_refund_id: accepted });
+      // It used to be asked about every ten minutes, for ever.
+      await sweep();
+      assert.equal(refundLookups, lookups + 1, "a final answer is not asked for again");
+      assert.ok(await waiting(), "it waits in her Needs you");
+      assert.equal(db.prepare("SELECT COUNT(*) AS n FROM email_log WHERE booking_id=? AND kind LIKE '%cancelled'").get(id).n, 0,
+        "nobody is told a lesson was cancelled that was not");
+      // Cancelling again is a new refund under its own fresh key, never the failed one's saved answer replayed.
+      // If Stripe refuses that retry outright (e.g. insufficient balance), Needs you stays and a third attempt
+      // still gets a distinct fresh key rather than deleting the row and replaying attempt 1.
+      refundRefusal = "insufficient_funds";
+      const sentRefused = refunds.length;
+      const refusedRetry = await call(`/admin/bookings/${id}/cancel`, { user: "teacher" });
+      assert.equal(refusedRetry.status, 409, await refusedRetry.clone().text());
+      const [secondKey] = refunds.slice(sentRefused).map(({ key }) => key);
+      assert.ok(secondKey?.startsWith(`ines:refund:${id}:`) && secondKey !== `ines:refund:${id}`, "retry uses its own generation key");
+      assert.deepEqual(lesson(), { status: "confirmed", payment_status: "paid" });
+      assert.deepEqual(claim(), { status: "failed", stripe_refund_id: null }, "failed retry keeps claim failed for Needs you");
+      assert.ok(await waiting(), "failed retry stays in her Needs you");
+
+      refundRefusal = "";
+      [refundStatus, refundFailure] = ["succeeded", ""];
+      const sent = refunds.length;
+      const cancelled = await call(`/admin/bookings/${id}/cancel`, { user: "teacher" });
+      assert.equal(cancelled.status, 200, await cancelled.clone().text());
+      const [thirdKey] = refunds.slice(sent).map(({ key }) => key);
+      assert.ok(thirdKey?.startsWith(`ines:refund:${id}:`) && thirdKey !== secondKey, "next attempt after refused retry gets a fresh key");
+      assert.deepEqual(lesson(), { status: "cancelled", payment_status: "refunded" });
+      assert.equal(claim().status, "completed");
+      assert.equal(await waiting(), false, "done, so it leaves her Needs you");
+    } finally { [refundStatus, refundFailure, refundRefusal] = ["succeeded", "", ""]; }
+  }
+});
+await test("a stalled refund sweep from an older generation cannot clobber or roll back a newer refund claim", async () => {
+  const id = linkedBooking("refund-stalled-fence", { payment: "paid" });
+  db.prepare("UPDATE bookings SET stripe_payment_intent='pi_refund_fence' WHERE id=?").run(id);
+  const beforeFetch = globalThis.fetch;
+  try {
+    refundStatus = "pending";
+    assert.equal((await call(`/bookings/${await token(id)}/cancel`)).status, 503);
+    const firstRefundId = db.prepare("SELECT stripe_refund_id FROM booking_refunds WHERE booking_id=?").get(id).stripe_refund_id;
+    assert.ok(firstRefundId);
+    // Worker A starts polling `firstRefundId` at T1 and stalls while Worker B finishes failing it at T2,
+    // and then a fresh cancel starts Claim #2 (with `re_second` pending).
+    db.prepare("UPDATE booking_refunds SET attempted_at='2026-09-05T09:00:00.000Z' WHERE booking_id=?").run(id);
+    let stalled = false;
+    globalThis.fetch = async (url, options) => {
+      if (!stalled && String(url) === `https://api.stripe.com/v1/refunds/${firstRefundId}`) {
+        stalled = true;
+        // Worker B runs 15 min later and marks `firstRefundId` failed, then a fresh cancel claims Attempt #2.
+        [refundStatus, refundFailure] = ["failed", "expired_or_canceled_card"];
+        await retryRefunds(env, new Date("2026-09-05T09:30:00.000Z"));
+        [refundStatus, refundFailure] = ["pending", ""];
+        assert.equal((await call(`/admin/bookings/${id}/cancel`, { user: "teacher" })).status, 503);
+        // Now Worker A wakes up with the stale failed answer for `firstRefundId`.
+        return Response.json({ id: firstRefundId, status: "failed", failure_reason: "expired_or_canceled_card" });
+      }
+      return beforeFetch(url, options);
+    };
+    await retryRefunds(env, new Date("2026-09-05T09:15:00.000Z"));
+    assert.equal(stalled, true);
+    const bookingRow = { ...db.prepare("SELECT status, payment_status FROM bookings WHERE id=?").get(id) };
+    const claimRow = { ...db.prepare("SELECT status, stripe_refund_id FROM booking_refunds WHERE booking_id=?").get(id) };
+    assert.deepEqual(bookingRow, { status: "confirmed", payment_status: "processing" }, "stale worker cannot roll back Claim #2");
+    assert.equal(claimRow.status, "pending", "stale worker cannot mark Claim #2 failed");
+    assert.notEqual(claimRow.stripe_refund_id, firstRefundId, "stale worker cannot overwrite Claim #2's refund id");
+  } finally {
+    globalThis.fetch = beforeFetch;
+    [refundStatus, refundFailure] = ["succeeded", ""];
+  }
 });
 await test("whole-series duration changes require the displayed rate while unchanged durations preserve mixed prices", async () => {
   db.prepare("INSERT INTO booking_series (id,student_id,lesson_type_id,weekday,minute_of_day,created_at,updated_at) VALUES ('mixed-series','alice','single',1,660,?,?)").run(new Date().toISOString(), new Date().toISOString());
@@ -1664,7 +1802,7 @@ await test("series cancellation locks paid occurrences before refunding and repo
       duringRefund = async () => { duringRefund = null; recover(); };
     } else {
       const prefix = stage === "stop" ? "UPDATE booking_series SET status = 'ended'"
-        : stage === "cancel" ? "UPDATE bookings SET status = 'cancelled'" : "INSERT OR IGNORE INTO booking_refunds";
+        : stage === "cancel" ? "UPDATE bookings SET status = 'cancelled'" : "INSERT INTO booking_refunds";
       beforeRun = (sql) => { if (sql.startsWith(prefix)) { beforeRun = null; recover(); } };
     }
     const count = refunds.length;
@@ -3379,7 +3517,7 @@ await test("a cancellation that loses a move or payment race cannot save its mes
     booking(id, { payment });
     db.prepare("UPDATE bookings SET stripe_payment_intent='pi_message_race' WHERE id=?").run(id);
     beforeRun = sql => {
-      if (sql.startsWith(payment === "paid" ? "INSERT OR IGNORE INTO booking_refunds" : "UPDATE bookings SET status = 'cancelled'")) {
+      if (sql.startsWith(payment === "paid" ? "INSERT INTO booking_refunds" : "UPDATE bookings SET status = 'cancelled'")) {
         beforeRun = null;
         db.prepare("UPDATE bookings SET sequence=sequence+1 WHERE id=?").run(id);
       }
