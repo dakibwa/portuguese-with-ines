@@ -22,6 +22,7 @@ import {
   stripeMode,
   stripeProblemIsRetryable,
   stripeReady,
+  stripeRefused,
   verifyWebhook
 } from "./stripe.mjs";
 import { verifyGoogleIdToken } from "./google.mjs";
@@ -909,6 +910,35 @@ await test("ambiguous Stripe failures retry the same idempotency key instead of 
   assert.equal(stripeProblemIsRetryable(Object.assign(new Error("card declined"), { stripeStatus: 402 })), false);
 });
 
+await test("a key Stripe rejects (401, 403) is ours to put right: retried and logged, never a card decline or a refusal", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalError = console.error;
+  const logged = [];
+  console.error = (...args) => logged.push(args);
+  try {
+    for (const [status, message] of [
+      [401, "Invalid API Key provided: rk_live_****************abcd"],
+      [403, "The provided key 'rk_live_****abcd' does not have the required permissions for this endpoint."]
+    ]) {
+      globalThis.fetch = async () => Response.json({ error: { message, type: "invalid_request_error" } }, { status });
+      await assert.rejects(
+        chargeSavedCard({ STRIPE_SECRET_KEY: "rk_live_example" }, {
+          bookingId: `key-${status}`, customer: "cus_test", paymentMethod: "pm_test", amountCents: 2500
+        }),
+        // Retryable keeps the charge's processing claim, so the student is
+        // never sent a pay-now link for a card nobody tried; not refused
+        // keeps a refund waiting rather than giving the lesson back.
+        (error) => error.stripeStatus === status && stripeProblemIsRetryable(error) && !stripeRefused(error)
+      );
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+    console.error = originalError;
+  }
+  assert.deepEqual(logged, [["stripe-key-rejected", 401, "/payment_intents"], ["stripe-key-rejected", 403, "/payment_intents"]],
+    "one tagged line per rejection, with no part of Stripe's message or the key");
+});
+
 await test("a refund is idempotent for one booking", async () => {
   const originalFetch = globalThis.fetch;
   let request;
@@ -933,15 +963,23 @@ await test("a refund is idempotent for one booking", async () => {
       { STRIPE_SECRET_KEY: "rk_test_example" },
       { bookingId: "booking_4", paymentIntent: "pi_test_paid", amountCents: 2500 }
     );
+    assert.equal(request.options.headers["Idempotency-Key"], "ines:refund:booking_4");
+    // A refund that replaces one Stripe failed is a new request, never the
+    // failed one's saved answer replayed.
+    await refundPayment(
+      { STRIPE_SECRET_KEY: "rk_test_example" },
+      { bookingId: "booking_4", paymentIntent: "pi_test_paid", amountCents: 2500, generation: "re_failed" }
+    );
+    assert.equal(request.options.headers["Idempotency-Key"], "ines:refund:booking_4:re_failed");
   } finally {
     globalThis.fetch = originalFetch;
   }
 
   assert.equal(request.url, "https://api.stripe.com/v1/refunds");
-  assert.equal(request.options.headers["Idempotency-Key"], "ines:refund:booking_4");
   const body = new URLSearchParams(request.options.body);
   assert.equal(body.get("payment_intent"), "pi_test_paid");
   assert.equal(body.get("amount"), "2500");
+  assert.equal(body.get("generation"), null, "the generation names the key, never a Stripe parameter");
 });
 
 await test("Stripe redirects never receive the API key or open a second payment path", async () => {

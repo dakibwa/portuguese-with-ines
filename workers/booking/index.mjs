@@ -4750,11 +4750,17 @@ async function claimRefund(env, row, requestedBy, cancellationMessage = null, id
   const now = new Date().toISOString();
   const request = JSON.stringify({ bookingId: row.id, paymentIntent: row.stripe_payment_intent, amountCents: row.charged_cents ?? row.amount_cents ?? undefined });
   const results = await env.DB.batch([
-    env.DB.prepare(`INSERT OR IGNORE INTO booking_refunds (booking_id, request, requested_by, created_at)
+    // A refund Stripe failed leaves its claim `failed` (see `completeRefund`),
+    // and a new cancellation replaces it, naming the failed refund so the new
+    // request reaches Stripe under a key of its own. Any other claim stands.
+    env.DB.prepare(`INSERT INTO booking_refunds (booking_id, request, requested_by, created_at)
       SELECT id, ?, ?, ? FROM bookings WHERE id = ? AND status = 'confirmed' AND payment_status = 'paid' AND sequence = ?
         ${identity ? `AND ${studentSessionSql()}` : ""}
         ${authorization ? `AND (${authorization.sql})` : ""}
-        ${availabilityRevision !== null ? `AND ${availabilityRevisionSql()}` : ""}`)
+        ${availabilityRevision !== null ? `AND ${availabilityRevisionSql()}` : ""}
+      ON CONFLICT(booking_id) DO UPDATE SET request = json_set(excluded.request, '$.generation', booking_refunds.stripe_refund_id),
+        requested_by = excluded.requested_by, status = 'pending', stripe_refund_id = NULL, created_at = excluded.created_at, attempted_at = NULL
+      WHERE booking_refunds.status = 'failed'`)
       .bind(request, requestedBy, now, row.id, row.sequence, ...(identity ?? []), ...(authorization?.values ?? []),
         ...(availabilityRevision !== null ? [availabilityRevision] : [])),
     env.DB.prepare(`UPDATE bookings SET payment_status = 'processing', updated_at = ?, cancellation_message = ?
@@ -4772,7 +4778,8 @@ async function claimRefund(env, row, requestedBy, cancellationMessage = null, id
 /**
  * Finish a claimed refund: the cancelled lesson once the money is back, null
  * while Stripe's answer is still to come, or `{ refused }` with Stripe's
- * words when it will not refund, the lesson then booked and paid as before.
+ * words when it will not refund or the refund it took has failed, the lesson
+ * then booked and paid as before.
  */
 async function completeRefund(env, bookingId, now = new Date()) {
   const operation = await env.DB.prepare("SELECT * FROM booking_refunds WHERE booking_id = ? AND status = 'pending'").bind(bookingId).first();
@@ -4806,8 +4813,29 @@ async function completeRefund(env, bookingId, now = new Date()) {
     const refund = operation.stripe_refund_id ? await retrieveRefund(env, operation.stripe_refund_id) : await refundPayment(env, JSON.parse(operation.request));
     if (!refund.id) return null;
     await env.DB.prepare("UPDATE booking_refunds SET stripe_refund_id = ? WHERE booking_id = ?").bind(refund.id, bookingId).run();
-    if (refund.status !== "succeeded") return null;
-    return await settle();
+    if (refund.status === "succeeded") return await settle();
+    // Accepted, then failed (a closed card, say) or cancelled in Stripe: that
+    // is final, and the money is back in her Stripe balance, not with the
+    // student. The lesson used to be asked about every ten minutes for ever,
+    // booked, "processing" and closed to every other change. It is given back
+    // booked and paid, as a refusal is, and the claim stays as `failed`, which
+    // keeps it in her Needs you until a new cancellation replaces it.
+    if (refund.status === "failed" || refund.status === "canceled") {
+      const [released] = await env.DB.batch([
+        env.DB.prepare(`UPDATE bookings SET payment_status = 'paid', cancellation_message = NULL, updated_at = ?
+          WHERE id = ? AND status = 'confirmed' AND payment_status = 'processing'
+            AND EXISTS (SELECT 1 FROM booking_refunds WHERE booking_id = bookings.id AND status = 'pending' AND stripe_refund_id = ?)`)
+          .bind(now.toISOString(), bookingId, refund.id),
+        env.DB.prepare(`UPDATE booking_refunds SET status = 'failed' WHERE booking_id = ? AND status = 'pending' AND stripe_refund_id = ?
+            AND EXISTS (SELECT 1 FROM bookings WHERE id = booking_refunds.booking_id AND status = 'confirmed' AND payment_status = 'paid')`)
+          .bind(bookingId, refund.id)
+      ]);
+      if (!(released?.meta?.changes > 0)) return null;
+      console.warn("refund-failed", bookingId, refund.status, refund.failure_reason ?? "");
+      const reason = String(refund.failure_reason ?? "").replaceAll("_", " ");
+      return { refused: `The refund ${refund.status === "failed" ? "failed" : "was cancelled"}${reason ? `: ${reason}` : ""}` };
+    }
+    return null;
   } catch (error) {
     // Stripe's plain refusal of a new refund is its last word: every retry is
     // answered the same, so the lesson used to wait on it for good, booked,
@@ -7515,10 +7543,12 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     // Payments to reconcile are her schedule's, not one student's history.
     if (student) return json({ bookings }, 200, request, env);
     const cutoff = new Date(Date.now() - 23 * 3600000).toISOString();
+    // A refund Stripe failed stays until a new cancellation replaces it: the
+    // money is back with her, and only she can settle it with the student.
     const { results: reconciliation } = await env.DB.prepare(`SELECT id, reference, payment_status, same_day_fee_status, student_name, starts_at, stripe_payment_intent, same_day_fee_payment_intent FROM bookings
       WHERE (payment_status = 'processing' AND (charge_started_at IS NULL OR charge_started_at < ?))
          OR (same_day_fee_status = 'processing' AND (same_day_fee_started_at IS NULL OR same_day_fee_started_at < ?))
-         OR EXISTS (SELECT 1 FROM booking_refunds WHERE booking_id = bookings.id AND status = 'pending')`)
+         OR EXISTS (SELECT 1 FROM booking_refunds WHERE booking_id = bookings.id AND status IN ('pending', 'failed'))`)
       .bind(cutoff, cutoff).all();
     return json({ bookings, manualPaymentReconciliation: reconciliation ?? [] }, 200, request, env);
   }

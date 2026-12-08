@@ -795,7 +795,8 @@ It is built in the browser by the pure `needsYou()` in
 
 Meet first, then payments in the Worker's order, then
 student changes newest first, then undated tasks by next lesson and name:
-Google Meet; a payment Stripe never confirmed; a student
+Google Meet; a payment or refund Stripe never confirmed, or a refund it
+accepted and then failed; a student
 she set up and has not emailed, at any time once they have an email; a
 student with no confirmed lessons, whose Add a lesson opens the inline lesson
 form; a lesson a
@@ -2699,7 +2700,12 @@ payment ids), which her Timetable lists under Needs you with `Open in Stripe`,
 and Worker warnings signal outstanding counts.
 The first claim freezes every Stripe charge parameter in the booking, including
 the saved card, amount and purpose. An idempotency-parameter error remains
-ambiguous and never opens a second hosted payment path.
+ambiguous and never opens a second hosted payment path. A key Stripe rejects
+(401, or 403 for a restricted key without the permission) is ours to put right
+and says nothing about the student's card, so it is retried like an outage:
+the claim stays `processing`, the student is sent nothing, and each rejected
+request is logged as `stripe-key-rejected` to alert on. Other 4xx answers, a
+declined card (402) among them, are final and mark the row `payment_due`.
 
 Failed recovery-link creation retries on the scheduled sweep. Recovery emails
 open the durable booking-management page; its separate lesson/fee buttons reuse
@@ -2731,7 +2737,13 @@ the claim is not left waiting on it: a payment already refunded in full
 (`charge_already_refunded`, as after a refund made in Stripe's dashboard)
 cancels the lesson as refunded, and any other refusal gives the lesson back
 booked and paid and tells whoever asked. A key Stripe rejects (401, 403) is
-still retried. Her cancellation of a paid lesson also waives a late change fee
+still retried. A refund Stripe accepted and later marks `failed` (a closed
+card, say) or `canceled` is final too, and its money is back in her Stripe
+balance rather than with the student: the lesson is given back booked and paid,
+the refund is no longer asked about, and its claim stays `failed`, which keeps
+it in `manualPaymentReconciliation` (her Needs you) until a new cancellation
+replaces it. That new refund names the failed one in its idempotency key, so
+Stripe never answers it with the failed refund's saved response. Her cancellation of a paid lesson also waives a late change fee
 still owed on it, once its payment page can take nothing, as her cancellation
 of an unpaid one does.
 Teacher creation uses the same atomic slot claim as student creation, and all
