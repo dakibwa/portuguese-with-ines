@@ -259,9 +259,25 @@ async function saveDraft(env, booking, row, body, sheet, publish = false, author
   return teacherView(env, booking, await stored(env.DB, booking.id));
 }
 
+export async function deleteHomework(env, bookingId, authorization = null) {
+  await authorization?.assert();
+  const row = await stored(env.DB, bookingId);
+  if (!row) throw new HomeworkProblem("Homework not found.", 404);
+  const [, removed] = await env.DB.batch([
+    env.DB.prepare(`DELETE FROM homework_progress WHERE booking_id = ? AND (${authorization?.sql ?? "1"})`)
+      .bind(bookingId, ...(authorization?.values ?? [])),
+    env.DB.prepare(`DELETE FROM lesson_homework WHERE booking_id = ? AND (${authorization?.sql ?? "1"})`)
+      .bind(bookingId, ...(authorization?.values ?? []))
+  ]);
+  await authorization?.assert();
+  if (!(removed?.meta?.changes > 0)) throw new HomeworkProblem("Homework not found.", 404);
+  return { ok: true, deleted: true, bookingId };
+}
+
 /** Caller authenticates the teacher before reading the (larger) image body. */
 export async function teacherHomework(env, method, bookingId, action, body, authorization = null) {
   await authorization?.assert();
+  if (method === "DELETE" && !action) return deleteHomework(env, bookingId, authorization);
   const booking = await lesson(env.DB, bookingId);
   const row = await stored(env.DB, bookingId);
   if (row && row.student_id !== booking.student_id) throw new HomeworkProblem("The lesson’s student has changed.", 409);
@@ -314,7 +330,7 @@ async function readPlan(db, studentId) {
   }
 }
 export async function studentNotes(env, studentId, now = new Date()) {
-  const rows = (await env.DB.prepare(`SELECT b.id, b.starts_at, b.ends_at, h.notes, h.level, h.draft_json IS NOT NULL AS drafted,
+  const rows = (await env.DB.prepare(`SELECT b.id, b.starts_at, b.ends_at, COALESCE(b.teacher_note, '') AS teacher_note, h.notes, h.level, h.draft_json IS NOT NULL AS drafted,
       h.published_at, p.submission_json IS NOT NULL AS submitted, json_extract(p.submission_json, '$.returnedAt') AS returned_at
     FROM bookings b
     LEFT JOIN lesson_homework h ON h.booking_id = b.id AND h.student_id = b.student_id
@@ -325,7 +341,7 @@ export async function studentNotes(env, studentId, now = new Date()) {
     ...await readPlan(env.DB, studentId),
     lessons: rows.map(row => ({
       bookingId: row.id, lessonAt: row.starts_at, minutes: Math.round((Date.parse(row.ends_at) - Date.parse(row.starts_at)) / 60000),
-      notes: row.notes ?? "", level: row.level ?? null,
+      notes: row.notes ?? "", teacherNote: row.teacher_note ?? "", level: row.level ?? null,
       homework: row.published_at ? (row.submitted ? (row.returned_at ? "done" : "review") : "published") : row.drafted ? "draft" : "none",
     })),
   };
@@ -525,6 +541,27 @@ export async function studentHomework(env, student, method, bookingId, body, act
     return { bookingId, lessonAt: row.starts_at, location: row.location, title: sheet.title, level: row.level, minutes: row.minutes, sheet, aiMarking, progress: progress(saved) };
   }
   if (method !== "POST") throw new HomeworkProblem("Not found.", 404);
+  if (action === "take-back") {
+    const submission = saved?.submission_json ? JSON.parse(saved.submission_json) : null;
+    if (!saved || !submission) throw new HomeworkProblem("You haven’t submitted this homework yet.", 409);
+    if (submission.returnedAt) throw new HomeworkProblem(`${tutorOf(env).shortName} has already sent back feedback for this homework.`, 409);
+    if (submission.state === "marking") throw new HomeworkProblem("Your homework is being checked right now. Try again in a moment.", 409);
+    if (body.updatedAt !== undefined && saved.updated_at !== body.updatedAt) throw conflict();
+    const time = stamp(saved.updated_at);
+    const currentSession = studentSessionSql();
+    const changed = await env.DB.prepare(
+      `UPDATE homework_progress
+       SET submission_json = NULL, completed_at = NULL, notified_submission_id = NULL, notified_at = NULL, updated_at = ?
+       WHERE booking_id = ? AND student_id = ? AND updated_at = ?
+         AND submission_json IS NOT NULL
+         AND json_extract(submission_json, '$.returnedAt') IS NULL
+         AND json_extract(submission_json, '$.state') != 'marking'
+         AND ${currentSession}`
+    ).bind(time, bookingId, student.id, saved.updated_at, student.id, student.session_version ?? 0, tokenHash).run();
+    if (!(changed?.meta?.changes > 0)) throw conflict();
+    const current = await savedProgress(env.DB, bookingId, student.id);
+    return { ok: true, progress: progress(current) };
+  }
   if (action && action !== "submit") throw new HomeworkProblem("Not found.", 404);
   if (!object(body.answers)) throw new HomeworkProblem("Check your answers.");
   const questionIds = new Set(sheet.sections.flatMap(section => section.questions.map(question => question.id)));

@@ -187,6 +187,28 @@ export function buildCalendarSeriesInvite({ method, events }) {
   return wrapCalendar(method, body);
 }
 
+/**
+ * Live subscribable RFC 5545 calendar feed for a student (`GET /calendar/student/:token.ics`).
+ * Uses METHOD:PUBLISH with X-WR-CALNAME and refresh hints so calendar apps keep
+ * events in sync automatically without treating them as email invitations.
+ */
+export function buildCalendarFeed({ calendarName, events = [], now = new Date() }) {
+  const header = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    `PRODID:-//${currentTutor().brandPlain}//Booking//EN`,
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    `X-WR-CALNAME:${escapeText(calendarName || currentTutor().brand)}`,
+    "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
+    "X-PUBLISHED-TTL:PT1H"
+  ];
+  const body = events.flatMap((event) =>
+    veventLines({ ...event, method: "REQUEST", attendees: [], now })
+  );
+  return [...header, ...body, "END:VCALENDAR"].map(foldLine).join(CRLF) + CRLF;
+}
+
 /** Stable for the life of the booking, so updates match the original event. */
 export function calendarUid(bookingId, domain = currentTutor().bookings.calendarUidDomain) {
   return `booking-${bookingId}@${domain}`;

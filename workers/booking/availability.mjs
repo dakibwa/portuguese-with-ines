@@ -90,7 +90,12 @@ export function normaliseOnlineOnlyPeriods(periods) {
         !Number.isInteger(period.startMinute) || !Number.isInteger(period.endMinute) ||
         period.startMinute < 0 || period.endMinute > 1440 || period.endMinute <= period.startMinute) return null;
     ids.add(period.id);
-    result.push({ id: period.id, fromDate: period.fromDate, toDate: period.toDate, startMinute: period.startMinute, endMinute: period.endMinute });
+    const entry = { id: period.id, fromDate: period.fromDate, toDate: period.toDate, startMinute: period.startMinute, endMinute: period.endMinute };
+    if (typeof period.note === "string") {
+      const cleaned = period.note.replace(/[\u0000-\u001f\u007f-\u009f]/g, "").trim().slice(0, 140);
+      if (cleaned) entry.note = cleaned;
+    }
+    result.push(entry);
   }
   return result;
 }
@@ -269,7 +274,18 @@ export async function loadSettings(env) {
     paymentMode: ["postpay", "prepay"].includes(settings.payment_mode) ? settings.payment_mode : "off",
     teacherName: settings.teacher_name || tutorOf(env).name,
     teacherEmail: settings.teacher_email || "",
-    replyToEmail: settings.reply_to_email || ""
+    replyToEmail: settings.reply_to_email || "",
+    contactWhatsapp: settings.contact_whatsapp !== undefined ? settings.contact_whatsapp : (tutorOf(env).contact?.whatsapp ?? ""),
+    contactEmail: settings.contact_email ?? "",
+    portoAddress: settings.porto_address ?? "",
+    expressionsForStudents: settings.expressions_for_students !== undefined
+      ? settings.expressions_for_students === "1"
+      : env.EXPRESSIONS_FOR_STUDENTS === "1",
+    teacherNotificationsEnabled: settings.teacher_notifications_enabled !== undefined
+      ? settings.teacher_notifications_enabled === "1"
+      : env.TEACHER_NOTIFICATIONS_ENABLED !== "0",
+    morningBriefingEnabled: settings.morning_briefing_enabled === "1",
+    mondayDigestEnabled: settings.monday_digest_enabled === "1"
   };
 }
 

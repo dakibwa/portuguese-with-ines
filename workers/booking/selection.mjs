@@ -37,7 +37,7 @@ const BOOKING_COLUMNS = [
   "id", "reference", "lesson_type_id", "student_id", "student_name", "student_email", "student_phone",
   "student_timezone", "location", "notes", "starts_at", "ends_at", "status", "sequence", "created_at",
   "updated_at", "payment_status", "amount_cents", "hold_expires_at", "series_id", "payment_consent_at",
-  "payment_consent_version"
+  "payment_consent_version", "notice_hours", "agreed_same_day_fee_cents", "agreed_no_show_fee_cents"
 ];
 const SERIES_COLUMNS = [
   "id", "student_id", "lesson_type_id", "location", "notes", "weekday", "minute_of_day", "occurrences",

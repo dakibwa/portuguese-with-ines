@@ -8,12 +8,14 @@ import {
   planOccurrences,
   slotOf
 } from "./series.mjs";
-import { buildCalendarInvite, buildCalendarSeriesInvite, calendarUid } from "./ics.mjs";
+import { buildCalendarFeed, buildCalendarInvite, buildCalendarSeriesInvite, calendarUid } from "./ics.mjs";
 import { deliver as sendEmail, EMAIL_MAX_ATTEMPTS, emailLifecycle, emailLifecycleMatchesSql, LIFECYCLE_EMAIL_KINDS, purgeExpiredEmailPayloads, retryEmail, splitWhen } from "./email.mjs";
 import {
-  FREE_LABEL, emailChangeConfirm, emailChangeNotice, lessonBookedTeacher, lessonCancelledTeacher, lessonMovedTeacher, lessonReminder,
-  passwordReset, paymentFailed, paymentReceipt, paymentReceivedTeacher, priceValue, signInLink, studentBooked,
-  studentCancelled, studentMoved, welcome as welcomeTemplate, dormantInvite
+  FREE_LABEL, emailChangeConfirm, emailChangeNotice, homeworkPublished, homeworkReturned,
+  lessonBookedTeacher, lessonCancelledTeacher, lessonMovedTeacher, lessonReminder,
+  mondayDigest, morningBriefing,
+  passwordReset, paymentFailed, paymentReceipt, paymentReceivedTeacher, paymentRefunded, priceValue, signInLink, studentBooked,
+  studentCancelled, studentMoved, unpaidLessonFollowUp, waitlistSlotOpen, welcome as welcomeTemplate, dormantInvite
 } from "./email-templates.mjs";
 import { ERASED_EMAIL, NO_EMAIL_YET, isNoEmailYet, isPlaceholderEmail, realEmail, withRealEmail } from "./no-email.mjs";
 import { isStudentLike, studentEmailableSql, studentLikeSql } from "./student-like.mjs";
@@ -72,21 +74,26 @@ import {
   homeZone,
   addDaysToKey,
   dateKey,
+  dayBounds,
   differingZonedTime,
+  eachDateKey,
   formatInZone,
   formatShort,
   isValidTimeZone,
   parseDateKey,
+  weekdayOf,
   zoneName,
+  zonedParts,
   zonedToUtc
 } from "./time.mjs";
 import { asTutor, currentTutor, tutorOf } from "./tutor.mjs";
 import { envForTutor, everyTutor, tutorForRequest } from "./directory.mjs";
-import { bookingReference, createManageToken, createUnsubscribeToken, readManageToken, readUnsubscribeToken, safeEqual, sign } from "./tokens.mjs";
+import { base64Url, bookingReference, createManageToken, createUnsubscribeToken, readManageToken, readUnsubscribeToken, safeEqual, sign } from "./tokens.mjs";
 import { receiptLines, receiptMonth, yearTotals } from "./receipts.mjs";
+import { buildMonthlyStatement, renderMonthlyStatementHtml } from "./statement.mjs";
 import { ExpressionProblem, expressionsRequest } from "./expressions.mjs";
 import { approvedTranslations, pendingTranslationCount, submitTranslation, translationsMissing, translationsReview } from "./expression-translations.mjs";
-import { HomeworkProblem, HOMEWORK_PHOTO_BODY_LIMIT, teacherHomework, studentHomework, homeworkReturns, notifyHomeworkSubmissions, studentNotes, saveStudentPlan } from "./homework.mjs";
+import { HomeworkProblem, HOMEWORK_PHOTO_BODY_LIMIT, deleteHomework, teacherHomework, studentHomework, homeworkReturns, notifyHomeworkSubmissions, studentNotes, saveStudentPlan } from "./homework.mjs";
 import { closedExpressions, expressionsOpenToStudents, pickExpression, studentExpressions } from "./student-expressions.mjs";
 import { findRecurringCode, studentRates, studentLessonType, lessonPriceSnapshot, lessonPriceSnapshotSql, studentTypePriceSql, priceForMove, teacherRate, withDerived, rateLimitAddress, takeRateLimit, recentBookingUsage, bookingBudget, prepareBookingMarkers } from "./rates.mjs";
 import { nifProblem, normaliseNif } from "./nif.mjs";
@@ -106,7 +113,7 @@ function corsHeaders(request, env) {
     .filter(Boolean);
 
   const base = {
-    "Access-Control-Allow-Methods": "GET,POST,DELETE,OPTIONS",
+    "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type,Authorization",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin"
@@ -248,7 +255,7 @@ function publicBooking(row, lessonType, settings) {
     studentTimezone: row.student_timezone,
     notes: row.notes,
     rescheduleCount: row.reschedule_count,
-    sameDayFeeCents: settings.sameDayChangeFeeCents,
+    sameDayFeeCents: bookingSameDayFeeCents(row, settings),
     sameDayFeeAutomatic: row.payment_status === "scheduled" || row.payment_status === "processing",
     paymentStatus: row.payment_status,
     amountCents: row.amount_cents,
@@ -324,11 +331,37 @@ export function normaliseLocation(value, fallback = "online") {
 }
 
 /**
- * Development can pause Inês's copies without silencing confirmations,
- * calendar updates, password resets, or other student mail. Her address stays
- * configured because it remains the reply-to address on student messages.
+ * Effective policy terms for one booking: relaxing settings always helps the
+ * student, while raising settings never tightens notice or increases fees on an
+ * already-consented booking. Legacy rows (NULL snapshot) stay capped at the
+ * tutor's published defaults (€5 / 14h).
  */
-function teacherNotificationsEnabled(env) {
+export function bookingNoticeHours(row, settings, tutor = currentTutor()) {
+  const agreed = Number.isInteger(row?.notice_hours) ? row.notice_hours : tutor.defaults.noticeHours;
+  return Math.min(settings.minimumNoticeHours, agreed);
+}
+
+export function bookingSameDayFeeCents(row, settings, tutor = currentTutor()) {
+  const agreed = Number.isInteger(row?.agreed_same_day_fee_cents) ? row.agreed_same_day_fee_cents : tutor.defaults.lateChangeFeeCents;
+  return Math.min(settings.sameDayChangeFeeCents, agreed);
+}
+
+export function bookingNoShowFeeCents(row, settings, tutor = currentTutor()) {
+  const fallback = tutor.defaults.noShowFeeCents ?? tutor.defaults.lateChangeFeeCents;
+  const agreed = Number.isInteger(row?.agreed_no_show_fee_cents) ? row.agreed_no_show_fee_cents : fallback;
+  return Math.min(settings.noShowFeeCents ?? settings.sameDayChangeFeeCents, agreed);
+}
+
+/**
+ * Development or D1 settings can pause Inês's copies without silencing
+ * confirmations, calendar updates, password resets, or other student mail.
+ * Her address stays configured because it remains the reply-to address on
+ * student messages.
+ */
+function teacherNotificationsEnabled(env, settings = null) {
+  if (settings && typeof settings.teacherNotificationsEnabled === "boolean") {
+    return settings.teacherNotificationsEnabled;
+  }
   return env.TEACHER_NOTIFICATIONS_ENABLED !== "0";
 }
 
@@ -367,7 +400,12 @@ async function studentIsEmailed(env, email) {
 }
 
 /** What she sends by her own press, and brings the student in, is never held. */
-const SENT_BEFORE_WELCOME = new Set(["student_welcome", "student_dormant_invite"]);
+const SENT_BEFORE_WELCOME = new Set([
+  "student_welcome",
+  "student_dormant_invite",
+  "student_homework_published",
+  "student_homework_returned"
+]);
 
 /**
  * Every email leaves through here. Anything about lessons for a student still
@@ -603,7 +641,7 @@ export async function notify(env, { event, row, lessonType, settings, manageUrl,
   // it, the copy's calendar file is how the lesson reaches her calendar, so it
   // still goes, and so does one that carries money (a refund or a payment).
   const herOwnChange = byTeacher && !calendarAttached && !wasRefunded && !isPaid;
-  if (teacherNotificationsEnabled(env) && teacherEmail && !herOwnChange) {
+  if (teacherNotificationsEnabled(env, settings) && teacherEmail && !herOwnChange) {
     // Her receipt automation reads these emails, so every copy carries the NIF.
     sends.push(
       deliver(env, {
@@ -961,7 +999,7 @@ export async function notifySeries(env, { rows, lessonType, settings, series, ma
   // already (see notify), so only without it does her copy go, for its
   // calendar file. A top-up that had to leave a week out still tells her.
   const herOwnRun = (byTeacher || (reason === "extended" && !skipped.length)) && await calendarOwnsTeacherInvites(env);
-  if (teacherNotificationsEnabled(env) && teacherEmail && !herOwnRun) {
+  if (teacherNotificationsEnabled(env, settings) && teacherEmail && !herOwnRun) {
     const teacherFacts = {
       ...common, byTeacher, held, noEmailYet: isNoEmailYet(first.student_email), welcome,
       student: { name: first.student_name, email: shownEmail(first.student_email), phone: first.student_phone, nif: await studentNif(env, first.student_id), notes: first.notes },
@@ -1154,7 +1192,7 @@ async function notifySeriesCancelled(env, { rows, kept = [], lessonType, setting
 
   // Her own cancellation of a run is in her Google Calendar already (see notify).
   const herOwnCancel = byTeacher && !rows.some(row => row.payment_status === "refunded") && await calendarOwnsTeacherInvites(env);
-  if (teacherNotificationsEnabled(env) && teacherEmail && !herOwnCancel) {
+  if (teacherNotificationsEnabled(env, settings) && teacherEmail && !herOwnCancel) {
     const teacherCopy = lessonCancelledTeacher({ tutor: tutorOf(env),
       byTeacher, held, message: cancellationMessage, note: paidByHandTeacherNote,
       student: { name: first.student_name, email: shownEmail(first.student_email), nif: await studentNif(env, first.student_id) },
@@ -1393,6 +1431,7 @@ function paidTickProblem(row) {
   if (["scheduled", "not_required"].includes(row.payment_status) && !row.charge_started_at) return "";
   if (row.payment_status === "paid") return "This lesson is already paid by card.";
   if (row.payment_status === "payment_due") return "This lesson’s card payment is due, with a payment link sent. It can’t be marked paid by hand.";
+  if (row.payment_status === "waived") return "This lesson’s payment was waived, so it can’t be marked paid by hand.";
   return "This lesson’s payment is being processed, so it can’t be marked paid by hand.";
 }
 
@@ -1736,7 +1775,8 @@ async function teacherStudentList(env, studentId = null) {
          (SELECT COUNT(*) FROM bookings b WHERE b.student_id = s.id AND b.status = 'confirmed' AND b.ends_at > ?
             AND b.added_by_teacher = 1 AND b.payment_status = 'not_required'
             AND COALESCE(b.payment_consent_version, '') != '${PAID_BY_HAND_MARK}') AS unpaid_upcoming,
-         (SELECT COUNT(*) FROM booking_series bs WHERE bs.student_id = s.id AND bs.status = 'active') AS weekly,
+         (SELECT COUNT(*) FROM booking_series bs WHERE bs.student_id = s.id AND bs.status = 'active' AND bs.paused_at IS NULL) AS weekly,
+         (SELECT COUNT(*) FROM booking_series bs WHERE bs.student_id = s.id AND bs.status = 'active' AND bs.paused_at IS NOT NULL) AS paused_weekly,
          -- What a payment link could still ask them for: the lessons she added
          -- that have begun, not paid by card or ticked paid by hand (2 November
          -- 2026, Dan: everyone pays what is still open). Some were paid in cash
@@ -1803,6 +1843,7 @@ async function teacherStudentList(env, studentId = null) {
     unpaidPastCents: Number(row.unpaid_past_cents ?? 0),
     invitedAt: row.invited_at ?? null,
     weekly: Number(row.weekly ?? 0),
+    pausedWeekly: Number(row.paused_weekly ?? 0),
     dormant: Boolean(row.dormant),
     dormantEmailedAt: row.dormant_emailed_at ?? null,
     dormantUnsubscribedAt: row.dormant_unsubscribed_at ?? null,
@@ -2452,6 +2493,13 @@ async function answer(request, env, ctx) {
     if (path === "/unsubscribe" && (request.method === "GET" || request.method === "POST")) {
       return await handleUnsubscribe(request, env, url);
     }
+    if (path === "/waitlist/unsubscribe" && (request.method === "GET" || request.method === "POST")) {
+      return await handleWaitlistUnsubscribe(request, env, url);
+    }
+    const studentCalendarFeed = path.match(/^\/calendar\/student\/([A-Za-z0-9_-]{16,128})\.ics$/);
+    if (studentCalendarFeed && request.method === "GET") {
+      return await handleStudentCalendarFeed(request, env, studentCalendarFeed[1]);
+    }
 
     if (request.method !== "GET" && request.method !== "HEAD" && path !== "/stripe/webhook") {
       const origin = request.headers.get("Origin");
@@ -2460,7 +2508,7 @@ async function answer(request, env, ctx) {
       if (request.headers.get("Sec-Fetch-Site") === "cross-site" && !origin) return fail("Origin required.", 403, request, env);
     }
 
-    if (request.method === "POST" && path !== "/stripe/webhook") {
+    if (["POST", "PUT", "PATCH"].includes(request.method) && path !== "/stripe/webhook") {
       if (!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json")) {
         return fail("Send a JSON request.", 415, request, env);
       }
@@ -2472,6 +2520,8 @@ async function answer(request, env, ctx) {
       if (path.startsWith("/auth/") && !await takeRateLimit(env, `auth:${ip}`, 40)) {
         return fail("Too many attempts. Please wait 15 minutes.", 429, request, env);
       }
+    } else if (request.method === "DELETE" && Number(request.headers.get("Content-Length") || 0) > bodyLimitFor(path)) {
+      return fail("Request too large.", 413, request, env);
     }
 
     /*
@@ -2488,7 +2538,7 @@ async function answer(request, env, ctx) {
       } });
     }
     if (request.method === "GET" && path === "/lesson-types") {
-      // The page adapts without a rebuild when saved-card charging is enabled.
+      // The page adapts without a rebuild when saved-card charging or self-serve settings change.
       const settings = await loadSettings(env);
       return json(
         {
@@ -2497,8 +2547,15 @@ async function answer(request, env, ctx) {
           postpay: settings.paymentMode === "postpay" && stripeReady(env),
           paymentReady: settings.paymentMode !== "postpay" || stripeReady(env),
           minimumNoticeHours: settings.minimumNoticeHours,
+          bookingHorizonDays: settings.bookingHorizonDays,
+          slotIntervalMinutes: settings.slotIntervalMinutes,
+          lessonBufferMinutes: settings.lessonBufferMinutes,
           sameDayFeeCents: settings.sameDayChangeFeeCents,
-          noShowFeeCents: settings.noShowFeeCents
+          noShowFeeCents: settings.noShowFeeCents,
+          contactWhatsapp: settings.contactWhatsapp,
+          contactEmail: settings.contactEmail,
+          portoAddress: settings.portoAddress,
+          expressionsOpenToStudents: expressionsOpenToStudents(env, settings)
         },
         200,
         request,
@@ -2526,7 +2583,26 @@ async function answer(request, env, ctx) {
         .bind(await sessionHash(bearer), Number(bearer.split(".")[1])).run();
       return json({ ok: true }, 200, request, env);
     }
-    if (request.method === "GET" && path === "/me") return await handleMe(request, env);
+    if (request.method === "GET" && (path === "/me" || path === "/student/me")) return await handleMe(request, env);
+    if (request.method === "GET" && (path === "/student/statement" || path === "/me/statement")) {
+      const student = await currentStudent(request, env);
+      if (!student) return fail("Please sign in.", 401, request, env);
+      return await handleStatementResponse(request, env, url, student);
+    }
+    if (path === "/student/calendar-feed" || path === "/me/calendar-feed") {
+      if (request.method === "GET") return await handleGetCalendarFeed(request, env, url);
+      if (request.method === "DELETE") return await handleRevokeCalendarFeed(request, env);
+    }
+    if (request.method === "POST" && (path === "/student/calendar-feed/rotate" || path === "/me/calendar-feed/rotate")) {
+      return await handleRotateCalendarFeed(request, env, url);
+    }
+    if (path === "/waitlist" && request.method === "POST") {
+      return await handleJoinWaitlist(request, env);
+    }
+    const deleteWaitlist = path.match(/^\/waitlist\/([^/]+)$/);
+    if (deleteWaitlist && request.method === "DELETE") {
+      return await handleDeleteWaitlist(request, env, url, decodeURIComponent(deleteWaitlist[1]));
+    }
     if ((request.method === "GET" && path === "/me/expressions") ||
         (request.method === "POST" && path === "/me/expressions/pick")) {
       return await handleStudentExpressions(request, env);
@@ -2542,18 +2618,19 @@ async function answer(request, env, ctx) {
     if (request.method === "POST" && path === "/me/card/preview") return await handleCardBookingPreview(request, env);
     if (request.method === "POST" && path === "/me/card") return await handleStudentCard(request, env);
     if (request.method === "POST" && path === "/me/card/remove") return await handleRemoveStudentCard(request, env);
-    if (path === "/me/homework" || /^\/me\/homework\/[^/]+(?:\/submit)?$/.test(path)) {
+    if (path === "/me/homework" || /^\/(?:me|student)\/homework\/[^/]+(?:\/(?:submit|take-back))?$/.test(path)) {
       if (!tutorOf(env).features?.homework) return fail("Not found.", 404, request, env);
       const student = await currentStudent(request, env);
       if (!student) return fail("Please sign in.", 401, request, env);
       const bearer = (request.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
       const tokenHash = await sessionHash(bearer);
-      const reply = await homeworkReply(request, env, async () => studentHomework(env, student, request.method, path.split("/")[3] ?? null,
-        request.method === "POST" ? await readJson(request, 262144) : {}, path.split("/")[4] ?? "", tokenHash));
+      const parts = path.split("/");
+      const reply = await homeworkReply(request, env, async () => studentHomework(env, student, request.method, parts[3] ?? null,
+        request.method === "POST" ? await readJson(request, 262144) : {}, parts[4] ?? "", tokenHash));
       const current = await currentStudent(request, env);
       if (!current || current.id !== student.id || current.session_version !== student.session_version) return fail("Please sign in again.", 401, request, env);
       // Marking has finished by the time a submission replies; tell Inês.
-      if (reply.ok && request.method === "POST" && path.endsWith("/submit")) ctx.waitUntil(homeworkNotices(env, path.split("/")[3]));
+      if (reply.ok && request.method === "POST" && path.endsWith("/submit")) ctx.waitUntil(homeworkNotices(env, parts[3]));
       return reply;
     }
 
@@ -2662,7 +2739,8 @@ export async function pruneExpiredRows(env, now = new Date()) {
     env.DB.prepare("DELETE FROM sign_in_links WHERE expires_at < ?").bind(nowIso),
     env.DB.prepare("DELETE FROM password_resets WHERE created_at < ?").bind(tokenCutoff),
     env.DB.prepare("DELETE FROM email_changes WHERE created_at < ?").bind(tokenCutoff),
-    env.DB.prepare("DELETE FROM google_calendar_oauth_states WHERE expires_at < ?").bind(nowIso)
+    env.DB.prepare("DELETE FROM google_calendar_oauth_states WHERE expires_at < ?").bind(nowIso),
+    env.DB.prepare("DELETE FROM waitlist_entries WHERE expires_at <= ?").bind(nowIso)
   ]);
 }
 
@@ -2680,6 +2758,10 @@ async function runMinuteSweep(env) {
       syncPendingMeetings(env, row => notifyMeetingReady(env, row), { leadHours: REMINDER_LEAD_HOURS, quietHours: REMINDER_QUIET_HOURS })
         .catch((error) => console.error("sync-pending-meetings", String(error?.message ?? error))),
       sendLessonReminders(env).catch((error) => console.error("send-lesson-reminders", String(error?.message ?? error))),
+      sendUnpaidFollowups(env).catch((error) => console.error("unpaid-followups", String(error?.message ?? error))),
+      notifyWaitlist(env).catch((error) => console.error("waitlist-notify", String(error?.message ?? error))),
+      sendMorningBriefing(env).catch((error) => console.error("morning-briefing", String(error?.message ?? error))),
+      sendMondayDigest(env).catch((error) => console.error("monday-digest", String(error?.message ?? error))),
       // Homework whose marking was interrupted, or whose notice failed to send.
       homeworkNotices(env).catch((error) => console.error("homework-notices", String(error?.message ?? error))),
       releaseExpiredHolds(env).catch((error) => console.error("release-holds", String(error?.message ?? error)))
@@ -2843,7 +2925,7 @@ export function lessonChargePlan(row, lessonType, settings) {
   const noShow = row.attendance_status === "no_show";
   return {
     noShow,
-    amountCents: noShow ? (settings.noShowFeeCents ?? settings.sameDayChangeFeeCents) : (row.amount_cents ?? lessonType.price_cents),
+    amountCents: noShow ? bookingNoShowFeeCents(row, settings) : (row.amount_cents ?? lessonType.price_cents),
     purpose: noShow ? "no-show" : "lesson"
   };
 }
@@ -2891,7 +2973,7 @@ async function chargeOneSameDayFee(env, bookingId, now = new Date()) {
   const candidate = {
     bookingId: row.id, purpose: "same-day-fee", customer: student.stripe_customer_id,
     paymentMethod: student.stripe_payment_method,
-    amountCents: row.same_day_fee_cents ?? settings.sameDayChangeFeeCents,
+    amountCents: row.same_day_fee_cents ?? bookingSameDayFeeCents(row, settings),
     description: `Late lesson change fee · ${row.reference}`,
     metadata: { booking_reference: row.reference, charge_reason: "same_day_change" }
   };
@@ -2966,12 +3048,12 @@ async function studentTax(env, studentId) {
 }
 
 
-async function notifyLessonCharged(env, { row, lessonType, amountCents, noShow = false, missingOnly = false }) {
+async function notifyLessonCharged(env, { row, lessonType, amountCents, noShow = false, missingOnly = false, keySuffix = "" }) {
   const settings = await loadSettings(env);
   const teacherEmail = env.TEACHER_EMAIL || settings.teacherEmail;
   return notifyPaid(env, { row, lessonType, settings, teacherEmail, amountCents, item: noShow ? "no-show" : "lesson", missingOnly,
-    student: { kind: "student_lesson_charged", dedupeKey: `charged:${row.id}` },
-    teacher: { kind: "teacher_lesson_charged", dedupeKey: `charged-teacher:${row.id}` } });
+    student: { kind: "student_lesson_charged", dedupeKey: `charged:${row.id}${keySuffix}` },
+    teacher: { kind: "teacher_lesson_charged", dedupeKey: `charged-teacher:${row.id}${keySuffix}` } });
 }
 
 async function notifySameDayFeeCharged(env, { row, lessonType, amountCents, missingOnly = false }) {
@@ -3279,12 +3361,296 @@ export async function retryPaymentRecovery(env) {
   }
 }
 
+/**
+ * Automated one-shot 3-day unpaid-lesson follow-up email.
+ * Fires 72h after a failed postpay charge (and within 10 days so ancient rows
+ * are never surprised on deploy). Idempotent via `bookings.unpaid_followup_sent_at`
+ * plus `email_log.dedupe_key`. Skips paid, waived, cancelled and erased students.
+ */
+const UNPAID_FOLLOWUP_MIN_HOURS = 72;
+const UNPAID_FOLLOWUP_MAX_DAYS = 10;
+
+/**
+ * Optional morning briefing for Inês: strictly gated off by default until
+ * `morning_briefing_enabled = '1'` in D1 `settings`. Fires once per Porto day
+ * between 07:30 and 11:00 Porto time, skipping quiet days with zero lessons.
+ */
+export async function sendMorningBriefing(env, now = new Date()) {
+  const settings = await loadSettings(env);
+  if (!settings.morningBriefingEnabled) return false;
+  const teacherEmail = env.TEACHER_EMAIL || settings.teacherEmail;
+  if (!teacherEmail) return false;
+
+  const zone = homeZone();
+  const wall = zonedParts(now, zone);
+  const minuteOfDay = wall.hour * 60 + wall.minute;
+  if (minuteOfDay < 450 || minuteOfDay >= 660) return false; // 07:30..11:00 Porto time
+
+  const today = dateKey(now, zone);
+  const dedupeKey = `teacher:morning-briefing:${today}`;
+  const existing = await env.DB.prepare("SELECT 1 AS ok FROM email_log WHERE dedupe_key = ?").bind(dedupeKey).first();
+  if (existing) return false;
+
+  const { start, end } = dayBounds(today, zone);
+  const { results } = await env.DB.prepare(
+    `SELECT b.*, l.name AS lesson_name, l.duration_minutes
+     FROM bookings b JOIN lesson_types l ON l.id = b.lesson_type_id
+     WHERE b.status = 'confirmed' AND b.starts_at >= ? AND b.starts_at < ?
+     ORDER BY b.starts_at ASC`
+  ).bind(start.toISOString(), end.toISOString()).all();
+
+  if (!results?.length) return false;
+  const tutor = tutorOf(env);
+  const lessons = results.map((row) => {
+    const lt = { id: row.lesson_type_id, name: row.lesson_name, duration_minutes: row.duration_minutes };
+    const startDate = new Date(row.starts_at);
+    const p = zonedParts(startDate, zone);
+    const hhmm = `${String(p.hour).padStart(2, "0")}:${String(p.minute).padStart(2, "0")}`;
+    return {
+      time: hhmm,
+      studentName: row.student_name,
+      lessonName: lessonName(lt),
+      place: placeLabel(row, tutor),
+      meetingUrl: meetingUrl(row) || "",
+      note: (row.teacher_note || "").trim().slice(0, 140)
+    };
+  });
+
+  const dateLabel = new Intl.DateTimeFormat("en-GB", {
+    timeZone: zone,
+    weekday: "long",
+    day: "numeric",
+    month: "long"
+  }).format(now);
+
+  const rendered = morningBriefing({
+    tutor,
+    dateLabel,
+    lessons,
+    scheduleUrl: siteUrl(env, "/schedule/")
+  });
+  const result = await deliver(env, {
+    to: teacherEmail,
+    subject: rendered.subject,
+    kind: "teacher_morning_briefing",
+    bookingId: null,
+    dedupeKey,
+    content: rendered.content
+  });
+  return Boolean(result?.ok);
+}
+
+/**
+ * Optional Monday week-ahead digest for Inês: strictly gated off by default
+ * until `monday_digest_enabled = '1'` in D1 `settings`. Fires once per Porto
+ * Monday between 07:30 and 12:00 Porto time.
+ */
+export async function sendMondayDigest(env, now = new Date()) {
+  const settings = await loadSettings(env);
+  if (!settings.mondayDigestEnabled) return false;
+  const teacherEmail = env.TEACHER_EMAIL || settings.teacherEmail;
+  if (!teacherEmail) return false;
+
+  const zone = homeZone();
+  const today = dateKey(now, zone);
+  if (weekdayOf(today) !== 1) return false; // Monday only
+  const wall = zonedParts(now, zone);
+  const minuteOfDay = wall.hour * 60 + wall.minute;
+  if (minuteOfDay < 450 || minuteOfDay >= 720) return false; // 07:30..12:00 Porto time
+
+  const dedupeKey = `teacher:monday-digest:${today}`;
+  const existing = await env.DB.prepare("SELECT 1 AS ok FROM email_log WHERE dedupe_key = ?").bind(dedupeKey).first();
+  if (existing) return false;
+
+  const weekStart = dayBounds(today, zone).start;
+  const weekEnd = dayBounds(addDaysToKey(today, 6), zone).end;
+  const nowIso = now.toISOString();
+  const [{ results: lessonRows }, declinedRow, waitlistRow, hwReturns] = await Promise.all([
+    env.DB.prepare(
+      `SELECT b.*, l.name AS lesson_name, l.duration_minutes
+       FROM bookings b JOIN lesson_types l ON l.id = b.lesson_type_id
+       WHERE b.status = 'confirmed' AND b.starts_at >= ? AND b.starts_at < ?
+       ORDER BY b.starts_at ASC`
+    ).bind(weekStart.toISOString(), weekEnd.toISOString()).all(),
+    env.DB.prepare(
+      "SELECT COUNT(*) AS count FROM bookings WHERE payment_status = 'payment_due' OR same_day_fee_status = 'payment_due'"
+    ).first(),
+    env.DB.prepare(
+      "SELECT COUNT(*) AS count FROM waitlist_entries WHERE notified_at IS NULL AND expires_at > ?"
+    ).bind(nowIso).first(),
+    tutorOf(env).features?.homework ? homeworkReturns(env) : { submissions: [] }
+  ]);
+
+  const declinedCount = Number(declinedRow?.count ?? 0);
+  const waitlistCount = Number(waitlistRow?.count ?? 0);
+  const homeworkCount = hwReturns?.submissions?.length ?? 0;
+  if (!(lessonRows?.length) && !declinedCount && !waitlistCount && !homeworkCount) return false;
+
+  const tutor = tutorOf(env);
+  const lessons = (lessonRows ?? []).map((row) => {
+    const lt = { id: row.lesson_type_id, name: row.lesson_name, duration_minutes: row.duration_minutes };
+    return {
+      when: formatShort(new Date(row.starts_at), zone),
+      studentName: row.student_name,
+      lessonName: lessonName(lt),
+      place: placeLabel(row, tutor)
+    };
+  });
+  const weekLabel = new Intl.DateTimeFormat("en-GB", {
+    timeZone: zone,
+    day: "numeric",
+    month: "long"
+  }).format(now);
+
+  const rendered = mondayDigest({
+    tutor,
+    weekLabel: `week of ${weekLabel}`,
+    lessons,
+    declinedCount,
+    homeworkCount,
+    waitlistCount,
+    scheduleUrl: siteUrl(env, "/schedule/")
+  });
+  const result = await deliver(env, {
+    to: teacherEmail,
+    subject: rendered.subject,
+    kind: "teacher_monday_digest",
+    bookingId: null,
+    dedupeKey,
+    content: rendered.content
+  });
+  return Boolean(result?.ok);
+}
+
+/** Email a student when Inês publishes homework or returns marked feedback. */
+async function notifyStudentHomework(env, { bookingId, event, submissionId = "" }) {
+  try {
+    const row = await env.DB.prepare(
+      `SELECT b.id, b.student_id, b.student_name, b.student_email, b.starts_at, b.student_timezone, b.location,
+              json_extract(h.published_json, '$.title') AS title
+       FROM bookings b JOIN lesson_homework h ON h.booking_id = b.id AND h.student_id = b.student_id
+       WHERE b.id = ? AND h.published_at IS NOT NULL`
+    ).bind(bookingId).first();
+    if (!row || !row.student_id) return false;
+    const student = await env.DB.prepare("SELECT * FROM students WHERE id = ?").bind(row.student_id).first();
+    if (!student || student.erased_at || !hasEmail(student)) return false;
+
+    const settings = await loadSettings(env);
+    const teacherEmail = env.TEACHER_EMAIL || settings.teacherEmail;
+    const needsSignInLink = student.role === "student" && (awaitingWelcome(student) || (!student.password_hash && !student.google_sub && !student.last_login_at));
+    let url = siteUrl(env, `/book/?view=lessons&homework=${encodeURIComponent(bookingId)}`);
+    let hasSignInLink = false;
+    if (needsSignInLink) {
+      const owner = welcomeAuthorization(env, student);
+      const link = await issueSignInLink(env, student, WELCOME_LINK_MINUTES, owner);
+      url = `${link.url}&homework=${encodeURIComponent(bookingId)}`;
+      hasSignInLink = true;
+    }
+
+    const zone = lessonZone(row);
+    const when = lessonWhen(new Date(row.starts_at), zone);
+    const first = student.name.split(" ")[0];
+    const rendered = event === "returned"
+      ? homeworkReturned({ tutor: tutorOf(env), first, title: row.title ?? "", when, url, hasSignInLink })
+      : homeworkPublished({ tutor: tutorOf(env), first, title: row.title ?? "", when, url, hasSignInLink });
+    const dedupeKey = event === "returned"
+      ? `student:homework-returned:${bookingId}:${submissionId || "latest"}`
+      : `student:homework-published:${bookingId}`;
+    const result = await deliver(env, {
+      to: student.email,
+      subject: rendered.subject,
+      kind: event === "returned" ? "student_homework_returned" : "student_homework_published",
+      bookingId,
+      dedupeKey,
+      replyTo: settings.replyToEmail || teacherEmail || undefined,
+      content: rendered.content
+    });
+    return Boolean(result?.ok);
+  } catch (error) {
+    console.error("student-homework-email", bookingId, event, String(error?.message ?? error));
+    return false;
+  }
+}
+
+export async function sendUnpaidFollowups(env, now = new Date()) {
+  const settings = await loadSettings(env);
+  if (settings.paymentMode !== "postpay" || !stripeReady(env)) return 0;
+
+  const nowMs = now.getTime();
+  const minBefore = new Date(nowMs - UNPAID_FOLLOWUP_MIN_HOURS * 3600000).toISOString();
+  const maxBefore = new Date(nowMs - UNPAID_FOLLOWUP_MAX_DAYS * 86400000).toISOString();
+  const { results } = await env.DB.prepare(
+    `SELECT b.* FROM bookings b
+     LEFT JOIN students s ON s.id = b.student_id
+     WHERE b.status = 'confirmed'
+       AND b.payment_status = 'payment_due'
+       AND b.unpaid_followup_sent_at IS NULL
+       AND b.waived_at IS NULL
+       AND COALESCE(b.charged_cents, b.amount_cents, 0) > 0
+       AND COALESCE(b.charge_started_at, b.updated_at) <= ?
+       AND COALESCE(b.charge_started_at, b.updated_at) >= ?
+       AND (s.id IS NULL OR s.erased_at IS NULL)
+       AND ${studentEmailableSql("b")}
+     ORDER BY COALESCE(b.charge_started_at, b.updated_at) ASC
+     LIMIT 25`
+  ).bind(minBefore, maxBefore).all();
+
+  if (!results?.length) return 0;
+  const teacherEmail = env.TEACHER_EMAIL || settings.teacherEmail;
+  let sent = 0;
+
+  for (const row of results) {
+    try {
+      const amountCents = row.charged_cents ?? row.amount_cents ?? 0;
+      if (amountCents <= 0) continue;
+      const lessonType = await env.DB.prepare("SELECT * FROM lesson_types WHERE id = ?").bind(row.lesson_type_id).first();
+      if (!lessonType) continue;
+
+      const sentAt = now.toISOString();
+      const claimed = await env.DB.prepare(
+        `UPDATE bookings SET unpaid_followup_sent_at = ?, updated_at = ?
+         WHERE id = ? AND status = 'confirmed' AND payment_status = 'payment_due'
+           AND unpaid_followup_sent_at IS NULL AND waived_at IS NULL`
+      ).bind(sentAt, sentAt, row.id).run();
+      if (!(claimed?.meta?.changes > 0)) continue;
+
+      const payUrl = studentManageUrl(env, await createManageToken(row.id, env.BOOKING_TOKEN_SECRET));
+      const cardUrl = siteUrl(env, "/book/?view=details");
+      const start = new Date(row.starts_at);
+      const { subject, content } = unpaidLessonFollowUp({
+        tutor: tutorOf(env),
+        first: row.student_name.split(" ")[0],
+        amount: formatEuros(amountCents),
+        lesson: lessonLine(lessonType),
+        lessonName: lessonName(lessonType),
+        shortWhen: formatShort(start, lessonZone(row)),
+        reference: row.reference,
+        payUrl,
+        cardUrl
+      });
+      const result = await deliver(env, {
+        to: row.student_email,
+        subject,
+        kind: "student_unpaid_followup",
+        bookingId: row.id,
+        dedupeKey: `unpaid-followup:${row.id}`,
+        replyTo: settings.replyToEmail || teacherEmail || undefined,
+        content
+      });
+      if (result?.ok) sent += 1;
+    } catch (error) {
+      console.error("unpaid-followup", row.reference ?? row.id, String(error?.message ?? error));
+    }
+  }
+  return sent;
+}
+
 export async function resendFailedEmails(env) {
   await purgeExpiredEmailPayloads(env);
   const now = new Date().toISOString();
   const cutoff = new Date(Date.now() - 5 * 60000).toISOString();
   const settings = await loadSettings(env);
-  const teacherEnabled = teacherNotificationsEnabled(env) && Boolean(env.TEACHER_EMAIL || settings.teacherEmail);
+  const teacherEnabled = teacherNotificationsEnabled(env, settings) && Boolean(env.TEACHER_EMAIL || settings.teacherEmail);
   const { results } = await env.DB.prepare(
     `SELECT e.* FROM email_log e JOIN bookings b ON b.id = e.booking_id
      WHERE (
@@ -3321,7 +3687,7 @@ export async function resendFailedEmails(env) {
 async function topUpOpenSeries(env) {
   const now = new Date();
   const { results } = await env.DB.prepare(
-    `SELECT * FROM booking_series WHERE status = 'active' AND occurrences IS NULL
+    `SELECT * FROM booking_series WHERE status = 'active' AND paused_at IS NULL AND occurrences IS NULL
        AND EXISTS (SELECT 1 FROM bookings WHERE series_id = booking_series.id)
        AND NOT EXISTS (SELECT 1 FROM bookings WHERE series_id = booking_series.id AND status = 'pending_payment')`
   ).all();
@@ -3385,20 +3751,25 @@ async function handleHealth(request, env) {
   if (!env.RESEND_API_KEY && env.EMAIL_DRY_RUN !== "1") missing.push("RESEND_API_KEY");
 
   let lessonTypes = 0;
-  let teacherEmail = "";
+  let teacherEmail = env.TEACHER_EMAIL || "";
   let settings = null;
   try {
     const row = await env.DB.prepare("SELECT COUNT(*) AS count FROM lesson_types WHERE active = 1").first();
     lessonTypes = row?.count ?? 0;
     // Sign-up writes nif (migration 0017), every Google sign-in and password
     // reset writes email_verified_at (0020), receipts read where a student
-    // lives (0039), and reliability hardening adds dispute/refund, backoff,
-    // lease, opt-out and erasure schema (0040), so the absence of any is an outage.
-    await env.DB.prepare("SELECT nif, email_verified_at, residence_country, residence_set_by, dormant_unsubscribed_at, erased_at FROM students LIMIT 0").first();
-    await env.DB.prepare("SELECT refunded_cents, same_day_fee_refunded_cents FROM bookings LIMIT 0").first();
+    // lives (0039), reliability hardening adds dispute/refund, backoff,
+    // lease, opt-out and erasure schema (0040), and self-serve/QoL adds notes,
+    // waivers, policy snapshots, pause, waitlist, calendar feed and snippets (0041).
+    await env.DB.prepare("SELECT nif, email_verified_at, residence_country, residence_set_by, dormant_unsubscribed_at, erased_at, calendar_feed_token FROM students LIMIT 0").first();
+    await env.DB.prepare("SELECT refunded_cents, same_day_fee_refunded_cents, teacher_note, unpaid_followup_sent_at, waived_at, same_day_fee_waived_at, notice_hours, agreed_same_day_fee_cents, agreed_no_show_fee_cents, no_show_undone_at FROM bookings LIMIT 0").first();
+    await env.DB.prepare("SELECT paused_at, paused_until FROM booking_series LIMIT 0").first();
+    await env.DB.prepare("SELECT stretch_id FROM availability_exceptions LIMIT 0").first();
     await env.DB.prepare("SELECT attempts, next_retry_at FROM email_log LIMIT 0").first();
     await env.DB.prepare("SELECT id FROM booking_disputes LIMIT 0").first();
     await env.DB.prepare("SELECT name FROM sweep_leases LIMIT 0").first();
+    await env.DB.prepare("SELECT id FROM waitlist_entries LIMIT 0").first();
+    await env.DB.prepare("SELECT id FROM teacher_snippets LIMIT 0").first();
     settings = await loadSettings(env);
     teacherEmail = env.TEACHER_EMAIL || settings.teacherEmail;
   } catch {
@@ -3434,7 +3805,7 @@ async function handleHealth(request, env) {
       missing,
       lessonTypes,
       emailMode: env.RESEND_API_KEY && env.EMAIL_DRY_RUN !== "1" ? "live" : "dry-run",
-      teacherNotifications: teacherNotificationsEnabled(env) ? "live" : "paused",
+      teacherNotifications: teacherNotificationsEnabled(env, settings) ? "live" : "paused",
       paymentMode,
       stripe: stripeMode(env),
       stripeReady: stripeReady(env),
@@ -3674,7 +4045,7 @@ async function handleCreate(request, env, ctx) {
       "id", "reference", "lesson_type_id", "student_id", "student_name", "student_email", "student_phone",
       "student_timezone", "location", "notes", "starts_at", "ends_at", "status", "sequence", "created_at",
       "updated_at", "payment_status", "amount_cents", "hold_expires_at", "payment_consent_at",
-      "payment_consent_version"
+      "payment_consent_version", "notice_hours", "agreed_same_day_fee_cents", "agreed_no_show_fee_cents"
     ],
     values: [
       id,
@@ -3697,7 +4068,10 @@ async function handleCreate(request, env, ctx) {
       lessonType.price_cents,
       needsCardSetup ? holdExpiresAt : null,
       postpay ? timestamp : null,
-      postpay ? PAYMENT_CONSENT_VERSION : null
+      postpay ? PAYMENT_CONSENT_VERSION : null,
+      settings.minimumNoticeHours,
+      settings.sameDayChangeFeeCents,
+      settings.noShowFeeCents
     ],
     startAt: startsAt,
     endAt: endsAt,
@@ -3981,7 +4355,9 @@ async function handleCreateSelection(request, env, ctx, {
       created_at: timestamp, updated_at: timestamp,
       payment_status: needsCardSetup ? "pending" : postpay ? "scheduled" : lessonType.price_cents === 0 ? FREE : "not_required",
       amount_cents: lessonType.price_cents, hold_expires_at: holdExpiresAt, series_id: seriesId,
-      payment_consent_at: postpay ? timestamp : null, payment_consent_version: postpay ? PAYMENT_CONSENT_VERSION : null
+      payment_consent_at: postpay ? timestamp : null, payment_consent_version: postpay ? PAYMENT_CONSENT_VERSION : null,
+      notice_hours: settings.minimumNoticeHours, agreed_same_day_fee_cents: settings.sameDayChangeFeeCents,
+      agreed_no_show_fee_cents: settings.noShowFeeCents
     });
   }
   plannedRows.sort((a, b) => a.starts_at.localeCompare(b.starts_at));
@@ -4074,7 +4450,7 @@ async function notifySelection(env, { rows, lessonType, settings, series, skippe
  */
 // The recipe and bookmark are the optimistic version for a fill. A move or
 // another fill changes them even when two writes share the same timestamp.
-const SERIES_FILL_GUARD = `status = 'active' AND student_id = ? AND lesson_type_id = ?
+const SERIES_FILL_GUARD = `status = 'active' AND paused_at IS NULL AND student_id = ? AND lesson_type_id = ?
   AND location = ? AND notes = ? AND weekday = ? AND minute_of_day = ?
   AND occurrences IS ? AND filled_to IS ? AND automatic_payment = ? AND prepaid = ?
   AND payment_consent_at IS ? AND payment_consent_version IS ?`;
@@ -4100,10 +4476,10 @@ const LESSON_CLAIM_COLUMNS = [
   "id", "reference", "lesson_type_id", "student_id", "student_name", "student_email", "student_phone",
   "student_timezone", "location", "notes", "starts_at", "ends_at", "status", "sequence", "created_at",
   "updated_at", "payment_status", "amount_cents", "hold_expires_at", "series_id", "payment_consent_at",
-  "payment_consent_version", "added_by_teacher"
+  "payment_consent_version", "added_by_teacher", "notice_hours", "agreed_same_day_fee_cents", "agreed_no_show_fee_cents"
 ];
 
-async function insertOccurrence(env, { series, key, student, lessonType, timezone, location, notes, startAt, endAt, now, paymentState = "none", holdExpiresAt = null, paymentConsentAt = null, paymentConsentVersion = null, bufferMinutes = 0, teacher = false, sessionIdentity = null, priceSnapshot = null, authorization = null, availabilityRevision = null, minimumNoticeHours = null, reservationId = null }) {
+async function insertOccurrence(env, { series, key, student, lessonType, timezone, location, notes, startAt, endAt, now, paymentState = "none", holdExpiresAt = null, paymentConsentAt = null, paymentConsentVersion = null, bufferMinutes = 0, teacher = false, sessionIdentity = null, priceSnapshot = null, authorization = null, availabilityRevision = null, minimumNoticeHours = null, reservationId = null, agreedTerms = null }) {
   const id = crypto.randomUUID();
   const timestamp = now.toISOString();
   const startsAt = new Date(startAt).toISOString();
@@ -4137,7 +4513,10 @@ async function insertOccurrence(env, { series, key, student, lessonType, timezon
       series.id,
       free ? null : paymentConsentAt,
       free ? null : paymentConsentVersion,
-      teacher ? 1 : 0
+      teacher ? 1 : 0,
+      agreedTerms?.noticeHours ?? null,
+      agreedTerms?.sameDayFeeCents ?? null,
+      agreedTerms?.noShowFeeCents ?? null
     ],
     startAt: startsAt,
     endAt: endsAt,
@@ -4243,7 +4622,8 @@ async function fillSeries(env, { series, student, lessonType, fromKey, count, no
       // she adds does.
       bufferMinutes: hers ? 0 : lessonBufferMinutes,
       teacher,
-      sessionIdentity, priceSnapshot, authorization, availabilityRevision, minimumNoticeHours: hers ? null : checkedSettings.minimumNoticeHours, reservationId
+      sessionIdentity, priceSnapshot, authorization, availabilityRevision, minimumNoticeHours: hers ? null : checkedSettings.minimumNoticeHours, reservationId,
+      agreedTerms: { noticeHours: checkedSettings.minimumNoticeHours, sameDayFeeCents: checkedSettings.sameDayChangeFeeCents, noShowFeeCents: checkedSettings.noShowFeeCents }
     });
 
     if (!current) break;
@@ -4337,7 +4717,7 @@ async function handleStopSeries(request, env, ctx, seriesId) {
 
   // End extension before reading the cancellation set. An occurrence committed
   // first is included below; a stale nightly fill cannot add one afterwards.
-  const stopped = await env.DB.prepare(`UPDATE booking_series SET status = 'ended', ended_at = ?, updated_at = ?
+  const stopped = await env.DB.prepare(`UPDATE booking_series SET status = 'ended', ended_at = ?, paused_at = NULL, paused_until = NULL, updated_at = ?
     WHERE id = ? AND student_id = ? AND status = 'active' AND ${studentSessionSql()}`)
     .bind(now.toISOString(), now.toISOString(), seriesId, student.id, ...identity)
     .run();
@@ -4412,6 +4792,7 @@ async function handleStopSeries(request, env, ctx, seriesId) {
     // drops most of them without saying so.
     if (cancelledRows.length) {
       ctx.waitUntil(notifySeriesCancelled(env, { rows: cancelledRows, kept: keptRows, lessonType, settings }));
+      ctx.waitUntil(notifyWaitlist(env, { freedSlot: { startAt: cancelledRows[0].starts_at, endAt: cancelledRows[0].ends_at, location: cancelledRows[0].location } }));
     }
     // A refund already claimed is committed work and can finish safely. Once
     // recovery wins, later rows must not acquire a new cancellation claim.
@@ -4789,7 +5170,9 @@ async function handleGetBooking(request, env, token) {
     row.student_id ? studentRates(env, row.student_id) : {}
   ]);
 
-  const policy = changePolicy(row, new Date(), settings.minimumNoticeHours);
+  const effectiveNotice = bookingNoticeHours(row, settings);
+  const effectiveFee = bookingSameDayFeeCents(row, settings);
+  const policy = changePolicy(row, new Date(), effectiveNotice);
   const [offer, card] = await Promise.all([
     // Only a cancelled lesson is ever offered Book again; the write decides for real.
     row.status === "cancelled" ? rebookOffer(env, row, settings) : { canRebook: false },
@@ -4804,8 +5187,8 @@ async function handleGetBooking(request, env, token) {
       ...(card ? { cardOffer: { priceCents: card.priceCents, everyWeek: card.everyWeek, replacesCard: card.replacesCard } } : {}),
       isPast: new Date(row.ends_at) <= new Date(),
       // The field keeps its original name for the site; it now means "inside
-      // the 14-hour window". A saved-card booking charges the fee automatically.
-      sameDayFeeApplies: policy.feeApplies && settings.sameDayChangeFeeCents > 0,
+      // the agreed notice window". A saved-card booking charges the fee automatically.
+      sameDayFeeApplies: policy.feeApplies && effectiveFee > 0,
       sameDayFeeAutomatic: policy.scheduled,
       changeLocked: policy.locked,
       refundOnCancel: policy.refundOnCancel,
@@ -4833,10 +5216,12 @@ async function handleReschedule(request, env, ctx, token) {
   // Only an older already-paid lesson is locked. A current saved-card lesson
   // stays changeable and the EUR 5 fee is charged below.
   const settings = await loadSettings(env);
-  let policy = changePolicy(row, now, settings.minimumNoticeHours);
+  const effectiveNotice = bookingNoticeHours(row, settings);
+  const effectiveFee = bookingSameDayFeeCents(row, settings);
+  let policy = changePolicy(row, now, effectiveNotice);
   if (policy.locked) {
     return fail(
-      `This lesson is less than ${settings.minimumNoticeHours} hours away, so it can’t be moved. If something has happened, reply to your confirmation email and ${tutorOf(env).shortName} will help.`,
+      `This lesson is less than ${effectiveNotice} hours away, so it can’t be moved. If something has happened, reply to your confirmation email and ${tutorOf(env).shortName} will help.`,
       409,
       request,
       env
@@ -4890,13 +5275,13 @@ async function handleReschedule(request, env, ctx, token) {
   // current page accepted; older clients may omit it as before.
   now = new Date();
   if (new Date(row.ends_at) <= now) return fail(`That lesson has already ended. Please email ${tutorOf(env).shortName}.`, 409, request, env);
-  policy = changePolicy(row, now, settings.minimumNoticeHours);
+  policy = changePolicy(row, now, effectiveNotice);
   if (policy.locked) return fail("That lesson is now inside the change window and cannot be moved. Please reload.", 409, request, env);
   if (!sameTime && Date.parse(startsAt) < now.getTime() + settings.minimumNoticeHours * 3600000) {
     return fail("That new time is now too soon to book. Please reload and choose a later time.", 409, request, env);
   }
-  const sameDay = policy.feeApplies && settings.sameDayChangeFeeCents > 0 ? 1 : 0;
-  if (body.expectedLateFeeCents !== undefined && body.expectedLateFeeCents !== (sameDay ? settings.sameDayChangeFeeCents : 0)) {
+  const sameDay = policy.feeApplies && effectiveFee > 0 ? 1 : 0;
+  if (body.expectedLateFeeCents !== undefined && body.expectedLateFeeCents !== (sameDay ? effectiveFee : 0)) {
     return fail("The change fee has changed. Please review it before confirming.", 409, request, env);
   }
 
@@ -4951,7 +5336,7 @@ async function handleReschedule(request, env, ctx, token) {
       sameDay,
       sameDay,
       sameDay,
-      settings.sameDayChangeFeeCents,
+      effectiveFee,
       timeChanged ? 1 : 0,
       timeChanged ? 1 : 0,
       now.toISOString(),
@@ -5199,13 +5584,15 @@ async function handleCancel(request, env, ctx, token) {
     return fail(`That lesson has already ended. Please email ${tutorOf(env).shortName}.`, 409, request, env);
   }
   const settings = await loadSettings(env);
+  const effectiveNotice = bookingNoticeHours(row, settings);
+  const effectiveFee = bookingSameDayFeeCents(row, settings);
   const body = await readJson(request);
   now = new Date();
-  let policy = changePolicy(row, now, settings.minimumNoticeHours);
+  let policy = changePolicy(row, now, effectiveNotice);
 
   if (policy.locked) {
     return fail(
-      `This lesson is less than ${settings.minimumNoticeHours} hours away, so it can’t be cancelled. If something has happened, reply to your confirmation email and ${tutorOf(env).shortName} will help.`,
+      `This lesson is less than ${effectiveNotice} hours away, so it can’t be cancelled. If something has happened, reply to your confirmation email and ${tutorOf(env).shortName} will help.`,
       409,
       request,
       env
@@ -5222,15 +5609,18 @@ async function handleCancel(request, env, ctx, token) {
     if (updated.refused) return fail(`This lesson’s payment couldn’t be refunded, so it hasn’t been cancelled. Please message ${tutorOf(env).shortName}.`, 409, request, env);
     const lessonType = await env.DB.prepare("SELECT * FROM lesson_types WHERE id = ?").bind(row.lesson_type_id).first();
     ctx.waitUntil(notify(env, { event: "cancelled", row: updated, lessonType, settings, manageUrl: "", lateChange: policy.late }));
+    if (Date.parse(updated.starts_at) > Date.now()) {
+      ctx.waitUntil(notifyWaitlist(env, { freedSlot: { startAt: updated.starts_at, endAt: updated.ends_at, location: updated.location } }));
+    }
     return json({ booking: publicBooking(updated, lessonType, settings), sameDayFeeApplied: false }, 200, request, env);
   }
 
   const lessonType = await env.DB.prepare("SELECT * FROM lesson_types WHERE id = ?").bind(row.lesson_type_id).first();
   now = new Date();
   if (new Date(row.ends_at) <= now) return fail(`That lesson has already ended. Please email ${tutorOf(env).shortName}.`, 409, request, env);
-  policy = changePolicy(row, now, settings.minimumNoticeHours);
-  const sameDay = policy.feeApplies && settings.sameDayChangeFeeCents > 0 ? 1 : 0;
-  if (body.expectedLateFeeCents !== undefined && body.expectedLateFeeCents !== (sameDay ? settings.sameDayChangeFeeCents : 0)) {
+  policy = changePolicy(row, now, effectiveNotice);
+  const sameDay = policy.feeApplies && effectiveFee > 0 ? 1 : 0;
+  if (body.expectedLateFeeCents !== undefined && body.expectedLateFeeCents !== (sameDay ? effectiveFee : 0)) {
     return fail("The change fee has changed. Please review it before confirming.", 409, request, env);
   }
 
@@ -5254,7 +5644,7 @@ async function handleCancel(request, env, ctx, token) {
       now.toISOString(),
       sameDay,
       sameDay,
-      settings.sameDayChangeFeeCents,
+      effectiveFee,
       row.id,
       row.sequence,
       row.payment_status,
@@ -5275,6 +5665,9 @@ async function handleCancel(request, env, ctx, token) {
   }
 
   ctx.waitUntil(notify(env, { event: "cancelled", row: updated, lessonType, settings, manageUrl: "", lateChange: policy.late }));
+  if (Date.parse(updated.starts_at) > Date.now()) {
+    ctx.waitUntil(notifyWaitlist(env, { freedSlot: { startAt: updated.starts_at, endAt: updated.ends_at, location: updated.location } }));
+  }
 
   return json({ booking: publicBooking(updated, lessonType, settings), sameDayFeeApplied: Boolean(sameDay) }, 200, request, env);
 }
@@ -5446,7 +5839,8 @@ async function handleRebook(request, env, ctx, token) {
       // student had since replaced.
       id, bookingReference(tutorOf(env).bookings.referencePrefix), lessonType.id, student.id, student.name, student.email,
       student.phone, student.timezone, row.location, row.notes, row.starts_at, row.ends_at, "confirmed", 0, timestamp,
-      timestamp, payment.status, lessonType.price_cents, null, seriesId, payment.consentAt, payment.version, terms.teacher ? 1 : 0
+      timestamp, payment.status, lessonType.price_cents, null, seriesId, payment.consentAt, payment.version, terms.teacher ? 1 : 0,
+      settings.minimumNoticeHours, settings.sameDayChangeFeeCents, settings.noShowFeeCents
     ],
     startAt: row.starts_at,
     endAt: row.ends_at,
@@ -6639,7 +7033,7 @@ async function handleStudentExpressions(request, env) {
   if (!isStudentLike(student)) return fail("The picker is for student accounts. Use the preview in Expressions.", 403, request, env);
   // Closed to students (the default): they read an empty collection, so Your
   // lessons shows no card, and a pick is refused before anything is written.
-  if (!expressionsOpenToStudents(env)) {
+  if (!expressionsOpenToStudents(env, await loadSettings(env))) {
     return request.method === "POST"
       ? fail("Expressions are not open yet.", 404, request, env)
       : json(closedExpressions(), 200, request, env);
@@ -6685,7 +7079,7 @@ async function handleNewTranslation(request, env, expressionId) {
   const student = await currentStudent(request, env);
   if (!student) return fail("Please sign in.", 401, request, env);
   if (student.role !== "student") return fail("Only students can add translations.", 403, request, env);
-  if (!expressionsOpenToStudents(env)) return fail("Expressions are not open yet.", 404, request, env);
+  if (!expressionsOpenToStudents(env, await loadSettings(env))) return fail("Expressions are not open yet.", 404, request, env);
   try {
     const bearer = (request.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
     const authorization = {
@@ -6720,7 +7114,7 @@ async function handleMe(request, env) {
       .all(),
     // Only what the page needs to say "this repeats, and here is how to stop it".
     env.DB.prepare(
-      `SELECT s.id, s.weekday, s.minute_of_day FROM booking_series s
+      `SELECT s.id, s.weekday, s.minute_of_day, s.paused_at, s.paused_until FROM booking_series s
        WHERE s.student_id = ? AND s.status = 'active'
          AND EXISTS (SELECT 1 FROM students owner WHERE owner.id = s.student_id AND owner.session_version = ?)`
     )
@@ -6769,9 +7163,9 @@ async function handleMe(request, env) {
         priceCents: row.amount_cents ?? row.price_cents
       },
       isPast: new Date(row.ends_at) <= now,
-      sameDayFeeApplies: changePolicy(row, now, settings.minimumNoticeHours).feeApplies && settings.sameDayChangeFeeCents > 0,
+      sameDayFeeApplies: changePolicy(row, now, bookingNoticeHours(row, settings)).feeApplies && bookingSameDayFeeCents(row, settings) > 0,
       sameDayFeeAutomatic: row.payment_status === "scheduled" || row.payment_status === "processing",
-      changeLocked: changePolicy(row, now, settings.minimumNoticeHours).locked,
+      changeLocked: changePolicy(row, now, bookingNoticeHours(row, settings)).locked,
       paymentStatus: row.payment_status,
       seriesId: row.series_id ?? null,
       // Inês added it; until a card covers it, it is paid to her as before.
@@ -6784,12 +7178,26 @@ async function handleMe(request, env) {
     }))
   );
 
-  const series = (seriesRows ?? []).map((row) => ({ id: row.id, weekday: row.weekday, minuteOfDay: row.minute_of_day }));
+  const series = (seriesRows ?? []).map((row) => ({
+    id: row.id,
+    weekday: row.weekday,
+    minuteOfDay: row.minute_of_day,
+    paused: Boolean(row.paused_at),
+    pausedAt: row.paused_at ?? null,
+    pausedUntil: row.paused_until ?? null
+  }));
 
-  const current = await currentStudent(request, env);
+  const [usualSlot, current] = await Promise.all([
+    computeUsualSlot(env, student, results ?? [], now),
+    currentStudent(request, env)
+  ]);
   if (!current || current.id !== student.id || current.session_version !== student.session_version) return fail("Please sign in again.", 401, request, env);
+  const feedOrigin = new URL(request.url).origin;
+  const calendarFeedToken = student.calendar_feed_token || null;
+  const calendarFeedUrl = calendarFeedToken ? `${feedOrigin}/calendar/student/${encodeURIComponent(calendarFeedToken)}.ics` : null;
   return json(
-    { student: publicStudent(student), bookings, series, sameDayFeeCents: settings.sameDayChangeFeeCents, noShowFeeCents: settings.noShowFeeCents, minimumNoticeHours: settings.minimumNoticeHours, cardsAccepted: cardsTaken(env, settings),
+    { student: publicStudent(student), bookings, series, usualSlot, calendarFeedToken, calendarFeedUrl,
+      sameDayFeeCents: settings.sameDayChangeFeeCents, noShowFeeCents: settings.noShowFeeCents, minimumNoticeHours: settings.minimumNoticeHours, cardsAccepted: cardsTaken(env, settings),
       // Where their connection is, so asking where they live can offer it
       // first. Only a suggestion: travel and VPNs make it wrong for some.
       connectionCountry: connectionCountry(request),
@@ -6801,6 +7209,617 @@ async function handleMe(request, env) {
     request,
     env
   );
+}
+
+/**
+ * "Book again · usual time" hint for a student with no upcoming booking:
+ * finds the commonest recent Porto weekday/time/lessonType/location across
+ * their last 12 completed non-trial lessons (ties broken by most recent), then
+ * probes up to 4 weeks ahead for the soonest bookable date/time.
+ */
+async function computeUsualSlot(env, student, bookingRows, now = new Date()) {
+  const hasUpcoming = (bookingRows ?? []).some(
+    (row) => row.status === "confirmed" && Date.parse(row.ends_at) > now.getTime()
+  );
+  if (hasUpcoming) return null;
+
+  const recent = (bookingRows ?? [])
+    .filter((row) =>
+      row.status === "confirmed" &&
+      row.attendance_status !== "no_show" &&
+      row.lesson_type_id !== "trial" &&
+      Date.parse(row.ends_at) <= now.getTime()
+    )
+    .slice(0, 12);
+  if (!recent.length) return null;
+
+  const counts = new Map();
+  for (let index = 0; index < recent.length; index += 1) {
+    const row = recent[index];
+    const slot = slotOf(row.starts_at);
+    const loc = normaliseLocation(row.location);
+    const key = `${slot.weekday}|${slot.minuteOfDay}|${row.lesson_type_id}|${loc}`;
+    const existing = counts.get(key);
+    if (!existing) {
+      counts.set(key, {
+        weekday: slot.weekday,
+        minuteOfDay: slot.minuteOfDay,
+        lessonTypeId: row.lesson_type_id,
+        location: loc,
+        count: 1,
+        bestIndex: index
+      });
+    } else {
+      existing.count += 1;
+    }
+  }
+  const top = [...counts.values()].sort((a, b) => b.count - a.count || a.bestIndex - b.bestIndex)[0];
+  if (!top) return null;
+
+  const lessonType = await loadLessonType(env, top.lessonTypeId);
+  if (!lessonType) return null;
+
+  const todayKey = dateKey(now, homeZone());
+  const todayWeekday = weekdayOf(todayKey);
+  const offset = (top.weekday - todayWeekday + 7) % 7;
+  let candidateKey = addDaysToKey(todayKey, offset);
+  let nextStartAt = null;
+  let nextEndAt = null;
+
+  for (let week = 0; week < 5; week += 1) {
+    const parsed = parseDateKey(candidateKey);
+    if (parsed) {
+      const start = zonedToUtc(parsed.year, parsed.month, parsed.day, top.minuteOfDay, homeZone());
+      if (start.getTime() > now.getTime()) {
+        const check = await isSlotBookable(env, {
+          startAt: start.toISOString(),
+          lessonType,
+          now,
+          ignoreHoldsOf: student.id,
+          location: top.location
+        });
+        if (check.ok) {
+          nextStartAt = start.toISOString();
+          nextEndAt = check.endAt.toISOString();
+          break;
+        }
+      }
+    }
+    candidateKey = addDaysToKey(candidateKey, 7);
+  }
+
+  return {
+    weekday: top.weekday,
+    minuteOfDay: top.minuteOfDay,
+    lessonTypeId: lessonType.id,
+    lessonName: lessonName(lessonType),
+    durationMinutes: lessonType.duration_minutes,
+    location: top.location,
+    nextStartAt,
+    nextEndAt,
+    bookable: Boolean(nextStartAt)
+  };
+}
+
+/** Shared JSON / printable-HTML statement responder for student & admin routes. */
+async function handleStatementResponse(request, env, url, student) {
+  const month = receiptMonth(url.searchParams.get("month") ?? dateKey(new Date(), homeZone()).slice(0, 7));
+  if (!month) return fail("Choose a month as YYYY-MM.", 400, request, env);
+
+  const from = zonedToUtc(month.year, month.month, 1, 0, homeZone());
+  const to = month.month === 12
+    ? zonedToUtc(month.year + 1, 1, 1, 0, homeZone())
+    : zonedToUtc(month.year, month.month + 1, 1, 0, homeZone());
+
+  const [{ results }, settings] = await Promise.all([
+    env.DB.prepare(
+      `SELECT b.*, l.duration_minutes, l.price_cents, COALESCE(s.nif, '') AS student_nif, COALESCE(s.residence_country, '') AS student_residence
+       FROM bookings b JOIN lesson_types l ON l.id = b.lesson_type_id LEFT JOIN students s ON s.id = b.student_id
+       WHERE b.student_id = ? AND b.starts_at >= ? AND b.starts_at < ? AND b.status IN ('confirmed', 'cancelled')
+       ORDER BY b.starts_at ASC`
+    ).bind(student.id, from.toISOString(), to.toISOString()).all(),
+    loadSettings(env)
+  ]);
+
+  const statement = buildMonthlyStatement({
+    year: month.year,
+    month: month.month,
+    student,
+    rows: results ?? [],
+    tutor: tutorOf(env),
+    settings,
+    now: new Date()
+  });
+
+  if (url.searchParams.get("format") === "html") {
+    return new Response(renderMonthlyStatementHtml(statement), {
+      status: 200,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Referrer-Policy": "no-referrer",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+        ...corsHeaders(request, env)
+      }
+    });
+  }
+
+  return json(statement, 200, request, env);
+}
+
+/** Generate a 256-bit URL-safe token for subscribable student calendar feeds. */
+function newCalendarFeedToken() {
+  return base64Url(crypto.getRandomValues(new Uint8Array(32)));
+}
+
+async function handleGetCalendarFeed(request, env, url) {
+  const student = await currentStudent(request, env);
+  if (!student) return fail("Please sign in.", 401, request, env);
+  const token = student.calendar_feed_token || null;
+  const feedUrl = token ? `${url.origin}/calendar/student/${encodeURIComponent(token)}.ics` : null;
+  return json({ token, url: feedUrl }, 200, request, env);
+}
+
+async function handleRotateCalendarFeed(request, env, url) {
+  const student = await currentStudent(request, env);
+  if (!student) return fail("Please sign in.", 401, request, env);
+  const bearer = (request.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const identity = [student.id, student.session_version ?? 0, await sessionHash(bearer)];
+  const token = newCalendarFeedToken();
+  const changed = await env.DB.prepare(
+    `UPDATE students SET calendar_feed_token = ?
+     WHERE id = ? AND erased_at IS NULL AND ${studentSessionSql()}`
+  ).bind(token, student.id, ...identity).run();
+  if (!(changed?.meta?.changes > 0)) return fail("Please sign in again.", 401, request, env);
+  return json({ ok: true, token, url: `${url.origin}/calendar/student/${encodeURIComponent(token)}.ics` }, 200, request, env);
+}
+
+async function handleRevokeCalendarFeed(request, env) {
+  const student = await currentStudent(request, env);
+  if (!student) return fail("Please sign in.", 401, request, env);
+  const bearer = (request.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const identity = [student.id, student.session_version ?? 0, await sessionHash(bearer)];
+  const changed = await env.DB.prepare(
+    `UPDATE students SET calendar_feed_token = NULL
+     WHERE id = ? AND erased_at IS NULL AND ${studentSessionSql()}`
+  ).bind(student.id, ...identity).run();
+  if (!(changed?.meta?.changes > 0)) return fail("Please sign in again.", 401, request, env);
+  return json({ ok: true, token: null, url: null }, 200, request, env);
+}
+
+async function handleStudentCalendarFeed(request, env, token) {
+  const student = await env.DB.prepare(
+    "SELECT id, name, email, timezone, erased_at FROM students WHERE calendar_feed_token = ? AND erased_at IS NULL"
+  ).bind(token).first();
+  if (!student) {
+    return new Response("Calendar feed not found.", {
+      status: 404,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Referrer-Policy": "no-referrer",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'"
+      }
+    });
+  }
+
+  const now = new Date();
+  const [settings, { results }] = await Promise.all([
+    loadSettings(env),
+    env.DB.prepare(
+      `SELECT b.*, l.name AS lesson_name, l.duration_minutes
+       FROM bookings b JOIN lesson_types l ON l.id = b.lesson_type_id
+       WHERE b.student_id = ? AND b.status = 'confirmed' AND b.ends_at >= ?
+       ORDER BY b.starts_at ASC LIMIT 200`
+    ).bind(student.id, now.toISOString()).all()
+  ]);
+
+  const tutor = tutorOf(env);
+  const events = await Promise.all((results ?? []).map(async (row) => {
+    const manageToken = await createManageToken(row.id, env.BOOKING_TOKEN_SECRET);
+    const manageUrl = studentManageUrl(env, manageToken);
+    const lt = { id: row.lesson_type_id, name: row.lesson_name, duration_minutes: row.duration_minutes };
+    const meet = meetingUrl(row);
+    const loc = row.location === "porto"
+      ? (settings.portoAddress || `In person, ${tutor.place.city}`)
+      : (meet || "Online");
+    const descLines = [
+      lessonLine(lt),
+      `Teacher: ${settings.teacherName || tutor.name}`,
+      ...(meet ? [`Join Google Meet: ${meet}`] : []),
+      `Reference: ${row.reference}`,
+      `Manage: ${manageUrl}`
+    ];
+    return {
+      uid: calendarUid(row.id),
+      sequence: row.sequence,
+      summary: `${lessonName(lt)} — ${tutor.shortName}`,
+      description: descLines.join("\n"),
+      location: loc,
+      startsAt: row.starts_at,
+      endsAt: row.ends_at,
+      organiserName: settings.teacherName || tutor.name,
+      organiserEmail: tutor.site.mailSender,
+      url: manageUrl
+    };
+  }));
+
+  const body = buildCalendarFeed({
+    calendarName: `${tutor.brand} — Lessons`,
+    events,
+    now
+  });
+  return new Response(body, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/calendar; charset=utf-8",
+      "Content-Disposition": 'inline; filename="portuguese-lessons.ics"',
+      "Cache-Control": "private, no-store",
+      "Referrer-Policy": "no-referrer",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'"
+    }
+  });
+}
+
+// --- Quiet waitlist --------------------------------------------------------
+
+const WAITLIST_DAYS_TTL = 60;
+const WAITLIST_WINDOWS = new Set(["any", "morning", "afternoon", "evening"]);
+const WAITLIST_MODES = new Set(["any", "online", "porto"]);
+
+function normalisePreferredDays(value) {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || value.length > 7) return null;
+  const set = new Set();
+  for (const day of value) {
+    if (typeof day !== "number" || !Number.isInteger(day) || day < 0 || day > 6) return null;
+    set.add(day);
+  }
+  return [...set].sort((a, b) => a - b);
+}
+
+function slotMatchesWaitlist(slotStartIso, entry) {
+  const slot = slotOf(slotStartIso);
+  let days = [];
+  try {
+    const parsed = JSON.parse(entry.preferred_days || "[]");
+    if (Array.isArray(parsed)) days = parsed;
+  } catch {
+    days = [];
+  }
+  if (days.length && !days.includes(slot.weekday)) return false;
+  if (entry.preferred_window === "morning") return slot.minuteOfDay < 720;
+  if (entry.preferred_window === "afternoon") return slot.minuteOfDay >= 720 && slot.minuteOfDay < 1020;
+  if (entry.preferred_window === "evening") return slot.minuteOfDay >= 1020;
+  return true;
+}
+
+async function handleJoinWaitlist(request, env) {
+  const ip = await rateLimitIp(env, request);
+  if (!await takeRateLimit(env, `waitlist-ip:${ip}`, 10, 3600)) {
+    return fail("Too many waitlist requests. Please wait an hour before trying again.", 429, request, env);
+  }
+  const student = await currentStudent(request, env);
+  const body = await readJson(request, 8192);
+
+  let email = "";
+  let name = "";
+  let studentId = null;
+  if (student) {
+    email = realEmail(student.email);
+    if (!email) return fail("Add an email address to your account before joining the waitlist.", 400, request, env);
+    name = student.name;
+    studentId = student.id;
+  } else {
+    email = normaliseEmail(body.email);
+    if (!isEmail(email)) return fail("Please enter a valid email address.", 400, request, env);
+    name = cleanText(body.name, 120);
+  }
+
+  if (!await takeRateLimit(env, `waitlist-email:${await sign(email, env.BOOKING_TOKEN_SECRET)}`, 5, 3600)) {
+    return fail("You’ve updated your waitlist recently. Please wait an hour before trying again.", 429, request, env);
+  }
+
+  const lessonTypeId = cleanText(body.lesson_type_id ?? body.lessonTypeId ?? body.lessonType, 40) || "single";
+  const lessonType = await loadLessonType(env, lessonTypeId);
+  if (!lessonType) return fail("That lesson type is not available.", 400, request, env);
+
+  const preferredDays = normalisePreferredDays(body.preferred_days ?? body.preferredDays);
+  if (preferredDays === null) return fail("Preferred days must be weekday numbers from 0 (Sunday) to 6 (Saturday).", 400, request, env);
+
+  const preferredWindow = String(body.preferred_window ?? body.preferredWindow ?? "any");
+  if (!WAITLIST_WINDOWS.has(preferredWindow)) {
+    return fail("Preferred window must be any, morning, afternoon, or evening.", 400, request, env);
+  }
+
+  const mode = String(body.mode ?? body.location ?? "any");
+  if (!WAITLIST_MODES.has(mode)) return fail("Mode must be any, online, or porto.", 400, request, env);
+
+  const rawTz = typeof body.timezone === "string" ? body.timezone.trim() : "";
+  const timezone = rawTz && isValidTimeZone(rawTz) ? rawTz : (student?.timezone && isValidTimeZone(student.timezone) ? student.timezone : homeZone());
+
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const expiresAt = new Date(now.getTime() + WAITLIST_DAYS_TTL * 86400000).toISOString();
+
+  // Dedupe: renew an existing active unnotified entry for the same email + lesson type.
+  const existing = await env.DB.prepare(
+    `SELECT * FROM waitlist_entries
+     WHERE lower(email) = ? AND lesson_type_id = ? AND notified_at IS NULL AND expires_at > ?
+     ORDER BY created_at DESC LIMIT 1`
+  ).bind(email, lessonType.id, nowIso).first();
+
+  if (existing) {
+    await env.DB.prepare(
+      `UPDATE waitlist_entries
+       SET student_id = COALESCE(student_id, ?), name = CASE WHEN ? != '' THEN ? ELSE name END,
+           preferred_days = ?, preferred_window = ?, mode = ?, timezone = ?, expires_at = ?
+       WHERE id = ?`
+    ).bind(studentId, name, name, JSON.stringify(preferredDays), preferredWindow, mode, timezone, expiresAt, existing.id).run();
+    const updated = await env.DB.prepare("SELECT * FROM waitlist_entries WHERE id = ?").bind(existing.id).first();
+    return json({
+      ok: true,
+      entry: {
+        id: updated.id,
+        lessonTypeId: updated.lesson_type_id,
+        preferredDays: JSON.parse(updated.preferred_days || "[]"),
+        preferredWindow: updated.preferred_window,
+        mode: updated.mode,
+        timezone: updated.timezone,
+        createdAt: updated.created_at,
+        expiresAt: updated.expires_at
+      },
+      unsubscribeToken: updated.unsubscribe_token
+    }, 201, request, env);
+  }
+
+  const activeCount = await env.DB.prepare(
+    "SELECT COUNT(*) AS count FROM waitlist_entries WHERE lower(email) = ? AND notified_at IS NULL AND expires_at > ?"
+  ).bind(email, nowIso).first();
+  if (Number(activeCount?.count ?? 0) >= 3) {
+    return fail("You already have 3 active waitlist requests. Remove one before adding another.", 409, request, env);
+  }
+
+  const id = crypto.randomUUID();
+  const unsubscribeToken = base64Url(crypto.getRandomValues(new Uint8Array(24)));
+  await env.DB.prepare(
+    `INSERT INTO waitlist_entries (id, student_id, email, name, lesson_type_id, preferred_days, preferred_window, mode, timezone, unsubscribe_token, created_at, expires_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).bind(id, studentId, email, name, lessonType.id, JSON.stringify(preferredDays), preferredWindow, mode, timezone, unsubscribeToken, nowIso, expiresAt).run();
+
+  return json({
+    ok: true,
+    entry: {
+      id,
+      lessonTypeId: lessonType.id,
+      preferredDays,
+      preferredWindow,
+      mode,
+      timezone,
+      createdAt: nowIso,
+      expiresAt
+    },
+    unsubscribeToken
+  }, 201, request, env);
+}
+
+async function handleDeleteWaitlist(request, env, url, entryId) {
+  const entry = await env.DB.prepare("SELECT * FROM waitlist_entries WHERE id = ?").bind(entryId).first();
+  if (!entry) return fail("That waitlist entry couldn’t be found.", 404, request, env);
+
+  let token = url.searchParams.get("token") ?? "";
+  if (!token && request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json")) {
+    const body = await readJson(request, 4096);
+    if (typeof body.token === "string") token = body.token;
+  }
+
+  const tokenMatches = Boolean(token) && safeEqual(token, entry.unsubscribe_token);
+  const student = !tokenMatches ? await currentStudent(request, env) : null;
+  const studentOwns = Boolean(student && (
+    (entry.student_id && entry.student_id === student.id) ||
+    (realEmail(student.email) && realEmail(student.email) === entry.email)
+  ));
+  const admin = !tokenMatches && !studentOwns ? await isAdmin(request, env) : null;
+  if (admin === "throttled") return fail("Too many attempts. Please wait 15 minutes.", 429, request, env);
+
+  if (!tokenMatches && !studentOwns && !admin) {
+    return fail("Not authorised.", 401, request, env);
+  }
+
+  await env.DB.prepare("DELETE FROM waitlist_entries WHERE id = ?").bind(entry.id).run();
+  return json({ ok: true, deleted: true, id: entry.id }, 200, request, env);
+}
+
+async function handleWaitlistUnsubscribe(request, env, url) {
+  const tutor = tutorOf(env);
+  if (request.method === "GET") {
+    const token = url.searchParams.get("token") ?? "";
+    if (!token) return unsubscribeHtmlResponse("Invalid waitlist link", "<p>This link is not valid.</p>", 400);
+    const entry = await env.DB.prepare("SELECT id FROM waitlist_entries WHERE unsubscribe_token = ?").bind(token).first();
+    if (!entry) {
+      return unsubscribeHtmlResponse(
+        "Already removed",
+        `<p>You’re no longer on the waitlist for ${escapeHtmlPage(tutor.brand)}.</p>`,
+        200
+      );
+    }
+    return unsubscribeHtmlResponse(
+      "Leave the waitlist",
+      `<p>Confirm below to remove yourself from the waitlist for ${escapeHtmlPage(tutor.brand)}.</p>` +
+        `<form method="POST" action="/waitlist/unsubscribe"><input type="hidden" name="token" value="${escapeHtmlPage(token)}"><button type="submit">Leave waitlist</button></form>`,
+      200
+    );
+  }
+  if (request.method !== "POST") return new Response("Method not allowed.", { status: 405 });
+  const origin = request.headers.get("Origin");
+  const allowed = String(env.ALLOWED_ORIGIN ?? "").split(",").map((value) => value.trim()).filter(Boolean);
+  if (origin && origin !== url.origin && !allowed.includes(origin)) {
+    return new Response("This origin is not allowed.", { status: 403 });
+  }
+  const ip = await rateLimitIp(env, request);
+  if (!await takeRateLimit(env, `waitlist-unsub:${ip}`, 30)) {
+    return unsubscribeHtmlResponse("Too many requests", "<p>Please wait a few minutes and try again.</p>", 429);
+  }
+  let token = url.searchParams.get("token") ?? "";
+  if (!token) {
+    const raw = await readBody(request, 4096);
+    const contentType = (request.headers.get("Content-Type") ?? "").toLowerCase();
+    if (contentType.startsWith("application/x-www-form-urlencoded")) {
+      token = new URLSearchParams(raw).get("token") ?? "";
+    } else if (contentType.startsWith("application/json")) {
+      try { token = String(JSON.parse(raw)?.token ?? ""); } catch { token = ""; }
+    }
+  }
+  if (!token) return unsubscribeHtmlResponse("Invalid waitlist link", "<p>This link is not valid.</p>", 400);
+  await env.DB.prepare("DELETE FROM waitlist_entries WHERE unsubscribe_token = ?").bind(token).run();
+  return unsubscribeHtmlResponse(
+    "Removed from waitlist",
+    `<p>You’ve been removed from the waitlist for ${escapeHtmlPage(tutor.brand)} and won’t receive waitlist emails.</p>`,
+    200
+  );
+}
+
+/**
+ * Notify active waitlist entries at most once when a matching slot opens or
+ * frees up on cancellation. Never spams: sets `notified_at` atomically before
+ * sending and uses a unique `waitlist:<id>` dedupe key in `email_log`.
+ */
+export async function notifyWaitlist(env, { now = new Date(), freedSlot = null } = {}) {
+  const nowIso = now.toISOString();
+  await env.DB.prepare("DELETE FROM waitlist_entries WHERE expires_at <= ?").bind(nowIso).run();
+  const { results: entries } = await env.DB.prepare(
+    `SELECT * FROM waitlist_entries
+     WHERE notified_at IS NULL AND expires_at > ?
+     ORDER BY created_at ASC LIMIT 50`
+  ).bind(nowIso).all();
+  if (!entries?.length) return 0;
+
+  const settings = await loadSettings(env);
+  const teacherEmail = env.TEACHER_EMAIL || settings.teacherEmail;
+  const todayKey = dateKey(now, homeZone());
+  const horizonKey = addDaysToKey(todayKey, settings.bookingHorizonDays);
+  const lessonTypesCache = new Map();
+  const slotsCache = new Map();
+  let notified = 0;
+
+  const getLessonType = async (id) => {
+    if (!lessonTypesCache.has(id)) lessonTypesCache.set(id, await loadLessonType(env, id));
+    return lessonTypesCache.get(id);
+  };
+
+  const getBookableSlots = async (lessonType, location) => {
+    const cacheKey = `${lessonType.id}:${location}`;
+    if (!slotsCache.has(cacheKey)) {
+      const { slotsByDate } = await computeAvailability(env, {
+        fromKey: todayKey,
+        toKey: horizonKey,
+        lessonType,
+        now,
+        location
+      });
+      const flat = Object.values(slotsByDate)
+        .flat()
+        .map((s) => s.startAt)
+        .filter((iso) => Date.parse(iso) > now.getTime())
+        .sort();
+      slotsCache.set(cacheKey, flat);
+    }
+    return slotsCache.get(cacheKey);
+  };
+
+  for (const entry of entries) {
+    try {
+      const lt = await getLessonType(entry.lesson_type_id);
+      if (!lt) continue;
+
+      // Skip erased accounts or people who already booked an upcoming lesson since joining.
+      if (entry.student_id) {
+        const studentRow = await env.DB.prepare("SELECT erased_at FROM students WHERE id = ?").bind(entry.student_id).first();
+        if (studentRow?.erased_at) {
+          await env.DB.prepare("DELETE FROM waitlist_entries WHERE id = ?").bind(entry.id).run();
+          continue;
+        }
+      }
+      const alreadyBooked = await env.DB.prepare(
+        `SELECT 1 AS ok FROM bookings
+         WHERE status = 'confirmed' AND starts_at > ?
+           AND ((? IS NOT NULL AND student_id = ?) OR lower(trim(student_email)) = ?)
+         LIMIT 1`
+      ).bind(nowIso, entry.student_id ?? null, entry.student_id ?? null, entry.email.toLowerCase()).first();
+      if (alreadyBooked) {
+        await env.DB.prepare("UPDATE waitlist_entries SET notified_at = ? WHERE id = ? AND notified_at IS NULL")
+          .bind(nowIso, entry.id).run();
+        continue;
+      }
+
+      const candidateLocations = entry.mode === "porto" ? ["porto"]
+        : entry.mode === "online" ? ["online"]
+        : ["online", "porto"];
+
+      let matchedStartAt = null;
+      if (freedSlot && Date.parse(freedSlot.startAt) > now.getTime()) {
+        if (slotMatchesWaitlist(freedSlot.startAt, entry)) {
+          for (const loc of candidateLocations) {
+            const check = await isSlotBookable(env, {
+              startAt: freedSlot.startAt,
+              lessonType: lt,
+              now,
+              ignoreHoldsOf: entry.student_id ?? null,
+              location: loc
+            });
+            if (check.ok) {
+              matchedStartAt = freedSlot.startAt;
+              break;
+            }
+          }
+        }
+      } else {
+        for (const loc of candidateLocations) {
+          const allSlots = await getBookableSlots(lt, loc);
+          const firstMatch = allSlots.find((iso) => slotMatchesWaitlist(iso, entry));
+          if (firstMatch && (!matchedStartAt || firstMatch < matchedStartAt)) {
+            matchedStartAt = firstMatch;
+          }
+        }
+      }
+
+      if (!matchedStartAt) continue;
+
+      const claimed = await env.DB.prepare(
+        "UPDATE waitlist_entries SET notified_at = ? WHERE id = ? AND notified_at IS NULL"
+      ).bind(nowIso, entry.id).run();
+      if (!(claimed?.meta?.changes > 0)) continue;
+
+      const zone = isValidTimeZone(entry.timezone) ? entry.timezone : homeZone();
+      const first = (entry.name || "").trim().split(" ")[0] || "";
+      const bookUrl = siteUrl(env, `/book/?from=waitlist&lesson=${encodeURIComponent(lt.id)}&at=${encodeURIComponent(matchedStartAt)}`);
+      const unsubUrl = siteUrl(env, `/waitlist/unsubscribe?token=${encodeURIComponent(entry.unsubscribe_token)}`);
+      const rendered = waitlistSlotOpen({
+        tutor: tutorOf(env),
+        first,
+        lessonName: lessonName(lt),
+        when: lessonWhen(new Date(matchedStartAt), zone),
+        url: bookUrl,
+        unsubscribeUrl: unsubUrl
+      });
+      const sent = await deliver(env, {
+        to: entry.email,
+        subject: rendered.subject,
+        kind: "waitlist_slot_open",
+        bookingId: null,
+        dedupeKey: `waitlist:${entry.id}`,
+        replyTo: settings.replyToEmail || teacherEmail || undefined,
+        content: rendered.content
+      });
+      if (sent?.ok) notified += 1;
+    } catch (error) {
+      console.error("waitlist-notify", entry.id, String(error?.message ?? error));
+    }
+  }
+  return notified;
 }
 
 /**
@@ -7190,8 +8209,8 @@ async function isAdmin(request, env) {
 /** Best-effort, like every email: a failure is logged and the sweep retries. */
 function homeworkNotices(env, bookingId = null) {
   return (async () => {
-    if (!teacherNotificationsEnabled(env)) return;
     const settings = await loadSettings(env);
+    if (!teacherNotificationsEnabled(env, settings)) return;
     await notifyHomeworkSubmissions(env, {
       to: env.TEACHER_EMAIL || settings.teacherEmail, bookingId,
       send: message => deliver(env, message),
@@ -7356,6 +8375,9 @@ async function teacherCancelFollowing(request, env, ctx, row, message, authoriza
   const lessonType = await env.DB.prepare("SELECT * FROM lesson_types WHERE id = ?").bind(row.lesson_type_id).first();
   const settings = await loadSettings(env);
   ctx.waitUntil(notifySeriesCancelled(env, { rows: cancelled, lessonType, settings, byTeacher: true, message }));
+  if (cancelled.length && Date.parse(cancelled[0].starts_at) > Date.now()) {
+    ctx.waitUntil(notifyWaitlist(env, { freedSlot: { startAt: cancelled[0].starts_at, endAt: cancelled[0].ends_at, location: cancelled[0].location } }));
+  }
   return json({
     cancelled: cancelled.map((lesson) => lesson.starts_at),
     kept,
@@ -7981,7 +9003,9 @@ async function handleAdmin(request, env, ctx, url, path) {
   if (!admin) return fail("Not authorised.", 401, request, env);
   // Authenticate before accepting photos, then recheck once the entire bounded
   // body has arrived. A request paused during logout cannot keep its authority.
-  const adminBody = request.method === "POST" ? await readJson(request, bodyLimitFor(path)) : {};
+  const wantsJsonBody = ["POST", "PUT", "PATCH"].includes(request.method) ||
+    (request.method === "DELETE" && request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"));
+  const adminBody = wantsJsonBody ? await readJson(request, bodyLimitFor(path)) : {};
   const authorization = await adminAuthorization(request, env, admin);
   try {
     await authorization.assert();
@@ -8013,8 +9037,158 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
   const homework = path.match(/^\/admin\/lessons\/([^/]+)\/homework(?:\/(transcribe|generate|publish|return))?$/);
   if (homework) {
     if (!tutorOf(env).features?.homework) return fail("Not found.", 404, request, env);
-    return homeworkReply(request, env, async () => teacherHomework(env, request.method, homework[1], homework[2] ?? "",
+    const action = homework[2] ?? "";
+    const bookingId = homework[1];
+    const reply = await homeworkReply(request, env, async () => teacherHomework(env, request.method, bookingId, action,
       request.method === "POST" ? adminBody : {}, authorization));
+    if (reply.ok && request.method === "POST" && (action === "publish" || action === "return")) {
+      ctx.waitUntil(notifyStudentHomework(env, {
+        bookingId,
+        event: action === "return" ? "returned" : "published",
+        submissionId: action === "return" ? String(adminBody.submissionId ?? "") : ""
+      }));
+    }
+    return reply;
+  }
+
+  const adminHomeworkDelete = path.match(/^\/admin\/homework\/([^/]+)$/);
+  if (adminHomeworkDelete && request.method === "DELETE") {
+    if (!tutorOf(env).features?.homework) return fail("Not found.", 404, request, env);
+    return homeworkReply(request, env, async () => deleteHomework(env, decodeURIComponent(adminHomeworkDelete[1]), authorization));
+  }
+
+  // Monthly statement for any student (JSON or printable HTML) for Inês.
+  const adminStudentStatement = path.match(/^\/admin\/students\/([^/]+)\/statement$/);
+  if (adminStudentStatement && request.method === "GET") {
+    const student = await env.DB.prepare("SELECT * FROM students WHERE id = ?").bind(decodeURIComponent(adminStudentStatement[1])).first();
+    if (!student) return fail("That student couldn’t be found.", 404, request, env);
+    return await handleStatementResponse(request, env, url, student);
+  }
+
+  // Quiet waitlist admin endpoints.
+  if (request.method === "GET" && path === "/admin/waitlist") {
+    const nowIso = new Date().toISOString();
+    const { results } = await env.DB.prepare(
+      `SELECT w.*, l.name AS lesson_name, l.duration_minutes
+       FROM waitlist_entries w JOIN lesson_types l ON l.id = w.lesson_type_id
+       WHERE w.notified_at IS NULL AND w.expires_at > ?
+       ORDER BY w.created_at ASC`
+    ).bind(nowIso).all();
+    return json({
+      entries: (results ?? []).map((row) => ({
+        id: row.id,
+        studentId: row.student_id ?? null,
+        email: row.email,
+        name: row.name,
+        lessonTypeId: row.lesson_type_id,
+        lessonName: lessonName({ id: row.lesson_type_id, name: row.lesson_name, duration_minutes: row.duration_minutes }),
+        preferredDays: JSON.parse(row.preferred_days || "[]"),
+        preferredWindow: row.preferred_window,
+        mode: row.mode,
+        timezone: row.timezone,
+        createdAt: row.created_at,
+        expiresAt: row.expires_at
+      }))
+    }, 200, request, env);
+  }
+
+  const adminWaitlistDelete = path.match(/^\/admin\/waitlist\/([^/]+)$/);
+  if (adminWaitlistDelete && request.method === "DELETE") {
+    const id = decodeURIComponent(adminWaitlistDelete[1]);
+    const removed = await env.DB.prepare(
+      `DELETE FROM waitlist_entries WHERE id = ? AND (${authorization.sql})`
+    ).bind(id, ...authorization.values).run();
+    if (!(removed?.meta?.changes > 0)) {
+      await authorization.assert();
+      return fail("That waitlist entry couldn’t be found.", 404, request, env);
+    }
+    return json({ ok: true, deleted: true, id }, 200, request, env);
+  }
+
+  // Saved reusable feedback/lesson-note snippets for Inês (capped at 30).
+  const SNIPPET_LIMIT = 30;
+  const formatSnippet = (row) => ({
+    id: row.id,
+    title: row.title,
+    body: row.body,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
+  });
+
+  if (request.method === "GET" && path === "/admin/snippets") {
+    const { results } = await env.DB.prepare(
+      "SELECT id, title, body, created_at, updated_at FROM teacher_snippets ORDER BY created_at ASC, id ASC"
+    ).all();
+    return json({ snippets: (results ?? []).map(formatSnippet), limit: SNIPPET_LIMIT }, 200, request, env);
+  }
+
+  if (request.method === "POST" && path === "/admin/snippets") {
+    if (typeof adminBody.title !== "string" || typeof adminBody.body !== "string") {
+      return fail("Provide both a title and body as text.", 400, request, env);
+    }
+    const title = cleanText(adminBody.title, 120);
+    const snippetBody = adminBody.body.replace(HIDDEN_TEXT, "").replace(/\r\n?/g, "\n").trim();
+    if (!title) return fail("Give the snippet a title (1 to 120 characters).", 400, request, env);
+    if (!snippetBody || Array.from(snippetBody).length > 2000) {
+      return fail("Write the snippet body (1 to 2,000 characters).", 400, request, env);
+    }
+    const id = crypto.randomUUID();
+    const nowIso = new Date().toISOString();
+    const inserted = await env.DB.prepare(
+      `INSERT INTO teacher_snippets (id, title, body, created_at, updated_at)
+       SELECT ?, ?, ?, ?, ?
+       WHERE (SELECT COUNT(*) FROM teacher_snippets) < ? AND (${authorization.sql})`
+    ).bind(id, title, snippetBody, nowIso, nowIso, SNIPPET_LIMIT, ...authorization.values).run();
+    if (!(inserted?.meta?.changes > 0)) {
+      await authorization.assert();
+      return fail(`You can save up to ${SNIPPET_LIMIT} snippets. Delete one before adding another.`, 409, request, env);
+    }
+    const created = await env.DB.prepare("SELECT * FROM teacher_snippets WHERE id = ?").bind(id).first();
+    return json({ ok: true, snippet: formatSnippet(created) }, 201, request, env);
+  }
+
+  const adminSnippetById = path.match(/^\/admin\/snippets\/([^/]+)$/);
+  if (adminSnippetById && (request.method === "PATCH" || request.method === "PUT" || request.method === "DELETE")) {
+    const id = decodeURIComponent(adminSnippetById[1]);
+    if (request.method === "DELETE") {
+      const removed = await env.DB.prepare(
+        `DELETE FROM teacher_snippets WHERE id = ? AND (${authorization.sql})`
+      ).bind(id, ...authorization.values).run();
+      if (!(removed?.meta?.changes > 0)) {
+        await authorization.assert();
+        return fail("That snippet couldn’t be found.", 404, request, env);
+      }
+      return json({ ok: true, deleted: true, id }, 200, request, env);
+    }
+    const existing = await env.DB.prepare("SELECT * FROM teacher_snippets WHERE id = ?").bind(id).first();
+    if (!existing) return fail("That snippet couldn’t be found.", 404, request, env);
+    if (adminBody.title === undefined && adminBody.body === undefined) {
+      return fail("Provide a title or body to update.", 400, request, env);
+    }
+    let nextTitle = existing.title;
+    if (adminBody.title !== undefined) {
+      if (typeof adminBody.title !== "string") return fail("Write the snippet title as text.", 400, request, env);
+      nextTitle = cleanText(adminBody.title, 120);
+      if (!nextTitle) return fail("Give the snippet a title (1 to 120 characters).", 400, request, env);
+    }
+    let nextBody = existing.body;
+    if (adminBody.body !== undefined) {
+      if (typeof adminBody.body !== "string") return fail("Write the snippet body as text.", 400, request, env);
+      nextBody = adminBody.body.replace(HIDDEN_TEXT, "").replace(/\r\n?/g, "\n").trim();
+      if (!nextBody || Array.from(nextBody).length > 2000) {
+        return fail("Write the snippet body (1 to 2,000 characters).", 400, request, env);
+      }
+    }
+    const nowIso = new Date().toISOString();
+    const updated = await env.DB.prepare(
+      `UPDATE teacher_snippets SET title = ?, body = ?, updated_at = ? WHERE id = ? AND (${authorization.sql})`
+    ).bind(nextTitle, nextBody, nowIso, id, ...authorization.values).run();
+    if (!(updated?.meta?.changes > 0)) {
+      await authorization.assert();
+      return fail("That snippet couldn’t be found.", 404, request, env);
+    }
+    const fresh = await env.DB.prepare("SELECT * FROM teacher_snippets WHERE id = ?").bind(id).first();
+    return json({ ok: true, snippet: formatSnippet(fresh) }, 200, request, env);
   }
 
   if (path === "/admin/expressions" || path.startsWith("/admin/expressions/")) {
@@ -8022,7 +9196,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
       const data = await expressionsRequest(env.DB, request.method, path, request.method === "POST" ? adminBody : {}, authorization);
       // Her copy follows the same switch as the students' picker.
       if (path === "/admin/expressions" && request.method === "GET") {
-        data.openToStudents = expressionsOpenToStudents(env);
+        data.openToStudents = expressionsOpenToStudents(env, await loadSettings(env));
         data.pendingTranslations = await pendingTranslationCount(env.DB);
       }
       return json(data, path === "/admin/expressions" && request.method === "POST" ? 201 : 200, request, env);
@@ -8652,6 +9826,63 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     return json({ ok: true, student: listed }, 200, request, env);
   }
 
+  // Hard-delete a mistyped student ONLY when they have zero bookings, zero
+  // payments, zero disputes, zero series and are not a teacher (409 otherwise).
+  const deleteStudent = path.match(/^\/admin\/students\/([^/]+)$/);
+  if (deleteStudent && request.method === "DELETE") {
+    const studentId = decodeURIComponent(deleteStudent[1]);
+    const student = await env.DB.prepare("SELECT * FROM students WHERE id = ?").bind(studentId).first();
+    if (!student) return fail("That student couldn’t be found.", 404, request, env);
+    if (student.role === "teacher" || student.also_student) {
+      return fail("Teacher accounts cannot be deleted.", 409, request, env);
+    }
+    const originalEmail = String(student.email ?? "");
+    const emailLower = originalEmail.trim().toLowerCase();
+    const hasRealAddress = hasEmail(student);
+    const hasBooking = await env.DB.prepare(
+      `SELECT id FROM bookings
+       WHERE student_id = ?
+          OR (? = 1 AND student_id IS NULL AND lower(trim(student_email)) = ?)
+       LIMIT 1`
+    ).bind(student.id, hasRealAddress ? 1 : 0, emailLower).first();
+    if (hasBooking) {
+      return fail("Students with bookings or payment history cannot be deleted. Use erase instead.", 409, request, env);
+    }
+    const hasSeries = await env.DB.prepare("SELECT id FROM booking_series WHERE student_id = ? LIMIT 1").bind(student.id).first();
+    if (hasSeries) {
+      return fail("Students with weekly runs cannot be deleted. Use erase instead.", 409, request, env);
+    }
+    if (student.stripe_payment_method) {
+      return fail("Students with a saved card cannot be deleted. Use erase instead.", 409, request, env);
+    }
+    const emptyGuard = `EXISTS (SELECT 1 FROM students s WHERE s.id = ? AND s.role = 'student' AND COALESCE(s.also_student, 0) = 0
+      AND s.stripe_payment_method IS NULL
+      AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.student_id = s.id OR (? = 1 AND b.student_id IS NULL AND lower(trim(b.student_email)) = ?))
+      AND NOT EXISTS (SELECT 1 FROM booking_series bs WHERE bs.student_id = s.id)
+      AND NOT EXISTS (SELECT 1 FROM booking_disputes bd JOIN bookings b2 ON b2.id = bd.booking_id WHERE b2.student_id = s.id))
+      AND (${authorization.sql})`;
+    const guardValues = [student.id, hasRealAddress ? 1 : 0, emailLower, ...authorization.values];
+    const results = await env.DB.batch([
+      env.DB.prepare(`DELETE FROM password_resets WHERE student_id = ? AND ${emptyGuard}`).bind(student.id, ...guardValues),
+      env.DB.prepare(`DELETE FROM sign_in_links WHERE student_id = ? AND ${emptyGuard}`).bind(student.id, ...guardValues),
+      env.DB.prepare(`DELETE FROM email_changes WHERE student_id = ? AND ${emptyGuard}`).bind(student.id, ...guardValues),
+      env.DB.prepare(`DELETE FROM login_attempts WHERE email = ? AND ${emptyGuard}`).bind(originalEmail, ...guardValues),
+      env.DB.prepare(`DELETE FROM student_recurring_rates WHERE student_id = ? AND ${emptyGuard}`).bind(student.id, ...guardValues),
+      env.DB.prepare(`DELETE FROM expression_picks WHERE student_id = ? AND ${emptyGuard}`).bind(student.id, ...guardValues),
+      env.DB.prepare(`DELETE FROM expression_translations WHERE student_id = ? AND ${emptyGuard}`).bind(student.id, ...guardValues),
+      env.DB.prepare(`DELETE FROM homework_progress WHERE student_id = ? AND ${emptyGuard}`).bind(student.id, ...guardValues),
+      env.DB.prepare(`DELETE FROM lesson_homework WHERE student_id = ? AND ${emptyGuard}`).bind(student.id, ...guardValues),
+      env.DB.prepare(`DELETE FROM waitlist_entries WHERE student_id = ? AND ${emptyGuard}`).bind(student.id, ...guardValues),
+      env.DB.prepare(`DELETE FROM students WHERE id = ? AND ${emptyGuard}`).bind(student.id, ...guardValues)
+    ]);
+    const deletedStudent = results.at(-1);
+    if (!(deletedStudent?.meta?.changes > 0)) {
+      await authorization.assert();
+      return fail("That student now has bookings or history and cannot be deleted.", 409, request, env);
+    }
+    return json({ ok: true, deleted: true, id: student.id }, 200, request, env);
+  }
+
   // GDPR student account erasure: scrubs PII, sessions, tokens, homework,
   // expressions and queued email bodies while preserving statutory 10-year
   // Portuguese tax/receipt rows (and blocking while upcoming lessons or open
@@ -8716,6 +9947,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
            awaiting_welcome = 0, dormant_at = NULL, dormant_emailed_at = NULL,
            dormant_unsubscribed_at = COALESCE(dormant_unsubscribed_at, ?),
            lesson_plan = '', lesson_plan_updated_at = NULL,
+           calendar_feed_token = NULL,
            erased_at = ?
          WHERE id = ? AND role = 'student' AND erased_at IS NULL
            AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.student_id = students.id AND (
@@ -8739,6 +9971,8 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
       env.DB.prepare(`DELETE FROM expression_translations WHERE student_id = ? AND ${erasedNowGuard}`).bind(student.id, student.id, now),
       env.DB.prepare(`DELETE FROM homework_progress WHERE student_id = ? AND ${erasedNowGuard}`).bind(student.id, student.id, now),
       env.DB.prepare(`DELETE FROM lesson_homework WHERE student_id = ? AND ${erasedNowGuard}`).bind(student.id, student.id, now),
+      env.DB.prepare(`DELETE FROM waitlist_entries WHERE (student_id = ? OR lower(trim(email)) = ?) AND ${erasedNowGuard}`)
+        .bind(student.id, originalEmail.trim().toLowerCase(), student.id, now),
       env.DB.prepare(
         `DELETE FROM request_limits WHERE key IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) AND ${erasedNowGuard}`
       ).bind(
@@ -8754,7 +9988,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
          WHERE (recipient = ? OR booking_id IN (SELECT id FROM bookings WHERE student_id = ?)) AND ${erasedNowGuard}`
       ).bind(erasedEmail, originalEmail, student.id, student.id, now),
       env.DB.prepare(
-        `UPDATE booking_series SET status = 'ended', ended_at = COALESCE(ended_at, ?), notes = '', updated_at = ?
+        `UPDATE booking_series SET status = 'ended', ended_at = COALESCE(ended_at, ?), paused_at = NULL, paused_until = NULL, notes = '', updated_at = ?
          WHERE student_id = ? AND ${erasedNowGuard}`
       ).bind(now, now, student.id, student.id, now),
       env.DB.prepare(
@@ -8762,12 +9996,12 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
       ).bind(student.id, now, student.id, now),
       env.DB.prepare(
         `UPDATE bookings SET student_name = 'Erased student', student_email = ?, student_phone = '',
-           notes = '', cancellation_message = NULL, updated_at = ?
+           notes = '', teacher_note = '', cancellation_message = NULL, updated_at = ?
          WHERE student_id = ? AND ${erasedNowGuard}`
       ).bind(erasedEmail, now, student.id, student.id, now),
       ...(hadRealEmail ? [env.DB.prepare(
         `UPDATE bookings SET student_name = 'Erased student', student_email = ?, student_phone = '',
-           notes = '', cancellation_message = NULL, updated_at = ?
+           notes = '', teacher_note = '', cancellation_message = NULL, updated_at = ?
          WHERE student_id IS NULL AND lower(trim(student_email)) = ? AND ${erasedNowGuard}`
       ).bind(erasedEmail, now, originalEmail.trim().toLowerCase(), student.id, now)] : [])
     ]);
@@ -8886,7 +10120,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
       columns: ["id", "reference", "lesson_type_id", "student_id", "student_name", "student_email", "student_phone",
         "student_timezone", "location", "notes", "starts_at", "ends_at", "status", "sequence", "created_at", "updated_at",
         "payment_status", "amount_cents", "payment_consent_at", "payment_consent_version", "added_by_teacher",
-        "meeting_retry_at"],
+        "meeting_retry_at", "notice_hours", "agreed_same_day_fee_cents", "agreed_no_show_fee_cents"],
       values: [
         id,
         reference,
@@ -8909,7 +10143,10 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
         onCard ? STUDENT_CARD_CONSENT_VERSION : paidByHand ? PAID_BY_HAND_MARK : null,
         1,
         // One still running is left out of the Meet sweep until it is over.
-        past ? endsAt.toISOString() : null
+        past ? endsAt.toISOString() : null,
+        settings.minimumNoticeHours,
+        settings.sameDayChangeFeeCents,
+        settings.noShowFeeCents
       ], startAt: start.toISOString(), endAt: endsAt.toISOString(),
       standingCardStudent: onCard ? student : null,
       priceSnapshot, authorization
@@ -9124,6 +10361,9 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     ctx.waitUntil(
       notify(env, { event: "cancelled", row: updated, lessonType, settings, manageUrl: "", byTeacher: true })
     );
+    if (Date.parse(updated.starts_at) > Date.now()) {
+      ctx.waitUntil(notifyWaitlist(env, { freedSlot: { startAt: updated.starts_at, endAt: updated.ends_at, location: updated.location } }));
+    }
 
     return json({ booking: publicBooking(updated, lessonType, settings), emailed: await studentIsEmailed(env, updated.student_email) }, 200, request, env);
   }
@@ -9257,8 +10497,993 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     return json({ booking: withRealEmail(updated) }, 200, request, env);
   }
 
+  // Safely reverse an accidental no-show even after lesson end: closes or
+  // refunds any open/paid no-show fee, restores expected attendance, and
+  // charges the normal lesson price once via saved card (or marks payment_due).
+  const adminUndoNoShow = path.match(/^\/admin\/bookings\/([^/]+)\/undo-no-show$/);
+  if (adminUndoNoShow && request.method === "POST") {
+    const row = await env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(adminUndoNoShow[1]).first();
+    if (!row) return fail("That booking couldn’t be found.", 404, request, env);
+    if (row.status !== "confirmed" || row.attendance_status !== "no_show") {
+      return fail("Only a confirmed lesson marked as a no-show can be restored.", 409, request, env);
+    }
+    if (row.payment_status === "processing") {
+      return fail("This lesson’s payment is currently processing. Please try again in a minute.", 409, request, env);
+    }
+    if (row.payment_status === "disputed" || row.payment_status === "dispute_lost") {
+      return fail("This payment is disputed and must be handled in Stripe.", 409, request, env);
+    }
+    const pendingRefund = await env.DB.prepare(
+      "SELECT booking_id FROM booking_refunds WHERE booking_id = ? AND status = 'pending'"
+    ).bind(row.id).first();
+    if (pendingRefund) {
+      return fail("A refund is currently pending for this lesson.", 409, request, env);
+    }
+
+    const [lessonType, student, settings] = await Promise.all([
+      env.DB.prepare("SELECT * FROM lesson_types WHERE id = ?").bind(row.lesson_type_id).first(),
+      row.student_id ? env.DB.prepare("SELECT * FROM students WHERE id = ?").bind(row.student_id).first() : null,
+      loadSettings(env)
+    ]);
+    if (!lessonType) return fail("That lesson type couldn’t be found.", 404, request, env);
+
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const ended = Date.parse(row.ends_at) <= now.getTime();
+    const normalPriceCents = row.amount_cents ?? lessonType.price_cents;
+    const paidByHand = row.payment_consent_version === PAID_BY_HAND_MARK;
+    const postpayReady = settings.paymentMode === "postpay" && stripeReady(env);
+
+    // Determine whether this lesson belongs on a card once restored.
+    const hadCardConsent = Boolean(row.payment_consent_at) && !paidByHand;
+    const wasZeroNoShow = row.payment_status === FREE && row.charged_cents === 0 && normalPriceCents > 0;
+    const standingCardStillValid = !row.added_by_teacher ||
+      row.payment_consent_version !== STUDENT_CARD_CONSENT_VERSION ||
+      Boolean(student?.card_consent_at && student?.stripe_customer_id && student?.stripe_payment_method);
+    const shouldChargeCard = postpayReady && normalPriceCents > 0 && !paidByHand &&
+      (row.payment_status === "scheduled" || row.payment_status === "paid" || row.payment_status === "payment_due" ||
+        row.payment_status === FREE || row.payment_status === "waived") &&
+      (hadCardConsent || wasZeroNoShow || row.payment_status === "paid" || row.payment_status === "payment_due") &&
+      standingCardStillValid;
+
+    let refundedNoShowCents = 0;
+    let refundId = null;
+
+    if (row.payment_status === "paid" && row.stripe_payment_intent) {
+      if (!stripeReady(env)) return fail("Card payments are not configured to refund this no-show fee.", 503, request, env);
+      const grossPaid = row.charged_cents ?? 0;
+      const alreadyRefunded = Math.max(0, Number(row.refunded_cents ?? 0) || 0);
+      const refundable = Math.max(0, grossPaid - alreadyRefunded);
+      if (refundable > 0) {
+        try {
+          const refund = await refundPayment(env, {
+            bookingId: row.id,
+            paymentIntent: row.stripe_payment_intent,
+            amountCents: refundable,
+            generation: `undo-no-show:${row.no_show_marked_at || row.updated_at}`
+          });
+          if (!refund?.id || refund.status === "failed" || refund.status === "canceled") {
+            return fail("Stripe couldn’t refund the no-show fee, so nothing was changed.", 409, request, env);
+          }
+          refundedNoShowCents = refundable;
+          refundId = refund.id;
+        } catch (error) {
+          console.error("undo-no-show-refund", row.reference, String(error?.message ?? error));
+          return fail("Stripe couldn’t refund the no-show fee just now. Nothing was changed.", stripeRefused(error) ? 409 : 502, request, env);
+        }
+      }
+    } else if (row.payment_status === "payment_due" && row.stripe_session_id) {
+      if (!await checkoutSessionExpired(env, row.stripe_session_id)) {
+        return fail("A payment for this no-show fee may be going through. Please reload in a few minutes.", 409, request, env);
+      }
+    }
+
+    const nextPaymentStatus = paidByHand
+      ? row.payment_status
+      : normalPriceCents === 0
+        ? FREE
+        : shouldChargeCard
+          ? "scheduled"
+          : "not_required";
+
+    const restored = await env.DB.prepare(
+      `UPDATE bookings
+       SET attendance_status = 'expected',
+           no_show_marked_at = NULL,
+           no_show_undone_at = ?,
+           payment_status = ?,
+           stripe_payment_intent = CASE WHEN ? = 1 THEN NULL ELSE stripe_payment_intent END,
+           stripe_session_id = NULL,
+           charge_started_at = NULL,
+           charge_request = NULL,
+           charged_cents = NULL,
+           refunded_cents = CASE WHEN ? = 1 THEN 0 ELSE refunded_cents END,
+           waived_at = NULL,
+           unpaid_followup_sent_at = NULL,
+           updated_at = ?
+       WHERE id = ? AND status = 'confirmed' AND attendance_status = 'no_show'
+         AND payment_status = ? AND sequence = ? AND (${authorization.sql})`
+    ).bind(
+      nowIso,
+      nextPaymentStatus,
+      row.payment_status === "paid" ? 1 : 0,
+      row.payment_status === "paid" ? 1 : 0,
+      nowIso,
+      row.id,
+      row.payment_status,
+      row.sequence,
+      ...authorization.values
+    ).run();
+
+    if (!(restored?.meta?.changes > 0)) {
+      await authorization.assert();
+      return fail("That lesson has just changed. Please reload.", 409, request, env);
+    }
+
+    let chargeOutcome = ended ? (nextPaymentStatus === "scheduled" ? "pending" : nextPaymentStatus) : "scheduled_at_end";
+
+    // If the lesson already ended and belongs on a card, charge the normal lesson price once now.
+    if (ended && nextPaymentStatus === "scheduled" && postpayReady && normalPriceCents > 0) {
+      const claimAt = new Date().toISOString();
+      const claimed = await env.DB.prepare(
+        `UPDATE bookings SET payment_status = 'processing', charge_started_at = ?, updated_at = ?
+         WHERE id = ? AND status = 'confirmed' AND attendance_status = 'expected' AND payment_status = 'scheduled'`
+      ).bind(claimAt, claimAt, row.id).run();
+
+      if ((claimed?.meta?.changes ?? 0) > 0) {
+        const chargeRequest = {
+          bookingId: row.id,
+          purpose: "lesson",
+          customer: student?.stripe_customer_id ?? null,
+          paymentMethod: student?.stripe_payment_method ?? null,
+          amountCents: normalPriceCents,
+          description: `${lessonName(lessonType)} · ${row.reference}`,
+          metadata: { booking_reference: row.reference, charge_reason: "lesson" }
+        };
+        await env.DB.prepare("UPDATE bookings SET charge_request = ? WHERE id = ?")
+          .bind(JSON.stringify(chargeRequest), row.id).run();
+
+        let charged = false;
+        let retrying = false;
+        if (chargeRequest.customer && chargeRequest.paymentMethod) {
+          try {
+            const intent = await chargeSavedCard(env, chargeRequest);
+            await env.DB.prepare(
+              `UPDATE bookings SET payment_status = 'paid', stripe_payment_intent = ?, charged_cents = ?, updated_at = ?
+               WHERE id = ? AND payment_status = 'processing'`
+            ).bind(intent.id ?? null, normalPriceCents, new Date().toISOString(), row.id).run();
+            charged = true;
+            chargeOutcome = "paid";
+            const freshPaid = await env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(row.id).first();
+            const priorReceipt = await env.DB.prepare("SELECT 1 AS ok FROM email_log WHERE dedupe_key = ?")
+              .bind(`charged:${row.id}`).first();
+            ctx.waitUntil(notifyLessonCharged(env, {
+              row: freshPaid,
+              lessonType,
+              amountCents: normalPriceCents,
+              noShow: false,
+              keySuffix: priorReceipt ? ":after-undo" : ""
+            }));
+          } catch (error) {
+            console.error("undo-no-show-charge", row.reference, String(error?.message ?? error));
+            if (stripeProblemIsRetryable(error)) {
+              retrying = true;
+              chargeOutcome = "processing";
+            }
+          }
+        }
+        if (!charged && !retrying) {
+          await env.DB.prepare(
+            `UPDATE bookings SET payment_status = 'payment_due', stripe_session_id = NULL, charged_cents = ?, updated_at = ?
+             WHERE id = ? AND payment_status = 'processing'`
+          ).bind(normalPriceCents, new Date().toISOString(), row.id).run();
+          chargeOutcome = "payment_due";
+          const freshDue = await env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(row.id).first();
+          ctx.waitUntil(notifyPaymentDue(env, {
+            row: { ...freshDue, stripe_session_id: null },
+            lessonType,
+            amountCents: normalPriceCents,
+            purpose: "lesson"
+          }));
+        }
+      }
+    }
+
+    const updated = await env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(row.id).first();
+    return json({
+      ok: true,
+      refundedNoShowCents,
+      ...(refundId ? { refundId } : {}),
+      chargeOutcome,
+      booking: withRealEmail(updated)
+    }, 200, request, env);
+  }
+
+  // Full or partial Stripe refund for a paid lesson or late-change fee.
+  // Idempotency-keyed, updates refunded_cents and payment_status, keeps
+  // receipts and VAT accurate, and emails the student cleanly.
+  const adminRefund = path.match(/^\/admin\/bookings\/([^/]+)\/refund$/);
+  if (adminRefund && request.method === "POST") {
+    const row = await env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(adminRefund[1]).first();
+    if (!row) return fail("That booking couldn’t be found.", 404, request, env);
+    if (!stripeReady(env)) return fail("Stripe refunds are not configured right now.", 503, request, env);
+
+    const body = adminBody;
+    const part = body.part === "fee" ? "fee" : body.part === undefined || body.part === "lesson" ? "lesson" : null;
+    if (!part) return fail("Choose part as lesson or fee.", 400, request, env);
+
+    const isFee = part === "fee";
+    const status = isFee ? row.same_day_fee_status : row.payment_status;
+    const paymentIntent = isFee ? row.same_day_fee_payment_intent : row.stripe_payment_intent;
+    if (status === "disputed" || status === "dispute_lost") {
+      return fail("This payment is disputed and cannot be refunded here.", 409, request, env);
+    }
+    if (status !== "paid" || !paymentIntent) {
+      return fail(isFee ? "This late change fee has no refundable card payment." : "Only a paid card payment can be refunded.", 409, request, env);
+    }
+    const grossCents = isFee ? (row.same_day_fee_cents ?? 0) : (row.charged_cents ?? row.amount_cents ?? 0);
+    const alreadyRefunded = Math.max(0, Number(isFee ? row.same_day_fee_refunded_cents : row.refunded_cents) || 0);
+    const remainingCents = Math.max(0, grossCents - alreadyRefunded);
+    if (remainingCents <= 0) return fail("This payment has already been refunded in full.", 409, request, env);
+
+    const rawAmount = body.amountCents !== undefined ? body.amountCents : body.amount_cents;
+    let amountCents = remainingCents;
+    if (rawAmount !== undefined && rawAmount !== null) {
+      if (typeof rawAmount !== "number" || !Number.isInteger(rawAmount) || rawAmount < 1 || rawAmount > remainingCents) {
+        return fail(`Refund amount must be between ${formatEuros(1)} and ${formatEuros(remainingCents)}.`, 400, request, env);
+      }
+      amountCents = rawAmount;
+    }
+    if (body.reason !== undefined && typeof body.reason !== "string") return fail("Write the refund note as text.", 400, request, env);
+    const reason = cleanText(body.reason, 300);
+
+    const callerKey = body.idempotencyKey ?? body.idempotency_key;
+    if (callerKey !== undefined && (typeof callerKey !== "string" || !/^[a-zA-Z0-9_-]{1,64}$/.test(callerKey))) {
+      return fail("Invalid idempotencyKey.", 400, request, env);
+    }
+    const generation = callerKey
+      ? `manual:${part}:${callerKey}`
+      : `manual:${part}:${alreadyRefunded}:${amountCents}`;
+
+    let refund;
+    try {
+      refund = await refundPayment(env, { bookingId: row.id, paymentIntent, amountCents, generation });
+    } catch (error) {
+      console.error("admin-refund", row.reference, String(error?.message ?? error));
+      return fail(
+        stripeRefused(error) ? `Stripe refused the refund: ${String(error?.message ?? "").slice(0, 160)}` : "Stripe couldn’t process the refund just now. Try again shortly.",
+        stripeRefused(error) ? 409 : 502,
+        request,
+        env
+      );
+    }
+    if (!refund?.id || refund.status === "failed" || refund.status === "canceled") {
+      return fail("Stripe did not accept that refund.", 409, request, env);
+    }
+
+    const newRefunded = Math.min(grossCents, alreadyRefunded + amountCents);
+    const fullyRefunded = newRefunded >= grossCents;
+    const nextStatus = fullyRefunded ? "refunded" : "paid";
+    const nowIso = new Date().toISOString();
+
+    const changed = isFee
+      ? await env.DB.prepare(
+          `UPDATE bookings SET same_day_fee_refunded_cents = ?, same_day_fee_status = ?, updated_at = ?
+           WHERE id = ? AND same_day_fee_payment_intent = ? AND same_day_fee_status = 'paid'
+             AND COALESCE(same_day_fee_refunded_cents, 0) = ? AND (${authorization.sql})`
+        ).bind(newRefunded, nextStatus, nowIso, row.id, paymentIntent, alreadyRefunded, ...authorization.values).run()
+      : await env.DB.prepare(
+          `UPDATE bookings SET refunded_cents = ?, payment_status = ?, updated_at = ?
+           WHERE id = ? AND stripe_payment_intent = ? AND payment_status = 'paid'
+             AND COALESCE(refunded_cents, 0) = ? AND (${authorization.sql})`
+        ).bind(newRefunded, nextStatus, nowIso, row.id, paymentIntent, alreadyRefunded, ...authorization.values).run();
+
+    if (!(changed?.meta?.changes > 0)) {
+      await authorization.assert();
+      return fail("That payment changed while refunding. Please reload.", 409, request, env);
+    }
+
+    const [updated, lessonType, settings] = await Promise.all([
+      env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(row.id).first(),
+      env.DB.prepare("SELECT * FROM lesson_types WHERE id = ?").bind(row.lesson_type_id).first(),
+      loadSettings(env)
+    ]);
+
+    if (lessonType && realEmail(updated.student_email)) {
+      const teacherEmail = env.TEACHER_EMAIL || settings.teacherEmail;
+      const item = isFee ? "fee" : updated.attendance_status === "no_show" ? "no-show" : "lesson";
+      const notice = paymentRefunded({
+        tutor: tutorOf(env),
+        first: updated.student_name.split(" ")[0],
+        amount: formatEuros(amountCents),
+        partial: !fullyRefunded,
+        item,
+        lesson: lessonLine(lessonType),
+        lessonName: lessonName(lessonType),
+        shortWhen: formatShort(new Date(updated.starts_at), lessonZone(updated)),
+        reference: updated.reference,
+        reason
+      });
+      ctx.waitUntil(deliver(env, {
+        to: updated.student_email,
+        subject: notice.subject,
+        kind: "student_refunded",
+        bookingId: updated.id,
+        dedupeKey: `refund-notice:${updated.id}:${refund.id}`,
+        replyTo: settings.replyToEmail || teacherEmail || undefined,
+        content: notice.content
+      }));
+    }
+
+    return json({
+      ok: true,
+      refundId: refund.id,
+      part,
+      amountCents,
+      refundedCents: newRefunded,
+      fullyRefunded,
+      booking: withRealEmail(updated)
+    }, 200, request, env);
+  }
+
+  // Cleanly waive a declined or unpaid postpay lesson or fee so it leaves
+  // Needs you without appearing in Receipts or VAT.
+  const adminWaive = path.match(/^\/admin\/bookings\/([^/]+)\/waive$/);
+  if (adminWaive && request.method === "POST") {
+    const row = await env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(adminWaive[1]).first();
+    if (!row) return fail("That booking couldn’t be found.", 404, request, env);
+
+    const body = adminBody;
+    const requestedPart = body.part ?? "auto";
+    if (!["auto", "lesson", "fee", "both"].includes(requestedPart)) {
+      return fail("Choose part as lesson, fee, or both.", 400, request, env);
+    }
+
+    const lessonWaivable =
+      row.payment_consent_version !== PAID_BY_HAND_MARK &&
+      (row.payment_status === "payment_due" ||
+        (row.payment_status === "scheduled" && !row.charge_started_at) ||
+        (Boolean(row.added_by_teacher) && ["not_required", RECORDED].includes(row.payment_status) && !row.charge_started_at));
+    const feeWaivable = row.same_day_fee_status === "payment_due" ||
+      (row.same_day_fee_status === "scheduled" && !row.same_day_fee_started_at);
+
+    const waiveLesson = requestedPart === "lesson" || requestedPart === "both" || (requestedPart === "auto" && lessonWaivable);
+    const waiveFee = requestedPart === "fee" || requestedPart === "both" || (requestedPart === "auto" && feeWaivable);
+
+    if ((requestedPart === "lesson" && !lessonWaivable) ||
+        (requestedPart === "fee" && !feeWaivable) ||
+        (!waiveLesson && !waiveFee)) {
+      return fail("This lesson has no unpaid postpay balance or fee that can be waived.", 409, request, env);
+    }
+
+    // Expire any open Stripe recovery Checkout sessions so a concurrent payment cannot land after waiving.
+    if (waiveLesson && row.payment_status === "payment_due" && row.stripe_session_id) {
+      if (!await checkoutSessionExpired(env, row.stripe_session_id)) {
+        return fail("A payment for this lesson may be going through. Please reload in a few minutes.", 409, request, env);
+      }
+    }
+    if (waiveFee && row.same_day_fee_status === "payment_due" && row.same_day_fee_session_id) {
+      if (!await checkoutSessionExpired(env, row.same_day_fee_session_id)) {
+        return fail("A payment for this fee may be going through. Please reload in a few minutes.", 409, request, env);
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    const changed = await env.DB.prepare(
+      `UPDATE bookings
+       SET payment_status = CASE WHEN ? = 1 THEN 'waived' ELSE payment_status END,
+           waived_at = CASE WHEN ? = 1 THEN ? ELSE waived_at END,
+           stripe_session_id = CASE WHEN ? = 1 THEN NULL ELSE stripe_session_id END,
+           charge_request = CASE WHEN ? = 1 THEN NULL ELSE charge_request END,
+           charge_started_at = CASE WHEN ? = 1 THEN NULL ELSE charge_started_at END,
+           unpaid_followup_sent_at = CASE WHEN ? = 1 THEN NULL ELSE unpaid_followup_sent_at END,
+           same_day_fee_status = CASE WHEN ? = 1 THEN 'waived' ELSE same_day_fee_status END,
+           same_day_fee_waived_at = CASE WHEN ? = 1 THEN ? ELSE same_day_fee_waived_at END,
+           same_day_fee_session_id = CASE WHEN ? = 1 THEN NULL ELSE same_day_fee_session_id END,
+           same_day_fee_request = CASE WHEN ? = 1 THEN NULL ELSE same_day_fee_request END,
+           same_day_fee_started_at = CASE WHEN ? = 1 THEN NULL ELSE same_day_fee_started_at END,
+           updated_at = ?
+       WHERE id = ? AND payment_status = ? AND same_day_fee_status = ?
+         AND stripe_session_id IS ? AND same_day_fee_session_id IS ?
+         AND (${authorization.sql})`
+    ).bind(
+      waiveLesson ? 1 : 0, waiveLesson ? 1 : 0, nowIso, waiveLesson ? 1 : 0, waiveLesson ? 1 : 0, waiveLesson ? 1 : 0, waiveLesson ? 1 : 0,
+      waiveFee ? 1 : 0, waiveFee ? 1 : 0, nowIso, waiveFee ? 1 : 0, waiveFee ? 1 : 0, waiveFee ? 1 : 0,
+      nowIso,
+      row.id,
+      row.payment_status,
+      row.same_day_fee_status,
+      row.stripe_session_id ?? null,
+      row.same_day_fee_session_id ?? null,
+      ...authorization.values
+    ).run();
+
+    if (!(changed?.meta?.changes > 0)) {
+      await authorization.assert();
+      return fail("That payment has just changed. Please reload.", 409, request, env);
+    }
+
+    const updated = await env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(row.id).first();
+    const waivedParts = [...(waiveLesson ? ["lesson"] : []), ...(waiveFee ? ["fee"] : [])];
+    return json({ ok: true, waived: waivedParts, booking: withRealEmail(updated) }, 200, request, env);
+  }
+
+  // Private per-lesson teacher note (prep for upcoming or recap for past),
+  // completely decoupled from the Homework feature flag and never exposed to students.
+  const adminBookingNote = path.match(/^\/admin\/bookings\/([^/]+)\/note$/);
+  if (adminBookingNote && (request.method === "PUT" || request.method === "GET")) {
+    const row = await env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(adminBookingNote[1]).first();
+    if (!row) return fail("That booking couldn’t be found.", 404, request, env);
+    if (request.method === "GET") {
+      return json({ bookingId: row.id, note: row.teacher_note ?? "", teacherNote: row.teacher_note ?? "" }, 200, request, env);
+    }
+    const rawNote = adminBody.note !== undefined ? adminBody.note
+      : adminBody.teacherNote !== undefined ? adminBody.teacherNote
+      : adminBody.teacher_note;
+    if (typeof rawNote !== "string") return fail("Write the note as text.", 400, request, env);
+    const cleaned = rawNote.replace(HIDDEN_TEXT, "").replace(/\r\n?/g, "\n").trim();
+    if (Array.from(cleaned).length > 4000) return fail("Keep the note to 4,000 characters or fewer.", 400, request, env);
+
+    const changed = await env.DB.prepare(
+      `UPDATE bookings SET teacher_note = ?, updated_at = ? WHERE id = ? AND (${authorization.sql})`
+    ).bind(cleaned, new Date().toISOString(), row.id, ...authorization.values).run();
+    if (!(changed?.meta?.changes > 0)) {
+      await authorization.assert();
+      return fail("That booking couldn’t be updated.", 409, request, env);
+    }
+    const updated = await env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(row.id).first();
+    return json({ ok: true, bookingId: row.id, note: cleaned, teacherNote: cleaned, booking: withRealEmail(updated) }, 200, request, env);
+  }
+
+  // Weekly runs list + Pause / Resume (pauses nightly auto-extension and
+  // optionally cancels future unpaid occurrences while preserving the weekly slot).
+  const formatAdminSeries = (row) => ({
+    id: row.id,
+    studentId: row.student_id,
+    lessonTypeId: row.lesson_type_id,
+    location: row.location,
+    weekday: row.weekday,
+    minuteOfDay: row.minute_of_day,
+    occurrences: row.occurrences,
+    status: row.status,
+    paused: row.status === "active" && Boolean(row.paused_at),
+    pausedAt: row.paused_at ?? null,
+    pausedUntil: row.paused_until ?? null,
+    filledTo: row.filled_to ?? null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    endedAt: row.ended_at ?? null
+  });
+
+  if (request.method === "GET" && path === "/admin/series") {
+    const studentFilter = url.searchParams.get("student");
+    const { results } = await env.DB.prepare(
+      `SELECT * FROM booking_series WHERE (? IS NULL OR student_id = ?) ORDER BY created_at DESC`
+    ).bind(studentFilter || null, studentFilter || null).all();
+    return json({ series: (results ?? []).map(formatAdminSeries) }, 200, request, env);
+  }
+
+  const adminSeriesPause = path.match(/^\/admin\/series\/([^/]+)\/pause$/);
+  if (adminSeriesPause && request.method === "POST") {
+    const series = await env.DB.prepare("SELECT * FROM booking_series WHERE id = ?").bind(adminSeriesPause[1]).first();
+    if (!series) return fail("That weekly run couldn’t be found.", 404, request, env);
+    if (series.status !== "active") return fail("Only an active weekly run can be paused.", 409, request, env);
+    if (series.paused_at) return fail("That weekly run is already paused.", 409, request, env);
+
+    const body = adminBody;
+    const rawUntil = body.until ?? body.paused_until ?? body.pausedUntil;
+    let pausedUntil = null;
+    if (rawUntil !== undefined && rawUntil !== null && rawUntil !== "") {
+      if (typeof rawUntil !== "string" || !parseDateKey(rawUntil.trim())) {
+        return fail("Choose a valid pause-until date (YYYY-MM-DD).", 400, request, env);
+      }
+      const trimmedUntil = rawUntil.trim();
+      if (trimmedUntil < dateKey(new Date(), homeZone())) {
+        return fail("The pause-until date must be today or later.", 400, request, env);
+      }
+      pausedUntil = trimmedUntil;
+    }
+    const cancelUpcoming = Boolean(body.cancel_upcoming ?? body.cancelUpcoming);
+    const rawMsg = body.message;
+    if (rawMsg !== undefined && typeof rawMsg !== "string") return fail("Write the message as text.", 400, request, env);
+    if ((rawMsg?.length ?? 0) > 1000) return fail("Keep the message to 1,000 characters or fewer.", 400, request, env);
+    const message = rawMsg?.replace(/\r\n?/g, "\n").trim() || null;
+
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const paused = await env.DB.prepare(
+      `UPDATE booking_series SET paused_at = ?, paused_until = ?, updated_at = ?
+       WHERE id = ? AND status = 'active' AND paused_at IS NULL AND (${authorization.sql})`
+    ).bind(nowIso, pausedUntil, nowIso, series.id, ...authorization.values).run();
+    if (!(paused?.meta?.changes > 0)) {
+      await authorization.assert();
+      return fail("That weekly run has just changed. Please reload.", 409, request, env);
+    }
+
+    const cancelled = [];
+    const kept = [];
+    if (cancelUpcoming) {
+      const upperIso = pausedUntil ? dayBounds(pausedUntil).end.toISOString() : "9999-12-31T23:59:59.999Z";
+      const { results: upcomingRows } = await env.DB.prepare(
+        `SELECT * FROM bookings WHERE series_id = ? AND status = 'confirmed' AND starts_at > ? AND starts_at < ? ORDER BY starts_at ASC`
+      ).bind(series.id, nowIso, upperIso).all();
+      const cancelledRows = [];
+      for (const lesson of upcomingRows ?? []) {
+        const isUnpaid = ["not_required", "scheduled", FREE].includes(lesson.payment_status) &&
+          !lesson.charge_started_at &&
+          lesson.payment_consent_version !== PAID_BY_HAND_MARK;
+        if (!isUnpaid) {
+          kept.push({ id: lesson.id, startsAt: lesson.starts_at, reason: "already paid or payment in progress" });
+          continue;
+        }
+        const outcome = await teacherCancelLesson(env, lesson, message, authorization);
+        if (outcome.row) {
+          cancelled.push({ id: outcome.row.id, reference: outcome.row.reference, startsAt: outcome.row.starts_at });
+          cancelledRows.push(outcome.row);
+        } else {
+          kept.push({ id: lesson.id, startsAt: lesson.starts_at, reason: outcome.problem });
+        }
+      }
+      if (cancelledRows.length) {
+        const [lessonType, settings] = await Promise.all([
+          env.DB.prepare("SELECT * FROM lesson_types WHERE id = ?").bind(series.lesson_type_id).first(),
+          loadSettings(env)
+        ]);
+        ctx.waitUntil(notifySeriesCancelled(env, { rows: cancelledRows, lessonType, settings, byTeacher: true, message }));
+        ctx.waitUntil(notifyWaitlist(env, { freedSlot: { startAt: cancelledRows[0].starts_at, endAt: cancelledRows[0].ends_at, location: cancelledRows[0].location } }));
+      }
+    }
+
+    const updated = await env.DB.prepare("SELECT * FROM booking_series WHERE id = ?").bind(series.id).first();
+    return json({ ok: true, series: formatAdminSeries(updated), cancelled, kept }, 200, request, env);
+  }
+
+  const adminSeriesResume = path.match(/^\/admin\/series\/([^/]+)\/resume$/);
+  if (adminSeriesResume && request.method === "POST") {
+    const series = await env.DB.prepare("SELECT * FROM booking_series WHERE id = ?").bind(adminSeriesResume[1]).first();
+    if (!series) return fail("That weekly run couldn’t be found.", 404, request, env);
+    if (series.status !== "active" || !series.paused_at) {
+      return fail("Only a paused weekly run can be resumed.", 409, request, env);
+    }
+
+    const body = adminBody;
+    const now = new Date();
+    const todayKey = dateKey(now, homeZone());
+    const rawFrom = body.from_date ?? body.fromDate;
+    let fromKey = todayKey;
+    if (rawFrom !== undefined && rawFrom !== null && rawFrom !== "") {
+      if (typeof rawFrom !== "string" || !parseDateKey(rawFrom.trim())) {
+        return fail("Choose a valid resume date (YYYY-MM-DD).", 400, request, env);
+      }
+      fromKey = rawFrom.trim();
+      if (fromKey < todayKey) return fail("The resume date must be today or later.", 400, request, env);
+    }
+
+    // Recompute filled_to from the latest remaining future occurrence (or the
+    // week before the next matching weekday on/after fromKey) so auto-extension
+    // resumes smoothly even if pause cancelled the earlier upcoming weeks.
+    const latestFuture = await env.DB.prepare(
+      "SELECT MAX(starts_at) AS latest FROM bookings WHERE series_id = ? AND status = 'confirmed' AND starts_at > ?"
+    ).bind(series.id, now.toISOString()).first();
+    let nextFilledTo = series.filled_to;
+    if (latestFuture?.latest) {
+      nextFilledTo = dateKey(new Date(latestFuture.latest), homeZone());
+    } else {
+      const fromWeekday = weekdayOf(fromKey);
+      const offset = (series.weekday - fromWeekday + 7) % 7;
+      const nextOccurrenceKey = addDaysToKey(fromKey, offset);
+      nextFilledTo = addDaysToKey(nextOccurrenceKey, -7);
+    }
+
+    const nowIso = now.toISOString();
+    const resumed = await env.DB.prepare(
+      `UPDATE booking_series SET paused_at = NULL, paused_until = NULL, filled_to = ?, updated_at = ?
+       WHERE id = ? AND status = 'active' AND paused_at IS NOT NULL AND (${authorization.sql})`
+    ).bind(nextFilledTo, nowIso, series.id, ...authorization.values).run();
+    if (!(resumed?.meta?.changes > 0)) {
+      await authorization.assert();
+      return fail("That weekly run has just changed. Please reload.", 409, request, env);
+    }
+
+    const updated = await env.DB.prepare("SELECT * FROM booking_series WHERE id = ?").bind(series.id).first();
+    let filled = [];
+    let skipped = [];
+    if (body.fill_now === true || body.fillNow === true) {
+      const [student, lessonType] = await Promise.all([
+        env.DB.prepare("SELECT * FROM students WHERE id = ?").bind(updated.student_id).first(),
+        env.DB.prepare("SELECT * FROM lesson_types WHERE id = ?").bind(updated.lesson_type_id).first()
+      ]);
+      const outstanding = outstandingFor(updated, { now });
+      if (student && lessonType && outstanding && outstanding.count > 0) {
+        const result = await fillSeries(env, {
+          series: updated,
+          student,
+          lessonType,
+          fromKey: outstanding.fromKey,
+          count: outstanding.count,
+          now,
+          paymentState: updated.automatic_payment || updated.prepaid ? "scheduled" : "none"
+        });
+        filled = result.rows.map((r) => ({ id: r.id, reference: r.reference, startsAt: r.starts_at }));
+        skipped = result.skipped;
+      }
+    }
+
+    const finalSeries = await env.DB.prepare("SELECT * FROM booking_series WHERE id = ?").bind(series.id).first();
+    return json({ ok: true, series: formatAdminSeries(finalSeries), filled, skipped }, 200, request, env);
+  }
+
+  if (request.method === "GET" && path === "/admin/exceptions/stretch") {
+    const today = dateKey(new Date(), homeZone());
+    const [settings, { results: closedRows }] = await Promise.all([
+      loadSettings(env),
+      env.DB.prepare(
+        `SELECT id, date, note, stretch_id, created_at FROM availability_exceptions
+         WHERE stretch_id IS NOT NULL AND date >= ? AND weekday IS NULL AND kind = 'blocked'
+         ORDER BY date ASC`
+      ).bind(today).all()
+    ]);
+    const grouped = new Map();
+    for (const row of closedRows ?? []) {
+      const entry = grouped.get(row.stretch_id);
+      if (!entry) {
+        grouped.set(row.stretch_id, {
+          id: row.stretch_id,
+          kind: "closed",
+          from_date: row.date,
+          until_date: row.date,
+          days: 1,
+          note: row.note || "",
+          createdAt: row.created_at
+        });
+      } else {
+        if (row.date < entry.from_date) entry.from_date = row.date;
+        if (row.date > entry.until_date) entry.until_date = row.date;
+        entry.days += 1;
+      }
+    }
+    const onlineOnly = settings.onlineOnlyPeriods
+      .filter((period) => period.toDate >= today)
+      .map((period) => ({
+        id: period.id,
+        kind: "online_only",
+        from_date: period.fromDate,
+        until_date: period.toDate,
+        days: eachDateKey(period.fromDate, period.toDate).length,
+        note: period.note || "",
+        startMinute: period.startMinute,
+        endMinute: period.endMinute
+      }));
+    const stretches = [...grouped.values(), ...onlineOnly].sort((a, b) => a.from_date.localeCompare(b.from_date) || a.id.localeCompare(b.id));
+    return json({ stretches }, 200, request, env);
+  }
+
+  if (request.method === "POST" && path === "/admin/exceptions/stretch") {
+    const body = adminBody;
+    const fromDate = typeof (body.from_date ?? body.fromDate) === "string" ? String(body.from_date ?? body.fromDate).trim() : "";
+    const untilDate = typeof (body.until_date ?? body.untilDate) === "string" ? String(body.until_date ?? body.untilDate).trim() : "";
+    const kind = body.kind;
+    const clashAction = body.clash_action ?? body.clashAction;
+    if (!parseDateKey(fromDate) || !parseDateKey(untilDate)) return fail("Choose valid dates (YYYY-MM-DD).", 400, request, env);
+    const today = dateKey(new Date(), homeZone());
+    if (fromDate < today) return fail("The start date has already passed.", 400, request, env);
+    if (untilDate < fromDate) return fail("The end date must be on or after the start date.", 400, request, env);
+    const dates = eachDateKey(fromDate, untilDate);
+    if (!dates.length || dates.length > 90) return fail("Choose a date stretch of 1 to 90 days.", 400, request, env);
+    if (kind !== "closed" && kind !== "online_only") return fail("Choose either closed or online_only.", 400, request, env);
+    if (!["preview", "keep", "cancel"].includes(clashAction)) {
+      return fail("Choose clash_action as preview, keep, or cancel.", 400, request, env);
+    }
+    if (body.note !== undefined && typeof body.note !== "string") return fail("Write the note as text.", 400, request, env);
+    const note = cleanText(body.note, 140);
+    const rawMsg = body.message ?? body.cancellation_message;
+    if (rawMsg !== undefined && typeof rawMsg !== "string") return fail("Write the message as text.", 400, request, env);
+    if ((rawMsg?.length ?? 0) > 1000) return fail("Keep the message to 1,000 characters or fewer.", 400, request, env);
+    const cancellationMessage = rawMsg?.replace(/\r\n?/g, "\n").trim() || null;
+
+    const now = new Date();
+    const spanStart = dayBounds(fromDate).start.toISOString();
+    const spanEnd = dayBounds(untilDate).end.toISOString();
+    const { results: clashRows } = await env.DB.prepare(
+      `SELECT b.*, l.name AS lesson_name, l.duration_minutes
+       FROM bookings b JOIN lesson_types l ON l.id = b.lesson_type_id
+       WHERE b.status = 'confirmed' AND b.starts_at > ? AND b.starts_at < ? AND b.ends_at > ?
+         ${kind === "online_only" ? "AND b.location = 'porto'" : ""}
+       ORDER BY b.starts_at ASC`
+    ).bind(now.toISOString(), spanEnd, spanStart).all();
+    const clashes = (clashRows ?? []).map((row) => ({
+      id: row.id,
+      reference: row.reference,
+      studentId: row.student_id,
+      studentName: row.student_name,
+      studentEmail: realEmail(row.student_email),
+      lessonTypeId: row.lesson_type_id,
+      lessonName: lessonName({ id: row.lesson_type_id, name: row.lesson_name, duration_minutes: row.duration_minutes }),
+      startsAt: row.starts_at,
+      endsAt: row.ends_at,
+      location: row.location,
+      paymentStatus: row.payment_status,
+      amountCents: row.amount_cents
+    }));
+
+    if (clashAction === "preview") {
+      return json({ preview: true, from_date: fromDate, until_date: untilDate, kind, days: dates.length, note, clashes }, 200, request, env);
+    }
+
+    const stretchId = `stretch-${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+    const createdAt = now.toISOString();
+    if (kind === "closed") {
+      const wholeDay = "(start_minute IS NULL OR start_minute <= 0) AND (end_minute IS NULL OR end_minute >= 1440)";
+      const statements = dates.map((d) =>
+        env.DB.prepare(
+          `INSERT INTO availability_exceptions (date, kind, start_minute, end_minute, note, created_at, stretch_id)
+           SELECT ?, 'blocked', NULL, NULL, ?, ?, ?
+           WHERE NOT EXISTS (SELECT 1 FROM availability_exceptions WHERE date = ? AND weekday IS NULL AND kind = 'blocked' AND ${wholeDay})
+             AND (${authorization.sql})`
+        ).bind(d, note, createdAt, stretchId, d, ...authorization.values)
+      );
+      await env.DB.batch([...statements, availabilityRevisionBump(env, authorization)]);
+    } else {
+      const currentSettings = await loadSettings(env);
+      if (currentSettings.onlineOnlyPeriods.length >= 100) {
+        return fail("You can save at most 100 online-only periods. Remove an older one first.", 409, request, env);
+      }
+      const nextPeriod = { id: stretchId, fromDate, toDate: untilDate, startMinute: 0, endMinute: 1440, ...(note ? { note } : {}) };
+      const nextPeriods = [...currentSettings.onlineOnlyPeriods, nextPeriod];
+      const guard = `COALESCE((SELECT value FROM settings WHERE key = 'online_only_revision'), '0') = ? AND (${authorization.sql})`;
+      const values = [currentSettings.onlineOnlyRevision, ...authorization.values];
+      const results = await env.DB.batch([
+        env.DB.prepare(`INSERT INTO settings (key, value) SELECT 'online_only_periods', ? WHERE ${guard}
+          ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(JSON.stringify(nextPeriods), ...values),
+        env.DB.prepare(`INSERT INTO settings (key, value) SELECT 'availability_revision', '1' WHERE ${guard}
+          ON CONFLICT(key) DO UPDATE SET value = CAST(settings.value AS INTEGER) + 1`).bind(...values),
+        env.DB.prepare(`INSERT INTO settings (key, value) SELECT 'online_only_revision', '1' WHERE ${guard}
+          ON CONFLICT(key) DO UPDATE SET value = CAST(settings.value AS INTEGER) + 1`).bind(...values)
+      ]);
+      if (!results[0].meta.changes) {
+        await authorization.assert();
+        return fail("Online-only periods have changed. Reload your schedule before saving again.", 409, request, env);
+      }
+    }
+
+    const cancelled = [];
+    const kept = [];
+    if (clashAction === "cancel" && (clashRows ?? []).length) {
+      const settings = await loadSettings(env);
+      for (const clashRow of clashRows ?? []) {
+        const outcome = await teacherCancelLesson(env, clashRow, cancellationMessage, authorization);
+        if (outcome.row) {
+          cancelled.push({ id: outcome.row.id, reference: outcome.row.reference, startsAt: outcome.row.starts_at });
+          if (clashRow.payment_status !== RECORDED) {
+            const lt = await env.DB.prepare("SELECT * FROM lesson_types WHERE id = ?").bind(clashRow.lesson_type_id).first();
+            ctx.waitUntil(notify(env, { event: "cancelled", row: outcome.row, lessonType: lt, settings, manageUrl: "", byTeacher: true }));
+          }
+        } else {
+          kept.push({ id: clashRow.id, reference: clashRow.reference, startsAt: clashRow.starts_at, reason: outcome.problem });
+        }
+      }
+    } else if (clashAction === "keep") {
+      for (const clashRow of clashRows ?? []) {
+        kept.push({ id: clashRow.id, reference: clashRow.reference, startsAt: clashRow.starts_at });
+      }
+    }
+
+    return json({
+      ok: true,
+      id: stretchId,
+      from_date: fromDate,
+      until_date: untilDate,
+      kind,
+      days: dates.length,
+      note,
+      clashCount: clashes.length,
+      cancelled,
+      kept
+    }, 201, request, env);
+  }
+
+  const deleteStretchById = path.match(/^\/admin\/exceptions\/stretch\/([^/]+)$/);
+  if (request.method === "DELETE" && (path === "/admin/exceptions/stretch" || deleteStretchById)) {
+    const id = deleteStretchById
+      ? decodeURIComponent(deleteStretchById[1])
+      : String(url.searchParams.get("id") ?? adminBody.id ?? "").trim();
+    const fromDate = String(url.searchParams.get("from_date") ?? adminBody.from_date ?? adminBody.fromDate ?? "").trim();
+    const untilDate = String(url.searchParams.get("until_date") ?? adminBody.until_date ?? adminBody.untilDate ?? "").trim();
+    const kind = String(url.searchParams.get("kind") ?? adminBody.kind ?? "").trim();
+
+    if (id) {
+      const removedStretch = await env.DB.prepare(
+        `DELETE FROM availability_exceptions WHERE stretch_id = ? AND (${authorization.sql})`
+      ).bind(id, ...authorization.values).run();
+      if ((removedStretch?.meta?.changes ?? 0) > 0) {
+        await availabilityRevisionBump(env, authorization).run();
+        return json({ ok: true, deleted: removedStretch.meta.changes, id, kind: "closed" }, 200, request, env);
+      }
+      const settings = await loadSettings(env);
+      const filtered = settings.onlineOnlyPeriods.filter((period) => period.id !== id);
+      if (filtered.length !== settings.onlineOnlyPeriods.length) {
+        const guard = `COALESCE((SELECT value FROM settings WHERE key = 'online_only_revision'), '0') = ? AND (${authorization.sql})`;
+        const values = [settings.onlineOnlyRevision, ...authorization.values];
+        const results = await env.DB.batch([
+          env.DB.prepare(`INSERT INTO settings (key, value) SELECT 'online_only_periods', ? WHERE ${guard}
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(JSON.stringify(filtered), ...values),
+          env.DB.prepare(`INSERT INTO settings (key, value) SELECT 'availability_revision', '1' WHERE ${guard}
+            ON CONFLICT(key) DO UPDATE SET value = CAST(settings.value AS INTEGER) + 1`).bind(...values),
+          env.DB.prepare(`INSERT INTO settings (key, value) SELECT 'online_only_revision', '1' WHERE ${guard}
+            ON CONFLICT(key) DO UPDATE SET value = CAST(settings.value AS INTEGER) + 1`).bind(...values)
+        ]);
+        if (!results[0].meta.changes) {
+          await authorization.assert();
+          return fail("Online-only periods have changed. Reload and try again.", 409, request, env);
+        }
+        return json({ ok: true, deleted: 1, id, kind: "online_only" }, 200, request, env);
+      }
+      if (/^\d+$/.test(id)) {
+        const removedRow = await env.DB.prepare(
+          `DELETE FROM availability_exceptions WHERE id = ? AND (${authorization.sql})`
+        ).bind(Number(id), ...authorization.values).run();
+        if ((removedRow?.meta?.changes ?? 0) > 0) {
+          await availabilityRevisionBump(env, authorization).run();
+          return json({ ok: true, deleted: removedRow.meta.changes, id }, 200, request, env);
+        }
+      }
+      await authorization.assert();
+      return fail("That stretch couldn’t be found.", 404, request, env);
+    }
+
+    if (parseDateKey(fromDate) && parseDateKey(untilDate) && untilDate >= fromDate && (kind === "closed" || kind === "online_only")) {
+      if (kind === "closed") {
+        const wholeDay = "(start_minute IS NULL OR start_minute <= 0) AND (end_minute IS NULL OR end_minute >= 1440)";
+        const removed = await env.DB.prepare(
+          `DELETE FROM availability_exceptions WHERE weekday IS NULL AND kind = 'blocked' AND ${wholeDay}
+             AND date BETWEEN ? AND ? AND (${authorization.sql})`
+        ).bind(fromDate, untilDate, ...authorization.values).run();
+        if (!(removed?.meta?.changes > 0)) {
+          await authorization.assert();
+          return fail("No matching closed stretch was found.", 404, request, env);
+        }
+        await availabilityRevisionBump(env, authorization).run();
+        return json({ ok: true, deleted: removed.meta.changes, kind: "closed", from_date: fromDate, until_date: untilDate }, 200, request, env);
+      }
+      const settings = await loadSettings(env);
+      const filtered = settings.onlineOnlyPeriods.filter((period) => !(period.fromDate === fromDate && period.toDate === untilDate));
+      if (filtered.length === settings.onlineOnlyPeriods.length) return fail("No matching online-only stretch was found.", 404, request, env);
+      const guard = `COALESCE((SELECT value FROM settings WHERE key = 'online_only_revision'), '0') = ? AND (${authorization.sql})`;
+      const values = [settings.onlineOnlyRevision, ...authorization.values];
+      const results = await env.DB.batch([
+        env.DB.prepare(`INSERT INTO settings (key, value) SELECT 'online_only_periods', ? WHERE ${guard}
+          ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(JSON.stringify(filtered), ...values),
+        env.DB.prepare(`INSERT INTO settings (key, value) SELECT 'availability_revision', '1' WHERE ${guard}
+          ON CONFLICT(key) DO UPDATE SET value = CAST(settings.value AS INTEGER) + 1`).bind(...values),
+        env.DB.prepare(`INSERT INTO settings (key, value) SELECT 'online_only_revision', '1' WHERE ${guard}
+          ON CONFLICT(key) DO UPDATE SET value = CAST(settings.value AS INTEGER) + 1`).bind(...values)
+      ]);
+      if (!results[0].meta.changes) {
+        await authorization.assert();
+        return fail("Online-only periods have changed. Reload and try again.", 409, request, env);
+      }
+      return json({ ok: true, deleted: settings.onlineOnlyPeriods.length - filtered.length, kind: "online_only", from_date: fromDate, until_date: untilDate }, 200, request, env);
+    }
+
+    return fail("Specify the stretch id or date range and kind to remove.", 400, request, env);
+  }
+
+  if (request.method === "GET" && path === "/admin/lesson-types") {
+    const { results } = await env.DB.prepare(
+      "SELECT id, slug, name, description, duration_minutes, price_cents, sort_order, active FROM lesson_types ORDER BY sort_order, id"
+    ).all();
+    return json({ lessonTypes: results ?? [] }, 200, request, env);
+  }
+
+  const adminLessonTypeById = path.match(/^\/admin\/lesson-types\/([^/]+)$/);
+  if ((path === "/admin/lesson-types" && request.method === "POST") ||
+      (adminLessonTypeById && (request.method === "PATCH" || request.method === "POST"))) {
+    const items = adminLessonTypeById
+      ? [{ ...adminBody, id: decodeURIComponent(adminLessonTypeById[1]) }]
+      : Array.isArray(adminBody.lessonTypes)
+        ? adminBody.lessonTypes
+        : [adminBody];
+    if (!items.length || items.length > 20) return fail("Provide between 1 and 20 lesson types to update.", 400, request, env);
+    const { results: existingRows } = await env.DB.prepare(
+      "SELECT id, slug, name, description, duration_minutes, price_cents, sort_order, active FROM lesson_types ORDER BY sort_order, id"
+    ).all();
+    const byId = new Map((existingRows ?? []).map((row) => [row.id, { ...row }]));
+    const planned = [];
+    for (const item of items) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return fail("Invalid lesson type payload.", 400, request, env);
+      const id = typeof item.id === "string" ? item.id.trim() : "";
+      if (!id) return fail("Specify which lesson type to update.", 400, request, env);
+      const current = byId.get(id);
+      if (!current) return fail("That lesson type couldn’t be found.", 404, request, env);
+
+      const nextName = item.name !== undefined ? cleanText(item.name, 80) : current.name;
+      if (item.name !== undefined && (typeof item.name !== "string" || !nextName)) {
+        return fail("Give the lesson type a name (1 to 80 characters).", 400, request, env);
+      }
+      const nextDescription = item.description !== undefined ? cleanText(item.description, 300) : current.description;
+      if (item.description !== undefined && typeof item.description !== "string") {
+        return fail("Write the lesson description as text.", 400, request, env);
+      }
+      const rawDuration = item.duration_minutes !== undefined ? item.duration_minutes : item.durationMinutes;
+      let nextDuration = current.duration_minutes;
+      if (rawDuration !== undefined) {
+        if (typeof rawDuration !== "number" || !Number.isInteger(rawDuration) || rawDuration < 15 || rawDuration > 240 || rawDuration % 5 !== 0) {
+          return fail("Lesson duration must be a multiple of 5 minutes between 15 and 240.", 400, request, env);
+        }
+        nextDuration = rawDuration;
+      }
+      const rawPrice = item.price_cents !== undefined ? item.price_cents : item.priceCents;
+      let nextPrice = current.price_cents;
+      if (rawPrice !== undefined) {
+        if (typeof rawPrice !== "number" || !Number.isInteger(rawPrice) || rawPrice < 0 || rawPrice > 50000 || (rawPrice > 0 && rawPrice < 50)) {
+          return fail(`Lesson price must be ${formatEuros(0)} or between ${formatEuros(50)} and ${formatEuros(50000)}.`, 400, request, env);
+        }
+        nextPrice = rawPrice;
+      }
+      let nextActive = current.active;
+      if (item.active !== undefined) {
+        if (typeof item.active !== "boolean" && item.active !== 0 && item.active !== 1) {
+          return fail("Active must be true or false.", 400, request, env);
+        }
+        nextActive = item.active ? 1 : 0;
+      }
+      byId.set(id, { ...current, name: nextName, description: nextDescription, duration_minutes: nextDuration, price_cents: nextPrice, active: nextActive });
+      planned.push({ id, name: nextName, description: nextDescription, duration_minutes: nextDuration, price_cents: nextPrice, active: nextActive });
+    }
+    if (![...byId.values()].some((row) => row.active === 1)) {
+      return fail("Keep at least one active lesson type.", 409, request, env);
+    }
+    const statements = planned.map((entry) =>
+      env.DB.prepare(
+        `UPDATE lesson_types SET name = ?, description = ?, duration_minutes = ?, price_cents = ?, active = ?
+         WHERE id = ? AND (${authorization.sql})`
+      ).bind(entry.name, entry.description, entry.duration_minutes, entry.price_cents, entry.active, entry.id, ...authorization.values)
+    );
+    await env.DB.batch([...statements, availabilityRevisionBump(env, authorization)]);
+    const { results: updatedList } = await env.DB.prepare(
+      "SELECT id, slug, name, description, duration_minutes, price_cents, sort_order, active FROM lesson_types ORDER BY sort_order, id"
+    ).all();
+    const updated = adminLessonTypeById
+      ? (updatedList ?? []).find((row) => row.id === planned[0].id)
+      : undefined;
+    return json({ ok: true, ...(updated ? { lessonType: updated } : {}), lessonTypes: updatedList ?? [] }, 200, request, env);
+  }
+
+  const formatAdminSettings = (settings) => ({
+    minimum_notice_hours: settings.minimumNoticeHours,
+    booking_horizon_days: settings.bookingHorizonDays,
+    slot_interval_minutes: settings.slotIntervalMinutes,
+    lesson_buffer_minutes: settings.lessonBufferMinutes,
+    same_day_change_fee_cents: settings.sameDayChangeFeeCents,
+    no_show_fee_cents: settings.noShowFeeCents,
+    teacher_name: settings.teacherName,
+    teacher_email: settings.teacherEmail,
+    reply_to_email: settings.replyToEmail,
+    contact_whatsapp: settings.contactWhatsapp,
+    contact_email: settings.contactEmail,
+    porto_address: settings.portoAddress,
+    expressions_for_students: settings.expressionsForStudents,
+    teacher_notifications_enabled: settings.teacherNotificationsEnabled,
+    morning_briefing_enabled: settings.morningBriefingEnabled,
+    monday_digest_enabled: settings.mondayDigestEnabled,
+    payment_mode: settings.paymentMode
+  });
+
+  if (request.method === "GET" && path === "/admin/settings") {
+    const [settings, { results: lessonTypes }] = await Promise.all([
+      loadSettings(env),
+      env.DB.prepare(
+        "SELECT id, slug, name, description, duration_minutes, price_cents, sort_order, active FROM lesson_types ORDER BY sort_order, id"
+      ).all()
+    ]);
+    return json({ settings: formatAdminSettings(settings), lessonTypes: lessonTypes ?? [] }, 200, request, env);
+  }
+
   if (request.method === "POST" && path === "/admin/settings") {
     const body = adminBody;
+    const incoming = body.settings !== undefined
+      ? (body.settings && typeof body.settings === "object" && !Array.isArray(body.settings) ? body.settings : {})
+      : body;
     const allowed = new Set([
       "minimum_notice_hours",
       "booking_horizon_days",
@@ -9268,21 +11493,43 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
       "no_show_fee_cents",
       "teacher_name",
       "teacher_email",
-      "reply_to_email"
+      "reply_to_email",
+      "contact_whatsapp",
+      "contact_email",
+      "porto_address",
+      "expressions_for_students",
+      "teacher_notifications_enabled",
+      "morning_briefing_enabled",
+      "monday_digest_enabled"
     ]);
     // A zero or negative slot interval makes the availability loop never end,
     // so numbers are range-checked and addresses validated before they land.
-    // Fee and notice settings may relax the published €5 / 14-hour agreement,
-    // but cannot make existing consent authorize a higher fee or earlier lock.
+    // New bookings snapshot notice_hours and agreed fee cents, so lifting the
+    // upper caps applies only to future bookings and never increases terms on
+    // already-consented ones.
     const ranges = {
-      minimum_notice_hours: [0, 14],
+      minimum_notice_hours: [0, 168],
       booking_horizon_days: [1, MAX_BOOKING_HORIZON_DAYS],
       slot_interval_minutes: [5, 240],
       lesson_buffer_minutes: [0, 120],
-      same_day_change_fee_cents: [0, 500],
-      no_show_fee_cents: [0, 500]
+      same_day_change_fee_cents: [0, 10000],
+      no_show_fee_cents: [0, 10000]
     };
-    for (const [key, value] of Object.entries(body.settings ?? {})) {
+    const emailKeys = new Set(["teacher_email", "reply_to_email", "contact_email"]);
+    const boolKeys = new Set([
+      "expressions_for_students",
+      "teacher_notifications_enabled",
+      "morning_briefing_enabled",
+      "monday_digest_enabled"
+    ]);
+    const textLimits = {
+      teacher_name: { max: 120, required: true },
+      contact_whatsapp: { max: 40, required: false },
+      porto_address: { max: 240, required: false }
+    };
+    const normalized = [];
+    for (const [key, value] of Object.entries(incoming)) {
+      if (!allowed.has(key)) continue;
       if (ranges[key]) {
         const [min, max] = ranges[key];
         if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
@@ -9293,19 +11540,31 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
         if ((key === "same_day_change_fee_cents" || key === "no_show_fee_cents") && value > 0 && value < 50) {
           return fail(`The ${key === "no_show_fee_cents" ? "no-show" : "change"} fee must be ${formatEuros(0)} or at least ${formatEuros(50)}.`, 400, request, env);
         }
-      }
-      if ((key === "teacher_email" || key === "reply_to_email") && String(value) !== "" && !isEmail(normaliseEmail(value))) {
-        return fail(`${key} must be an email address.`, 400, request, env);
+        normalized.push([key, String(value)]);
+      } else if (emailKeys.has(key)) {
+        if (typeof value !== "string") return fail(`${key} must be an email address.`, 400, request, env);
+        const trimmed = value.trim();
+        if (trimmed !== "" && !isEmail(normaliseEmail(trimmed))) {
+          return fail(`${key} must be an email address.`, 400, request, env);
+        }
+        normalized.push([key, trimmed ? normaliseEmail(trimmed) : ""]);
+      } else if (boolKeys.has(key)) {
+        if (typeof value !== "boolean") return fail(`${key} must be true or false.`, 400, request, env);
+        normalized.push([key, value ? "1" : "0"]);
+      } else if (textLimits[key]) {
+        if (typeof value !== "string") return fail(`${key} must be text.`, 400, request, env);
+        const cleaned = cleanText(value, textLimits[key].max);
+        if (textLimits[key].required && !cleaned) return fail(`${key} cannot be empty.`, 400, request, env);
+        normalized.push([key, cleaned]);
       }
     }
-    const statements = Object.entries(body.settings ?? {})
-      .filter(([key]) => allowed.has(key))
-      .map(([key, value]) =>
-        env.DB.prepare(`INSERT INTO settings (key, value) SELECT ?, ? WHERE (${authorization.sql})
-          ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(key, String(value), ...authorization.values)
-      );
+    const statements = normalized.map(([key, value]) =>
+      env.DB.prepare(`INSERT INTO settings (key, value) SELECT ?, ? WHERE (${authorization.sql})
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(key, value, ...authorization.values)
+    );
     if (statements.length) await env.DB.batch([...statements, availabilityRevisionBump(env, authorization)]);
-    return json({ ok: true, updated: statements.length }, 200, request, env);
+    const freshSettings = await loadSettings(env);
+    return json({ ok: true, updated: statements.length, settings: formatAdminSettings(freshSettings) }, 200, request, env);
   }
 
   return fail("Not found.", 404, request, env);

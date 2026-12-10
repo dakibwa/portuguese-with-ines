@@ -989,3 +989,158 @@ export function calendarReconnectRequired({ tutor = currentTutor(), url }) {
     }
   };
 }
+
+/** 43 — to a student when Inês issues a full or partial Stripe refund. */
+export function paymentRefunded({ tutor = currentTutor(), first, amount, partial = false, item = "lesson", lesson, lessonName, shortWhen, reference, reason = "" }) {
+  const what = item === "fee" ? "late change fee" : item === "no-show" ? "no-show fee" : "lesson";
+  return {
+    subject: `${partial ? "Partial refund" : "Refund"} sent — ${amount} (${reference})`,
+    content: {
+      heading: partial ? "A partial refund is on the way" : "Your refund is on the way",
+      preheader: `${amount} refunded for ${lessonName}.`,
+      intro: `${hello(first, tutor)} ${tutor.shortName} has sent a ${partial ? "partial " : ""}refund of ${amount} to your card for your ${what}.`,
+      message: reason ? { label: `Note from ${tutor.shortName}`, body: reason } : null,
+      callout: "Refunds usually appear on your statement within 5 to 10 working days.",
+      rows: [
+        { fact: lessonLine({ lesson, when: shortWhen }) },
+        { label: "Refunded", value: amount },
+        { label: "Reference", value: reference }
+      ],
+      footer: [`Questions for ${tutor.shortName}? Just reply to this email.`, SIGN_OFF]
+    }
+  };
+}
+
+/** 44 — calm one-shot reminder 3 days after an unpaid postpay charge failed. */
+export function unpaidLessonFollowUp({ tutor = currentTutor(), first, amount, lesson, lessonName, shortWhen, reference, payUrl, cardUrl = "" }) {
+  return {
+    subject: `Reminder: ${amount} still to pay — ${shortWhen}`,
+    content: {
+      heading: "A quick reminder about your lesson payment",
+      preheader: `${lessonName} · ${amount} still to pay`,
+      intro: `${hello(first, tutor)} a friendly reminder that ${amount} for your recent lesson didn’t go through on your saved card. You can settle it safely below or update your saved card in your account.`,
+      rows: [
+        { fact: lessonLine({ lesson, when: shortWhen }) },
+        { label: "Amount due", value: amount },
+        { label: "Reference", value: reference }
+      ],
+      action: { label: `Pay ${amount}`, url: payUrl },
+      ...(cardUrl ? { link: { label: "Update your saved card", url: cardUrl } } : {}),
+      footer: [`Already sorted this with ${tutor.shortName}? Just reply to let ${tutor.pronouns.object} know.`, SIGN_OFF]
+    }
+  };
+}
+
+/** 45 — one-shot waitlist notification when a matching slot opens. */
+export function waitlistSlotOpen({ tutor = currentTutor(), first = "", lessonName, when, url, unsubscribeUrl = "" }) {
+  const greeting = first ? hello(first, tutor) : `${tutor.language.phrases.hello},`;
+  return {
+    subject: `A lesson time opened up with ${tutor.shortName}`,
+    content: {
+      heading: "A time opened up",
+      preheader: `${lessonName} · ${when}`,
+      intro: `${greeting} a time matching your preferences just opened up with ${tutor.shortName}.`,
+      hero: when,
+      rows: [
+        { fact: lessonName },
+        { fact: "Slots are first come, first served — nothing is held until you book." }
+      ],
+      action: { label: "Book this time", url },
+      footer: [
+        "We’ve taken you off the waitlist so we won’t email you again unless you join again.",
+        `Questions for ${tutor.shortName}? Just reply to this email.`
+      ],
+      ...(unsubscribeUrl ? { unsubscribeUrl } : {})
+    }
+  };
+}
+
+/** 46 — to a student when Inês publishes homework for their lesson. */
+export function homeworkPublished({ tutor = currentTutor(), first, title = "", when = "", url, hasSignInLink = false }) {
+  return {
+    subject: title ? `New homework from ${tutor.shortName} — ${title}` : `New homework from ${tutor.shortName}`,
+    content: {
+      heading: "Your homework is ready",
+      preheader: title || `${tutor.shortName} shared practice from your lesson.`,
+      intro: `${hello(first, tutor)} ${tutor.shortName} has shared a short practice sheet from your lesson.`,
+      rows: [
+        ...(title ? [{ label: "Sheet", value: title }] : []),
+        ...(when ? [{ label: "Lesson", value: (({ date, time }) => time ? `${date}, ${time}` : date)(splitWhen(when)) }] : [])
+      ],
+      action: { label: "Open homework", url },
+      footer: hasSignInLink ? welcomeFooter(tutor) : [`Questions for ${tutor.shortName}? Just reply to this email.`, SIGN_OFF]
+    }
+  };
+}
+
+/** 47 — to a student when Inês returns marked homework feedback. */
+export function homeworkReturned({ tutor = currentTutor(), first, title = "", when = "", url, hasSignInLink = false }) {
+  return {
+    subject: title ? `Feedback on your homework — ${title}` : `${tutor.shortName} sent feedback on your homework`,
+    content: {
+      heading: "Your homework feedback is ready",
+      preheader: `${tutor.shortName} checked your answers.`,
+      intro: `${hello(first, tutor)} ${tutor.shortName} has checked your homework and sent back feedback.`,
+      rows: [
+        ...(title ? [{ label: "Sheet", value: title }] : []),
+        ...(when ? [{ label: "Lesson", value: (({ date, time }) => time ? `${date}, ${time}` : date)(splitWhen(when)) }] : [])
+      ],
+      action: { label: "Read feedback", url },
+      footer: hasSignInLink ? welcomeFooter(tutor) : [`Questions for ${tutor.shortName}? Just reply to this email.`, SIGN_OFF]
+    }
+  };
+}
+
+/** 48 — optional daily morning briefing for Inês (off by default in settings). */
+export function morningBriefing({ tutor = currentTutor(), dateLabel, lessons = [], scheduleUrl }) {
+  const count = lessons.length;
+  return {
+    subject: `Today’s lessons (${count}) — ${dateLabel}`,
+    content: {
+      heading: `Today — ${dateLabel}`,
+      preheader: `${count} lesson${count === 1 ? "" : "s"} on your schedule today.`,
+      intro: `You have ${count} lesson${count === 1 ? "" : "s"} scheduled today (${tutor.place.city} time).`,
+      rows: lessons.map((item) => ({
+        lesson: true,
+        label: `${item.time} · ${item.studentName}`,
+        value: [item.lessonName, item.place, item.note ? `Note: ${item.note}` : ""].filter(Boolean).join(" · "),
+        ...(item.meetingUrl ? { url: item.meetingUrl, link: JOIN_LABEL } : {})
+      })),
+      action: { label: "Open your schedule", url: scheduleUrl },
+      footer: SIGN_OFF
+    }
+  };
+}
+
+/** 49 — optional Monday week-ahead digest for Inês (off by default in settings). */
+export function mondayDigest({ tutor = currentTutor(), weekLabel, lessons = [], declinedCount = 0, homeworkCount = 0, waitlistCount = 0, scheduleUrl }) {
+  const count = lessons.length;
+  const rows = [];
+  if (count) {
+    rows.push({ title: `Lessons this week · ${tutor.place.city} time` });
+    for (const item of lessons) {
+      rows.push({ fact: `${item.when} · ${item.studentName} (${item.lessonName}, ${item.place})` });
+    }
+  } else {
+    rows.push({ fact: "No lessons booked for this week yet." });
+  }
+  const summaryFacts = [];
+  if (declinedCount > 0) summaryFacts.push(`${declinedCount} unpaid payment${declinedCount === 1 ? "" : "s"} waiting in Needs you`);
+  if (homeworkCount > 0) summaryFacts.push(`${homeworkCount} homework submission${homeworkCount === 1 ? "" : "s"} to review`);
+  if (waitlistCount > 0) summaryFacts.push(`${waitlistCount} student${waitlistCount === 1 ? "" : "s"} on your waitlist`);
+  if (summaryFacts.length) {
+    rows.push({ title: "Also on your desk" });
+    for (const fact of summaryFacts) rows.push({ fact });
+  }
+  return {
+    subject: `Your week ahead (${count} lesson${count === 1 ? "" : "s"}) — ${weekLabel}`,
+    content: {
+      heading: `Week ahead — ${weekLabel}`,
+      preheader: `${count} lesson${count === 1 ? "" : "s"} booked this week.`,
+      intro: `Here is your teaching week at a glance (${tutor.place.city} time).`,
+      rows,
+      action: { label: "Open your schedule", url: scheduleUrl },
+      footer: SIGN_OFF
+    }
+  };
+}

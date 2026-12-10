@@ -98,6 +98,7 @@
         "GOOGLE_CALENDAR_ENABLED": "1",
         "STRIPE_UI_MODE": "embedded",
         "STRIPE_EXPECTED_MODE": "test",
+        "EXPRESSIONS_FOR_STUDENTS": "0",
         "HOMEWORK_AI_ENABLED": "0",
         "HOMEWORK_AI_MODEL": "claude-opus-5-5",
         "HOMEWORK_AI_MONTHLY_LIMIT": "200",
