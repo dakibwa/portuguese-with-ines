@@ -31,10 +31,11 @@ import { resetGoogleKeysCache, verifyGoogleIdToken } from "./google.mjs";
 import { hashPassword, verifyPassword, passwordProblem } from "./auth.mjs";
 import { nifProblem, normaliseNif } from "./nif.mjs";
 import { receiptLines, yearTotals } from "./receipts.mjs";
+import { buildMonthlyStatement, renderMonthlyStatementHtml } from "./statement.mjs";
 import { COUNTRY_CODES, normaliseCountry, receiptVat } from "./residence.mjs";
 import { readFileSync } from "node:fs";
 import { formatEuros } from "./money.mjs";
-import { buildCalendarInvite, buildCalendarSeriesInvite, calendarUid } from "./ics.mjs";
+import { buildCalendarFeed, buildCalendarInvite, buildCalendarSeriesInvite, calendarUid } from "./ics.mjs";
 import { normaliseWeeks, occurrenceInstants, outstandingFor, planOccurrences, slotOf, SERIES_LENGTHS } from "./series.mjs";
 import { createManageToken, createUnsubscribeToken, readManageToken, readUnsubscribeToken, safeEqual, bookingReference } from "./tokens.mjs";
 import { rateLimitAddress } from "./rates.mjs";
@@ -45,7 +46,7 @@ import {
   lessonTypeChangeProblem,
   planSeriesCancellation
 } from "./policy.mjs";
-import { bookingPaymentProblem, lessonChargePlan, noShowProblem, normaliseLocation, notify, notifySeries, welcomeLessonLines } from "./index.mjs";
+import { bookingNoShowFeeCents, bookingNoticeHours, bookingPaymentProblem, bookingSameDayFeeCents, lessonChargePlan, noShowProblem, normaliseLocation, notify, notifySeries, welcomeLessonLines } from "./index.mjs";
 import {
   addDaysToKey,
   dateKey,
@@ -2256,6 +2257,114 @@ await test("receipts and VAT yearTotals exclude disputes and full refunds and ne
   assert.deepEqual({ state: byId["fee-ref:fee"].state, ready: byId["fee-ref:fee"].ready }, { state: "refunded", ready: false });
   // Portugal: 1500 (part lesson) + 300 (fee-part) = 1800; Abroad: 2500 (fee-disp lesson)
   assert.deepEqual(yearTotals(lines), { portugalCents: 1800, abroadCents: 2500 });
+});
+
+await test("buildCalendarFeed generates valid RFC 5545 PUBLISH feed with CRLF, 75-octet folding and no attendees", () => {
+  const ics = buildCalendarFeed({
+    calendarName: "Português com a Inês — Lessons",
+    now: new Date("2026-10-01T08:00:00.000Z"),
+    events: [
+      {
+        uid: calendarUid("abc-123"),
+        sequence: 2,
+        summary: "60-minute lesson — Inês (with accented português text that forces UTF-8 line folding safely)",
+        description: "Line 1\nLine 2; semi, comma \\ slash",
+        location: "https://meet.google.com/abc-defg-hij",
+        startsAt: "2026-10-05T10:00:00.000Z",
+        endsAt: "2026-10-05T11:00:00.000Z",
+        organiserName: "Inês Dias Baía",
+        organiserEmail: "bookings@portuguesewithines.com",
+        url: "https://portuguesewithines.com/book/?manage=tok"
+      }
+    ]
+  });
+  assert.ok(ics.startsWith("BEGIN:VCALENDAR\r\n"));
+  assert.ok(ics.endsWith("END:VCALENDAR\r\n"));
+  assert.ok(ics.includes("METHOD:PUBLISH\r\n"));
+  assert.ok(ics.includes("X-WR-CALNAME:Português com a Inês — Lessons\r\n"));
+  assert.ok(ics.includes("REFRESH-INTERVAL;VALUE=DURATION:PT1H\r\n"));
+  assert.ok(ics.includes("UID:booking-abc-123@portuguesewithines.com\r\n"));
+  assert.ok(ics.includes("SEQUENCE:2\r\n"));
+  assert.ok(!ics.includes("ATTENDEE"), "subscription feeds omit ATTENDEE lines");
+  for (const line of ics.split("\r\n")) {
+    assert.ok(new TextEncoder().encode(line).length <= 75, `line exceeds 75 octets: ${line}`);
+  }
+});
+
+await test("buildMonthlyStatement nets refunds, excludes disputes and waived items, and escapes HTML safely", () => {
+  const now = new Date("2026-10-31T12:00:00.000Z");
+  const base = {
+    lesson_type_id: "single", duration_minutes: 60, price_cents: 2500, amount_cents: 2500,
+    charged_cents: 2500, status: "confirmed", attendance_status: "expected",
+    starts_at: "2026-10-10T10:00:00.000Z", ends_at: "2026-10-10T11:00:00.000Z",
+    student_name: 'Ana <script>alert("xss")</script>', student_email: "ana@example.invalid",
+    student_nif: "248899945", location: "online", student_residence: "PT"
+  };
+  const statement = buildMonthlyStatement({
+    year: 2026,
+    month: 10,
+    student: { id: "s1", name: base.student_name, email: base.student_email, nif: "248899945", residence_country: "PT" },
+    tutor: { name: "Inês Dias Baía", brand: "Português com a Inês", place: { currency: "EUR" }, contact: { whatsapp: "+351 963 161 134" } },
+    settings: { teacherName: "Inês Dias Baía", noShowFeeCents: 500, contactEmail: "ines@example.invalid", portoAddress: "Rua das Flores 1, Porto" },
+    now,
+    rows: [
+      { ...base, id: "paid-full", reference: "PT-A1", payment_status: "paid", stripe_payment_intent: "pi_1", refunded_cents: 0 },
+      { ...base, id: "paid-partial", reference: "PT-A2", payment_status: "paid", stripe_payment_intent: "pi_2", refunded_cents: 1000 },
+      { ...base, id: "refunded-full", reference: "PT-A3", payment_status: "refunded", stripe_payment_intent: "pi_3", refunded_cents: 2500 },
+      { ...base, id: "disputed-row", reference: "PT-A4", payment_status: "disputed", stripe_payment_intent: "pi_4" },
+      { ...base, id: "waived-row", reference: "PT-A5", payment_status: "waived", waived_at: "2026-10-12T10:00:00.000Z" }
+    ]
+  });
+  assert.equal(statement.lines.length, 3, "excludes disputed and waived rows");
+  assert.ok(!statement.lines.some((l) => l.bookingId === "disputed-row" || l.bookingId === "waived-row"));
+  assert.deepEqual(statement.totals, {
+    grossCents: 7500,
+    refundedCents: 3500,
+    netPaidCents: 4000,
+    dueCents: 0,
+    lessonCount: 2
+  });
+  const html = renderMonthlyStatementHtml(statement);
+  assert.ok(html.includes("&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;"), "escapes untrusted student name");
+  assert.ok(!html.includes("<script>"), "contains zero raw script tags");
+  assert.ok(html.includes("@media print"), "includes print layout rules");
+});
+
+await test("booking policy term helpers never tighten or increase fees on earlier bookings", () => {
+  const highSettings = { minimumNoticeHours: 48, sameDayChangeFeeCents: 1500, noShowFeeCents: 2000 };
+  const lowSettings = { minimumNoticeHours: 6, sameDayChangeFeeCents: 200, noShowFeeCents: 0 };
+  const legacyRow = { notice_hours: null, agreed_same_day_fee_cents: null, agreed_no_show_fee_cents: null };
+  const newRow = { notice_hours: 48, agreed_same_day_fee_cents: 1500, agreed_no_show_fee_cents: 2000 };
+
+  assert.equal(bookingNoticeHours(legacyRow, highSettings), 14, "legacy booking stays capped at 14h");
+  assert.equal(bookingSameDayFeeCents(legacyRow, highSettings), 500, "legacy booking stays capped at €5");
+  assert.equal(bookingNoShowFeeCents(legacyRow, highSettings), 500, "legacy no-show stays capped at €5");
+
+  assert.equal(bookingNoticeHours(legacyRow, lowSettings), 6, "lowering notice relaxes legacy bookings");
+  assert.equal(bookingSameDayFeeCents(legacyRow, lowSettings), 200, "lowering fee relaxes legacy bookings");
+  assert.equal(bookingNoShowFeeCents(legacyRow, lowSettings), 0, "zeroing fee relaxes legacy bookings");
+
+  assert.equal(bookingNoticeHours(newRow, highSettings), 48, "new booking honors its agreed 48h notice");
+  assert.equal(bookingSameDayFeeCents(newRow, highSettings), 1500, "new booking honors its agreed €15 fee");
+  assert.equal(bookingNoShowFeeCents(newRow, highSettings), 2000, "new booking honors its agreed €20 no-show fee");
+});
+
+await test("new Pass 1A email templates render safely without unescaped HTML", () => {
+  const rendered = [
+    templates.paymentRefunded({ first: "<b>Ana</b>", amount: "€10", partial: true, item: "lesson", lesson: "60-minute lesson", lessonName: "60-minute lesson", shortWhen: "Tue 6 Oct, 10:00", reference: "PT-1", reason: "<img onerror=1>" }),
+    templates.unpaidLessonFollowUp({ first: "Ana", amount: "€25", lesson: "60-minute lesson", lessonName: "60-minute lesson", shortWhen: "Tue 6 Oct, 10:00", reference: "PT-1", payUrl: "https://x.invalid/pay", cardUrl: "https://x.invalid/card" }),
+    templates.waitlistSlotOpen({ first: "Ana", lessonName: "60-minute lesson", when: "Tuesday 6 October 2026 at 10:00, Porto time", url: "https://x.invalid/book", unsubscribeUrl: "https://x.invalid/unsub" }),
+    templates.homeworkPublished({ first: "Ana", title: "No café", when: "Tuesday 6 October 2026 at 10:00, Porto time", url: "https://x.invalid/hw", hasSignInLink: true }),
+    templates.homeworkReturned({ first: "Ana", title: "No café", when: "Tuesday 6 October 2026 at 10:00, Porto time", url: "https://x.invalid/hw", hasSignInLink: false }),
+    templates.morningBriefing({ dateLabel: "Tuesday 6 October", lessons: [{ time: "10:00", studentName: "Ana", lessonName: "60-minute lesson", place: "Online", meetingUrl: "https://meet.google.com/abc-defg-hij", note: "Review ser/estar" }], scheduleUrl: "https://x.invalid/schedule" }),
+    templates.mondayDigest({ weekLabel: "week of 5 October", lessons: [{ when: "Tue 6 Oct, 10:00", studentName: "Ana", lessonName: "60-minute lesson", place: "Online" }], declinedCount: 1, homeworkCount: 2, waitlistCount: 3, scheduleUrl: "https://x.invalid/schedule" })
+  ];
+  for (const tpl of rendered) {
+    assert.ok(tpl.subject && tpl.content.heading);
+    const out = renderEmail(tpl.content);
+    assert.ok(out.html.includes("<!doctype html>") && out.text.length > 20);
+    assert.ok(!out.html.includes("<b>Ana</b>") && !out.html.includes("<img onerror=1>"));
+  }
 });
 
 // --- Report -----------------------------------------------------------------

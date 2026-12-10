@@ -393,6 +393,17 @@ try {
     assert.equal(f.series().status, "active");
   });
 
+  await test("a paused weekly run stops nightly extension and resumes extending once unpaused", async f => {
+    const before = f.lessons();
+    f.db.prepare("UPDATE booking_series SET paused_at=?, paused_until='2026-10-31' WHERE id='series'")
+      .run(new Date().toISOString());
+    await f.tick();
+    assert.deepEqual(f.lessons(), before, "paused series adds no occurrences during nightly sweep");
+    f.db.prepare("UPDATE booking_series SET paused_at=NULL, paused_until=NULL WHERE id='series'").run();
+    await f.tick();
+    assert.ok(f.lessons().length > before.length, "resumed series extends normally on next sweep");
+  });
+
   assert.ok(passed, "Choose an existing QA_SERIES_CASE or run the full suite");
   console.log(`${passed} series extension integration tests passed (SQLite, isolated providers).`);
 } finally { globalThis.fetch = nativeFetch; globalThis.Date = NativeDate; }

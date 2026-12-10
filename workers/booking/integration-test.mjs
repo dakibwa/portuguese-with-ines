@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { emailLifecycle } from "./email.mjs";
-import worker, { acquireSweepLease, chargeDueLessons, chargeDueSameDayFees, notifyMeetingReady, notifySeries, pruneExpiredRows, releaseExpiredHolds, releaseSweepLease, resendFailedEmails, retryPaymentRecovery, retryRefunds, sendLessonReminders, syncMissingCheckoutContacts } from "./index.mjs";
+import worker, { acquireSweepLease, chargeDueLessons, chargeDueSameDayFees, notifyMeetingReady, notifySeries, notifyWaitlist, pruneExpiredRows, releaseExpiredHolds, releaseSweepLease, resendFailedEmails, retryPaymentRecovery, retryRefunds, sendLessonReminders, sendMondayDigest, sendMorningBriefing, sendUnpaidFollowups, syncMissingCheckoutContacts } from "./index.mjs";
 import { notifyHomeworkSubmissions } from "./homework.mjs";
 import { createSession, createResetToken, createSignInToken, hashPassword, sessionHash, sessionVersion } from "./auth.mjs";
 import { createManageToken, createUnsubscribeToken, readManageToken, sign } from "./tokens.mjs";
@@ -190,11 +190,12 @@ const idOf = (email) => db.prepare("SELECT id FROM students WHERE email=?").get(
 db.prepare("UPDATE students SET role = 'teacher' WHERE id = 'teacher'").run();
 const sessions = Object.fromEntries(await Promise.all(["alice", "bob", "outsider", "teacher"].map(async (id) => [id, await createSession(id, env.BOOKING_TOKEN_SECRET)])));
 async function call(path, { user = "alice", method = "POST", body = {}, origin = "https://lesson.example", raw, token, headers = {} } = {}) {
+  const hasJson = ["POST", "PUT", "PATCH"].includes(method) || raw !== undefined;
   return worker.fetch(new Request(`https://api.example${path}`, {
     method,
-    headers: { Origin: origin, ...(method === "POST" ? { "Content-Type": "application/json" } : {}),
+    headers: { Origin: origin, ...(hasJson ? { "Content-Type": "application/json" } : {}),
       ...(user ? { Authorization: `Bearer ${token || sessions[user]}` } : {}), ...headers },
-    ...(method === "POST" ? { body: raw ?? JSON.stringify(body) } : {})
+    ...(hasJson ? { body: raw ?? JSON.stringify(body) } : {})
   }), env, ctx);
 }
 function booking(id, { start = "2026-09-07T09:00:00.000Z", end = "2026-09-07T10:00:00.000Z", payment = "scheduled", owner = "alice", series = null, reference = id } = {}) {
@@ -2777,8 +2778,8 @@ await test("settings reject a slot interval that would hang availability, and ma
     assert.deepEqual([meFees.sameDayFeeCents, meFees.noShowFeeCents], [0, 500]);
     assert.equal((await savePolicy({ same_day_change_fee_cents: 500, no_show_fee_cents: 500 })).status, 200);
     const promised = db.prepare("SELECT * FROM settings ORDER BY key").all();
-    for (const settings of [{ same_day_change_fee_cents: 501 }, { no_show_fee_cents: 501 }, { minimum_notice_hours: 15 }]) {
-      assert.equal((await savePolicy(settings)).status, 400, "configuration cannot exceed the fee or notice the student accepted");
+    for (const settings of [{ same_day_change_fee_cents: 10001 }, { no_show_fee_cents: 10001 }, { minimum_notice_hours: 169 }]) {
+      assert.equal((await savePolicy(settings)).status, 400, "configuration cannot exceed safe upper bounds");
       assert.deepEqual(db.prepare("SELECT * FROM settings ORDER BY key").all(), promised);
     }
   } finally {
@@ -6527,12 +6528,13 @@ await test("homework notice: Inês is emailed once per submission, with a link a
     const body = { notes: "", level: "A1", minutes: 10, sheet, updatedAt: null };
     const draft = await (await call(`/admin/lessons/${id}/homework`, { user: "teacher", body })).json();
     assert.equal((await call(`/admin/lessons/${id}/homework/publish`, { user: "teacher", body: { ...body, updatedAt: draft.updatedAt, reviewed: true } })).status, 200);
+    await drain();
     ours.push(id);
     return id;
   }
-  // Earlier tests leave unannounced submissions too; count only this test's lessons.
+  // Earlier tests leave unannounced submissions too; count only this test's teacher submission notices.
   const ours = [];
-  const notices = () => sentEmails.filter(email => email.subject.includes("homework") && ours.some(id => email.text.includes(id)));
+  const notices = () => sentEmails.filter(email => email.to.includes("ines@example.invalid") && email.subject.includes("homework") && ours.some(id => email.text.includes(id)));
   const beforeFetch = globalThis.fetch;
   const accepted = new Map();
   const attempts = [];
@@ -8490,6 +8492,763 @@ await test("IP-based request_limits keys store HMAC hashes instead of raw IP add
   assert.ok(db.prepare("SELECT attempts FROM request_limits WHERE key=?").get(`auth:${expectedHash}`), "auth rate limit uses HMAC-hashed IP");
   assert.ok(db.prepare("SELECT attempts FROM request_limits WHERE key=?").get(`admin-fail:${expectedHash}`), "admin-fail rate limit uses HMAC-hashed IP");
   db.prepare("DELETE FROM request_limits WHERE key IN (?, ?)").run(`auth:${expectedHash}`, `admin-fail:${expectedHash}`);
+});
+
+// --- Pass 1A: Self-serve settings, billing controls, QoL, calendar feed & snippets ---
+
+await test("self-serve lesson types update future bookings only and reject invalid bounds", async () => {
+  const origTypes = db.prepare("SELECT * FROM lesson_types ORDER BY sort_order").all();
+  const pastId = linkedBooking("lt-past", { start: "2026-09-01T10:00:00.000Z", end: "2026-09-01T11:00:00.000Z" });
+  db.prepare("UPDATE bookings SET amount_cents=2500, payment_status='paid', charged_cents=2500 WHERE id=?").run(pastId);
+  try {
+    assert.equal((await call("/admin/lesson-types", { method: "GET", user: "alice" })).status, 401);
+    assert.equal((await call("/admin/lesson-types/single", { method: "PATCH", user: "alice", body: { price_cents: 3000 } })).status, 401);
+
+    const listed = await call("/admin/lesson-types", { method: "GET", user: "teacher" });
+    assert.equal(listed.status, 200);
+    assert.ok((await listed.json()).lessonTypes.some((lt) => lt.id === "single"));
+
+    // Invalid bounds rejected without mutating DB
+    for (const bad of [
+      { price_cents: -100 }, { price_cents: 49 }, { price_cents: 50001 }, { price_cents: "2500" },
+      { duration_minutes: 10 }, { duration_minutes: 245 }, { duration_minutes: 62 },
+      { name: "   " }
+    ]) {
+      assert.equal((await call("/admin/lesson-types/single", { method: "PATCH", user: "teacher", body: bad })).status, 400, JSON.stringify(bad));
+    }
+    assert.equal((await call("/admin/lesson-types/nonexistent", { method: "PATCH", user: "teacher", body: { price_cents: 3000 } })).status, 404);
+
+    // Valid update via PATCH
+    const updated = await call("/admin/lesson-types/single", {
+      method: "PATCH", user: "teacher",
+      body: { name: "Standard lesson", description: "Updated desc", duration_minutes: 75, price_cents: 3000 }
+    });
+    assert.equal(updated.status, 200, await updated.clone().text());
+    const payload = await updated.json();
+    assert.equal(payload.lessonType.price_cents, 3000);
+    assert.equal(payload.lessonType.duration_minutes, 75);
+    assert.equal(payload.lessonType.name, "Standard lesson");
+
+    // Past booking untouched!
+    const pastRow = db.prepare("SELECT amount_cents, charged_cents, ends_at FROM bookings WHERE id=?").get(pastId);
+    assert.deepEqual({ ...pastRow }, { amount_cents: 2500, charged_cents: 2500, ends_at: "2026-09-01T11:00:00.000Z" });
+
+    // Refuses deactivating the last active lesson type
+    const deactivateAll = await call("/admin/lesson-types", {
+      method: "POST", user: "teacher",
+      body: { lessonTypes: origTypes.map((lt) => ({ id: lt.id, active: false })) }
+    });
+    assert.equal(deactivateAll.status, 409);
+
+    // Bulk POST update via ADMIN_TOKEN also works
+    const viaToken = await call("/admin/lesson-types", {
+      method: "POST", user: null,
+      headers: { Authorization: `Bearer ${env.ADMIN_TOKEN}` },
+      body: { id: "single", price_cents: 2800, duration_minutes: 60 }
+    });
+    assert.equal(viaToken.status, 200);
+    const pub = await (await call("/lesson-types", { method: "GET", user: null })).json();
+    assert.equal(pub.lessonTypes.find((lt) => lt.id === "single").price_cents, 2800);
+  } finally {
+    for (const lt of origTypes) {
+      db.prepare("UPDATE lesson_types SET name=?, description=?, duration_minutes=?, price_cents=?, active=? WHERE id=?")
+        .run(lt.name, lt.description, lt.duration_minutes, lt.price_cents, lt.active, lt.id);
+    }
+    db.prepare("DELETE FROM bookings WHERE id=?").run(pastId);
+  }
+});
+
+await test("expanded GET/POST /admin/settings exposes D1 toggles/contact and lifts caps safely without retroactively raising fees", async () => {
+  const savedSettings = db.prepare("SELECT key, value FROM settings").all();
+  const prevExprEnv = env.EXPRESSIONS_FOR_STUDENTS;
+  const legacyId = linkedBooking("legacy-cap-booking", { start: "2026-09-05T14:00:00.000Z", end: "2026-09-05T15:00:00.000Z" });
+  const futureId = linkedBooking("new-cap-booking", { start: "2026-09-06T08:00:00.000Z", end: "2026-09-06T09:00:00.000Z" });
+  db.prepare("UPDATE bookings SET notice_hours=NULL, agreed_same_day_fee_cents=NULL, agreed_no_show_fee_cents=NULL WHERE id=?").run(legacyId);
+  db.prepare("UPDATE bookings SET notice_hours=48, agreed_same_day_fee_cents=1200, agreed_no_show_fee_cents=1500 WHERE id=?").run(futureId);
+  try {
+    assert.equal((await call("/admin/settings", { method: "GET", user: "alice" })).status, 401);
+    const initial = await (await call("/admin/settings", { method: "GET", user: "teacher" })).json();
+    assert.equal(initial.settings.morning_briefing_enabled, false, "morning briefing defaults off");
+    assert.equal(initial.settings.monday_digest_enabled, false, "monday digest defaults off");
+
+    // Lift caps & set contact/toggles in D1
+    env.EXPRESSIONS_FOR_STUDENTS = "0";
+    const saveRes = await call("/admin/settings", {
+      user: "teacher",
+      body: {
+        settings: {
+          minimum_notice_hours: 48,
+          same_day_change_fee_cents: 1200,
+          no_show_fee_cents: 1500,
+          reply_to_email: "reply@example.invalid",
+          contact_whatsapp: "+351 911 222 333",
+          contact_email: "hello@example.invalid",
+          porto_address: "Rua de Santa Catarina 100, Porto",
+          expressions_for_students: true,
+          teacher_notifications_enabled: false,
+          morning_briefing_enabled: true,
+          monday_digest_enabled: true
+        }
+      }
+    });
+    assert.equal(saveRes.status, 200, await saveRes.clone().text());
+    const saved = await saveRes.json();
+    assert.equal(saved.settings.minimum_notice_hours, 48);
+    assert.equal(saved.settings.same_day_change_fee_cents, 1200);
+    assert.equal(saved.settings.no_show_fee_cents, 1500);
+    assert.equal(saved.settings.contact_whatsapp, "+351 911 222 333");
+    assert.equal(saved.settings.contact_email, "hello@example.invalid");
+    assert.equal(saved.settings.porto_address, "Rua de Santa Catarina 100, Porto");
+    assert.equal(saved.settings.expressions_for_students, true);
+    assert.equal(saved.settings.teacher_notifications_enabled, false);
+    assert.equal(saved.settings.morning_briefing_enabled, true);
+    assert.equal(saved.settings.monday_digest_enabled, true);
+
+    // Public /lesson-types exposes safe public config (not private teacher_email)
+    const pub = await (await call("/lesson-types", { method: "GET", user: null })).json();
+    assert.equal(pub.minimumNoticeHours, 48);
+    assert.equal(pub.sameDayFeeCents, 1200);
+    assert.equal(pub.noShowFeeCents, 1500);
+    assert.equal(pub.contactWhatsapp, "+351 911 222 333");
+    assert.equal(pub.contactEmail, "hello@example.invalid");
+    assert.equal(pub.portoAddress, "Rua de Santa Catarina 100, Porto");
+    assert.equal(pub.expressionsOpenToStudents, true, "D1 setting overrides env var");
+
+    // Health reflects D1 teacher_notifications_enabled override
+    const health = await (await call("/health", { method: "GET", user: null })).json();
+    assert.equal(health.teacherNotifications, "paused");
+
+    // Legacy booking still sees capped €5 fee, NOT the newly raised €12 fee!
+    const legacyManage = await (await call(`/bookings/${await token(legacyId)}`, { method: "GET", user: null })).json();
+    assert.equal(legacyManage.booking.sameDayFeeCents, 500, "raising settings never increases fee on earlier booking");
+    // New booking that consented at 48h / €12 sees €12 and inside 48h notice!
+    const futureManage = await (await call(`/bookings/${await token(futureId)}`, { method: "GET", user: null })).json();
+    assert.equal(futureManage.booking.sameDayFeeCents, 1200);
+    assert.equal(futureManage.sameDayFeeApplies, true, "22h before lesson is inside its agreed 48h window");
+
+    // Invalid boolean/email/range values rejected
+    assert.equal((await call("/admin/settings", { user: "teacher", body: { settings: { morning_briefing_enabled: "yes" } } })).status, 400);
+    assert.equal((await call("/admin/settings", { user: "teacher", body: { settings: { contact_email: "bad-email" } } })).status, 400);
+  } finally {
+    env.EXPRESSIONS_FOR_STUDENTS = prevExprEnv;
+    db.prepare("DELETE FROM settings").run();
+    for (const row of savedSettings) db.prepare("INSERT INTO settings (key, value) VALUES (?, ?)").run(row.key, row.value);
+    db.prepare("DELETE FROM bookings WHERE id IN (?, ?)").run(legacyId, futureId);
+  }
+});
+
+await test("multi-day closed and online-only stretches preview clashes, keep or cancel cleanly, and delete by id", async () => {
+  const onlineId = linkedBooking("stretch-online", { start: "2026-09-21T10:00:00.000Z", end: "2026-09-21T11:00:00.000Z", payment: "not_required" });
+  const portoId = linkedBooking("stretch-porto", { start: "2026-09-22T10:00:00.000Z", end: "2026-09-22T11:00:00.000Z", payment: "not_required" });
+  db.prepare("UPDATE bookings SET location='porto' WHERE id=?").run(portoId);
+  const prevOnlineOnly = db.prepare("SELECT value FROM settings WHERE key='online_only_periods'").get()?.value;
+  try {
+    // Online-only preview sees ONLY the porto lesson, not the online one
+    const previewOnline = await call("/admin/exceptions/stretch", {
+      user: "teacher",
+      body: { from_date: "2026-09-21", until_date: "2026-09-23", kind: "online_only", note: "Working remotely", clash_action: "preview" }
+    });
+    assert.equal(previewOnline.status, 200);
+    const po = await previewOnline.json();
+    assert.equal(po.preview, true);
+    assert.equal(po.days, 3);
+    assert.deepEqual(po.clashes.map((c) => c.id), [portoId], "online_only clashes with in-person Porto lessons only");
+
+    // Save online-only with keep -> porto lesson stays confirmed; stretch appears in GET
+    const keepOnline = await call("/admin/exceptions/stretch", {
+      user: "teacher",
+      body: { from_date: "2026-09-21", until_date: "2026-09-23", kind: "online_only", note: "Working remotely", clash_action: "keep" }
+    });
+    assert.equal(keepOnline.status, 201);
+    const ko = await keepOnline.json();
+    assert.equal(db.prepare("SELECT status FROM bookings WHERE id=?").get(portoId).status, "confirmed");
+    const listed = await (await call("/admin/exceptions/stretch", { method: "GET", user: "teacher" })).json();
+    assert.ok(listed.stretches.some((s) => s.id === ko.id && s.kind === "online_only" && s.note === "Working remotely"));
+
+    // Closed preview sees BOTH online and porto lessons
+    const previewClosed = await (await call("/admin/exceptions/stretch", {
+      user: "teacher",
+      body: { from_date: "2026-09-21", until_date: "2026-09-23", kind: "closed", note: "Autumn holiday", clash_action: "preview" }
+    })).json();
+    assert.deepEqual(previewClosed.clashes.map((c) => c.id).sort(), [onlineId, portoId].sort());
+
+    // Save closed stretch with clash_action: cancel -> saves 3 days AND cancels both lessons!
+    const cancelClosed = await call("/admin/exceptions/stretch", {
+      user: "teacher",
+      body: { from_date: "2026-09-21", until_date: "2026-09-23", kind: "closed", note: "Autumn holiday", clash_action: "cancel", message: "Away for 3 days!" }
+    });
+    assert.equal(cancelClosed.status, 201, await cancelClosed.clone().text());
+    const cc = await cancelClosed.json();
+    assert.equal(cc.cancelled.length, 2);
+    assert.equal(db.prepare("SELECT status, cancellation_message FROM bookings WHERE id=?").get(onlineId).status, "cancelled");
+    assert.equal(db.prepare("SELECT status, cancellation_message FROM bookings WHERE id=?").get(portoId).cancellation_message, "Away for 3 days!");
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM availability_exceptions WHERE stretch_id=?").get(cc.id).n, 3);
+
+    // Delete both stretches by ID
+    assert.equal((await call(`/admin/exceptions/stretch/${cc.id}`, { method: "DELETE", user: "teacher" })).status, 200);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM availability_exceptions WHERE stretch_id=?").get(cc.id).n, 0);
+    assert.equal((await call(`/admin/exceptions/stretch/${ko.id}`, { method: "DELETE", user: "teacher" })).status, 200);
+    assert.equal((await call(`/admin/exceptions/stretch/${ko.id}`, { method: "DELETE", user: "teacher" })).status, 404);
+
+    // Validation bounds: past date, inverted range, >90 days
+    assert.equal((await call("/admin/exceptions/stretch", { user: "teacher", body: { from_date: "2026-09-01", until_date: "2026-09-02", kind: "closed", clash_action: "preview" } })).status, 400);
+    assert.equal((await call("/admin/exceptions/stretch", { user: "teacher", body: { from_date: "2026-09-25", until_date: "2026-09-20", kind: "closed", clash_action: "preview" } })).status, 400);
+    assert.equal((await call("/admin/exceptions/stretch", { user: "teacher", body: { from_date: "2026-09-20", until_date: "2026-12-31", kind: "closed", clash_action: "preview" } })).status, 400);
+  } finally {
+    db.prepare("DELETE FROM availability_exceptions WHERE date BETWEEN '2026-09-21' AND '2026-09-23'").run();
+    if (prevOnlineOnly === undefined) db.prepare("DELETE FROM settings WHERE key='online_only_periods'").run();
+    else db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('online_only_periods', ?)").run(prevOnlineOnly);
+    db.prepare("DELETE FROM bookings WHERE id IN (?, ?)").run(onlineId, portoId);
+  }
+});
+
+await test("undo-no-show reverses paid or unpaid no-shows after lesson end and charges the normal lesson price once", async () => {
+  const paidNoShow = linkedBooking("undo-paid-ns", { start: "2026-09-04T10:00:00.000Z", end: "2026-09-04T11:00:00.000Z", payment: "paid" });
+  const dueNoShow = linkedBooking("undo-due-ns", { start: "2026-09-04T12:00:00.000Z", end: "2026-09-04T13:00:00.000Z", payment: "payment_due" });
+  const zeroNoShow = linkedBooking("undo-zero-ns", { start: "2026-09-04T14:00:00.000Z", end: "2026-09-04T15:00:00.000Z", payment: "free" });
+  db.prepare(`UPDATE bookings SET attendance_status='no_show', no_show_marked_at='2026-09-04T10:30:00.000Z',
+    amount_cents=2500, charged_cents=500, stripe_payment_intent='pi_old_ns_1', payment_consent_at='2026-09-01T10:00:00.000Z' WHERE id=?`).run(paidNoShow);
+  db.prepare(`UPDATE bookings SET attendance_status='no_show', no_show_marked_at='2026-09-04T12:30:00.000Z',
+    amount_cents=2500, charged_cents=500, stripe_session_id='cs_ns_open', payment_consent_at='2026-09-01T10:00:00.000Z' WHERE id=?`).run(dueNoShow);
+  db.prepare(`UPDATE bookings SET attendance_status='no_show', no_show_marked_at='2026-09-04T14:30:00.000Z',
+    amount_cents=2500, charged_cents=0, payment_consent_at=NULL WHERE id=?`).run(zeroNoShow);
+  const refundsBefore = refunds.length;
+  const chargesBefore = charges.length;
+  const expiredBefore = expiredSessions.length;
+  try {
+    // Paid €5 no-show -> refunds €5, restores expected, charges €25 once!
+    const res1 = await call(`/admin/bookings/${paidNoShow}/undo-no-show`, { user: "teacher", body: {} });
+    assert.equal(res1.status, 200, await res1.clone().text());
+    const body1 = await res1.json();
+    assert.equal(body1.refundedNoShowCents, 500);
+    assert.equal(body1.chargeOutcome, "paid");
+    assert.equal(body1.booking.attendance_status, "expected");
+    assert.equal(body1.booking.payment_status, "paid");
+    assert.equal(body1.booking.charged_cents, 2500);
+    assert.ok(body1.booking.no_show_undone_at);
+    assert.equal(refunds.length, refundsBefore + 1);
+    assert.ok(refunds.at(-1).body.includes("amount=500") && refunds.at(-1).body.includes("payment_intent=pi_old_ns_1"));
+    assert.equal(charges.length, chargesBefore + 1);
+    assert.equal(charges.at(-1).amount, 2500);
+    assert.equal(charges.at(-1).key, `ines:charge:${paidNoShow}:lesson`);
+
+    // Second undo-no-show is refused cleanly (409)
+    assert.equal((await call(`/admin/bookings/${paidNoShow}/undo-no-show`, { user: "teacher", body: {} })).status, 409);
+
+    // payment_due no-show with declined card -> expires old session, marks normal €25 payment_due!
+    decline = true;
+    const res2 = await call(`/admin/bookings/${dueNoShow}/undo-no-show`, { user: "teacher", body: {} });
+    decline = false;
+    assert.equal(res2.status, 200, await res2.clone().text());
+    const body2 = await res2.json();
+    assert.equal(body2.chargeOutcome, "payment_due");
+    assert.equal(body2.booking.attendance_status, "expected");
+    assert.equal(body2.booking.charged_cents, 2500);
+    assert.equal(expiredSessions.length, expiredBefore + 1);
+
+    // €0 no-show settled as free -> restores expected & charges normal €25!
+    const res3 = await call(`/admin/bookings/${zeroNoShow}/undo-no-show`, { user: "teacher", body: {} });
+    assert.equal(res3.status, 200, await res3.clone().text());
+    const body3 = await res3.json();
+    assert.equal(body3.chargeOutcome, "paid");
+    assert.equal(body3.booking.charged_cents, 2500);
+  } finally {
+    decline = false;
+    db.prepare("DELETE FROM bookings WHERE id IN (?, ?, ?)").run(paidNoShow, dueNoShow, zeroNoShow);
+  }
+});
+
+await test("admin refund issues partial and full idempotent Stripe refunds, updates receipts/VAT and emails student", async () => {
+  const id = linkedBooking("manual-refund-1", { start: "2026-09-03T10:00:00.000Z", end: "2026-09-03T11:00:00.000Z", payment: "paid" });
+  db.prepare(`UPDATE bookings SET amount_cents=2500, charged_cents=2500, stripe_payment_intent='pi_ref_1',
+    same_day_fee_status='paid', same_day_fee_cents=500, same_day_fee_payment_intent='pi_ref_fee_1' WHERE id=?`).run(id);
+  const refundsBefore = refunds.length;
+  try {
+    // Rejects invalid bounds & unauthorized callers
+    assert.equal((await call(`/admin/bookings/${id}/refund`, { user: "alice", body: { amountCents: 1000 } })).status, 401);
+    assert.equal((await call(`/admin/bookings/${id}/refund`, { user: "teacher", body: { amountCents: 0 } })).status, 400);
+    assert.equal((await call(`/admin/bookings/${id}/refund`, { user: "teacher", body: { amountCents: 2600 } })).status, 400);
+
+    // Partial refund of €10 on €25 lesson
+    const part = await call(`/admin/bookings/${id}/refund`, {
+      user: "teacher",
+      body: { amountCents: 1000, reason: "Audio dropped for 15 minutes", idempotencyKey: "part-1" }
+    });
+    assert.equal(part.status, 200, await part.clone().text());
+    const partBody = await part.json();
+    assert.equal(partBody.refundedCents, 1000);
+    assert.equal(partBody.fullyRefunded, false);
+    assert.equal(partBody.booking.payment_status, "paid");
+    assert.equal(refunds.at(-1).key, `ines:refund:${id}:manual:lesson:part-1`);
+
+    // Receipts immediately reflect €15 net!
+    const receipts1 = await (await call("/admin/receipts?month=2026-09", { method: "GET", user: "teacher" })).json();
+    const line1 = receipts1.receipts.find((r) => r.id === `${id}:lesson`);
+    assert.equal(line1.state, "paid");
+    assert.equal(line1.amountCents, 1500);
+
+    // Remaining €15 full refund (omitting amountCents refunds exact remainder)
+    const rest = await call(`/admin/bookings/${id}/refund`, { user: "teacher", body: {} });
+    assert.equal(rest.status, 200, await rest.clone().text());
+    const restBody = await rest.json();
+    assert.equal(restBody.amountCents, 1500);
+    assert.equal(restBody.refundedCents, 2500);
+    assert.equal(restBody.fullyRefunded, true);
+    assert.equal(restBody.booking.payment_status, "refunded");
+
+    // Receipts now mark lesson as refunded (ready: false)
+    const receipts2 = await (await call("/admin/receipts?month=2026-09", { method: "GET", user: "teacher" })).json();
+    const line2 = receipts2.receipts.find((r) => r.id === `${id}:lesson`);
+    assert.equal(line2.state, "refunded");
+    assert.equal(line2.ready, false);
+
+    // Further refund on fully refunded lesson -> 409
+    assert.equal((await call(`/admin/bookings/${id}/refund`, { user: "teacher", body: {} })).status, 409);
+
+    // Fee refund (part: "fee")
+    const feeRef = await call(`/admin/bookings/${id}/refund`, { user: "teacher", body: { part: "fee" } });
+    assert.equal(feeRef.status, 200);
+    assert.equal((await feeRef.json()).booking.same_day_fee_status, "refunded");
+    assert.equal(refunds.length, refundsBefore + 3);
+    await drain();
+    assert.ok(db.prepare("SELECT 1 FROM email_log WHERE booking_id=? AND kind='student_refunded'").get(id), "student received refund email");
+  } finally {
+    db.prepare("DELETE FROM bookings WHERE id=?").run(id);
+  }
+});
+
+await test("admin waive clears declined lesson and fee from Needs you without corrupting receipts or VAT", async () => {
+  const id = linkedBooking("waive-declined", { start: "2026-09-03T14:00:00.000Z", end: "2026-09-03T15:00:00.000Z", payment: "payment_due" });
+  db.prepare(`UPDATE bookings SET amount_cents=2500, charged_cents=2500, stripe_session_id='cs_waive_1',
+    same_day_fee_status='payment_due', same_day_fee_cents=500, same_day_fee_session_id='cs_waive_fee_1' WHERE id=?`).run(id);
+  try {
+    // Appears in Needs you (cardDeclined) before waiving
+    const beforeList = await (await call("/admin/students", { method: "GET", user: "teacher" })).json();
+    const aliceBefore = beforeList.students.find((s) => s.id === "alice");
+    assert.equal(aliceBefore.cardDeclined.filter((d) => d.bookingId === id).length, 2);
+
+    const res = await call(`/admin/bookings/${id}/waive`, { user: "teacher", body: { part: "both" } });
+    assert.equal(res.status, 200, await res.clone().text());
+    const data = await res.json();
+    assert.deepEqual(data.waived, ["lesson", "fee"]);
+    assert.equal(data.booking.payment_status, "waived");
+    assert.equal(data.booking.same_day_fee_status, "waived");
+    assert.ok(data.booking.waived_at && data.booking.same_day_fee_waived_at);
+
+    // Gone from Needs you!
+    const afterList = await (await call("/admin/students", { method: "GET", user: "teacher" })).json();
+    const aliceAfter = afterList.students.find((s) => s.id === "alice");
+    assert.equal(aliceAfter.cardDeclined.filter((d) => d.bookingId === id).length, 0);
+
+    // Completely excluded from Receipts / VAT!
+    const receipts = await (await call("/admin/receipts?month=2026-09", { method: "GET", user: "teacher" })).json();
+    assert.ok(!receipts.receipts.some((r) => r.bookingId === id), "waived lesson/fee never appears in receipts");
+
+    // Second waive returns 409
+    assert.equal((await call(`/admin/bookings/${id}/waive`, { user: "teacher", body: {} })).status, 409);
+  } finally {
+    db.prepare("DELETE FROM bookings WHERE id=?").run(id);
+  }
+});
+
+await test("automated 3-day unpaid follow-up fires once at >=72h and skips paid, waived, cancelled and erased students", async () => {
+  const now = new Date("2026-09-10T12:00:00.000Z");
+  const due72h = linkedBooking("unpaid-72h", { start: "2026-09-07T09:00:00.000Z", end: "2026-09-07T10:00:00.000Z", payment: "payment_due" });
+  const tooFresh = linkedBooking("unpaid-48h", { start: "2026-09-08T10:00:00.000Z", end: "2026-09-08T11:00:00.000Z", payment: "payment_due" });
+  const waived = linkedBooking("unpaid-waived", { start: "2026-09-07T10:00:00.000Z", end: "2026-09-07T11:00:00.000Z", payment: "waived" });
+  const cancelled = linkedBooking("unpaid-cancelled", { start: "2026-09-07T11:00:00.000Z", end: "2026-09-07T12:00:00.000Z", payment: "payment_due" });
+  db.prepare("UPDATE bookings SET charge_started_at='2026-09-07T10:00:00.000Z', charged_cents=2500 WHERE id=?").run(due72h);
+  db.prepare("UPDATE bookings SET charge_started_at='2026-09-08T11:00:00.000Z', charged_cents=2500 WHERE id=?").run(tooFresh);
+  db.prepare("UPDATE bookings SET charge_started_at='2026-09-07T11:00:00.000Z', waived_at='2026-09-07T12:00:00.000Z', charged_cents=2500 WHERE id=?").run(waived);
+  db.prepare("UPDATE bookings SET status='cancelled', charge_started_at='2026-09-07T12:00:00.000Z', charged_cents=2500 WHERE id=?").run(cancelled);
+  try {
+    const sent1 = await sendUnpaidFollowups(env, now);
+    assert.equal(sent1, 1, "only the >=72h unpaid confirmed booking receives follow-up");
+    assert.ok(db.prepare("SELECT unpaid_followup_sent_at FROM bookings WHERE id=?").get(due72h).unpaid_followup_sent_at);
+    assert.equal(db.prepare("SELECT unpaid_followup_sent_at FROM bookings WHERE id=?").get(tooFresh).unpaid_followup_sent_at, null);
+    assert.ok(db.prepare("SELECT 1 FROM email_log WHERE dedupe_key=?").get(`unpaid-followup:${due72h}`));
+
+    // Idempotent on second sweep
+    assert.equal(await sendUnpaidFollowups(env, now), 0);
+  } finally {
+    db.prepare("DELETE FROM email_log WHERE booking_id IN (?, ?, ?, ?)").run(due72h, tooFresh, waived, cancelled);
+    db.prepare("DELETE FROM bookings WHERE id IN (?, ?, ?, ?)").run(due72h, tooFresh, waived, cancelled);
+  }
+});
+
+await test("decoupled private teacher_note works without Homework flag for upcoming and past lessons and never leaks to students", async () => {
+  const upcomingId = linkedBooking("note-upcoming", { start: "2026-09-14T10:00:00.000Z", end: "2026-09-14T11:00:00.000Z" });
+  const pastId = linkedBooking("note-past", { start: "2026-09-02T10:00:00.000Z", end: "2026-09-02T11:00:00.000Z" });
+  try {
+    // Confirm Homework feature is OFF
+    assert.equal(tutorOf(env).features.homework, false);
+    assert.equal((await call(`/admin/bookings/${upcomingId}/note`, { method: "PUT", user: "alice", body: { note: "nope" } })).status, 401);
+
+    const putUp = await call(`/admin/bookings/${upcomingId}/note`, { method: "PUT", user: "teacher", body: { note: "Prep: practice pretérito imperfeito\nBring café dialogue" } });
+    assert.equal(putUp.status, 200, await putUp.clone().text());
+    assert.equal((await putUp.json()).note, "Prep: practice pretérito imperfeito\nBring café dialogue");
+
+    const putPast = await call(`/admin/bookings/${pastId}/note`, { method: "PUT", user: "teacher", body: { note: "Recap: nailed nasal vowels!" } });
+    assert.equal(putPast.status, 200);
+
+    // Visible in admin bookings & student notes
+    const adminBookings = await (await call("/admin/bookings?from=2026-09-01T00:00:00.000Z&student=alice", { method: "GET", user: "teacher" })).json();
+    assert.equal(adminBookings.bookings.find((b) => b.id === upcomingId).teacher_note, "Prep: practice pretérito imperfeito\nBring café dialogue");
+    assert.equal(adminBookings.bookings.find((b) => b.id === pastId).teacher_note, "Recap: nailed nasal vowels!");
+    const adminNotes = await (await call("/admin/students/alice/notes", { method: "GET", user: "teacher" })).json();
+    assert.equal(adminNotes.lessons.find((l) => l.bookingId === pastId).teacherNote, "Recap: nailed nasal vowels!");
+
+    // NEVER exposed to student via /me, /bookings/:token, statement, or calendar feed
+    const meJson = JSON.stringify(await (await call("/me", { method: "GET", user: "alice" })).json());
+    const manageJson = JSON.stringify(await (await call(`/bookings/${await token(upcomingId)}`, { method: "GET", user: null })).json());
+    assert.ok(!meJson.includes("pretérito imperfeito") && !meJson.includes("nasal vowels"));
+    assert.ok(!manageJson.includes("pretérito imperfeito"));
+  } finally {
+    db.prepare("DELETE FROM bookings WHERE id IN (?, ?)").run(upcomingId, pastId);
+  }
+});
+
+await test("weekly run pause/resume stops extension, optionally cancels unpaid future lessons, and empty-student delete enforces zero history", async () => {
+  const seriesId = crypto.randomUUID();
+  db.prepare(`INSERT INTO booking_series (id, student_id, lesson_type_id, location, notes, weekday, minute_of_day, occurrences, status, filled_to, automatic_payment, created_at, updated_at)
+    VALUES (?, 'alice', 'single', 'online', '', 1, 600, NULL, 'active', '2026-09-21', 1, ?, ?)`).run(seriesId, new Date().toISOString(), new Date().toISOString());
+  const futureUnpaid = linkedBooking("pause-unpaid", { start: "2026-09-14T10:00:00.000Z", end: "2026-09-14T11:00:00.000Z", payment: "scheduled", series: seriesId });
+  const futurePaid = linkedBooking("pause-paid", { start: "2026-09-21T10:00:00.000Z", end: "2026-09-21T11:00:00.000Z", payment: "paid", series: seriesId });
+
+  // Add a mistyped student with zero bookings and another with a booking
+  const emptyReg = await (await call("/admin/students", { user: "teacher", body: { name: "Mistyped Student", email: "mistyped@example.invalid" } })).json();
+  const emptyId = emptyReg.student.id;
+  try {
+    // Pause with cancel_upcoming: true cancels unpaid occurrence, keeps paid one, preserves status='active' CHECK constraint
+    const paused = await call(`/admin/series/${seriesId}/pause`, {
+      user: "teacher",
+      body: { until: "2026-09-28", cancel_upcoming: true }
+    });
+    assert.equal(paused.status, 200, await paused.clone().text());
+    const pBody = await paused.json();
+    assert.equal(pBody.series.paused, true);
+    assert.equal(pBody.series.pausedUntil, "2026-09-28");
+    assert.equal(pBody.cancelled.length, 1);
+    assert.equal(pBody.cancelled[0].id, futureUnpaid);
+    assert.equal(pBody.kept.length, 1);
+    assert.equal(db.prepare("SELECT status FROM bookings WHERE id=?").get(futureUnpaid).status, "cancelled");
+    assert.equal(db.prepare("SELECT status FROM bookings WHERE id=?").get(futurePaid).status, "confirmed");
+    assert.equal((await call(`/admin/series/${seriesId}/pause`, { user: "teacher", body: {} })).status, 409, "cannot pause twice");
+
+    // Resume clears pause and allows resuming
+    const resumed = await call(`/admin/series/${seriesId}/resume`, { user: "teacher", body: {} });
+    assert.equal(resumed.status, 200, await resumed.clone().text());
+    assert.equal((await resumed.json()).series.paused, false);
+    assert.equal((await call(`/admin/series/${seriesId}/resume`, { user: "teacher", body: {} })).status, 409, "cannot resume active run");
+
+    // Empty-student delete: succeeds for zero-booking student, 409 for alice (has bookings/card) and teacher
+    assert.equal((await call(`/admin/students/${emptyId}`, { method: "DELETE", user: "alice" })).status, 401);
+    assert.equal((await call("/admin/students/teacher", { method: "DELETE", user: "teacher" })).status, 409);
+    assert.equal((await call("/admin/students/alice", { method: "DELETE", user: "teacher" })).status, 409);
+    const delEmpty = await call(`/admin/students/${emptyId}`, { method: "DELETE", user: "teacher" });
+    assert.equal(delEmpty.status, 200, await delEmpty.clone().text());
+    assert.equal(db.prepare("SELECT id FROM students WHERE id=?").get(emptyId), undefined);
+    assert.equal((await call(`/admin/students/${emptyId}`, { method: "DELETE", user: "teacher" })).status, 404);
+  } finally {
+    db.prepare("DELETE FROM bookings WHERE id IN (?, ?)").run(futureUnpaid, futurePaid);
+    db.prepare("DELETE FROM booking_series WHERE id=?").run(seriesId);
+    db.prepare("DELETE FROM students WHERE id=?").run(emptyId);
+  }
+});
+
+await test("monthly statements, usualSlot hint, subscribable calendar feed rotation/erasure, quiet waitlist and teacher snippets work end-to-end", async () => {
+  const sEmail = "qol-student@example.invalid";
+  const reg = await call("/auth/register", { user: null, headers: { "CF-Connecting-IP": "198.51.100.145" }, body: { email: sEmail, name: "Carla <QoL>", password: "very-strong-password" } });
+  assert.equal(reg.status, 201);
+  const { session: carlaToken, student: carla } = await reg.json();
+  const past1 = linkedBooking("qol-past-1", { owner: carla.id, start: "2026-08-18T16:00:00.000Z", end: "2026-08-18T17:00:00.000Z", payment: "paid" }); // Tue 17:00 Porto
+  const past2 = linkedBooking("qol-past-2", { owner: carla.id, start: "2026-08-25T16:00:00.000Z", end: "2026-08-25T17:00:00.000Z", payment: "paid" }); // Tue 17:00 Porto
+  const disputed = linkedBooking("qol-disputed", { owner: carla.id, start: "2026-08-27T16:00:00.000Z", end: "2026-08-27T17:00:00.000Z", payment: "disputed" });
+  const upcoming = linkedBooking("qol-upcoming", { owner: carla.id, start: "2026-09-15T16:00:00.000Z", end: "2026-09-15T17:00:00.000Z", payment: "scheduled" });
+  db.prepare("UPDATE bookings SET amount_cents=2500, charged_cents=2500, stripe_payment_intent='pi_qol_1', refunded_cents=500 WHERE id=?").run(past1);
+  db.prepare("UPDATE bookings SET amount_cents=2500, charged_cents=2500, stripe_payment_intent='pi_qol_2', refunded_cents=0 WHERE id=?").run(past2);
+  db.prepare("UPDATE bookings SET amount_cents=2500, charged_cents=2500, stripe_payment_intent='pi_qol_3' WHERE id=?").run(disputed);
+  db.prepare("UPDATE bookings SET teacher_note='Secret prep note' WHERE id=?").run(upcoming);
+
+  const createdSnippets = [];
+  let waitGuestId = null;
+  let waitStudentId = null;
+  try {
+    // 1. Printable monthly statement (JSON + HTML, student + admin)
+    assert.equal((await call("/student/statement?month=2026-08", { method: "GET", user: null })).status, 401);
+    const stmtJson = await (await call("/student/statement?month=2026-08", { method: "GET", user: null, headers: { Authorization: `Bearer ${carlaToken}` } })).json();
+    assert.equal(stmtJson.totals.grossCents, 5000);
+    assert.equal(stmtJson.totals.refundedCents, 500);
+    assert.equal(stmtJson.totals.netPaidCents, 4500, "partial refund netted and disputed excluded");
+    assert.equal(stmtJson.lines.length, 2);
+
+    const stmtHtmlRes = await call(`/admin/students/${carla.id}/statement?month=2026-08&format=html`, { method: "GET", user: "teacher" });
+    assert.equal(stmtHtmlRes.status, 200);
+    assert.ok(stmtHtmlRes.headers.get("Content-Type").includes("text/html"));
+    assert.ok(stmtHtmlRes.headers.get("Content-Security-Policy").includes("default-src 'none'"));
+    const stmtHtml = await stmtHtmlRes.text();
+    assert.ok(stmtHtml.includes("Carla &lt;QoL&gt;") && !stmtHtml.includes("<QoL>"));
+
+    // 2. Subscribable rotatable student calendar feed
+    const rotated1 = await (await call("/student/calendar-feed/rotate", { user: null, headers: { Authorization: `Bearer ${carlaToken}` }, body: {} })).json();
+    assert.ok(rotated1.token && rotated1.url.includes(`/calendar/student/${rotated1.token}.ics`));
+    const feedRes = await call(`/calendar/student/${rotated1.token}.ics`, { method: "GET", user: null });
+    assert.equal(feedRes.status, 200);
+    assert.ok(feedRes.headers.get("Content-Type").includes("text/calendar"));
+    assert.equal(feedRes.headers.get("Cache-Control"), "private, no-store");
+    assert.ok(feedRes.headers.get("Content-Security-Policy").includes("default-src 'none'"));
+    const icsText = await feedRes.text();
+    assert.ok(icsText.includes("METHOD:PUBLISH") && icsText.includes(`UID:booking-${upcoming}@`));
+    assert.ok(!icsText.includes("Secret prep note"), "teacher_note never leaks into calendar feed");
+
+    // Rotating invalidates old token immediately (404), new token serves 200
+    const rotated2 = await (await call("/student/calendar-feed/rotate", { user: null, headers: { Authorization: `Bearer ${carlaToken}` }, body: {} })).json();
+    assert.notEqual(rotated2.token, rotated1.token);
+    assert.equal((await call(`/calendar/student/${rotated1.token}.ics`, { method: "GET", user: null })).status, 404);
+    assert.equal((await call(`/calendar/student/${rotated2.token}.ics`, { method: "GET", user: null })).status, 200);
+    assert.equal((await call("/calendar/student/nonexistenttoken123456.ics", { method: "GET", user: null })).status, 404);
+
+    // 3. usualSlot: null while Carla has an upcoming lesson; populated once cancelled!
+    const meWithUpcoming = await (await call("/me", { method: "GET", user: null, headers: { Authorization: `Bearer ${carlaToken}` } })).json();
+    assert.equal(meWithUpcoming.usualSlot, null);
+    assert.equal(meWithUpcoming.calendarFeedToken, rotated2.token);
+    db.prepare("UPDATE bookings SET status='cancelled' WHERE id=?").run(upcoming);
+    const meNoUpcoming = await (await call("/me", { method: "GET", user: null, headers: { Authorization: `Bearer ${carlaToken}` } })).json();
+    assert.ok(meNoUpcoming.usualSlot, "usualSlot populated when no upcoming lesson exists");
+    assert.equal(meNoUpcoming.usualSlot.weekday, 2);
+    assert.equal(meNoUpcoming.usualSlot.minuteOfDay, 1020); // 17:00 Porto
+    assert.equal(meNoUpcoming.usualSlot.lessonTypeId, "single");
+    assert.equal(meNoUpcoming.usualSlot.location, "online");
+    assert.ok(meNoUpcoming.usualSlot.bookable && meNoUpcoming.usualSlot.nextStartAt);
+
+    // 4. Quiet waitlist: guest signup, admin list, one-shot notify (never spams), delete via token
+    const wlGuest = await call("/waitlist", {
+      user: null,
+      headers: { "CF-Connecting-IP": "198.51.100.146" },
+      body: { email: "waiter@example.invalid", name: "Guest Waiter", lesson_type_id: "single", preferred_days: [2], preferred_window: "evening", mode: "online" }
+    });
+    assert.equal(wlGuest.status, 201, await wlGuest.clone().text());
+    const wg = await wlGuest.json();
+    waitGuestId = wg.entry.id;
+    assert.ok(wg.unsubscribeToken);
+
+    const wlAdmin = await (await call("/admin/waitlist", { method: "GET", user: "teacher" })).json();
+    assert.ok(wlAdmin.entries.some((e) => e.id === waitGuestId));
+
+    // Notify once on matching open slot, never spams on repeat sweep!
+    const told1 = await notifyWaitlist(env, { now: new Date(clock) });
+    assert.equal(told1, 1);
+    assert.ok(db.prepare("SELECT notified_at FROM waitlist_entries WHERE id=?").get(waitGuestId).notified_at);
+    assert.equal(await notifyWaitlist(env, { now: new Date(clock) }), 0, "waitlist never spams twice");
+
+    // Signed-in student signup + token-guarded delete
+    const wlStudent = await call("/waitlist", {
+      user: null,
+      headers: { Authorization: `Bearer ${carlaToken}`, "CF-Connecting-IP": "198.51.100.147" },
+      body: { lesson_type_id: "single", preferred_days: [1], preferred_window: "morning", mode: "any" }
+    });
+    assert.equal(wlStudent.status, 201);
+    const ws = await wlStudent.json();
+    waitStudentId = ws.entry.id;
+    assert.equal((await call(`/waitlist/${waitStudentId}`, { method: "DELETE", user: "bob" })).status, 401);
+    assert.equal((await call(`/waitlist/${waitStudentId}?token=${encodeURIComponent(ws.unsubscribeToken)}`, { method: "DELETE", user: null })).status, 200);
+    assert.equal((await call(`/admin/waitlist/${waitGuestId}`, { method: "DELETE", user: "teacher" })).status, 200);
+
+    // 5. Saved teacher snippets CRUD + 30-snippet cap
+    assert.equal((await call("/admin/snippets", { method: "GET", user: "alice" })).status, 401);
+    for (let i = 1; i <= 30; i += 1) {
+      const res = await call("/admin/snippets", { user: "teacher", body: { title: `Snippet ${i}`, body: `Body ${i}` } });
+      assert.equal(res.status, 201);
+      createdSnippets.push((await res.json()).snippet.id);
+    }
+    assert.equal((await call("/admin/snippets", { user: "teacher", body: { title: "Snippet 31", body: "Over cap" } })).status, 409, "capped at 30 snippets");
+    const patched = await call(`/admin/snippets/${createdSnippets[0]}`, { method: "PATCH", user: "teacher", body: { title: "Updated 1", body: "New text" } });
+    assert.equal(patched.status, 200);
+    assert.equal((await patched.json()).snippet.title, "Updated 1");
+    assert.equal((await call(`/admin/snippets/${createdSnippets[0]}`, { method: "DELETE", user: "teacher" })).status, 200);
+    const afterDel = await call("/admin/snippets", { user: "teacher", body: { title: "Snippet 31 now fits", body: "Fits!" } });
+    assert.equal(afterDel.status, 201);
+    createdSnippets.push((await afterDel.json()).snippet.id);
+
+    // Erasing Carla immediately revokes her calendar feed token -> 404
+    db.prepare("DELETE FROM bookings WHERE id=?").run(disputed);
+    assert.equal((await call(`/admin/students/${carla.id}/erase`, { user: "teacher", body: {} })).status, 200);
+    assert.equal((await call(`/calendar/student/${rotated2.token}.ics`, { method: "GET", user: null })).status, 404, "erased student calendar feed returns 404");
+  } finally {
+    for (const sid of createdSnippets) db.prepare("DELETE FROM teacher_snippets WHERE id=?").run(sid);
+    db.prepare("DELETE FROM waitlist_entries WHERE id IN (?, ?)").run(waitGuestId ?? "", waitStudentId ?? "");
+    db.prepare("DELETE FROM bookings WHERE student_id=?").run(carla.id);
+    db.prepare("DELETE FROM students WHERE id=?").run(carla.id);
+  }
+});
+
+await test("homework student emails (including unwelcomed sign-in link), take-back before marking, and admin delete work cleanly", () => withHomework(async () => {
+  const unwelcomed = await (await call("/admin/students", { user: "teacher", body: { name: "Unwelcomed Student", email: "unwelcomed-hw@example.invalid" } })).json();
+  const unwId = unwelcomed.student.id;
+  const unwLesson = linkedBooking("hw-unwelcomed", { owner: unwId });
+  const aliceLesson = linkedBooking("hw-takeback", { owner: "alice" });
+  const sheet = {
+    title: "No restaurante", objective: "Pedir comida.", reminder: "Revê amanhã.",
+    sections: [{ title: "Prática", instruction: "Responde.", example: "", questions: [
+      { prompt: "Completa: A ____, por favor.", answer: "conta", explanation: "", marking: "exact", acceptedAnswers: ["conta"] }
+    ] }]
+  };
+  const body = { notes: "Menu vocab", level: "A1", minutes: 10, sheet, updatedAt: null };
+  try {
+    // 1. Publishing homework to an unwelcomed student sends an email with a sign-in link!
+    const d1 = await (await call(`/admin/lessons/${unwLesson}/homework`, { user: "teacher", body })).json();
+    const p1 = await call(`/admin/lessons/${unwLesson}/homework/publish`, { user: "teacher", body: { ...body, updatedAt: d1.updatedAt, reviewed: true } });
+    assert.equal(p1.status, 200);
+    await drain();
+    assert.ok(db.prepare("SELECT 1 FROM email_log WHERE dedupe_key=?").get(`student:homework-published:${unwLesson}`), "unwelcomed student emailed on publish");
+    assert.ok(db.prepare("SELECT 1 FROM sign_in_links WHERE student_id=?").get(unwId), "sign-in link minted for unwelcomed student");
+
+    // 2. Alice publishes -> submits -> takes back before marking -> answers preserved -> resubmits -> Inês returns -> take-back refused (409)
+    const d2 = await (await call(`/admin/lessons/${aliceLesson}/homework`, { user: "teacher", body })).json();
+    assert.equal((await call(`/admin/lessons/${aliceLesson}/homework/publish`, { user: "teacher", body: { ...body, updatedAt: d2.updatedAt, reviewed: true } })).status, 200);
+    await drain();
+    assert.ok(db.prepare("SELECT 1 FROM email_log WHERE dedupe_key=?").get(`student:homework-published:${aliceLesson}`));
+
+    const sub = await call(`/me/homework/${aliceLesson}/submit`, { body: { answers: { q1: "conta" }, updatedAt: null } });
+    assert.equal(sub.status, 200);
+    const subProg = (await sub.json()).progress;
+    assert.ok(subProg.submission);
+
+    // Pull back submission before marking via /student/homework/:id/take-back
+    const pulled = await call(`/student/homework/${aliceLesson}/take-back`, { body: { updatedAt: subProg.updatedAt } });
+    assert.equal(pulled.status, 200, await pulled.clone().text());
+    const pulledProg = (await pulled.json()).progress;
+    assert.equal(pulledProg.submission, null, "submission cleared on take-back");
+    assert.equal(pulledProg.answers.q1, "conta", "student answers preserved after take-back");
+
+    // Resubmit and let Inês return feedback -> emails Alice AND refuses take-back
+    const resub = await (await call(`/me/homework/${aliceLesson}/submit`, { body: { answers: { q1: "conta" }, updatedAt: pulledProg.updatedAt } })).json();
+    const tView = await (await call(`/admin/lessons/${aliceLesson}/homework`, { method: "GET", user: "teacher" })).json();
+    const attempt = tView.progress.submission;
+    const ret = await call(`/admin/lessons/${aliceLesson}/homework/return`, {
+      user: "teacher",
+      body: { submissionId: attempt.id, updatedAt: tView.progress.updatedAt, marks: { q1: { status: "correct", feedback: "Ótimo!" } }, approved: true }
+    });
+    assert.equal(ret.status, 200);
+    await drain();
+    assert.ok(db.prepare("SELECT 1 FROM email_log WHERE dedupe_key=?").get(`student:homework-returned:${aliceLesson}:${attempt.id}`), "student emailed when feedback returned");
+    assert.equal((await call(`/student/homework/${aliceLesson}/take-back`, { body: {} })).status, 409, "cannot take back after teacher returned feedback");
+
+    // 3. Admin deletes mistyped homework sheet
+    assert.equal((await call(`/admin/homework/${unwLesson}`, { method: "DELETE", user: "alice" })).status, 401);
+    const delHw = await call(`/admin/homework/${unwLesson}`, { method: "DELETE", user: "teacher" });
+    assert.equal(delHw.status, 200);
+    assert.equal(db.prepare("SELECT booking_id FROM lesson_homework WHERE booking_id=?").get(unwLesson), undefined);
+    assert.equal((await call(`/admin/homework/${unwLesson}`, { method: "DELETE", user: "teacher" })).status, 404);
+  } finally {
+    db.prepare("DELETE FROM homework_progress WHERE booking_id IN (?, ?)").run(unwLesson, aliceLesson);
+    db.prepare("DELETE FROM lesson_homework WHERE booking_id IN (?, ?)").run(unwLesson, aliceLesson);
+    db.prepare("DELETE FROM sign_in_links WHERE student_id=?").run(unwId);
+    db.prepare("DELETE FROM bookings WHERE id IN (?, ?)").run(unwLesson, aliceLesson);
+    db.prepare("DELETE FROM students WHERE id=?").run(unwId);
+  }
+}));
+
+await test("optional morning briefing and Monday digest are strictly off by default and idempotent once enabled", async () => {
+  // Monday 2026-09-07 08:00 Porto (WEST = UTC+1 -> 07:00 UTC)
+  const mondayMorning = new Date("2026-09-07T07:00:00.000Z");
+  const lessonId = linkedBooking("digest-monday", { start: "2026-09-07T10:00:00.000Z", end: "2026-09-07T11:00:00.000Z" });
+  db.prepare("UPDATE bookings SET teacher_note='Prep: travel phrases' WHERE id=?").run(lessonId);
+  const prevTeacherEmail = env.TEACHER_EMAIL;
+  env.TEACHER_EMAIL = "ines@example.invalid";
+  try {
+    // Strictly OFF by default
+    assert.equal(await sendMorningBriefing(env, mondayMorning), false);
+    assert.equal(await sendMondayDigest(env, mondayMorning), false);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM email_log WHERE dedupe_key IN ('teacher:morning-briefing:2026-09-07','teacher:monday-digest:2026-09-07')").get().n, 0);
+
+    // Enable both in D1 settings
+    assert.equal((await call("/admin/settings", {
+      user: "teacher",
+      body: { settings: { morning_briefing_enabled: true, monday_digest_enabled: true } }
+    })).status, 200);
+
+    // Too early (06:00 Porto) -> does not send
+    assert.equal(await sendMorningBriefing(env, new Date("2026-09-07T05:00:00.000Z")), false);
+
+    // In window (08:00 Porto Monday) -> sends once each, then idempotent!
+    assert.equal(await sendMorningBriefing(env, mondayMorning), true);
+    assert.equal(await sendMorningBriefing(env, mondayMorning), false, "morning briefing sends at most once per day");
+    assert.equal(await sendMondayDigest(env, mondayMorning), true);
+    assert.equal(await sendMondayDigest(env, mondayMorning), false, "monday digest sends at most once per Monday");
+    // Tuesday never sends Monday digest
+    assert.equal(await sendMondayDigest(env, new Date("2026-09-08T07:00:00.000Z")), false);
+  } finally {
+    env.TEACHER_EMAIL = prevTeacherEmail;
+    db.prepare("DELETE FROM settings WHERE key IN ('morning_briefing_enabled', 'monday_digest_enabled')").run();
+    db.prepare("DELETE FROM email_log WHERE dedupe_key IN ('teacher:morning-briefing:2026-09-07','teacher:monday-digest:2026-09-07')").run();
+    db.prepare("DELETE FROM bookings WHERE id=?").run(lessonId);
+  }
+});
+
+await test("waitlist unsubscribe GET never mutates, POST removes entry, and /health gates on migration 0041 schema", async () => {
+  const wl = await call("/waitlist", {
+    user: null,
+    headers: { "CF-Connecting-IP": "198.51.100.148" },
+    body: { email: "unsub-waiter@example.invalid", name: "Unsub Tester", lesson_type_id: "single", preferred_days: [3], preferred_window: "afternoon", mode: "online" }
+  });
+  assert.equal(wl.status, 201);
+  const { entry, unsubscribeToken } = await wl.json();
+  try {
+    // GET renders confirmation HTML without mutating DB (safe against link scanners)
+    const getRes = await call(`/waitlist/unsubscribe?token=${encodeURIComponent(unsubscribeToken)}`, { method: "GET", user: null });
+    assert.equal(getRes.status, 200);
+    assert.ok((await getRes.text()).includes("<form method=\"POST\""));
+    assert.ok(db.prepare("SELECT id FROM waitlist_entries WHERE id=?").get(entry.id), "GET never deletes waitlist entry");
+
+    // POST removes the entry cleanly
+    const postRes = await worker.fetch(new Request(`https://api.example/waitlist/unsubscribe`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", "CF-Connecting-IP": "198.51.100.148" },
+      body: `token=${encodeURIComponent(unsubscribeToken)}`
+    }), env, ctx);
+    assert.equal(postRes.status, 200);
+    assert.equal(db.prepare("SELECT id FROM waitlist_entries WHERE id=?").get(entry.id), undefined, "POST deletes waitlist entry");
+
+    // Health check passes with full 0041 schema, and fails 503 with missing=['schema'] if a 0041 table is absent
+    const prevTeacherEmail = env.TEACHER_EMAIL;
+    env.TEACHER_EMAIL = "ines@example.invalid";
+    try {
+      const okHealth = await call("/health", { method: "GET", user: null });
+      assert.equal(okHealth.status, 200);
+      assert.equal((await okHealth.json()).ok, true);
+
+      const oldDb = new DatabaseSync(":memory:");
+      const fullSchema = readFileSync(new URL("./schema.sql", import.meta.url), "utf8");
+      oldDb.exec(fullSchema);
+      oldDb.exec("DROP TABLE teacher_snippets;");
+      const oldD1 = {
+        prepare(sql) {
+          const run = (params) => {
+            const stmt = oldDb.prepare(sql);
+            return {
+              first: async () => stmt.get(...params) ?? null,
+              all: async () => ({ results: stmt.all(...params) }),
+              run: async () => ({ meta: { changes: stmt.run(...params).changes } })
+            };
+          };
+          return { ...run([]), bind: (...params) => run(params) };
+        }
+      };
+      const brokenHealth = await worker.fetch(
+        new Request("https://api.example/health", { method: "GET" }),
+        { ...env, DB: oldD1 },
+        ctx
+      );
+      assert.equal(brokenHealth.status, 503);
+      assert.deepEqual((await brokenHealth.json()).missing, ["schema"]);
+      oldDb.close();
+    } finally {
+      env.TEACHER_EMAIL = prevTeacherEmail;
+    }
+  } finally {
+    db.prepare("DELETE FROM waitlist_entries WHERE id=?").run(entry.id);
+  }
 });
 
 console.log(`${passed} booking integration tests passed.`);

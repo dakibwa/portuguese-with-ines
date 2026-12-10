@@ -47,11 +47,14 @@ CREATE TABLE IF NOT EXISTS availability_exceptions (
   end_minute   INTEGER,
   note         TEXT NOT NULL DEFAULT '',
   created_at   TEXT NOT NULL,
+  -- Groups multi-day closed stretches created via POST /admin/exceptions/stretch (migration 0041).
+  stretch_id   TEXT,
   CHECK (date IS NOT NULL OR weekday IS NOT NULL)
 );
 
 CREATE INDEX IF NOT EXISTS idx_exceptions_date ON availability_exceptions (date);
 CREATE INDEX IF NOT EXISTS idx_exceptions_weekday ON availability_exceptions (weekday);
+CREATE INDEX IF NOT EXISTS idx_exceptions_stretch ON availability_exceptions (stretch_id);
 
 -- Student accounts. Booking requires one, so a student's lessons persist and
 -- they can see and change all of them in one place rather than depending on
@@ -124,10 +127,14 @@ CREATE TABLE IF NOT EXISTS students (
   erased_at TEXT,
   -- Her plan for them on their Notes & homework page (migration 0038).
   lesson_plan TEXT NOT NULL DEFAULT '',
-  lesson_plan_updated_at TEXT
+  lesson_plan_updated_at TEXT,
+  -- Rotatable token for the student's live subscribable .ics calendar feed (migration 0041).
+  calendar_feed_token TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_students_role ON students (role);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_students_calendar_feed_token
+  ON students (calendar_feed_token) WHERE calendar_feed_token IS NOT NULL;
 
 -- Emails are matched case-insensitively; the column already stores them
 -- lower-cased, and this makes the lookup an index hit rather than a scan.
@@ -257,7 +264,21 @@ CREATE TABLE IF NOT EXISTS bookings (
   series_id         TEXT REFERENCES booking_series (id),
   -- A lesson Inês added herself rather than one the student booked
   -- (migration 0023).
-  added_by_teacher  INTEGER NOT NULL DEFAULT 0
+  added_by_teacher  INTEGER NOT NULL DEFAULT 0,
+  -- Private teacher prep/recap note per booking, decoupled from Homework (migration 0041).
+  teacher_note      TEXT NOT NULL DEFAULT '',
+  -- Idempotency marker for the automated 3-day unpaid-lesson follow-up email (migration 0041).
+  unpaid_followup_sent_at TEXT,
+  -- Waive timestamps for postpay lesson/fee debts (migration 0041).
+  waived_at         TEXT,
+  same_day_fee_waived_at TEXT,
+  -- Snapshot of booking policy terms agreed when booked so raising settings
+  -- never retroactively tightens existing bookings (migration 0041).
+  notice_hours      INTEGER,
+  agreed_same_day_fee_cents INTEGER,
+  agreed_no_show_fee_cents INTEGER,
+  -- Audit timestamp when an accidental no-show was reversed after lesson end (migration 0041).
+  no_show_undone_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS booking_refunds (
@@ -367,7 +388,10 @@ CREATE TABLE IF NOT EXISTS booking_series (
   added_by_teacher INTEGER NOT NULL DEFAULT 0,
   created_at     TEXT NOT NULL,
   updated_at     TEXT NOT NULL,
-  ended_at       TEXT
+  ended_at       TEXT,
+  -- Pause markers for weekly runs; status stays 'active' while paused (migration 0041).
+  paused_at      TEXT,
+  paused_until   TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_students_google ON students (google_sub);
@@ -487,4 +511,35 @@ CREATE TABLE IF NOT EXISTS homework_progress (
 CREATE TABLE IF NOT EXISTS homework_ai_usage (
   month TEXT PRIMARY KEY,
   calls INTEGER NOT NULL DEFAULT 0
+);
+
+-- Quiet waitlist for open slots (migration 0041). Notifies at most once when a
+-- matching slot opens or frees up; expires after 60 days.
+CREATE TABLE IF NOT EXISTS waitlist_entries (
+  id TEXT PRIMARY KEY,
+  student_id TEXT REFERENCES students(id) ON DELETE CASCADE,
+  email TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT '',
+  lesson_type_id TEXT NOT NULL REFERENCES lesson_types(id),
+  preferred_days TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(preferred_days) AND json_type(preferred_days) = 'array'),
+  preferred_window TEXT NOT NULL DEFAULT 'any' CHECK (preferred_window IN ('any', 'morning', 'afternoon', 'evening')),
+  mode TEXT NOT NULL DEFAULT 'any' CHECK (mode IN ('any', 'online', 'porto')),
+  timezone TEXT NOT NULL DEFAULT 'Europe/Lisbon',
+  unsubscribe_token TEXT NOT NULL UNIQUE,
+  notified_at TEXT,
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_waitlist_active ON waitlist_entries (notified_at, expires_at, created_at);
+CREATE INDEX IF NOT EXISTS idx_waitlist_email ON waitlist_entries (email);
+CREATE INDEX IF NOT EXISTS idx_waitlist_student ON waitlist_entries (student_id);
+
+-- Saved reusable feedback and lesson-note snippets for Inês (capped at 30, migration 0041).
+CREATE TABLE IF NOT EXISTS teacher_snippets (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 120),
+  body TEXT NOT NULL CHECK (length(trim(body)) BETWEEN 1 AND 2000),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
 );
