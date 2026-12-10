@@ -28,7 +28,8 @@
  *   paymentFailed        29 30
  *   welcome              32 33 34
  *   signInLink 36 · passwordReset 37 · emailChangeConfirm 38 ·
- *   emailChangeNotice 39 · homeworkSubmitted 40 · dormantInvite 41
+ *   emailChangeNotice 39 · homeworkSubmitted 40 · dormantInvite 41 ·
+ *   calendarReconnectRequired 42
  *
  * Inês's card-declined (31) and card-added (35) emails are no longer sent:
  * both are cards in her Needs you list, read from D1 (teacher-calendar.ts).
@@ -965,6 +966,24 @@ export function homeworkSubmitted({ name, title = "", when = "", url }) {
         ...(when ? [{ label: "Lesson", value: (({ date, time }) => time ? `${date}, ${time}` : date)(splitWhen(when)) }] : [])
       ],
       action: { label: "Review homework", url },
+      footer: SIGN_OFF
+    }
+  };
+}
+
+/** 42 — to Inês, once when Google Calendar loses access and needs reconnecting. */
+export function calendarReconnectRequired({ tutor = currentTutor(), url }) {
+  return {
+    subject: `Reconnect Google Calendar — ${tutor.brand}`,
+    content: {
+      heading: "Reconnect Google Calendar",
+      preheader: "New online lessons won’t get Google Meet links until you reconnect.",
+      intro: "Google Calendar needs to be reconnected. New online lessons won’t get Google Meet links and your lesson calendar won’t update until you reconnect it.",
+      rows: [
+        { fact: "Existing lessons and links stay as they are." },
+        { fact: "Any pending lessons will catch up automatically once you reconnect." }
+      ],
+      action: { label: "Open your schedule", url },
       footer: SIGN_OFF
     }
   };

@@ -740,7 +740,7 @@ export async function sendLessonReminders(env, now = new Date()) {
       const meetingLink = meetingUrl(row);
       // Promise a link only if one can ever come: the ready sweep emails it.
       if (!meetingLink && row.location === "online" && meetComing === undefined) {
-        meetComing = (await calendarConnectionStatus(env).catch(() => ({}))).configured === true;
+        meetComing = (await calendarConnectionStatus(env).catch(() => ({}))).connected === true;
       }
       const { subject, content } = reminderEmail({ tutor: tutorOf(env),
         row, lessonType, settings, meetingLink,
@@ -1137,7 +1137,7 @@ async function notifySeriesCancelled(env, { rows, kept = [], lessonType, setting
       kind: "student_series_cancelled",
       bookingId: first.id,
       lifecycle: emailLifecycle(rows),
-      dedupeKey: `student:series-cancel:${first.id}:${rows.length}`,
+      dedupeKey: `student:series-cancel:${first.id}:${first.sequence}:${rows.length}`,
       replyTo,
       calendar: { body: invite({ name: first.student_name, email: first.student_email }), method: "CANCEL" },
       content: studentCopy.content
@@ -1159,7 +1159,7 @@ async function notifySeriesCancelled(env, { rows, kept = [], lessonType, setting
         kind: "teacher_series_cancelled",
         bookingId: first.id,
         lifecycle: emailLifecycle(rows),
-        dedupeKey: `teacher:series-cancel:${first.id}:${rows.length}`,
+        dedupeKey: `teacher:series-cancel:${first.id}:${first.sequence}:${rows.length}`,
         replyTo: first.student_email,
         calendar: await calendarOwnsTeacherInvites(env) ? null : { body: invite({ name: settings.teacherName, email: teacherEmail }), method: "CANCEL" },
         content: teacherCopy.content
@@ -2423,6 +2423,7 @@ async function answer(request, env, ctx) {
     if (request.method === "POST" && path === "/me/card") return await handleStudentCard(request, env);
     if (request.method === "POST" && path === "/me/card/remove") return await handleRemoveStudentCard(request, env);
     if (path === "/me/homework" || /^\/me\/homework\/[^/]+(?:\/submit)?$/.test(path)) {
+      if (!tutorOf(env).features?.homework) return fail("Not found.", 404, request, env);
       const student = await currentStudent(request, env);
       if (!student) return fail("Please sign in.", 401, request, env);
       const bearer = (request.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
@@ -4123,10 +4124,15 @@ async function handleStopSeries(request, env, ctx, seriesId) {
   // End extension before reading the cancellation set. An occurrence committed
   // first is included below; a stale nightly fill cannot add one afterwards.
   const stopped = await env.DB.prepare(`UPDATE booking_series SET status = 'ended', ended_at = ?, updated_at = ?
-    WHERE id = ? AND student_id = ? AND ${studentSessionSql()}`)
+    WHERE id = ? AND student_id = ? AND status = 'active' AND ${studentSessionSql()}`)
     .bind(now.toISOString(), now.toISOString(), seriesId, student.id, ...identity)
     .run();
-  if (!(stopped?.meta?.changes > 0)) return fail("Please sign in again.", 401, request, env);
+  if (!(stopped?.meta?.changes > 0)) {
+    const stillEnded = await env.DB.prepare(
+      `SELECT 1 AS ok FROM booking_series WHERE id = ? AND student_id = ? AND status = 'ended' AND ${studentSessionSql()}`
+    ).bind(seriesId, student.id, ...identity).first();
+    if (!stillEnded) return fail("Please sign in again.", 401, request, env);
+  }
 
   if (cancelRemaining) {
     const { results } = await env.DB.prepare(
@@ -6862,10 +6868,12 @@ async function teacherCancelFollowing(request, env, ctx, row, message, authoriza
   const now = new Date();
   if (Date.parse(row.starts_at) <= now.getTime()) return fail("Cancel weekly lessons from one still to come.", 409, request, env);
 
-  await env.DB.prepare(`UPDATE booking_series SET status = 'ended', ended_at = ?, updated_at = ?
+  const endedAt = now.toISOString();
+  const ended = await env.DB.prepare(`UPDATE booking_series SET status = 'ended', ended_at = ?, updated_at = ?
     WHERE id = ? AND status = 'active' AND (${authorization.sql})`)
-    .bind(now.toISOString(), now.toISOString(), row.series_id, ...authorization.values)
+    .bind(endedAt, endedAt, row.series_id, ...authorization.values)
     .run();
+  const endedSeries = (ended?.meta?.changes ?? 0) > 0;
   const { results } = await env.DB.prepare(
     "SELECT * FROM bookings WHERE series_id = ? AND status = 'confirmed' AND starts_at >= ? ORDER BY starts_at"
   )
@@ -6880,6 +6888,13 @@ async function teacherCancelFollowing(request, env, ctx, row, message, authoriza
     else kept.push({ startsAt: lesson.starts_at, reason: outcome.pendingRefund ? "its refund is still going through" : "a payment for it may be going through" });
   }
   if (!cancelled.length) {
+    if (endedSeries) {
+      await env.DB.prepare(
+        "UPDATE booking_series SET status = 'active', ended_at = NULL, updated_at = ? WHERE id = ? AND status = 'ended' AND ended_at = ?"
+      )
+        .bind(new Date().toISOString(), row.series_id, endedAt)
+        .run();
+    }
     return fail(kept.length ? "A payment for these lessons may be going through. Please reload in a few minutes." : "That lesson has just changed. Please reload.", 409, request, env);
   }
 
@@ -7120,6 +7135,7 @@ async function teacherChangeLength(request, env, ctx, bookingId, body, authoriza
               AND p.old_amount IS current.amount_cents AND p.old_consent_at IS current.payment_consent_at
               AND p.old_consent_version IS current.payment_consent_version
             WHERE current.status = 'confirmed' AND ${past ? PAST_ROW_SQL : "current.starts_at > ?"} AND current.charge_started_at IS NULL
+              AND current.payment_status != 'processing' AND current.same_day_fee_status != 'processing'
               AND NOT EXISTS (SELECT 1 FROM booking_refunds WHERE booking_id = current.id AND status = 'pending')) = ?
        AND (? IS NULL OR (SELECT COUNT(*) FROM bookings current
             WHERE current.series_id = ? AND current.status = 'confirmed' AND current.starts_at >= ?) = ?)
@@ -7541,6 +7557,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
 
   const homework = path.match(/^\/admin\/lessons\/([^/]+)\/homework(?:\/(transcribe|generate|publish|return))?$/);
   if (homework) {
+    if (!tutorOf(env).features?.homework) return fail("Not found.", 404, request, env);
     return homeworkReply(request, env, async () => teacherHomework(env, request.method, homework[1], homework[2] ?? "",
       request.method === "POST" ? adminBody : {}, authorization));
   }
@@ -8410,8 +8427,11 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     // become a lesson nobody was told of. Only one still waiting for its card
     // charge, nothing taken, moves on to a new time (see the no-show policy);
     // the write checks it is still waiting, as a charge leaves `sequence` alone.
-    const intoFuture = Date.parse(row.starts_at) <= Date.now() && start.getTime() > Date.now();
+    const nowMs = Date.now();
+    const past = Date.parse(row.starts_at) <= nowMs;
+    const intoFuture = past && start.getTime() > nowMs;
     if (intoFuture && !(row.payment_status === "scheduled" && !row.charge_started_at)) return fail(PAST_STAYS, 409, request, env);
+    if (!past && start.getTime() <= nowMs) return fail("Choose a time still to come.", 409, request, env);
 
     const lessonType = await env.DB.prepare("SELECT * FROM lesson_types WHERE id = ?")
       .bind(row.lesson_type_id)
