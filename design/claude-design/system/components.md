@@ -4,7 +4,7 @@ One section per piece. The first sentence is the summary Claude Design shows; th
 
 ## SiteHeader
 
-The header on every public page: the wordmark home, four links and the one Booking pill. It is `paper` under the grain, 108px tall with a 1px rule under it (85px on a phone, where the links fold into a menu button). Links are `nav-label` in `blue-deep` and turn `coral-action` under the pointer; Booking is the only pill, `blue-deep` with `paper-light` text on `squiggle-pill`, 44px tall.
+The header on every public page: the wordmark home, three links and the one Booking pill. It is `paper` under the grain, 108px tall with a 1px rule under it (84px on a phone, where the links fold into a menu button). Links are `nav-label` in `blue-deep` and turn `coral-action` under the pointer; Booking is the only pill, `blue-deep` with `paper-light` text on `squiggle-pill`, 44px tall.
 
 ## AccountBar
 
@@ -64,7 +64,7 @@ Still a question: WhatsApp and Book a lesson. An eyebrow (“Not sure yet?”), 
 
 ## BookingStep
 
-Booking: the lesson, where, and the calendar of free days. Two cards on the `sheet`, lavender over paper with a lavender edge: first the choices on `squiggle-panel` corners, as segmented strips on `squiggle-tabs` (Trial, Single, Weekly; Online, In Porto) whose chosen option sits on a `blue-deep` thumb cut by `squiggle-pill`, with the length and price beside them; then the month (`month-title`) with free days raised in `paper-light`, today marked in `blue-deep` and unavailable days greyed. Made-up availability in this preview.
+Booking: the lesson, where, and the calendar of free days. Two cards on the `sheet`, lavender over paper with a lavender edge: first the choices on `squiggle-panel` corners, as segmented strips on `squiggle-tabs` (Trial, Single, Weekly; Online, In Porto) whose chosen option sits on a `blue-deep` thumb cut by `squiggle-thumb`, with the length and price beside them; then the month (`month-title`) with free days raised in `paper-light`, today marked in `blue-deep` and unavailable days greyed. Made-up availability in this preview.
 
 ## PolicyDialog
 

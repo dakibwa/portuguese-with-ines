@@ -25,7 +25,7 @@ Work through these in order for each card, before touching any styling.
    SIGN-IN EMAIL   ana@example.com   Change email
    ```
 
-   The label uses the small capitals legend style (`legend-label`, `lavender-ink`). The action is the small outline button or a lilac pill, never a full-width button.
+   The label uses the capitals of the legend style (`legend-label`, `lavender-ink`). The action is the small outline button or a lilac pill, never a full-width button.
 7. **Make the card as tall as its content.**
    - Use one shared inset (`pad-card`).
    - No minimum height, and no room held back for a button that isn't there.

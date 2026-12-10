@@ -47,7 +47,7 @@ Each piece in one line: what it is, then the first line of what you write. Writt
 - **LessonsPage** Lessons and prices: a lilac hero beside a blue panel with the open-centre splat, three lesson cards with their prices, and one blue closing card.
 - **SiteFooter** The blue band that closes every page: the cream wordmark, the four links, Terms & privacy and the menu. `<SiteFooter />`
 - **SiteHeader** The shared header on every page: the wordmark home on the left, Approach, Lessons and FAQ, and the blue Booking pill. `<SiteHeader currentPage="approach" />`
-- **Terms** Terms & privacy: the one policy, in a dialog lifted off the page, its sections in small capitals. `<BookingInformation />`
+- **Terms** Terms & privacy: the one policy, in a dialog lifted off the page, its sections in capitals. `<BookingInformation />`
 
 ## Inês's schedule
 
@@ -56,7 +56,7 @@ Each piece in one line: what it is, then the first line of what you write. Writt
 - **ScheduleExpressions** Inês's Expressions tab: write and paint an expression, search her collection, and check the translations students add.
 - **ScheduleLessonDialog** A lesson opened from Inês's timetable: who, when, Join Google Meet, how it is paid, the marks she can set, and her three actions.
 - **ScheduleProfile** Inês's Profile tab: her name, sign-in email and password, each with one small action.
-- **ScheduleTabs** The six tabs of Inês's schedule on one cream track, the chosen tab a blue thumb.
+- **ScheduleTabs** The five tabs of Inês's schedule on one cream track, the chosen tab a blue thumb.
 - **StudentInvite** A student's card opened to invite them: one WhatsApp link that signs them in once, within 14 days, in a message she can edit, sent with Copy or Send on WhatsApp.
 - **StudentProfile** A student's card opened on their profile: their three checks with Invite and Add a lesson on the same row, then their details, price and plan, each with a pencil to edit, beside their lessons.
 - **Students** Inês's Students tab: find a student, add one, see how many are all set, and the students in four groups, each card with three checks and one next button.

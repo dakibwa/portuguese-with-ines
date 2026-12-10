@@ -4,8 +4,8 @@ Português com a Inês is Inês's site for one-to-one Portuguese lessons in Port
 
 ## Signature
 
-- Warm cream `paper` with its grain under everything; full-width blue bands (`blue-deep`, the same grain) for the home hero, the booking banner, the schedule's banner and the footer.
-- Inês's own hand: Beth Ellen for titles, headings, prices and Welcome; Montserrat for everything else; labels and buttons in small capitals.
+- Warm cream `paper` with its grain under everything; `blue-deep` with the same grain for the home's title column, the account bar of booking and the schedule, and the footer.
+- Inês's own hand: Beth Ellen for titles, headings, prices and Welcome; Montserrat for everything else; labels and buttons in capitals.
 - Splats of paint where another site would put an icon or a picture; Lucide line icons only inside controls and facts.
 - A squiggle edge on every drawn surface; only dots are round. Cards lie flat on the paper; only what floats or moves lifts.
 - Blue marks where you are and what you chose; coral is booking and money; lilac is quiet.
@@ -55,8 +55,8 @@ Português com a Inês is Inês's site for one-to-one Portuguese lessons in Port
 - **no-emoji** No emoji anywhere in the site.
   - check: forbid `/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u` in `src/**/*.tsx`
 - **the-words** Use the words in the table below, every time: `Book a lesson` for every booking action, `Try again` for every retry, `Terms & privacy` for the policy, a time named once as `Porto time`.
-- **squiggle-edges** Every drawn surface has a squiggle radius from the tokens, the right one for its size; only dots are round, and a count badge is a pill.
-- **flat-cards** Cards have no shadow. Only a dialog, a menu, a button under the pointer and the segmented thumb lift, each with its own shadow token.
+- **squiggle-edges** Every drawn surface has a squiggle radius from the tokens, the right one for its size; only dots are round, and a count, a meter or a toggle's track is a pill. The three lesson cards are the one exception: each is cut by hand in the same family, a different cut each, so no two side by side match.
+- **flat-cards** Cards have no shadow. Only a dialog, what floats over the page (a menu, a calendar's lesson tip), a button under the pointer and a toggle's thumb lift, each with its own shadow token.
 - **her-hand** Beth Ellen is only for page titles, section headings, prices, a principle's heading, Welcome and an expression on its paint: never what a reader scans or reads twice, never below `display-principle`, never in capitals.
 - **splats-not-icons** Where another site puts an icon or an illustration, put a splat. Lucide line icons only inside controls and facts, and a globe always means online.
 - **the-wordmark** The wordmark is Inês's lettering: never redraw it, set the name in Beth Ellen in its place, recolour it coral or add a mark beside it.
@@ -98,7 +98,7 @@ Built from the live site (https://portuguesewithines.com, `dakibwa/portuguese-wi
 
 ## How pages are built
 
-- **Paper first.** Every page is `paper` with `paper-grain.svg` over it (the site sets `--paper-texture` on `body`). Blue bands (the home hero, the booking banner, the schedule's slim banner, the footer) are `blue-deep` with the same grain. Never white, never a flat colour without the grain on a full-width ground.
+- **Paper first.** Every page is `paper` with `paper-grain.svg` over it (the site sets `--paper-texture` on `body`). Blue grounds (the home's title column, the account bar of booking and the schedule, the Meet Inês band, the footer) are `blue-deep` with the same grain. Never white, never a flat colour without the grain on a full-width ground.
 - **Bands and cards.** Public pages are full-bleed bands: blue, lilac (`lavender`, `lavender-soft`) and cream, with their content inside `page-pad`. Booking and Inês's schedule are cards on the paper: every card and dialog is one `sheet` (lilac laid thinly over the paper) with a 1px `rule` and a `squiggle-panel` edge; what sits on it to be pressed or read is raised in `raised` cream with no outline of its own.
 - **Blue marks where you are and what you chose; coral is booking and money.** A chosen day, time, tab or option is `blue-deep`. Booking actions, booked lessons and anything that charges are coral (`coral-action` for words and fills, `coral` for paint). Lilac is quiet: a second action, a weekly lesson, a hint.
 - **Use the space** (Dan, 9 Nov 2026, about the student profile; and 13 Oct 2026). Space separates things; it never fills a gap. A card is as tall as what is in it; pair what fits on one row; let a lone action span what it leads; never leave a half-empty card or a hole under a short one. A button, pager or tag never drops onto a line of its own (the "stranded action"). Every small box follows **Compact cards** (the section after Pages): status beside the date, toggles at the end of their own line, label, value and action on one row, and nothing said twice.
@@ -121,7 +121,7 @@ To show part of a page outside the site, keep its real wrappers so every rule ap
 ## Content
 
 - **Voice:** Inês speaking, first person, warm and plain: "I teach European Portuguese." "We start from what you can already say." Students are "you". Short sentences, natural punctuation, no em dashes, curly apostrophes.
-- **Sentence case** everywhere except labels and buttons, which are set in small capitals by the stylesheet (`text-transform: uppercase`); write them in sentence case in the markup (`Book a lesson`).
+- **Sentence case** everywhere except labels and buttons, which are set in capitals by the stylesheet (`text-transform: uppercase`, never small capitals); write them in sentence case in the markup (`Book a lesson`).
 - **Calm, never salesy.** No urgency, countdowns, "only 2 left", exclamation marks or blunt reassurance. FAQ answers answer the question in a few plain sentences.
 - **Nothing said twice.** The banner names the page, so the card under it has no second title. A screen says each rule once; the full rules live in Terms & privacy.
 - **Portuguese where it is hers:** `Olá Marta!`, an expression's `Tradução à letra`, `Quer dizer`. Interface words stay English.
@@ -155,7 +155,7 @@ To show part of a page outside the site, keep its real wrappers so every rule ap
 
 - `paper` is the page; `paper-light` (named `raised` inside booking and the schedule) is what is raised on a card; `sheet` is every card and dialog.
 - Text is `ink` (10.6:1 on paper, 9.8:1 on a sheet). Quiet text, eyebrows and legends are `lavender-ink` (6.1:1, 5.7:1 on a sheet). Words that book or warn are `coral-action` (5.0:1, 4.6:1 on a sheet); `warning-ink` where coral would miss 4.5:1 on a pale wash.
-- On blue, text is `paper` or `paper-light` (8.6 to 9.3:1); second lines `lilac-on-blue` (4.6:1). The home title's lilac word is `lavender` on blue at display size only (4.4:1).
+- On blue, text is `paper` or `paper-light` (8.6 to 9.3:1); second lines `lavender-soft` (7.3:1). `lilac-on-blue` (4.6:1) is only the edge of the calendar’s blue lesson tips. The home title's lilac word is `lavender` on blue at display size only (4.4:1).
 - `coral` is paint, never words on cream (2.8:1): splats, a booked lesson's dot and edge, the booking alert's edge, a dab.
 - `lavender` is the splats' lilac and the rules under headings; never body text.
 - A booked day is `booked`, a weekly one `weekly`: the lightest washes that keep `ink` above 4.5:1.
@@ -166,16 +166,16 @@ To show part of a page outside the site, keep its real wrappers so every rule ap
 
 - **Beth Ellen** (`beth-ellen`) is Inês's hand: page titles, section headings, prices, a principle's heading, Welcome, an expression on its paint. One weight, set tight. Never for anything a reader must scan or read twice, never below `display-principle`, never in capitals.
 - **Montserrat** (`montserrat`) is everything else: `body-copy` 18px (17px under 560px) for reading, 600 for a title in a card (`item-title`, `student-name`), 700 for labels.
-- Labels are small capitals tracked wide: `button-label`, `nav-label`, `eyebrow-label`, `legend-label`. They name things; they never hold a sentence. Every bar of places speaks in that voice too: a student's places, the sliders and Inês's six tabs (0.7rem, 700, 0.12em).
+- Labels are capitals tracked wide (`text-transform: uppercase`, never small capitals): `button-label`, `nav-label`, `eyebrow-label`, `index-label`, `legend-label`. They name things; they never hold a sentence. Every bar of places speaks in that voice too: a student's places, the sliders and Inês's five tabs (`tab-label`). On a phone, where room is short, the compact buttons, the tabs and the FAQ index tighten to 0.06–0.08em.
 - A two-line display heading drops its second line 0.4em (`display-second-line`) so Beth Ellen's descenders clear the capitals below.
-- Display sizes are clamps; the styles give the size at 1280px wide and their usage notes give the clamp.
+- Display sizes are clamps; the styles give the size at 1280px wide and their usage notes give the clamp and the size on a phone. Each title the site draws has its own style, from `display-approach` (71.68px) down to `display-principle` (23.04px).
 
 ## Shape, depth and space
 
-- **Thumbprint:** one hand scaled to each thing it lands on. Every drawn surface uses a squiggle radius, never a plain one: `squiggle-card` for the biggest, `squiggle-panel` for cards and dialogs, `squiggle-button` for filled buttons and `squiggle-button-alt` (mirrored) for outlined ones, `squiggle-tile` for calendar days, `squiggle-field` for fields and rows, `squiggle-thumb` and `squiggle-pill` for thumbs and pills, `squiggle-chip` for the smallest. The smaller the thing, the gentler the hand.
-- Only dots are round (`radius-round`); a count badge is a pill (`radius-pill`).
-- **Flat on the paper.** Cards have no shadow. Only what floats or moves lifts: a dialog (`shadow-dialog`), a menu (`shadow-menu`), a button under the pointer (its own colour), the segmented thumb (`shadow-raised`).
-- Edges are 1px `rule`; the outline button 1.5px; the booking alert 1.5px `coral`.
+- **Thumbprint:** one hand scaled to each thing it lands on. Every drawn surface uses a squiggle radius, never a plain one (the three lesson cards are cut by hand in the same family, a different cut each): `squiggle-card` for the biggest, `squiggle-panel` for cards and dialogs, `squiggle-button` for filled buttons and `squiggle-button-alt` (mirrored) for outlined ones, `squiggle-tile` for calendar days, `squiggle-field` for fields and rows, `squiggle-thumb` and `squiggle-pill` for thumbs and pills, `squiggle-chip` for the smallest. The smaller the thing, the gentler the hand.
+- Only dots are round (`radius-round`); a count, a meter or a toggle's track is a pill (`radius-pill`).
+- **Flat on the paper.** Cards have no shadow. Only what floats or moves lifts: a dialog (`shadow-dialog`), a calendar's lesson tip (`shadow-menu`), a button under the pointer (its own colour), the thumb of a toggle on Inês's timetable (`shadow-raised`).
+- Edges are 1px `rule`; the outline button 1.5px; the lesson cards 1.5px `rule-soft`; the booking alert 1.5px `coral`.
 - Insets are shared so neighbours line up: `pad-card` for every booking card, `pad-dialog` for every dialog, `page-pad` for every page. Gaps come from the twelve steps (`gap-hair` 0.3rem to `gap-section` 2rem), named the same in the stylesheet; a card's parts are `gap-card` apart, and two cards side by side `gap-panel`.
 
 ## Motion

@@ -4,7 +4,7 @@ Português com a Inês is Inês's site for one-to-one Portuguese lessons in Port
 
 ## Signature
 - Warm cream `paper` with its grain under everything.
-- Inês's own hand: Beth Ellen for titles, headings, prices and Welcome; Montserrat for everything else; labels and buttons in small capitals.
+- Inês's own hand: Beth Ellen for titles, headings, prices and Welcome; Montserrat for everything else; labels and buttons in capitals.
 - Splats of paint where another site would put an icon or a picture; Lucide line icons only inside controls and facts.
 - A squiggle edge on every drawn surface; only dots are round.
 - Blue marks where you are and what you chose; coral is booking and money; lilac is quiet.
@@ -13,16 +13,15 @@ Português com a Inês is Inês's site for one-to-one Portuguese lessons in Port
 
 ## Palette (light)
 - **paper, sheet and ink**: `--paper` `#f5ecd9`, `--paper-light` `#fbf4e5` (Raised cream), `--raised` `{paper-light}` (booking and schedule name for `paper-light`), `--sheet` `rgba(170, 164, 230, 0.13)` (Every card and dialog), `--lavender-ink` `#554f91` (Quiet text on cream and on sheets), `--ink` `#1a3169`
-- **blue, lilac and coral**: `--lavender` `#aaa4e6` (lilac of the splats), `--lavender-soft` `#dcd8f5` (lilac button's fill (`ink` on it 9:1)), `--blue-deep` `#203e82` (one brand blue), `--blue` `{blue-deep}` (Alias of `blue-deep`), `--coral` `#ef5d3c` (Booking's colour as paint, not text), `--coral-action` `#b43a26` (coral that carries words and actions), `--coral-pressed` `#95301f` (coral button under the pointer), `--lilac-pressed` `#cdc8f1`, `--warning-ink` `#a73523`, `--lilac-on-blue` `rgba(220, 216, 245, 0.72)`
-- **washes, rules and edges**: `--booked` `#f9ddcc` (booked day or lesson on the calendar), `--weekly` `#d2cce6` (weekly lesson on the calendar), `--rule` `rgba(139, 130, 211, 0.72)` (hairline of every card), `--rule-soft` `rgba(139, 130, 211, 0.38)` (Fainter hairlines inside a card), `--outline-edge` `rgba(26, 49, 105, 0.55)` (outline button's 1.5px edge (3.1:1 on `paper`)), `--outline-light-edge` `rgba(245, 236, 217, 0.62)`, `--hover-wash` `rgba(170, 164, 230, 0.2)` (What an outline button)
-- **legacy names for the blue**: `--green-deep` `{blue-deep}`
+- **blue, lilac and coral**: `--lavender` `#aaa4e6` (lilac of the splats), `--lavender-soft` `#dcd8f5` (home's principles column), `--blue-deep` `#203e82` (one brand blue), `--blue` `{blue-deep}` (Alias of `blue-deep`), `--coral` `#ef5d3c` (Booking's colour as paint, not text), `--coral-action` `#b43a26` (coral that carries words and actions), `--coral-pressed` `#95301f` (coral button under the pointer), `--lilac-pressed` `#cdc8f1`, `--warning-ink` `#a73523`, `--lilac-on-blue` `rgba(220, 216, 245, 0.72)`
+- **washes, rules and edges**: `--booked` `#f9ddcc` (booked day or lesson on the calendar), `--weekly` `#d2cce6` (weekly lesson on the calendar), `--online-only` `#cfe4f6` (Time that can only be booked online), `--rule` `rgba(139, 130, 211, 0.72)` (hairline of every card), `--rule-soft` `rgba(139, 130, 211, 0.38)` (Fainter hairlines), `--outline-edge` `rgba(26, 49, 105, 0.55)` (outline button's 1.5px edge (3.1:1 on `paper`)), `--outline-light-edge` `rgba(245, 236, 217, 0.62)`, `--hover-wash` `rgba(170, 164, 230, 0.2)` (fill of a quiet control under the pointer)
 
 ## Typography
 - **Faces**: `montserrat` "Montserrat", Arial, sans-serif; `beth-ellen` "Beth Ellen", cursive
 - *Type styles are measurements, not CSS classes.*
-- **Display** (`beth-ellen`): `display-hero` 61.44px/1.02 w400 ls -0.035em; `display-approach` 71.68px/1.05 w400 ls -0.045em; `display-page` 58.88px/1.08 w400 ls -0.035em; `display-price` 55.04px/1 w400 ls -0.035em; `display-booking` 38.4px/1 w400 ls -0.035em; `display-section` 38.4px/1.42 w400 ls -0.035em; `display-principle` 23.04px/1.4 w400 ls -0.025em
+- **Display** (`beth-ellen`): `display-hero` 61.44px/1.02 w400 ls -0.035em; `display-approach` 71.68px/1.05 w400 ls -0.045em; `display-missing` 60.8px/1.55 w400 ls -0.03em; `display-page` 58.88px/1.08 w400 ls -0.035em; `display-callout` 58.88px/1.08 w400 ls -0.045em; `display-lessons` 56.32px/1.02 w400 ls -0.035em; `display-price` 55.04px/1 w400 ls -0.035em; `display-contact` 48.64px/1.42 w400 ls -0.04em; `display-band` 38.4px/1.42 w400 ls -0.02em; `display-section` 38.4px/1.42 w400 ls -0.035em; `display-bar` 30.72px/1.1 w400 ls -0.035em; `display-principle` 23.04px/1.4 w400 ls -0.025em
 - **Text** (`montserrat`): `hero-lead` 25.6px/1.25 w400; `callout-copy` 20px/1.42 w400; `body-copy` 18px/1.42 w400; `item-title` 18.4px/1.3 w600; `copy-small` 16.8px/1.42 w400; `faq-question` 16.32px/1.42 w400; `month-title` 16.8px/1.3 w700; `week-title` 24.8px/1.45 w600 ls -0.035em; `student-name` 15.2px/1.35 w600; `next-lesson` 14.72px/1.4 w500
-- **Labels** (`montserrat`): `button-label` 12.48px/1.15 w600 ls 0.19em; `button-label-compact` 11.2px/1.15 w600 ls 0.14em; `nav-label` 13.12px/1.42 w700 ls 0.14em; `eyebrow-label` 12.48px/1.42 w700 ls 0.14em; `closing-label` 19.2px/1.42 w700 ls 0.12em; `footer-label` 11.52px/1.42 w700 ls 0.11em; `legend-label` 10.24px/1.3 w700 ls 0.12em; `tag-label` 9.28px/1.5 w700 ls 0.07em
+- **Labels** (`montserrat`): `button-label` 12.48px/1.15 w600 ls 0.19em; `button-label-compact` 11.2px/1.15 w600 ls 0.14em; `nav-label` 13.12px/1.42 w700 ls 0.14em; `eyebrow-label` 12.48px/1.42 w700 ls 0.14em; `index-label` 12.48px/1.42 w700 ls 0.1em; `closing-label` 19.2px/1.42 w700 ls 0.12em; `footer-label` 11.52px/1.42 w700 ls 0.11em; `tab-label` 11.2px/1.2 w700 ls 0.12em; `legend-label` 10.24px/1.3 w700 ls 0.12em; `tag-label` 9.28px/1.5 w700 ls 0.07em
 
 ## Layout, Radii, Spacing & Motion
 - **spacing**: `--gap-hair` `0.3rem`, `--gap-label` `0.35rem`, `--gap-chip` `0.4rem`, `--gap-row` `0.5rem`, `--gap-pair` `0.6rem`, `--gap-actions` `0.65rem`, `--gap-list` `0.75rem`, `--gap-card` `0.85rem`, `--gap-block` `1rem`, `--gap-panel` `1.25rem`, `--gap-wide` `1.5rem`, `--gap-section` `2rem`
@@ -34,7 +33,7 @@ Português com a Inês is Inês's site for one-to-one Portuguese lessons in Port
 - **duration**: `--motion-surface` `190ms`, `--motion-route` `240ms`, `--motion-dialog` `260ms`, `--motion-page` `620ms`, `--motion-land` `900ms`
 
 ## Hard Bans & Rules
-- **Retired tokens**: never use `--green` (use `blue`)
+- **Retired tokens**: never use `--green` (use `blue`); never use `--green-deep` (use `blue-deep`)
 - **paper-first**: Every page is `paper` with its grain; a full-width blue ground is `blue-deep` with the same grain.
 - **coral-is-booking**: Coral is booking and money: booking actions, booked lessons and anything that charges.
 - **one-coral-fill**: One coral button in a view, and two coral fills never side by side: the neighbour turns blue or outline. (Tried and rejected.)
@@ -51,7 +50,7 @@ Português com a Inês is Inês's site for one-to-one Portuguese lessons in Port
 - **Brand**: `EditorialRule` (drawn rule under a display heading); `Splats` (organic paint marks that stand in for icons and pictures); `Wordmark` (Inês's hand-lettered name, the site's only logo)
 - **Expressions**: `ExpressionPicker` (Uma expressão para ti)
 - **Site**: `FAQ` (Questions before booking); `HomeHero` (home page's first screen); `HowITeach` (How I teach (`/approach/`)); `LessonsPage` (Lessons and prices); `SiteFooter` (blue band that closes every page); `SiteHeader` (shared header on every page); `Terms` (Terms & privacy)
-- **Inês's schedule**: `NextLesson` (blue band over Inês's tabs); `Receipts` (Receipts: the month's payments with what still needs a receipt issued, and Download CSV); `ScheduleExpressions` (Inês's Expressions tab); `ScheduleLessonDialog` (lesson opened from Inês's timetable); `ScheduleProfile` (Inês's Profile tab); `ScheduleTabs` (six tabs of Inês's schedule on one cream track); `StudentInvite` (student's card opened to invite them); `StudentProfile` (student's card opened on their profile); `Students` (Inês's Students tab); `Timetable` (Inês's week in hours)
+- **Inês's schedule**: `NextLesson` (blue band over Inês's tabs); `Receipts` (Receipts: the month's payments with what still needs a receipt issued, and Download CSV); `ScheduleExpressions` (Inês's Expressions tab); `ScheduleLessonDialog` (lesson opened from Inês's timetable); `ScheduleProfile` (Inês's Profile tab); `ScheduleTabs` (five tabs of Inês's schedule on one cream track); `StudentInvite` (student's card opened to invite them); `StudentProfile` (student's card opened on their profile); `Students` (Inês's Students tab); `Timetable` (Inês's week in hours)
 - **Phone**: `PhoneConfirm` (confirm step on a phone); `PhoneHome` (home hero on a phone); `PhoneMenu` (wordmark and a close button); `PhoneStudentCard` (student's card opened on a phone); `PhoneTimetable` (Inês's timetable on a phone); `PhoneYourLessons` (Your lessons on a phone)
 
 > Canonical source: `design/system/project/` (`README.md`, `tokens.json`, `components/README.md`). Compiled by `site.mjs --brief`; do not edit by hand.

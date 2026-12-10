@@ -26,19 +26,19 @@ What makes a screen hers, in the order a person notices it:
 | --- | --- | --- |
 | Ground | `paper`, `paper-light` | Paper under grain is the page; `paper-light` is raised paper: dialogs, cards, tabs. |
 | Identity | `blue-deep`, `lavender`, `lavender-soft` | The blue grounds the footer, the account bar, the Booking pill and the home's title column; lavender is the script word, rules and paint; `lavender-soft` holds the principles and the trial lesson. |
-| Text | `ink`, `lavender-ink`, `lilac-on-blue` | `ink` for all text on paper (10.60:1); `lavender-ink` for labels and principle titles (6.14:1); `lilac-on-blue` for second lines on blue (4.62:1). |
+| Text | `ink`, `lavender-ink`, `lavender-soft` | `ink` for all text on paper (10.60:1); `lavender-ink` for labels and principle titles (6.14:1); `lavender-soft` for second lines on blue (7.33:1). |
 | Action | `coral-action`, `coral-pressed`, `coral` | `coral-action` fills Book a lesson (paper-light on it 5.36:1) and colours coral links; `coral-pressed` under the pointer; `coral` is paint and the focus outline, never text (2.84:1). |
 | Booking | `sheet`, `raised`, `booked`, `weekly`, `online-only` | The booking cards are lavender laid thinly over paper; what is pressed or read on them is raised paper; booked, weekly and online-only days have their own wash, never colour alone. |
-| Edges | `rule`, `rule-soft`, `outline-edge`, `outline-light-edge` | Rules are decoration (2.06:1); a control's edge that must be seen is `outline-edge` (3.14:1 on paper) or `outline-light-edge` on blue (4.35:1). |
+| Edges | `rule`, `rule-soft`, `outline-edge`, `outline-light-edge`, `lilac-on-blue` | Rules are decoration (2.06:1); a control's edge that must be seen is `outline-edge` (3.14:1 on paper) or `outline-light-edge` on blue (4.35:1); `lilac-on-blue` edges the calendar's blue lesson tips (4.62:1). |
 | Warning | `warning-ink` | Words that warn on a pale wash (5.63:1). |
 
 `blue`, `green` and `green-deep` are older names for `blue-deep`, still used by the stylesheets. There is no green.
 
 ## Type
 
-- **Beth Ellen 400** for titles, prices and the account bar; never for body text, labels or capitals. Display tracking is always negative, from -0.02em to -0.045em; big titles sit at line height 1.0–1.1, section titles at 1.42.
+- **Beth Ellen 400** for titles, prices and the account bar; never for body text, labels or capitals. Display tracking is always negative, from -0.02em to -0.045em; big titles sit at line height 1.0–1.1 (the missing page 1.55), section titles at 1.42.
 - **Montserrat**, one variable file declared at 400, 600 and 700, for everything else. Body is 18px at line height 1.42 in `ink`, 17px on a phone.
-- **Labels** are Montserrat 700 (600 on buttons) in full capitals, tracked 0.1–0.19em, 11.2–13.12px, a few words at most. They are capitals, not small capitals.
+- **Labels** are Montserrat 700 (600 on buttons) in full capitals, tracked 0.1–0.19em, 11.2–13.12px (the Lessons closing band's 19.2px), a few words at most. On a phone, where room is short, the compact buttons (10.24px), the tabs and the FAQ index tighten to 0.06–0.08em. They are capitals, not small capitals; only the footer's Terms & privacy stays in sentence case.
 - Titles scale with the window: How I teach is 71.68px at 1280 and 46.8px at 390; the home title 61.44px and 42.9px. The type styles list each measured size and where it was read.
 - The home title's second word, “Lessons”, is the same face in lavender, italic, at -0.04em.
 
@@ -50,14 +50,14 @@ What makes a screen hers, in the order a person notices it:
 
 ## Space and layout
 
-- The page margin is `page-pad`, clamp(1.5rem, 4.4vw, 5rem): 56.32px at 1280, 24px at 390. Content at 1280 is 1167px wide.
+- The page margin is `page-pad`, clamp(1.5rem, 4.4vw, 5rem): 56.32px at 1280; under 560px wide it is 1.25rem, 20px at 390. Content at 1280 is 1167px wide.
 - Twelve gap tokens run from 0.3rem to 2rem; the account bar and Inês's tools use six of them, the other six are declared but not yet used. Cards pad with `pad-card`, dialogs with `pad-dialog`.
-- The public header is 108px with a 1px rule under it (85px on a phone). The account bar of booking and the schedule is 76px (64–65px on a phone).
+- The public header is 108px with a 1px rule under it (84px on a phone). The account bar of booking and the schedule is 76px (64–65px on a phone).
 - Buttons, pills, tabs and the nav and footer links are at least 44px tall: the Booking pill, the footer links, the tabs and the dialog's close 44px, the coral button 60px (56px on a phone), the phone menu's close 46px.
 
 ## Depth
 
-Paper and colour do the work. Six shadows exist and nothing else casts one: `shadow-dialog` under dialogs, `shadow-menu` under the calendar's lesson tips, the three `shadow-lift-*` under a button as it lifts, and `shadow-raised` on the day toggle's thumb.
+Paper and colour do the work. Six shadow tokens: `shadow-dialog` under dialogs, `shadow-menu` under the calendar's lesson tips, the three `shadow-lift-*` under a button as it lifts, and `shadow-raised` on the day toggle's thumb. Six rules of the site still cast shadows of their own (listed under Drift): faults to fold into these, never a pattern to copy.
 
 ## Motion
 
@@ -106,7 +106,7 @@ Paper and colour do the work. Six shadows exist and nothing else casts one: `sha
 
 - White or grey grounds, or a full-width colour without the grain.
 - Coral (`#ef5d3c`) as text; lavender as text on paper.
-- A plain, even radius on a card, button or panel, or a pill made with 999px.
+- A plain, even radius on a card, button or panel. 999px is only for a count, a meter or a toggle's track.
 - Icons where her splats belong; splats recoloured, outlined or cropped into circles.
 - Beth Ellen for body text, labels or capitals; Montserrat for a title.
 - Small capitals, justified text, or a label that holds a sentence.
@@ -114,4 +114,4 @@ Paper and colour do the work. Six shadows exist and nothing else casts one: `sha
 
 ## About this system
 
-This is a mirror of what the site draws, measured from the build of `main` that portuguesewithines.com serves (their stylesheets are identical) and checked against the live site. The repository's own system, `design/system/project/`, is the one agents edit; where it says something the site does not draw, `design/claude-design/index.html` lists it under Drift. Rebuild this mirror with `node design/claude-design/make.mjs`.
+This is a mirror of what the site draws, measured from the build of `main` that portuguesewithines.com serves (their stylesheets are identical) and checked against the live site. The repository's own system, `design/system/project/`, is the one agents edit; where one of its rules and the site disagree, `design/claude-design/index.html` lists it under Drift. Rebuild this mirror with `node design/claude-design/make.mjs`.

@@ -37,7 +37,7 @@ Uma expressão para ti: a student paints a sheet to reveal a Portuguese expressi
 
 ## Inês's schedule (`/schedule/`)
 
-Her workspace, not a page of the site: one slim blue banner (76px, 64px on a phone) with her cream wordmark, which still leads home, a hairline and `Your schedule` in her hand, the availability splat cut off at the right; then the six tabs. No site header, nav or footer (9 Nov 2026, Dan: "does she even need the rest of the site anymore"). Cards: ScheduleTabs, NextLesson.
+Her workspace, not a page of the site: one slim blue banner (76px, 64px on a phone) with her cream wordmark, which still leads home, a hairline and `Your schedule` in her hand, the availability splat cut off at the right; then the five tabs. No site header, nav or footer (9 Nov 2026, Dan: "does she even need the rest of the site anymore"). Cards: ScheduleTabs, NextLesson.
 
 - **Students:** find, add, and her students in groups (Needs you, To do, Waiting on them, All set, Dormant), each card with three checks and one next button; a card opens to invite them on WhatsApp or to their profile. Cards: Students, StudentInvite, StudentProfile, PhoneStudentCard.
 - **Timetable:** the week in hours, her weekly hours, a lesson opened to join, mark paid or no-show, move or cancel. Cards: Timetable, ScheduleLessonDialog, PhoneTimetable.

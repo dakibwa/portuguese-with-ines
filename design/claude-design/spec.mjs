@@ -9,11 +9,11 @@ export const TAGLINE = 'One to one, at your pace. Online or in person.';
 /* Colours in the order the site declares them, with what each is for. */
 export const COLORS = [
   ['blue-deep', 'The one brand blue: footer, account bar, Booking pill, wordmark, what is chosen. Paper text on it 8.63:1.'],
-  ['blue', 'The same blue under a second name; the stylesheets draw with it 62 times.'],
-  ['green', 'An old name for the blue, kept because the stylesheets still use it 13 times. Never a green.'],
-  ['green-deep', 'An old name for the blue, kept because the stylesheets still use it 8 times. Never a green.'],
+  ['blue', 'The same blue under a second name, still written across the stylesheets.'],
+  ['green', 'An old name for the blue, kept because the stylesheets still write it. Never a green; write blue.'],
+  ['green-deep', 'An old name for the blue, kept because the stylesheets still write it. Never a green; write blue-deep.'],
   ['lavender', 'Her second colour: the script word, editorial rules, splats. On blue only as display type (4.42:1).'],
-  ['lavender-soft', 'The principles column and the trial lesson card. Ink on it 9.00:1.'],
+  ['lavender-soft', 'The principles column and the trial lesson card (ink on it 9.00:1), and second lines on blue (7.33:1 on blue-deep).'],
   ['lavender-ink', 'Principle titles, card labels, durations: lavender deep enough for text, 6.14:1 on paper.'],
   ['paper', 'The ground of every page, always under the paper grain.'],
   ['paper-light', 'Raised paper: lesson cards, Inês’s tabs, the calendar’s free days; text on blue (9.25:1) and on coral-action (5.36:1).'],
@@ -33,7 +33,7 @@ export const COLORS = [
   ['outline-edge', 'An outline button’s edge on paper: 3.14:1.'],
   ['outline-light-edge', 'An outline button’s edge on blue: 4.35:1.'],
   ['hover-wash', 'The wash a quiet control takes under the pointer.'],
-  ['lilac-on-blue', 'Second lines on blue: 4.62:1 on blue-deep.'],
+  ['lilac-on-blue', 'The 1px edge of the calendar’s blue lesson tips: 4.62:1 on blue-deep. Never text.'],
 ];
 
 export const SPACING = [
@@ -45,10 +45,10 @@ export const SPACING = [
 ];
 
 export const LAYOUT = [
-  ['page-pad', 'The side margin of every page: 24px on a phone, 4.4% of the width, at most 80px.'],
+  ['page-pad', 'The side margin of every page: 4.4% of the width, at least 24px and at most 80px; 20px under 560px wide.'],
   ['pad-card', 'Inside the schedule’s cards: Meet, the month, receipts, expressions, the account.'],
   ['pad-dialog', 'Inside dialogs: a lesson, Terms & privacy, the booking prompt.'],
-  ['header-height', 'The public header at 1280 (85px on a phone); the home hero is set from it.'],
+  ['header-height', 'The public header at 1280, with a 1px rule under it (84px under 560px wide); the home hero is set from it.'],
 ];
 
 export const SQUIGGLE = [
@@ -71,7 +71,7 @@ export const SHADOW = [
 ];
 
 export const EASING = [
-  ['motion-ease', 'The default, on 72 rules: fast out, long settle.'], ['motion-ease-out', 'Things arriving: the page drifting in, avatars landing.'],
+  ['motion-ease', 'The default for nearly every transition: fast out, long settle.'], ['motion-ease-out', 'Things arriving: the page drifting in, avatars landing.'],
   ['motion-ease-in-out', 'The booking calendar changing its columns.'], ['motion-pen', 'Editorial rules drawn in like a pen stroke.'],
   ['motion-spring', 'A splat landing; a button’s corners settling (640ms). A small overshoot.'], ['motion-spring-firm', 'A button lifting (420ms).'],
 ];
@@ -126,15 +126,13 @@ export const TYPE = [
   ] },
 ];
 
-/* What the hand-written docs in design/system/project/ say that the measured site does not. */
+/* Where a rule of the system and the measured site still disagree: each a fault in the site to fix or a rule to change,
+   Dan's call. Where design/system/project/ only described the site wrongly, it was corrected (10 Dec 2026), so none is listed. */
 export const DRIFT = [
-  ['Lesson cards', 'Rule squiggle-edges: every drawn surface takes a squiggle radius from the tokens.', 'The three lesson cards are cut by their own radii, outside the squiggle tokens, with a 1.5px edge (rule-soft, or lavender-ink at 40% on the trial).'],
-  ['Home', 'A full-width blue band for the home hero.', 'A blue column with the title and actions beside a lavender-soft column of three principles.'],
-  ['Lessons title', 'display-page, 58.88px, for Lessons and FAQ.', 'FAQ is 58.88px; Lessons is 56.32px (31.2px on a phone).'],
-  ['Booking title', 'display-booking, 38.4px, on the blue booking panel.', 'That heading is visually hidden. What shows is the bar title: 30.72px, 19.5px on a phone, 21.6px on the schedule’s phone bar.'],
-  ['Labels', 'Labels and buttons in small capitals.', 'Full capitals (text-transform: uppercase), not small capitals, tracked 0.06–0.19em.'],
-  ['Display styles', 'Seven display styles.', 'Four more are drawn: the callout (58.88px, -0.045em), the teacher band (38.4px at -0.02em, not display-section’s -0.035em), the FAQ contact (48.64px, -0.04em) and the missing page (60.8px, line height 1.55).'],
-  ['Phone labels', 'button-label-compact 11.2px at 0.14em; the six tabs at 0.12em.', 'On a phone the compact button is 10.24px at 0.08em and the tabs 0.08em; the FAQ index drops to 0.06em.'],
+  ['Shadows', 'six-shadows and flat-cards: depth comes only from the six shadow tokens; cards lie flat.', 'Six rules cast shadows of their own: the account menu (0 14px 26px), Inês’s slot menu (0 16px 34px), the expression card, a timetable lesson under the pointer (0 3px 0), a lesson card’s button while the card holds focus (0 6px 14px) and the printed homework sheet.'],
+  ['FAQ index contrast', 'contrast-aa: text clears 4.5:1 on its ground; coral-action is for words on paper (5.00:1) or a sheet.', 'From 821px wide the FAQ index rail is lavender-soft, and the current group’s label is coral-action on it: 4.25:1 at 12.48px, under AA. coral-pressed would read 5.58:1 there.'],
+  ['Targets', 'targets-44: buttons, pills, tabs and nav links are at least 44px tall.', 'The calendar’s pager arrows are 36 × 36, the account bar’s Sign in pill is 42px tall at 1280, and its wordmark link 38px tall on a phone.'],
+  ['Smallest Beth Ellen', 'her-hand: Beth Ellen never below display-principle (1.35rem, 21.6px).', 'The account bar’s title on a phone: min(1.35rem, 5vw) beside the booking bar’s menu button, 19.5px at 390; 1.25rem or less in both bars at 360px and under.'],
 ];
 
 /* The site's own image files the system carries, by group. */
