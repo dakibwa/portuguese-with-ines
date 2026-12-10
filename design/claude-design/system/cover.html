@@ -12,9 +12,10 @@
 .ds-cover .lav { fill: var(--lavender); }
 .ds-cover .coral { fill: var(--coral); }
 .ds-cover .light { fill: var(--paper-light); }
-.ds-cover .words { position: absolute; left: 40px; bottom: 36px; max-width: 440px; margin: 0; }
-.ds-cover h1 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 64px; line-height: 1; letter-spacing: -0.035em; white-space: nowrap; color: var(--ink); }
-.ds-cover p { margin: 12px 0 0; font-family: var(--font-body); font-size: 13.5px; line-height: 1.4; color: var(--lavender-ink); }
+.ds-cover .words { position: absolute; left: 40px; bottom: 36px; width: 420px; margin: 0; }
+/* Her own lettering, as the site draws it: the one cream artwork as a mask, filled with the blue. Never the name set in a font. */
+.ds-cover .wordmark { display: block; width: 400px; aspect-ratio: 760 / 236; background: var(--blue-deep); -webkit-mask: url("ds-file:Logos/wordmark-cream.webp") left center / contain no-repeat; mask: url("ds-file:Logos/wordmark-cream.webp") left center / contain no-repeat; }
+.ds-cover p { margin: 14px 0 0; font-family: var(--font-body); font-size: 15px; line-height: 1.4; color: var(--lavender-ink); }
 </style>
 </head>
 <body>
@@ -47,7 +48,7 @@
     </g>
   </svg>
   <div class="words">
-    <h1>Português<br>com a Inês</h1>
+    <span class="wordmark" role="img" aria-label="Português com a Inês"></span>
     <p>One to one, at your pace. Online or in person.</p>
   </div>
 </div>

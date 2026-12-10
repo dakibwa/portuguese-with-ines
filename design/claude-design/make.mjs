@@ -37,7 +37,13 @@ const cap = arg('--capture') ? JSON.parse(readFileSync(arg('--capture'), 'utf8')
   : await capture({ dir: out, live: argv.includes('--no-live') ? false : 'https://portuguesewithines.com', shots: arg('--shots') });
 if (arg('--save')) writeFileSync(arg('--save'), JSON.stringify(cap));
 for (const e of cap.errors) problem(`the site threw while measured: ${e}`);
-const commit = (() => { try { return execSync('git rev-parse --short HEAD', { cwd: root }).toString().trim(); } catch { return 'unknown'; } })();
+/* What was measured, said honestly: main itself only when the build is main's own commit with nothing changed
+   on top. A change is measured before it merges, and a squash gives it a new name, so it is "the change after". */
+const git = (cmd) => { try { return execSync(`git ${cmd}`, { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return ''; } };
+const commit = git('rev-parse --short HEAD') || 'unknown';
+const mainBase = git('merge-base HEAD origin/main').slice(0, commit.length) || commit;
+const ahead = mainBase !== commit || git('status --porcelain -- src public') !== '';
+const source = ahead ? `the change after main@${mainBase}` : `main@${commit}`;
 const VIEW = { desktop: SIZES.desktop.height, phone: SIZES.phone.height };
 
 /* ---------- the site's stylesheets, as each page loads them ---------- */
@@ -65,7 +71,9 @@ const prelude = ':root{--font-beth-ellen:"Beth Ellen", "Beth Ellen Fallback";--f
 
 /* ---------- images: the site's own files, once each ---------- */
 const assets = []; // {group, file, path, key}
-for (const [group, paths] of Object.entries(spec.ASSETS)) for (const path of paths) assets.push({ group, file: path.split('/').pop(), path, key: `${group}/${path.split('/').pop()}` });
+const groundOf = (file) => Object.keys(spec.ASSET_GROUNDS).find((g) => spec.ASSET_GROUNDS[g].includes(file)) ?? 'paper';
+for (const [group, paths] of Object.entries(spec.ASSETS)) for (const path of paths) assets.push({ group, file: path.split('/').pop(), path, key: `${group}/${path.split('/').pop()}`, ground: groundOf(path.split('/').pop()) });
+for (const file of Object.values(spec.ASSET_GROUNDS).flat()) if (!assets.some((a) => a.file === file)) problem(`ASSET_GROUNDS names ${file}, which the system does not carry`);
 const byPath = new Map(assets.map((a) => [a.path, a]));
 const withAssets = (html, url) => {
   const head = html.indexOf('</head>');
@@ -221,19 +229,19 @@ const pieceOf = (p, url) => {
   const c = cap.pieces[p.id];
   if (!c?.html) { problem(`piece ${p.id} was not captured`); return null; }
   const [pageId, size] = p.page.split('/');
-  return { id: p.id, group: p.group, subtitle: p.subtitle, page: p.page, selector: p.selector, dialog: !!p.dialog, size, width: c.width, view: VIEW[size],
+  return { id: p.id, group: p.group, subtitle: p.subtitle, page: p.page, selector: p.selector, show: p.show ?? null, dialog: !!p.dialog, size, width: c.width, view: VIEW[size],
     height: c.rect.h, htmlClass: c.htmlClass, sheets: sheetsOf[pageId], html: withAssets(c.html, url), prints: c.prints };
 };
 const views = [...PAGES.map((p) => ({ id: p.id, title: p.title })), { id: 'menu', title: 'Phone menu', only: 'phone' }, { id: 'terms', title: 'Terms dialog', only: 'desktop' }];
 const data = {
-  name: spec.NAME, tagline: spec.TAGLINE, measuredAt: cap.measuredAt, now: cap.now, chromium: cap.version, commit, sizes: SIZES,
+  name: spec.NAME, tagline: spec.TAGLINE, measuredAt: cap.measuredAt, now: cap.now, chromium: cap.version, commit, source, sizes: SIZES,
   prelude, css, files, print: PRINT, fonts: cap.fonts,
   pages: views.map((v) => ({ ...v, sizes: Object.fromEntries(Object.keys(SIZES).filter((s) => cap.pages[`${v.id}/${s}`]).map((s) => [s, {
     html: withAssets(cap.pages[`${v.id}/${s}`], exportUrl), sheets: sheetsOf[v.id], height: cap.heights[`${v.id}/${s}`] ?? VIEW[s],
   }])) })),
   pieces: PIECES.map((p) => ({ ...pieceOf(p, exportUrl), note: notes[p.id] ?? '' })).filter((p) => p.html),
   tokens, groups: typeGroups, drift: spec.DRIFT, live: { ...liveCheck, diffs: liveCheck.diffs.slice(0, 40) },
-  assets: assets.map(({ group, file, key }) => ({ group, file, key, note: spec.ASSET_NOTES[group] })), shots, states: cap.states,
+  assets: assets.map(({ group, file, key, ground }) => ({ group, file, key, ground, note: spec.ASSET_NOTES[group] })), shots, states: cap.states,
   readme, cover, probes,
 };
 const doc = readFileSync(join(here, 'doc.html'), 'utf8');
@@ -253,12 +261,12 @@ if (artifact) {
   const dir = join(artifact, 'project');
   const put = (path, body) => { mkdirSync(dirname(join(dir, path)), { recursive: true }); writeFileSync(join(dir, path), body); };
   const fileUrl = (prefix) => (text) => text.replace(/ds-file:([\w.-]+\.woff2)/g, `${prefix}fonts/$1`);
-  const [base, ...rest] = sheetsOf.schedule; // every page loads the first; booking and the schedule add the rest
-  const extra = { book: sheetsOf.book.filter((s) => s !== base), schedule: sheetsOf.schedule.filter((s) => !sheetsOf.book.includes(s)) };
+  const [sheetBase, ...rest] = sheetsOf.schedule; // every page loads the first; booking and the schedule add the rest
+  const extra = { book: sheetsOf.book.filter((s) => s !== sheetBase), schedule: sheetsOf.schedule.filter((s) => !sheetsOf.book.includes(s)) };
   put('tokens.json', `${JSON.stringify(tokens, null, 2)}\n`);
   put('tokens.css', tokensCss);
   put('README.md', readme);
-  put('components/bundle.css', `/* The site's own stylesheet, as portuguesewithines.com serves it (main@${commit}). Booking and the schedule add styles/. */\n${prelude}${fileUrl('../')(css[base])}\n`);
+  put('components/bundle.css', `/* The site's own stylesheet, as built from ${source}. Booking and the schedule add styles/. */\n${prelude}${fileUrl('../')(css[sheetBase])}\n`);
   for (const [name, list] of Object.entries(extra)) put(`styles/${name}.css`, fileUrl('../')(list.map((s) => css[s]).join('\n')));
   if (rest.some((s) => ![...extra.book, ...extra.schedule].includes(s))) problem('a stylesheet is in no file');
   for (const [file, media] of Object.entries(fonts)) { mkdirSync(join(dir, 'fonts'), { recursive: true }); copyFileSync(join(out, '_next/static/media', media), join(dir, 'fonts', file)); }
@@ -270,7 +278,7 @@ if (artifact) {
       .map((n) => `<link rel="stylesheet" href="../../styles/${n}.css">`).join('\n');
     const script = `<script>(() => {
   const pick = (s) => [...document.querySelectorAll(s)].find((e) => e.getClientRects().length) ?? document.querySelector(s);
-  const targets = ${JSON.stringify([].concat(p.selector))}.map(pick).filter(Boolean);
+  const targets = ${JSON.stringify([].concat(p.show ?? p.selector))}.map(pick).filter(Boolean);
   ${p.dialog ? "targets[0].removeAttribute('open'); targets[0].showModal(); document.activeElement?.blur();" : ''}
   const lift = () => { const top = Math.min(...targets.map((t) => t.getBoundingClientRect().top + scrollY)); if (top > 0.5) document.body.style.marginTop = (parseFloat(getComputedStyle(document.body).marginTop) - top) + 'px'; };
   ${p.dialog ? '' : 'lift(); document.fonts.ready.then(lift);'}
@@ -289,7 +297,8 @@ ${body}
 `);
     put(`components/${p.id}/README.md`, `# ${p.id}\n\n${notes[p.id] ?? ''}\n`);
   }
-  put('components/Cover/preview.html', cover);
+  /* The cover wears her lettering: the same artwork the site masks, at the address its upload has here. */
+  put('components/Cover/preview.html', cover.replace(/ds-file:([\w./-]+?\.(?:svg|webp|png))/g, (m, key) => { const a = assets.find((x) => x.key === key); return a ? blobUrl(a) : (problem(`the cover names ${key}, which the system does not carry`), m); }));
   for (const [group, note] of Object.entries(spec.ASSET_NOTES)) put(`assets/${group}/README.md`, `# ${group}\n\n${note}\n`);
   const groups = [...Object.keys(spec.ASSETS), 'Screens'];
   const assetGroups = {};
@@ -303,7 +312,7 @@ ${body}
     groups, assetGroups, blobs: {}, docs: { readme: 'project/README.md', sections: [] } };
   /* The live index's values win, in this key order; what was measured just now always replaces its own. */
   put('design-system.json', `${JSON.stringify({ ...fresh, ...index, groups, assetGroups,
-    lastChange: { by: 'Dan', at, via: 'Claude Code', note: `Measured from the live portuguesewithines.com (main@${commit}) in Chromium at 1280 x 800 and 390 x 844` } }, null, 2)}\n`);
+    lastChange: { by: 'Dan', at, via: 'Claude Code', note: `Measured from ${source} in Chromium at 1280 x 800 and 390 x 844` } }, null, 2)}\n`);
   console.log(`wrote ${dir}`);
 }
 
@@ -373,6 +382,16 @@ async function checkPreviews(browser, dir, blobs) {
     }, { selector: p.selector });
     const diff = compare(piece.prints, prints);
     if (diff.length || failed.length) problem(`preview ${p.id}: ${[...failed, ...diff].slice(0, 3).join(' | ')}`); else matched++;
+    if (p.show) {
+      /* Framed by more than its own boxes, the card is as tall as what it shows: measured here, where it is drawn. */
+      const tall = await page.evaluate((show) => {
+        const pick = (s) => [...document.querySelectorAll(s)].find((e) => e.getClientRects().length) ?? document.querySelector(s);
+        const boxes = [].concat(show).map(pick).filter(Boolean).map((e) => e.getBoundingClientRect());
+        return Math.ceil(Math.max(...boxes.map((b) => b.bottom)) - Math.min(...boxes.map((b) => b.top)));
+      }, p.show);
+      const file = join(dir, 'components', p.id, 'preview.html');
+      writeFileSync(file, readFileSync(file, 'utf8').replace(/(@dsCard [^>]*?height=)\d+/, `$1${tall}`));
+    }
     if (look) await page.screenshot({ path: join(look, `preview-${p.id}.png`), fullPage: true });
     await page.close();
   }

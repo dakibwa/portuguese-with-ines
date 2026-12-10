@@ -26,7 +26,7 @@ Each piece in one line: what it is, then the first line of what you write. Writt
 - **EmailPrompt** Add your email: asked first when a student with no email arrives, with their lessons held back until it is sent.
 - **LessonDialog** A booked lesson opened from the calendar: what and when, Join Google Meet, Change or Cancel, and, for a weekly one, Manage weekly lessons.
 - **PastLessons** Lessons already had, newest first, under the calendar in Your lessons.
-- **YourDetails** Edit details: the student's splat, name, email, card, NIF and where they live, each with a Change, and the code disclosure.
+- **YourDetails** Edit details: one list of the student's splat, name, email, card, NIF, where they live, any price of their own and a code from Inês, each a raised row with a pencil at its end.
 - **YourLessons** A student's home on the site: their name and Book a lesson on one row, the next lesson, then the month with every booked and weekly lesson on it.
 
 ## Brand
@@ -55,16 +55,16 @@ Each piece in one line: what it is, then the first line of what you write. Writt
 - **Receipts** Receipts: the month's payments with what still needs a receipt issued, and Download CSV. `<ReceiptsTab token={token} today={today} />`
 - **ScheduleExpressions** Inês's Expressions tab: write and paint an expression, search her collection, and check the translations students add.
 - **ScheduleLessonDialog** A lesson opened from Inês's timetable: who, when, Join Google Meet, how it is paid, the marks she can set, and her three actions.
-- **ScheduleProfile** Inês's Profile tab: her name, sign-in email and password, each with one small action.
+- **ScheduleProfile** Inês's Profile tab: her name, sign-in email and password, each a raised row, beside Google Meet.
 - **ScheduleTabs** The five tabs of Inês's schedule on one cream track, the chosen tab a blue thumb.
 - **StudentInvite** A student's card opened to invite them: one WhatsApp link that signs them in once, within 14 days, in a message she can edit, sent with Copy or Send on WhatsApp.
-- **StudentProfile** A student's card opened on their profile: their three checks with Invite and Add a lesson on the same row, then their details, price and plan, each with a pencil to edit, beside their lessons.
+- **StudentProfile** A student's card opened on their profile: their three checks and what she can do on the top row, then their details, price and plan, each a raised row with a pencil to edit, beside their lessons.
 - **Students** Inês's Students tab: find a student, add one, see how many are all set, and the students in four groups, each card with three checks and one next button.
 - **Timetable** Inês's week in hours: a column per day with its date and Day off switch, lessons as blue blocks, lunch hatched, and hours off shaded.
 
 ## Phone
 
-- **PhoneConfirm** The confirm step on a phone: the choices as three full-width rows, the chosen lessons with Change, Add another lesson, then the confirm card.
+- **PhoneConfirm** The confirm step on a phone: the choices as three full-width rows, the chosen lessons, each with its pencil at the row's end, Add another lesson, then the confirm card.
 - **PhoneHome** The home hero on a phone: the blue panel first, Book a lesson full width with the two ways in side by side beneath it, then the three principles.
 - **PhoneMenu** The phone menu: the wordmark and a close button, the four places with their marks and a line each, then Sign in for anyone not signed in, and a blue card to book or message.
 - **PhoneStudentCard** A student's card opened on a phone: the checks, Invite and Add a lesson, then details, price and plan stacked over the lessons.

@@ -38,7 +38,7 @@ export const COLORS = [
 
 export const SPACING = [
   ['gap-hair', 'Declared on :root; no rule uses it yet.'], ['gap-label', 'Declared on :root; no rule uses it yet.'], ['gap-chip', 'Declared on :root; no rule uses it yet.'],
-  ['gap-row', 'The head of Inês’s translations list.'], ['gap-pair', 'A filter beside its label in Inês’s translations.'],
+  ['gap-row', 'Between the rows of a list: Your details, Inês’s profile and a student’s facts; the head of her translations list.'], ['gap-pair', 'A filter beside its label in Inês’s translations.'],
   ['gap-actions', 'Declared on :root; no rule uses it yet.'], ['gap-list', 'The account bar on a phone: its title and controls.'], ['gap-card', 'Declared on :root; no rule uses it yet.'],
   ['gap-block', 'Inês’s account; the account bar’s title and controls.'], ['gap-panel', 'The head of Inês’s tools and her account layout.'],
   ['gap-wide', 'The account bar’s title and controls at 1280.'], ['gap-section', 'Declared on :root; no rule uses it yet.'],
@@ -95,7 +95,7 @@ export const TYPE = [
     { name: 'contact-title', at: 'faq/desktop:contact-title', phone: 'faq/phone:contact-title', sample: 'Ask me before you book.', usage: 'The FAQ’s last word.' },
     { name: 'band-title', at: 'approach/desktop:teacher-title', phone: 'approach/phone:teacher-title', sample: 'Meet Inês', usage: 'A title on the blue band.' },
     { name: 'group-title', at: 'faq/desktop:group-title', phone: 'faq/phone:group-title', sample: 'Feeling nervous', usage: 'A group of questions.' },
-    { name: 'bar-title', at: 'book/desktop:bar-title', phone: 'book/phone:bar-title', sample: 'Your schedule', usage: 'The account bar: booking, Your lessons, the schedule. 21.6px on a phone.' },
+    { name: 'bar-title', at: 'book/desktop:bar-title', phone: 'book/phone:bar-title', sample: 'Your schedule', usage: 'The account bar: booking, Your lessons, the schedule.' },
     { name: 'principle-title', at: 'home/desktop:principle-title', phone: 'home/phone:principle-title', sample: 'Slow is fine', usage: 'A principle on lilac, in lavender-ink.' },
   ] },
   { name: 'Text', family: 'body', note: 'Montserrat for everything read: sentence case, never justified.', styles: [
@@ -103,13 +103,13 @@ export const TYPE = [
     { name: 'dialog-title', at: 'terms/desktop:heading', sample: 'Terms & privacy', usage: 'A dialog’s heading.' },
     { name: 'intro-text', at: 'approach/desktop:intro', phone: 'approach/phone:intro', sample: 'We start from what you can already say.', usage: 'An introduction under a page title.' },
     { name: 'item-title', at: 'approach/desktop:item-title', phone: 'approach/phone:item-title', sample: 'Talk first', usage: 'One of the three points of How I teach.' },
-    { name: 'body-text', at: 'home/desktop:body', phone: 'home/phone:body', sample: 'We spend the hour on whatever you need most.', usage: 'Body text: 18px, 17px on a phone.' },
+    { name: 'body-text', at: 'home/desktop:body', phone: 'home/phone:body', sample: 'We spend the hour on whatever you need most.', usage: 'Body text.' },
     { name: 'answer-text', at: 'faq/desktop:answer', phone: 'faq/phone:answer', sample: 'Everyone is, at first.', usage: 'An answer.' },
     { name: 'item-text', at: 'approach/desktop:item-text', phone: 'approach/phone:item-text', sample: 'I correct you as we go.', usage: 'Under a point’s title.' },
     { name: 'principle-text', at: 'home/desktop:principle-text', phone: 'home/phone:principle-text', sample: 'Repeat things. Ask the obvious question.', usage: 'Under a principle: tighter than body.' },
     { name: 'month-title', at: 'book/desktop:month-title', sample: 'December 2026', usage: 'A calendar month.' },
     { name: 'card-text', at: 'lessons/desktop:description', phone: 'lessons/phone:description', sample: 'An hour and a half, if you want more time to talk.', usage: 'A lesson card’s copy.' },
-    { name: 'question-text', at: 'faq/desktop:question', phone: 'faq/phone:question', sample: 'What happens in a lesson?', usage: 'A question; 16.8px on a phone.' },
+    { name: 'question-text', at: 'faq/desktop:question', phone: 'faq/phone:question', sample: 'What happens in a lesson?', usage: 'A question.' },
     { name: 'dialog-text', at: 'terms/desktop:text', sample: 'Book at least 14 hours ahead.', usage: 'Terms and long dialog copy.' },
   ] },
   { name: 'Labels', family: 'ui', note: 'Montserrat in full capitals, tracked out: nav, buttons, labels. Never more than a few words.', styles: [
@@ -144,10 +144,18 @@ export const ASSETS = {
   Email: ['/email/banner.png', '/email/dab-blue.png', '/email/dab-lavender.png', '/email/dab-coral.png', '/email/dab-ink.png', '/email/google-meet.png'],
 };
 
+/* The ground each picture stands on where the site draws it; the rest stand on raised paper.
+   The fan is cream and blue paint on the lavender column of How I teach; the open-centre
+   splat is lavender paint on the blue column beside the Lessons title. */
+export const ASSET_GROUNDS = {
+  blue: ['wordmark-cream.webp', 'banner.png', 'open-centre-lavender-splat.webp', 'open-centre-lavender-splat-mobile.webp'],
+  lavender: ['cream-blue-fan-splat.webp', 'cream-blue-fan-splat-mobile.webp'],
+};
+
 export const ASSET_NOTES = {
   Logos: 'Her lettering is one cream artwork, `wordmark-cream.webp` (760 × 236). The site never shows it as a picture: it is a mask filled with the text colour, blue-deep on the paper header and paper on the blue footer, with the two circumflexes as their own layers so they can move. `icon.png` is the browser icon and `og.png` the card a shared link shows.',
   Splats: 'Her paint marks, one per idea: each sits beside the thing it names (a principle, a point of How I teach, a menu row, a lesson card, the FAQ title). Paint, never an icon: no outline, no fill swap, no recolouring, never cropped to a circle. The SVGs are her colours as drawn; the WebPs are the two generated splats and the booking calendar’s blob.',
   Fields: 'The two painted fields by the page titles, each with a phone cut: the cream and blue fan behind How I teach’s title, and the open-centre lavender splat on the blue column beside the Lessons title. With them, `paper-grain.svg`, the grain laid over every paper and blue ground (`--paper-texture`). The site serves each field as AVIF with this WebP as its fallback; the system keeps the WebP.',
   Email: 'The booking emails: the banner over every message, the four paint dabs used as bullets (blue, lavender, coral, ink) and the Google Meet mark beside a lesson’s link.',
-  Screens: 'portuguesewithines.com as built from main and drawn in Chromium on 10 December 2026: each page at 1280 × 800 (2x) and 390 × 844 (3x), the public pages again in full at 1280, the phone menu open, the Terms & privacy dialog, and the Book a lesson button under the pointer and with the keyboard on it. Booking and the schedule read made-up lessons and students; nothing real is shown.',
+  Screens: 'portuguesewithines.com as built from the repository and drawn in Chromium on 10 December 2026: each page at 1280 × 800 (2x) and 390 × 844 (3x), the public pages again in full at 1280, the phone menu open, the Terms & privacy dialog, and the Book a lesson button under the pointer and with the keyboard on it. Booking and the schedule read made-up lessons and students; nothing real is shown.',
 };

@@ -156,10 +156,10 @@ theirs at that length, one-off or weekly; the trial keeps its own. Their
 types a 60, and their profile marks it `1.5× their 60`. Each length choice carries its price (`60 mins · €20`), in booking,
 in a lesson's change and in Inês's lesson form, rather than on a line of its
 own. Recurring checkout shows the final per-lesson price before confirmation.
-Code entry belongs only under Edit details, behind the small “Have a code from
-Inês?” disclosure; booking and lesson-length changes have no code field. The
+Code entry belongs only under Edit details, as its last row, `Code from Inês`;
+booking and lesson-length changes have no code field. The
 student applies a price for each length, so a 60-minute code and a 90-minute
-code can both be saved. The disclosure note says the code sets their price for
+code can both be saved. The open row's note says the code sets their price for
 lessons of that length, including ones already booked.
 Students can continue editing while a save is pending; a reply preserves newer
 drafts, and independent name/NIF saves cannot undo one another.
@@ -170,7 +170,7 @@ Free`, and in a student's `Price` row `90 mins · Free · as their 60`), and a f
 `· Free` beside its length and place. No valid-code
 suggestions, catalogue, countdown or expiry pressure belong in this flow. Only
 some students have a code, so nothing may suggest most should: sign-up carries
-no code field, and Edit details keeps the small disclosure, listing saved
+no code field, and Edit details keeps one quiet row for it, listing saved
 rates only once there is one instead of a standard price for everyone.
 
 Text colours must meet these accessible contrast requirements:
@@ -598,15 +598,18 @@ free times and removes selected times that cannot be booked in the new place.
     which stays at the top right. All on one line where the card is wide;
     a little narrower the checks drop under the name; on a phone the actions
     wrap compactly in a row of their own.
-  - Their facts as rows, each its small-capitals name and its value
+  - Their facts as raised rows, as a lesson beside them is (10 December 2026,
+    Dan: “the loose text doesn't feel high quality”; until then they stood
+    straight on the sheet), each its small-capitals name and its value
     beneath: `Details` (email, phone, NIF), `Price` (each
     length), `Every lesson` (the facts all their lessons share, such as `In
     Porto · Added by you`) and `Plan`, her plan
     for them with their latest level as a chip beside its name. Nothing here
     is changed with a big `Change`, `Edit details` or `Write` button: there
     is one tiny lucide pencil for each thing,
-    beside its name: `Details`, `Price` and `Plan`. The values
-    beneath are plain lines. Pressed, the pencil opens everything under that
+    at the end of its name's line: `Details`, `Price` and `Plan`. The values
+    beneath are plain lines. Pressed, the pencil lays the row flat and opens
+    everything under that
     name as fields where it reads, ending in the tick and cross: Details as
     `Name`, `Email`, `Phone` and `NIF`, each named at its left; Price as both
     lengths; Plan as its text. What is not yet known is left out of the
@@ -619,7 +622,8 @@ free times and removes selected times that cannot be booked in the new place.
     pencil is small to see and, for a finger, reaches a 44 px target. The
     plan (4,000 characters) is edited the same way, in the row. Where the card
     is wide these rows are a slim column beside the lessons, kept tight;
-    narrower, they pair up above them.
+    narrower, they pair up above them, an odd one out taking the whole line;
+    on a phone they stack.
   - Their lessons beside, `Upcoming` then `Past & cancelled`, each named in
     the legend's small capitals. Every lesson is one row of two lines at most:
     its day and time, which open the lesson's own details in place inside the
@@ -1701,26 +1705,34 @@ the way back); on a narrower one the title centred at the top and the name's
 menu beneath it, which holds the way back, with the sheet's own `Your lessons`
 back. `Done editing` returns to Your lessons.
 
-Your details reads as a short list of what is saved rather than a form, set
-directly in the card with no second framed card inside it and no rules between
-its rows: the student's splat, name, email and NIF, each value its own button
-with a small pencil at its end, named `Add NIF` where there is none. Changing
-one opens its field in the value's place, ending in a tick and a cross (`Send
+Your details reads as a short list of what is saved rather than a form: one
+list of raised rows in the order it is read, the same at every width, with no
+second framed card around them and no rules between them (10 December 2026,
+Dan: “the loose text doesn't feel high quality”; until then the names and
+values stood straight on the sheet, and two stacks side by side were tried and
+dropped the same day: “the order feels weird”). The rows are the student's
+splat, name, email, card, NIF and where they live, each its name in capitals,
+its value and a small pencil at the row's end; the whole row is the button,
+named `Add NIF` where there is none. Changing one lays its row flat and opens
+its field in the value's place, ending in a tick and a cross (`Send
 confirmation link` keeps its words), and closes once saved; only an open email
 carries a short note, the NIF's purpose being its field's placeholder. A long
 email breaks after its `@`. A student can wear one of the site's splats beside
 their name instead of their initial (`students.mark`): the splat opens as a row
-of the site's own marks, all but the FAQ's question, with the initial first;
-choosing one saves it, and it shows wherever the name's menu does. A `Card` row
+of the site's own marks, all but the FAQ's question, with the initial first,
+five and four on a phone; choosing one saves it, and it shows wherever the
+name's menu does. A `Card` row
 follows the email where the site takes cards: `Saved`, `Saved for lessons you
 book` or `Not added`, its pencil named `Change card` or `Add card`. Opening it
 shows the confirm step's dabbed terms in place (the two €5 fees among them) and
 `Agree & add card`, which goes to Stripe's page; an open Card row also offers
-`Remove card`. A saved price is a row like every other detail. `Sign out` waits
-at the card's top right as the small outline button, with a 14 px label. The
-last item is the quiet `Have a code from Inês?` line, which opens one field with
-a blue `Add code` beside it that stays open for the second length's code, with
-any saved weekly rate listed above it.
+`Remove card`. A saved price is a row like every other detail, with no pencil.
+`Sign out` waits at the card's top right as the small outline button, with a
+14 px label. The last row is `Code from Inês`, reading `Add a code` (10
+December 2026, Dan, of the code as a piece of its own: “why don't we have full
+consistency?”): it opens one field with the tick and cross, adding a code
+closes the row with its price listed above, and a refused code stays in its
+field.
 Profile inputs use the same single blue focus boundary as the booking notes
 field. Text fields are 44 px tall, the usual touch height.
 
@@ -2062,8 +2074,9 @@ Buttons:
   step (`Time off`, `Online only`) is the deep blue of a chosen tab while it
   holds. A disclosure that folds a rare choice away (`Set exact hours`, a clash
   list's rest, Meet's note) is that chip with a chevron that turns, never a fill
-  when open. A question only some people have (`Have a code from Inês?`) is a
-  quiet underlined line of text, not a button;
+  when open. A detail only some people have (`Code from Inês`) is a row like
+  every other detail, reading `Add a code`, never a line or a chip of its own
+  (10 December 2026);
 - a rare action (`Try again`, `Mark as dormant`) is the site's small button:
   40 px tall (44 px on touch), the compact label type, in outline. It keeps its
   own width on a phone, where other buttons still run full width. Inês's buttons
@@ -2083,7 +2096,9 @@ Buttons:
 Changing a value:
 
 - a value that can be changed is its own button: the value, then a small pencil
-  at its end. Pressing either opens it. Where several values sit under one name,
+  at its end. Pressing either opens it. In a list of details (Your details, her
+  Profile) the pencil stands at the row's end and the whole raised row answers
+  to it. Where several values sit under one name,
   the name has the one pencil and the values are plain lines; it opens
   everything under that name as fields where it reads, with one tick and one
   cross. So a student's card has three pencils, by `Details`, `Price` and

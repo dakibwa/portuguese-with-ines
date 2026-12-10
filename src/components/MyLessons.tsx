@@ -185,7 +185,7 @@ export function MyLessons({
   // The country their connection is in, offered first when they choose.
   const [connectionCountry, setConnectionCountry] = useState(initialAccount?.connectionCountry ?? "");
   // Your details shows each value with its own Change; one opens at a time.
-  const [openField, setOpenField] = useState<"name" | "email" | "nif" | "residence" | "mark" | "card" | null>(null);
+  const [openField, setOpenField] = useState<"name" | "email" | "nif" | "residence" | "mark" | "card" | "code" | null>(null);
   const [savingMark, setSavingMark] = useState<string | null>(null);
   // Just chosen: the new splat lands in its row (11 October 2026, at Dan's
   // request: choosing one felt abrupt).
@@ -203,6 +203,8 @@ export function MyLessons({
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const rateCodeRef = useRef<HTMLInputElement>(null);
+  const latestRateCode = useRef(rateCode);
+  useEffect(() => { latestRateCode.current = rateCode; }, [rateCode]);
   const onRatesChangeRef = useRef(onRatesChange);
   const ratesVersion = useRef(0);
   const profileVersion = useRef(0);
@@ -568,6 +570,9 @@ export function MyLessons({
       setRatesFailed(false);
       onRatesChangeRef.current?.(result.rates);
       setRateCode((current) => current === submittedCode ? "" : current);
+      // Saved, its row closes as every detail's does, the price it set now a
+      // row above; a newer code typed while waiting stays open, ready to add.
+      if (latestRateCode.current === submittedCode) setOpenField((field) => field === "code" ? null : field);
       setDetailsNote(
         result.saved
           ? `Saved. Your ${result.saved.durationMinutes}-minute lessons are now ${formatMoneyCents(result.saved.cents)} each.`
@@ -575,11 +580,10 @@ export function MyLessons({
       );
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "That code couldn’t be saved.");
+      // A refused code stays in its field, with focus, so a slip can be fixed.
+      rateCodeRef.current?.focus();
     } finally {
       setSavingRate(false);
-      // The button is disabled once the field is empty, so focus goes back to
-      // the field, ready for the other length's code.
-      rateCodeRef.current?.focus();
     }
   }
 
@@ -660,7 +664,7 @@ export function MyLessons({
 
   // Opening a detail starts from what is saved, so a draft abandoned with
   // Cancel never comes back.
-  const openDetail = (field: "name" | "email" | "nif" | "residence" | "mark" | "card") => {
+  const openDetail = (field: "name" | "email" | "nif" | "residence" | "mark" | "card" | "code") => {
     setError("");
     setDetailsNote("");
     if (field === "name") setDetails((current) => ({ ...current, name: student.name }));
@@ -670,6 +674,7 @@ export function MyLessons({
     }
     if (field === "nif") setDetails((current) => ({ ...current, nif: student.nif ?? "" }));
     if (field === "residence") setDetails((current) => ({ ...current, residence: student.residence ?? "" }));
+    if (field === "code") setRateCode("");
     setOpenField(field);
   };
 
@@ -725,10 +730,12 @@ export function MyLessons({
             Sign out
           </button>
         )}
-        {/* Each detail reads as itself and is its own button, a small pencil
-            at its end; pressed, its field opens in the value's place with a
-            tick and a cross, its name staying where it was (10 October and
-            10 November 2026, at Dan's request). */}
+        {/* One list, in the order it is read. Each detail is a raised row
+            and its own button, a small pencil at the row's end; pressed, it
+            lies flat and its field opens in the value's place with a tick
+            and a cross, its name staying where it was (10 October and 10
+            November 2026, at Dan's request; the rows 10 December 2026, Dan:
+            "the loose text doesn't feel high quality"). */}
         <div className="my-lessons__facts">
           {student.mark !== undefined ? (
             <div className="my-lessons__fact" data-field="mark">
@@ -975,12 +982,13 @@ export function MyLessons({
               )}
             </div>
           ) : null}
-        </div>
 
-        {/* Only some students have a code, so nothing here suggests they should:
-            saved rates appear once there is one, and the field stays behind a
-            small disclosure, as it does when booking. */}
-        <div className="my-lessons__rates">
+          {/* A saved price is a row like the rest, there only once there is
+              one. Only some students have a code, so nothing here suggests
+              they should; where to add one is a detail like every other, the
+              last, its field opening in place (10 December 2026, Dan: "the
+              code sat as a separate card is weird too why don't we have full
+              consistency?"). */}
           {rates && RATE_LENGTHS.some((minutes) => rates[minutes] !== undefined) ? (
             <ul aria-label="Your prices" className="my-lessons__rates-list">
               {RATE_LENGTHS.filter((minutes) => rates[minutes] !== undefined).map((minutes) => (
@@ -992,20 +1000,21 @@ export function MyLessons({
             </ul>
           ) : null}
           {ratesFailed ? (
-            <p className="my-lessons__details-note">We couldn&rsquo;t check your prices just now.</p>
+            <p className="my-lessons__details-note my-lessons__rates-note">We couldn&rsquo;t check your prices just now.</p>
           ) : null}
-          <details className="my-lessons__code">
-            <summary>Have a code from {TUTOR_NAME}?</summary>
-            <form
-              className="my-lessons__details-row"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void addRateCode();
-              }}
-            >
-              <label>
-                <span>Your code</span>
+          <div className="my-lessons__fact" data-field="code">
+            <span className="my-lessons__fact-label">Code from {TUTOR_NAME}</span>
+            {openField === "code" ? (
+              <form
+                className="my-lessons__edit"
+                onKeyDown={cancelOnEscape}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void addRateCode();
+                }}
+              >
                 <input
+                  aria-label="Your code"
                   autoCapitalize="characters"
                   autoComplete="off"
                   autoCorrect="off"
@@ -1015,15 +1024,24 @@ export function MyLessons({
                   spellCheck={false}
                   value={rateCode}
                 />
-              </label>
-              <button className="button button--blue" disabled={savingRate || !rateCode.trim()} type="submit">
-                {savingRate ? "Adding\u2026" : "Add code"}
-              </button>
-            </form>
-            <p className="my-lessons__details-note">
-              Your code sets your price for lessons of that length, including ones already booked.
-            </p>
-          </details>
+                <EditActions
+                  busy={savingRate}
+                  onCancel={() => setOpenField(null)}
+                  saveDisabled={!rateCode.trim()}
+                  saveLabel="Add code"
+                />
+                <p className="my-lessons__details-note">
+                  Your code sets your price for lessons of that length, including ones already booked.
+                </p>
+              </form>
+            ) : (
+              <span className="my-lessons__fact-value">
+                <EditValue empty field="code" label={`Add a code from ${TUTOR_NAME}`} onEdit={() => openDetail("code")}>
+                  Add a code
+                </EditValue>
+              </span>
+            )}
+          </div>
         </div>
 
         {detailsNote ? (

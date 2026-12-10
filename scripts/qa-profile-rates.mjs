@@ -5,8 +5,9 @@ import { chromium, expect } from "@playwright/test";
 // Worker. What the Worker does with a code (its length comes from the code, one
 // rate per length, the first grant wins, eight attempts per window) is proven in
 // workers/booking/integration-test.mjs. This checks what a student sees under
-// Edit details, that sign-up stays free of any code field, and that a rate saved
-// there prices the next weekly booking without being typed again.
+// Edit details, where the code is a detail like every other (10 December 2026),
+// that sign-up stays free of any code field, and that a rate saved there prices
+// the next weekly booking without being typed again.
 const base = (process.env.QA_BASE_URL ?? "").replace(/\/$/, "");
 if (!base) throw new Error("Supply QA_BASE_URL explicitly.");
 
@@ -111,40 +112,44 @@ try {
     await chooseFromMenu(page, "Edit details");
     const editor = page.locator(".my-lessons__details");
     await editor.getByRole("button", { name: "Change name", exact: true }).waitFor();
-    const disclosure = editor.locator("details.my-lessons__code");
-    await expect(disclosure.locator("summary")).toHaveText("Have a code from Inês?");
-    await expect(disclosure).not.toHaveAttribute("open", "");
-    await expect(editor.getByLabel("Your code")).toBeHidden();
+    // The code is the list's last detail, a row with a pencil like the rest.
+    const codeRow = editor.locator('.my-lessons__fact[data-field="code"]');
+    const openCode = codeRow.getByRole("button", { name: "Add a code from Inês", exact: true });
+    await expect(openCode).toHaveText("Add a code");
+    assert.equal(await editor.locator(".my-lessons__fact").last().getAttribute("data-field"), "code", "The code is the last detail");
+    await expect(editor.getByLabel("Your code")).toHaveCount(0);
     await expect(editor.locator(".my-lessons__rates-list")).toHaveCount(0);
     assert.doesNotMatch(await editor.innerText(), /standard price|lesson rates/i, "Nothing suggests a student should have a rate");
-    assert.ok(await noOverflow(page), `Closed disclosure fits at ${width}px`);
+    assert.ok(await noOverflow(page), `Closed code row fits at ${width}px`);
 
-    // A 60 minute code, then a 90 minute one, from the same field.
-    await disclosure.locator("summary").click();
+    // A 60 minute code, then a 90 minute one, each from the same row.
+    await openCode.click();
     const code = editor.getByLabel("Your code");
     const add = editor.getByRole("button", { name: "Add code", exact: true });
-    await expect(code).toBeVisible();
+    await expect(code).toBeFocused();
     await expect(add).toBeDisabled();
-    // Like every other field here, the action appears once there is something
-    // to add, and it waits beside its field at every width, a phone's included,
-    // rather than alone on a line beneath it.
+    // Like every other detail here, the tick ends its field's line at every
+    // width, a phone's included, rather than alone on a line beneath it.
     await code.fill(" test15 ");
     await expect(add).toBeEnabled();
-    const [fieldRight, actionLeft] = await editor.locator("details.my-lessons__code .my-lessons__details-row").evaluate((row) => {
-      const field = row.querySelector("label").getBoundingClientRect();
-      const action = row.querySelector("button").getBoundingClientRect();
-      return [field.right, action.left];
+    const [fieldRight, actionLeft, sameLine] = await codeRow.locator(".my-lessons__edit").evaluate((form) => {
+      const field = form.querySelector("input").getBoundingClientRect();
+      const action = form.querySelector(".teacher-edit-save").getBoundingClientRect();
+      return [field.right, action.left, action.top < field.bottom && action.bottom > field.top];
     });
-    assert.ok(actionLeft >= fieldRight - 1, `Add code sits beside its field at ${width}px`);
+    assert.ok(actionLeft >= fieldRight - 1 && sameLine, `Add code sits beside its field at ${width}px`);
     await add.click();
     await expect(editor.getByRole("status")).toHaveText("Saved. Your 60-minute lessons are now €15 each.");
     const rows = editor.locator(".my-lessons__rates-list li");
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText("60-minute lessons");
     await expect(rows.first()).toContainText("€15 each");
+    // Saved, the row closes as every detail's does, with focus back on it,
+    // ready to open again for the other length's code.
+    await expect(code).toHaveCount(0);
+    await expect(openCode).toBeFocused();
+    await openCode.click();
     await expect(code).toHaveValue("");
-    await expect(code).toBeFocused();
-    await expect(disclosure).toHaveAttribute("open", "");
     await code.fill("DEMO27");
     await code.press("Enter");
     await expect(editor.getByRole("status")).toHaveText("Saved. Your 90-minute lessons are now €27 each.");
@@ -156,10 +161,12 @@ try {
     // A second code for a length that already has a rate is refused, saying
     // which length, and the typed code stays so a slip can be fixed.
     const alert = page.locator(".my-lessons__details .booking-alert[role=alert]");
+    await openCode.click();
     await code.fill("mock19");
     await add.click();
     await expect(alert).toContainText("You already have an agreed rate for 60-minute lessons. Ask Inês if it needs to change.");
     await expect(code).toHaveValue("mock19");
+    await expect(code).toBeFocused();
     await expect(rows.first()).toContainText("€15 each");
     await code.fill("NOPE15");
     await add.click();
@@ -183,7 +190,7 @@ try {
     const confirmStage = page.locator("#booking-confirmation-stage");
     await expect(confirmStage.getByRole("radio", { name: "60-minute lesson · €15", exact: true })).toBeChecked();
     await expect(page.getByLabel(/your code/i)).toHaveCount(0);
-    await expect(page.getByText(/Have a code|Apply and save rate/)).toHaveCount(0);
+    await expect(page.getByText(/Have a code|Add a code|Apply and save rate/)).toHaveCount(0);
     await page.getByRole("radio", { name: /^90-minute lesson/ }).check();
     await expect(confirmStage.getByRole("radio", { name: "90-minute lesson · €27", exact: true })).toBeChecked();
     await expect(page.getByLabel(/your code/i)).toHaveCount(0);
@@ -212,7 +219,7 @@ try {
     await expect(change.getByRole("radio", { name: "60-minute lesson · €18", exact: true })).toBeChecked();
     await change.getByRole("radio", { name: "90-minute lesson · €27", exact: true }).check();
     await expect(change.getByLabel(/your code/i)).toHaveCount(0);
-    await expect(change.getByText(/Have a code|Apply and save rate/)).toHaveCount(0);
+    await expect(change.getByText(/Have a code|Add a code|Apply and save rate/)).toHaveCount(0);
     assert.deepEqual(account.errors, []);
     await account.context.close();
   }
@@ -222,7 +229,7 @@ try {
   await chooseFromMenu(failing.page, "Edit details");
   const failingEditor = failing.page.locator(".my-lessons__details");
   await expect(failingEditor).toContainText("We couldn’t check your prices just now.");
-  await failingEditor.locator("details.my-lessons__code summary").click();
+  await failingEditor.getByRole("button", { name: "Add a code from Inês", exact: true }).click();
   await failingEditor.getByLabel("Your code").fill("TEST15");
   await failingEditor.getByRole("button", { name: "Add code", exact: true }).click();
   await expect(failingEditor.getByRole("status")).toHaveText("Saved. Your 60-minute lessons are now €15 each.");
@@ -231,7 +238,7 @@ try {
   assert.deepEqual(failing.errors, []);
   await failing.context.close();
 
-  console.log("Profile rates passed: no code at sign-up, quiet by default, a 60 and a 90 minute code from one field, refusals, unreadable rates, and the saved rates price weekly booking and length changes with no code entry; 1280/820/390px.");
+  console.log("Profile rates passed: no code at sign-up, quiet by default, a 60 and a 90 minute code from one row, refusals, unreadable rates, and the saved rates price weekly booking and length changes with no code entry; 1280/390px.");
 } finally {
   await browser.close();
 }

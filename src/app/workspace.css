@@ -4023,26 +4023,6 @@ p.lesson-when > span {
   gap: 1rem;
 }
 
-.my-lessons__details-row {
-  display: grid;
-  align-items: end;
-  gap: 0.65rem 0.8rem;
-}
-
-.my-lessons__details label {
-  display: block;
-  width: 100%;
-}
-
-.my-lessons__details label > span {
-  display: block;
-  margin-bottom: 0.35rem;
-  font-family: var(--ui);
-  font-size: 0.72rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
 .my-lessons__details :is(input, select) {
   width: 100%;
   min-height: 44px;
@@ -4061,47 +4041,6 @@ p.lesson-when > span {
   box-shadow: none;
 }
 
-/*
- * Your details shows its fields plainly. Each field's action appears once
- * there is something to save (9 October 2026, at Dan's request for a cleaner
- * card), in its live coral or blue, so no row waits behind a greyed button.
- * Until then it is clear rather than gone: it keeps its place, so nothing
- * moves as it appears, and assistive technology still finds it, unavailable.
- * Shorter actions share one width, so the fields above one another end
- * together.
- */
-.my-lessons__details-row .button {
-  width: auto;
-  min-width: 9.5rem;
-  min-height: 46px;
-  justify-self: end;
-  padding-right: 1rem;
-  padding-left: 1rem;
-  white-space: nowrap;
-  transition:
-    opacity 220ms var(--motion-ease),
-    translate 220ms var(--motion-ease),
-    visibility 220ms,
-    background 200ms ease,
-    border-color 200ms ease,
-    color 200ms ease,
-    box-shadow 320ms var(--motion-ease-out),
-    transform 420ms var(--motion-spring-firm),
-    border-radius 640ms var(--motion-spring);
-}
-
-.my-lessons__details-row .button:disabled {
-  opacity: 0;
-  pointer-events: none;
-  translate: 0 -4px;
-}
-
-@container booking (min-width: 520px) {
-  .my-lessons__details-row {
-    grid-template-columns: minmax(220px, 1fr) auto;
-  }
-}
-
 .my-lessons__details-note {
   max-width: 52ch;
   margin-top: 0.35rem;
@@ -4111,27 +4050,109 @@ p.lesson-when > span {
 }
 
 /*
- * Your details reads as a short list of what is saved: each detail's name,
- * its value, and a Change beside it, or Add where it is empty. Changing one
- * opens its field in place, with Save and Cancel, and closes once saved (10
- * October 2026, at Dan's request: the card of open fields read as a form to
- * fill in rather than an account to look over).
+ * Your details reads as a short list of what is saved, an account to look
+ * over rather than a form to fill in (10 October 2026, at Dan's request).
+ * Each detail is a raised row, as a past lesson is: its name in capitals,
+ * what it is in a title's weight, and a small pencil at the row's end (10
+ * December 2026, Dan: "the loose text doesn't feel high quality": the values
+ * stood straight on the sheet, each trailing its own pencil). It is one list
+ * at every width, in the order it is read, a saved price and the code among
+ * its rows (the same day, of two stacks side by side and the code as a chip
+ * of its own: "the order feels weird", "why don't we have full
+ * consistency?").
  */
 .my-lessons__facts {
   display: grid;
-  gap: 0.6rem;
+  min-width: 0;
+  align-content: start;
+  gap: var(--gap-row);
 }
 
-/* No rules between them: the names in capitals and the space do the
-   grouping. Each value is its own button with a small pencil at its end,
-   and its field opens in the value's place while its name stays put (10
-   November 2026, Dan: one way to edit, on a student's side and on Inês's). */
-.my-lessons__fact {
+/* The row is the button: the value's own button reaches the row's edges,
+   so the whole row takes the press, the pointer's wash and the focus ring.
+   Its field opens in the value's place while its name stays put (10 November
+   2026, Dan: one way to edit, on a student's side and on Inês's). */
+.my-lessons__fact,
+.my-lessons__rates-list li {
+  position: relative;
   display: grid;
-  min-height: 44px;
+  min-height: 52px;
   grid-template-columns: 9rem minmax(0, 1fr);
   align-items: center;
   gap: 0.15rem 1rem;
+  border-radius: var(--squiggle-field);
+  padding: 0.25rem 2.75rem 0.25rem 1rem;
+  background-color: var(--raised);
+  transition: background-color var(--motion-surface) var(--motion-ease);
+}
+
+.my-lessons__fact .teacher-edit {
+  position: static;
+  display: flex;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  align-items: center;
+  border-radius: 0;
+  padding: 0.25rem 0;
+  font-weight: 600;
+}
+
+.my-lessons__fact .teacher-edit.is-empty {
+  font-weight: 400;
+}
+
+/* The splat is taller than a line of words, so its row gives it less air and
+   stays level with the row beside it. */
+.my-lessons__fact[data-field="mark"] .teacher-edit {
+  padding-block: 0.1875rem;
+}
+
+.my-lessons__fact .teacher-edit::after {
+  content: "";
+  position: absolute;
+  border-radius: var(--squiggle-field);
+  inset: 0;
+}
+
+.my-lessons__fact .teacher-edit > svg {
+  position: absolute;
+  top: 50%;
+  right: 1rem;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  translate: 0 -50%;
+}
+
+@media (hover: hover) {
+  .my-lessons__fact:has(.teacher-edit:hover:not(:disabled)) {
+    background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
+  }
+
+  .my-lessons__fact .teacher-edit:hover:not(:disabled) {
+    background: none;
+  }
+}
+
+.my-lessons__fact:has(.teacher-edit:focus-visible) {
+  outline: 2px solid var(--coral);
+  outline-offset: 5px;
+  box-shadow:
+    0 0 0 2px var(--paper-light),
+    0 0 0 5px var(--blue-deep);
+}
+
+.my-lessons__fact .teacher-edit:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* Open, a detail lies flat on the sheet and its field is what is raised:
+   the splat's choices, a field with its tick and cross, the card's terms. */
+.my-lessons__fact:has(> :is(.my-lessons__edit, .my-lessons__marks, .card-row-open)) {
+  padding-right: 1rem;
+  background-color: transparent;
 }
 
 /* What closes or undoes an open detail follows it: the cross after the
@@ -4139,15 +4160,6 @@ p.lesson-when > span {
 .my-lessons__fact:not([data-field="password"]):has(> :is(.teacher-pencil, .teacher-quiet)) {
   grid-template-columns: 9rem fit-content(100%) auto;
   justify-content: start;
-}
-
-/* The splat's pencil stands level with it. */
-.my-lessons__fact[data-field="mark"] .teacher-edit {
-  align-items: center;
-}
-
-.my-lessons__fact[data-field="mark"] .teacher-edit > svg {
-  margin-top: 0;
 }
 
 /* Open, a detail's name stays level with its field, whatever follows it. */
@@ -4334,12 +4346,15 @@ p.lesson-when > span {
   margin: 0;
 }
 
-/* On a phone the detail's name sits above its value. */
+/* On a phone the detail's name sits above its value, the pencil level with
+   the pair. */
 @container booking (max-width: 519.98px) {
-  .my-lessons__fact {
+  .my-lessons__fact,
+  .my-lessons__rates-list li {
     min-height: 0;
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.1rem;
+    gap: 0;
+    padding-block: 0.55rem;
   }
 
   .my-lessons__fact:not([data-field="password"]):has(> :is(.teacher-pencil, .teacher-quiet)) {
@@ -4374,18 +4389,25 @@ p.lesson-when > span {
   margin: -4px;
 }
 
-/* The splats to choose from, the current one ringed in blue. */
+/* The splats to choose from, the current one ringed in blue: on one line
+   where the row has room for all nine, else five and four beneath, so none
+   is ever left on a line alone. */
 .my-lessons__marks {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   min-width: 0;
+  grid-template-columns: repeat(5, minmax(0, 52px));
   gap: 0.4rem;
+}
+
+@container booking (min-width: 56rem) {
+  .my-lessons__marks {
+    grid-template-columns: repeat(9, minmax(0, 52px));
+  }
 }
 
 .my-lessons__mark {
   display: inline-grid;
-  width: 52px;
-  height: 52px;
+  aspect-ratio: 1;
   place-items: center;
   border: 2px solid transparent;
   border-radius: var(--squiggle-chip);
@@ -4451,6 +4473,7 @@ p.lesson-when > span {
   }
 }
 
+
 /* Signing out ends the visit, so it waits small at the card's top right,
    where Book stands on Your lessons (10 October 2026, at Dan's request). */
 .my-lessons__sign-out {
@@ -4467,31 +4490,21 @@ p.lesson-when > span {
   margin: 0.35rem 0 0;
 }
 
-/* A student's saved weekly rates, when they have any, and the small disclosure
-   that adds a code. Only some students have a code, so this stays quiet: no
-   heading, no rule, and nothing at all until there is a rate to show. */
-.my-lessons__rates {
-  display: grid;
-  max-width: 46rem;
-  gap: 0.6rem;
-}
-
+/* A student's saved prices, when they have any, among the details' rows.
+   Only some students have a code, so this stays quiet: no heading, and
+   nothing at all until there is a price to show. */
 .my-lessons__rates-list {
   display: grid;
+  min-width: 0;
   margin: 0;
   padding: 0;
-  gap: 0.6rem;
+  gap: var(--gap-row);
   list-style: none;
 }
 
-/* A saved price is a detail like the rest: its name in capitals, then
-   what it is, in the same two columns (one on a phone). */
+/* A saved price is a detail like the rest: a raised row, its name in
+   capitals, then what it is; it has no pencil, since only a code changes it. */
 .my-lessons__rates-list li {
-  display: grid;
-  min-height: 44px;
-  grid-template-columns: 9rem minmax(0, 1fr);
-  align-items: center;
-  gap: 0.1rem 1rem;
   font-size: 1rem;
   line-height: 1.5;
 }
@@ -4505,33 +4518,17 @@ p.lesson-when > span {
   text-transform: uppercase;
 }
 
-@container booking (max-width: 519.98px) {
-  .my-lessons__rates-list li {
-    min-height: 0;
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 .my-lessons__rates-list strong {
+  padding-block: 0.25rem;
   color: var(--coral-action);
   white-space: nowrap;
 }
 
-.my-lessons__code > .my-lessons__details-note {
-  margin-top: 0.6rem;
-}
-
-/* On a phone too, Add code waits beside its field, as it does on a wider
-   card. A code is short, so the field keeps room for it, and the space Add
-   code keeps until something is typed no longer opens a gap above the note. */
-@container booking (max-width: 519.98px) {
-  .my-lessons__code > .my-lessons__details-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .my-lessons__code > .my-lessons__details-row .button {
-    min-width: 0;
-  }
+/* Prices that could not be read are said where they would stand, as far in
+   as the names above. */
+.my-lessons__rates-note {
+  margin: 0;
+  padding-inline: 1rem;
 }
 
 .lesson-calendar {
@@ -4721,8 +4718,7 @@ p.lesson-when > span {
 }
 
 .student-details-form label em,
-.auth-panel label em,
-.my-lessons__details label em {
+.auth-panel label em {
   font-style: normal;
   opacity: 0.6;
   text-transform: none;
@@ -4821,42 +4817,6 @@ p.lesson-when > span {
 .booking-payment-facts a:hover,
 .booking-payment-facts a:focus-visible {
   color: var(--coral-action);
-}
-
-/* The code's disclosure is a small outline button like the site's others,
-   never an underlined line (27 October 2026, Dan). */
-/* Only some students have a code, so asking is a quiet line of text, never
-   a button among the details (10 November 2026). */
-.my-lessons__code summary {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--lavender-ink);
-  cursor: pointer;
-  font-size: 0.84rem;
-  list-style: none;
-  text-decoration: underline;
-  text-decoration-color: var(--rule);
-  text-underline-offset: 0.25em;
-}
-
-.my-lessons__code summary::-webkit-details-marker {
-  display: none;
-}
-
-.my-lessons__code summary:hover,
-.my-lessons__code summary:focus-visible,
-.my-lessons__code[open] > summary {
-  color: var(--ink);
-  text-decoration-color: currentColor;
-}
-
-.my-lessons__code summary:focus-visible {
-  border-radius: var(--squiggle-chip);
-}
-
-.my-lessons__code[open] > summary {
-  margin-bottom: 0.3rem;
 }
 
 .booking-payment {
@@ -5492,7 +5452,6 @@ p.lesson-when > span {
   .upcoming-lessons__tip,
   .calendar-lesson-tip,
   .calendar-zone--switching strong > span,
-  .my-lessons__details-row .button,
   .account-menu__toggle,
   .account-menu__toggle svg,
   .account-menu__thumb,
@@ -6366,11 +6325,12 @@ p.lesson-when > span {
   margin-bottom: 1rem;
 }
 
-/* Open, the card's terms fill the value and action columns, as the splat
-   picker does, with Card level with their first line. On a phone they drop
-   below Card, full width. The wrapper is the row's child, so it is the one
-   placed, and the column decides, as for every other row: a viewport query
-   left Card written over the terms. */
+/* Open, the card's terms stand in the value's column with Card level with
+   their first line and Remove card after them. On a phone they drop below
+   Card with the row's whole width, and Card and Remove card share the line
+   above them. The wrapper is the row's child, so it is the one placed, and
+   the column decides, as for every other row: a viewport query left Card
+   written over the terms. */
 .my-lessons__fact[data-field="card"]:has(> .card-row-open) {
   align-items: start;
 }
@@ -6380,10 +6340,15 @@ p.lesson-when > span {
 }
 
 @container booking (max-width: 519.98px) {
+  .my-lessons__fact[data-field="card"]:has(> .card-row-open) {
+    align-items: center;
+  }
+
   .my-lessons__fact[data-field="card"] > .card-row-open {
     grid-column: 1 / -1;
   }
 }
+
 
 /* The reading card, the same in her collection, its preview and a student's
    own painting (13 October 2026): what the words say, what they mean and the
