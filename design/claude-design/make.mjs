@@ -6,6 +6,8 @@
      --save <file>        keep the capture
      --shots <dir>        the capture's screenshots, shown at 1x under Screens
      --artifact <dir>     also write the Claude Design project folder (--blobs <file>: the uploads' ids)
+     --index <file>       the artifact's project/design-system.json, read just before: its marker and
+                          other keys are kept, and its uploads are the ids (--blobs adds or replaces some)
      --look <dir>         keep screenshots of what the check saw
 
    Build the site first with the live Worker so booking and the schedule draw:
@@ -242,7 +244,10 @@ console.log(`wrote index.html (${(Buffer.byteLength(json) / 1048576).toFixed(2)}
 const artifact = arg('--artifact');
 let blobs = null;
 if (artifact) {
-  blobs = arg('--blobs') ? JSON.parse(readFileSync(arg('--blobs'), 'utf8')) : {};
+  /* The live index, read just before publishing: Claude Design keeps its marker and keys as they were. */
+  const index = arg('--index') ? JSON.parse(readFileSync(arg('--index'), 'utf8')) : null;
+  const uploaded = Object.fromEntries(Object.entries(index?.assetGroups ?? {}).flatMap(([group, g]) => Object.entries(g.files ?? {}).map(([name, f]) => [`${group}/${name}`, [f.blob, f.size, f.type]])));
+  blobs = { ...uploaded, ...(arg('--blobs') ? JSON.parse(readFileSync(arg('--blobs'), 'utf8')) : {}) };
   const blobUrl = (a) => (blobs[a.key] ? `/_blob/${blobs[a.key][0]}` : (problem(`no upload for ${a.key}`), a.path));
   const dir = join(artifact, 'project');
   const put = (path, body) => { mkdirSync(dirname(join(dir, path)), { recursive: true }); writeFileSync(join(dir, path), body); };
@@ -293,8 +298,10 @@ ${body}
       files: Object.fromEntries(entries.map(([k, [blob, size, type]]) => { const name = k.slice(group.length + 1); return [name, { name, blob, size, type }]; })) };
   }
   const at = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
-  put('design-system.json', `${JSON.stringify({ v: 3, layout: 'files', createdOnFiles: { v: 1, at }, title: spec.NAME, namespace: 'PortuguesComAInes', libraries: [], sections: {},
-    groups, assetGroups, blobs: {}, docs: { readme: 'project/README.md', sections: [] },
+  const fresh = { v: 3, layout: 'files', createdOnFiles: { v: 1, at }, title: spec.NAME, namespace: 'PortuguesComAInes', libraries: [], sections: {},
+    groups, assetGroups, blobs: {}, docs: { readme: 'project/README.md', sections: [] } };
+  /* The live index's values win, in this key order; what was measured just now always replaces its own. */
+  put('design-system.json', `${JSON.stringify({ ...fresh, ...index, groups, assetGroups,
     lastChange: { by: 'Dan', at, via: 'Claude Code', note: `Measured from the live portuguesewithines.com (main@${commit}) in Chromium at 1280 x 800 and 390 x 844` } }, null, 2)}\n`);
   console.log(`wrote ${dir}`);
 }

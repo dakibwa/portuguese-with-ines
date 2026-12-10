@@ -377,21 +377,22 @@ export async function capture({ dir, live = false, shots = null, log = console.l
   return result;
 }
 
-/* Hover and keyboard focus on the home, as a person meets them. */
+/* Hover and keyboard focus on the home, as a person meets them, each read once its transitions end:
+   a button's corners take 640ms to settle, so a fixed wait caught them on the way. */
 async function states(page, result, shots) {
   const pick = { 'button-coral': '.home-hero .button--coral', 'button-outline-light': '.home-hero .button--outline-light', 'nav-link': '.site-nav__link', 'nav-book': '.site-nav__book' };
   result.states.rest = await measure(page, pick);
   await page.hover('.home-hero .button--coral');
-  await page.waitForTimeout(700);
+  await settle(page);
   result.states['hover-coral'] = await measure(page, { 'button-coral': pick['button-coral'] });
   if (shots) await page.locator('.home-hero__actions').screenshot({ path: `${shots}/state-hover-coral.png` });
   await page.hover('.site-nav__link >> nth=1');
-  await page.waitForTimeout(500);
+  await settle(page);
   result.states['hover-nav'] = await measure(page, { 'nav-link': '.site-nav__link:hover' });
   await page.mouse.move(5, 790);
   await page.focus('.home-hero .button--coral');
   await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab');
-  await page.waitForTimeout(400);
+  await settle(page);
   result.states['focus-coral'] = await measure(page, { focused: ':focus-visible' });
   if (shots) await page.locator('.home-hero__actions').screenshot({ path: `${shots}/state-focus-coral.png` });
 }

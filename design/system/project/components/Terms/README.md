@@ -1,6 +1,6 @@
 # Terms
 
-Terms & privacy: the one policy, in a dialog lifted off the page, its sections in small capitals.
+Terms & privacy: the one policy, in a dialog lifted off the page, its sections in capitals.
 
 **Markup:** `<dialog class="policy-dialog" open><div class="policy-dialog__heading"><h2>Terms &amp; privacy</h2><button aria-label="Close terms &amp; privacy">…x…</button></div><div class="policy-dialog__content"><div class="policy-information">…</div></div></dialog>`, opened by any link with `data-terms-privacy`.
 
