@@ -220,7 +220,7 @@ The wordmark is Inês's own lettering of "Português com a Inês" (Wordmark): on
 - **Splats:** the eight V2 marks students choose from, the FAQ question mark, and three generated marks (`relaxed-practical-blob.webp` for booking, `conversation-` and `build-confidence-splat-generated-v2.webp`).
 - **Fields:** the large painted fields that stay still under the page (the Approach fan, the Lessons open-centre splat, each with its phone crop) and `paper-grain.svg`.
 - **Email:** the banner, the four dabs and Meet's mark that the transactional emails draw with.
-- **Screens:** twenty-four screens of the running site: the public pages, booking, Your lessons and Inês's schedule, at 1280px and 390px wide. `assets/Screens/README.md` says which are from 22 Nov 2026 and which nine are older.
+- **Screens:** twenty-six screens of the running site: the public pages, booking, Your lessons and Inês's schedule, at 1280px and 390px wide. `assets/Screens/README.md` says which are from 22 Nov 2026 and which nine are older.
 - `public/visuals/` holds only what the site uses. Never keep contact sheets, rejected generations or alternate exports there, and never cut new assets from the business cards or the sticker sheet without a deliberate review.
 
 ## Emails

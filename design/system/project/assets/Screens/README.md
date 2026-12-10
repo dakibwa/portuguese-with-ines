@@ -1,6 +1,6 @@
-Twenty-four screens of the running site, with the booking Worker answered by the repository's QA fixtures, so every name and lesson is made up.
+Twenty-six screens of the running site, with the booking Worker answered by the repository's QA fixtures, so every name and lesson is made up.
 
-- Retaken on 10 Dec 2026, with the change that made every detail a raised row: `teacher-profile-wide` (1280 × 900, 1×).
+- Taken on 10 Dec 2026, with the change that made every detail a raised row: `your-details-wide` (1280 × 900, 2×) and `-phone` (390 × 844, 2×), a student's details open, new; and `teacher-profile-wide` (1280 × 900, 1×), retaken.
 - Retaken on 22 Nov 2026 from the site at `a931f5a`:
   - Public pages at 1280 × 900 (2×): `home-wide`, `approach-wide`, `lessons-wide`, `faq-wide`; on a phone (390 × 844, 2×): `home-phone`, `menu-phone`.
   - Booking: `book-wide` (the calendar) and `book-times-wide` (a day chosen, its times beside it).
