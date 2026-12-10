@@ -205,7 +205,7 @@ th { font: 700 11px/1.3 var(--body); letter-spacing: 0.1em; text-transform: uppe
   new ResizeObserver(() => { coverArt.style.transform = `scale(${coverBox.clientWidth / 960})`; }).observe(coverBox);
   document.getElementById('lede').textContent = `The design system as portuguesewithines.com draws it: every value below was measured in Chromium (${D.chromium}) at 1280 × 800 and 390 × 844 from main@${D.commit} on ${new Date(D.measuredAt).toUTCString().slice(5, 22)} UTC, and every page and piece is the site's own markup and stylesheet.`;
   const verdict = $('span', { class: 'chip' }, 'Checking the pieces…');
-  document.getElementById('chips').append(verdict, $('span', { class: 'chip' }, `Live = build: ${D.live.equal}/${D.live.total} values`), $('span', { class: 'chip' }, `${D.tokens.color.tokens.length} colours · ${D.groups.reduce((n, g) => n + g.styles.length, 0)} type styles · ${D.pieces.length} pieces`));
+  document.getElementById('chips').append(verdict, D.live.total ? $('span', { class: 'chip' }, `Live = build: ${D.live.equal}/${D.live.total} values`) : $('span', { class: 'chip' }, 'Pre-deploy build'), $('span', { class: 'chip' }, `${D.tokens.color.tokens.length} colours · ${D.groups.reduce((n, g) => n + g.styles.length, 0)} type styles · ${D.pieces.length} pieces`));
 
   /* Pages */
   {
@@ -372,7 +372,9 @@ th { font: 700 11px/1.3 var(--body); letter-spacing: 0.1em; text-transform: uppe
   /* Proof */
   const proof = section('proof', 'Proof', 'What was checked, and how.');
   proof.append($('div', { class: 'note', html: markdown([
-    `- **Live against this build.** The public pages and Booking were measured again on portuguesewithines.com: ${D.live.equal} of ${D.live.total} computed values are identical (images excluded, being the same files at another address).${D.live.diffs.length ? ` Differences: ${D.live.diffs.slice(0, 5).join('; ')}.` : ''}`,
+    D.live.total
+      ? `- **Live against this build.** The public pages and Booking were measured again on portuguesewithines.com: ${D.live.equal} of ${D.live.total} computed values are identical (images excluded, being the same files at another address).${D.live.diffs.length ? ` Differences: ${D.live.diffs.slice(0, 5).join('; ')}.` : ''}`
+      : `- **Local build.** Built from the local production export before live deployment.`,
     `- **This file against the site.** Each piece above is measured again when this file opens and compared element by element with the fingerprint taken from the site.`,
     `- **Measured** ${D.measuredAt} in Chromium ${D.chromium}, at 1280 × 800 and 390 × 844, with the clock fixed to ${D.now}.`,
     `- **Rebuild** with \`node design/claude-design/make.mjs\` after building the site.`,

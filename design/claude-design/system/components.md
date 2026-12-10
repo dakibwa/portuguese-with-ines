@@ -56,7 +56,7 @@ The questions title and its splat. `questions-title` (58.88px, 37.44px on a phon
 
 ## FaqReference
 
-The index and the groups of questions, one open. The index lists each group in `index-label` capitals in `ink`, the current one in `coral-action`, in 56px rows on a `lavender-soft` rail from 821px wide; each group has a `group-title` in Beth Ellen; each question is a disclosure row (`question-text`) with a drawn symbol, and its answer in `answer-text`. Questions open in place; nothing navigates.
+The index and the groups of questions, one open. The index lists each group in `index-label` capitals in `ink`, the current one in `coral-pressed` on the `lavender-soft` rail from 821px wide (`coral-action` on paper), in 56px rows; each group has a `group-title` in Beth Ellen; each question is a disclosure row (`question-text`) with a drawn symbol, and its answer in `answer-text`. Questions open in place; nothing navigates.
 
 ## FaqContact
 

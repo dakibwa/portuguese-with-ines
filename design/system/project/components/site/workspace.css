@@ -14,6 +14,9 @@
 
 .button--blue:hover {
   background: var(--ink);
+}
+
+.button--blue:hover:not(:focus-visible) {
   box-shadow: var(--shadow-lift-blue);
 }
 
@@ -30,6 +33,9 @@
 
 .button--lilac:hover {
   background: var(--lilac-pressed);
+}
+
+.button--lilac:hover:not(:focus-visible) {
   box-shadow: var(--shadow-lift-lilac);
 }
 
@@ -516,11 +522,15 @@ main.book-page .booking-composition {
 
 .booking-provider button.booking-choice-summary__change:focus-visible {
   outline: none;
+  box-shadow: none;
 }
 
 .booking-selection-summary:has(> .booking-choice-summary__change:focus-visible) {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
+  outline: 2px solid var(--coral);
+  outline-offset: 5px;
+  box-shadow:
+    0 0 0 2px var(--paper-light),
+    0 0 0 5px var(--blue-deep);
 }
 
 @media (hover: hover) {
@@ -1100,7 +1110,7 @@ main.book-page .booking-composition {
  * where there is room, its homework or Cancelled at the end of the first
  * line, how long and where beneath it; nothing in a stacked card of its own.
  */
-/* Its small-capital name sets it apart from the calendar's key; no rule. */
+/* Its capitals name sets it apart from the calendar's key; no rule. */
 .past-lessons {
   display: grid;
   margin-top: 1.75rem;
@@ -1222,13 +1232,6 @@ main.book-page .booking-composition {
 .past-lesson__homework--returned {
   background: var(--blue-deep);
   color: var(--paper-light);
-}
-
-.past-lesson__homework:focus-visible,
-.past-lessons__more:focus-visible,
-.past-lessons__retry:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
 }
 
 .past-lesson__homework svg {
@@ -2757,13 +2760,13 @@ p.lesson-when > span {
 
 .calendar-weekdays span {
   padding: 0.55rem 0;
+  color: var(--lavender-ink);
   font-family: var(--ui);
   font-size: 0.64rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-align: center;
   text-transform: uppercase;
-  opacity: 0.7;
 }
 
 /* Tint alone marks a bookable day. Outlining every tile as well turned the
@@ -3222,7 +3225,7 @@ p.lesson-when > span {
   margin-top: 0.4rem;
   border: 0;
   background: var(--coral-action);
-  color: white;
+  color: var(--paper-light);
   cursor: pointer;
   /* Where it must take two lines it takes two even ones, never a lone `Pay`. */
   text-wrap: balance;
@@ -3385,7 +3388,6 @@ p.lesson-when > span {
   border: 1px solid var(--rule);
   border-radius: var(--squiggle-tabs);
   padding: 4px;
-  background: rgba(255, 255, 255, 0.55);
   gap: 4px;
 }
 
@@ -3461,8 +3463,11 @@ p.lesson-when > span {
 }
 
 .segmented label:has(input:focus-visible) {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
+  outline: 2px solid var(--coral);
+  outline-offset: 5px;
+  box-shadow:
+    0 0 0 2px var(--paper-light),
+    0 0 0 5px var(--blue-deep);
 }
 
 .auth-tabs button,
@@ -3723,7 +3728,7 @@ p.lesson-when > span {
   border-radius: var(--squiggle-field);
   background-color: var(--paper-light);
   background-image: var(--paper-texture);
-  box-shadow: 0 14px 26px rgba(32, 62, 130, 0.09);
+  box-shadow: var(--shadow-menu);
 }
 
 .account-menu__panel.is-open {
@@ -3879,11 +3884,6 @@ p.lesson-when > span {
     background: transparent;
     color: var(--ink);
     opacity: 1;
-  }
-
-  .account-menu:not(.account-menu--folded) .account-menu__places button:focus-visible {
-    outline: 2px solid var(--ink);
-    outline-offset: 2px;
   }
 
   .account-menu:not(.account-menu--folded) .account-menu__places button[aria-current="true"] {
@@ -4123,7 +4123,7 @@ p.lesson-when > span {
   gap: 0.6rem;
 }
 
-/* No rules between them: the names in small capitals and the space do the
+/* No rules between them: the names in capitals and the space do the
    grouping. Each value is its own button with a small pencil at its end,
    and its field opens in the value's place while its name stays put (10
    November 2026, Dan: one way to edit, on a student's side and on Inês's). */
@@ -4168,11 +4168,11 @@ p.lesson-when > span {
 
 /* Editing in place (9 November 2026, Dan: tiny pencils, not big buttons): a
    pencil alone beside a name, or a value that is the button with its pencil at
-   its end. The pencil is small to see and, where a finger is the pointer,
-   reaches 44 px. */
+   its end. The pencil is small to see and reaches 44 px everywhere. */
 .teacher-pencil, .teacher-edit { position: relative; border: 0; background: none; color: var(--lavender-ink); cursor: pointer; font: inherit; transition: background var(--motion-surface) var(--motion-ease), color var(--motion-surface) var(--motion-ease); }
 .teacher-pencil { display: inline-grid; flex: none; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: var(--squiggle-chip); }
-.teacher-edit { display: inline-flex; align-items: flex-start; gap: 0.4rem; max-width: 100%; margin-inline: -0.4rem; padding: 0.2rem 0.4rem; border-radius: var(--squiggle-chip); color: var(--ink); text-align: left; line-height: 1.5; }
+.teacher-pencil::after { content: ""; position: absolute; inset: -8px; }
+.teacher-edit { display: inline-flex; align-items: flex-start; gap: 0.4rem; max-width: 100%; min-height: 44px; margin-inline: -0.4rem; padding: 0.625rem 0.4rem; border-radius: var(--squiggle-chip); color: var(--ink); text-align: left; line-height: 1.5; }
 .teacher-edit.is-empty { color: var(--lavender-ink); }
 .teacher-edit__value { display: grid; gap: 0.05rem; min-width: 0; overflow-wrap: anywhere; }
 .teacher-edit > svg { flex: none; margin-top: 0.3em; color: var(--lavender-ink); }
@@ -4180,35 +4180,34 @@ p.lesson-when > span {
   .teacher-pencil:hover:not(:disabled), .teacher-edit:hover:not(:disabled) { background: var(--hover-wash); color: var(--blue-deep); }
   .teacher-edit:hover:not(:disabled) > svg { color: var(--blue-deep); }
 }
-.teacher-pencil:focus-visible, .teacher-edit:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 .teacher-pencil[aria-expanded="true"] { background: var(--blue-deep); color: var(--paper-light); }
 .teacher-pencil:disabled, .teacher-edit:disabled { opacity: 0.55; }
-@media (pointer: coarse) {
-  .teacher-pencil::after { content: ""; position: absolute; inset: -8px; }
-  .teacher-edit { padding-block: 0.5rem; }
-}
 @media (prefers-reduced-motion: reduce) { .teacher-pencil, .teacher-edit { transition: none; } }
 /* Save and cancel, at the end of whatever is being edited: a coral tick and
    a quiet cross, the pencil's size. */
 .teacher-edit-actions { display: inline-flex; flex: none; align-items: center; gap: 0.25rem; }
 .teacher-edit-save { position: relative; display: inline-grid; flex: none; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--squiggle-chip); background: var(--coral-action); color: var(--paper-light); cursor: pointer; transition: background var(--motion-surface) var(--motion-ease); }
+.teacher-edit-save::after { content: ""; position: absolute; inset: -7px; }
+.teacher-edit-actions .teacher-edit-save::after { inset: -7px -2px; }
+.teacher-edit-actions .teacher-pencil::after { inset: -8px -2px; }
 @media (hover: hover) { .teacher-edit-save:hover:not(:disabled) { background: var(--coral-pressed); } }
-.teacher-edit-save:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 /* With nothing to save yet it waits as the site's quiet outline, never a
    faded fill. */
 .teacher-edit-save:disabled { box-shadow: inset 0 0 0 1.5px var(--outline-edge); background: transparent; color: var(--ink); opacity: 0.55; cursor: default; }
-@media (pointer: coarse) { .teacher-edit-save::after { content: ""; position: absolute; inset: -7px; } }
 /* The one secondary button beside the thing it acts on (Show weeks, Record
    refund, Remove card), on Inês's side and a student's: soft lilac, dark
    blue words in sentence case, the site's organic edge. Hover deepens the
-   lilac, focus outlines it, and it keeps a comfortable press area. Coral
-   stays for a save, a confirmed cancel and the single next step. */
-.teacher-quiet { display: inline-flex; flex: none; align-items: center; gap: 0.3rem; min-height: 32px; margin: 0; padding: 0.25rem 0.8rem; border: 0; border-radius: var(--squiggle-chip); background: var(--lavender-soft); color: var(--blue-deep); cursor: pointer; font: 600 0.78rem/1.3 var(--ui); letter-spacing: 0; text-transform: none; white-space: nowrap; transition: background var(--motion-surface) var(--motion-ease); }
+   lilac, focus outlines it, and it keeps a 44 px press area. Coral stays for
+   a save, a confirmed cancel and the single next step. */
+.teacher-quiet { position: relative; display: inline-flex; flex: none; align-items: center; gap: 0.3rem; min-height: 32px; margin: 0; padding: 0.25rem 0.8rem; border: 0; border-radius: var(--squiggle-chip); background: var(--lavender-soft); color: var(--blue-deep); cursor: pointer; font: 600 0.78rem/1.3 var(--ui); letter-spacing: 0; text-transform: none; white-space: nowrap; transition: background var(--motion-surface) var(--motion-ease); }
+.teacher-quiet::after { content: ""; position: absolute; inset: -6px 0; }
 @media (hover: hover) { .teacher-quiet:hover:not(:disabled) { background: var(--lavender); } }
-.teacher-quiet:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .teacher-quiet:disabled { cursor: default; opacity: 0.55; }
 .teacher-quiet svg { flex: none; }
-@media (pointer: coarse) { .teacher-quiet { min-height: 40px; } }
+@media (pointer: coarse) {
+  .teacher-quiet { min-height: 44px; }
+  .teacher-quiet::after { inset: 0; }
+}
 @media (prefers-reduced-motion: reduce) { .teacher-quiet { transition: none; } }
 
 .my-lessons__fact-label {
@@ -4264,11 +4263,6 @@ p.lesson-when > span {
 .my-lessons__change:focus-visible {
   border-color: var(--ink);
   background: var(--hover-wash);
-}
-
-.my-lessons__change:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
 }
 
 .my-lessons__change:disabled {
@@ -4410,11 +4404,6 @@ p.lesson-when > span {
   border-color: var(--blue);
 }
 
-.my-lessons__mark:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-
 .my-lessons__mark .account-avatar--splat {
   width: 40px;
   height: 40px;
@@ -4496,7 +4485,7 @@ p.lesson-when > span {
   list-style: none;
 }
 
-/* A saved price is a detail like the rest: its name in small capitals, then
+/* A saved price is a detail like the rest: its name in capitals, then
    what it is, in the same two columns (one on a phone). */
 .my-lessons__rates-list li {
   display: grid;
@@ -4725,7 +4714,7 @@ p.lesson-when > span {
   border: 1px solid var(--coral);
   border-radius: var(--squiggle-chip);
   padding: 0.3rem 0.7rem;
-  background: rgba(255, 255, 255, 0.6);
+  background: var(--paper-light);
   color: var(--coral-action);
   font-family: var(--ui);
   font-size: 0.85rem;
@@ -4864,8 +4853,6 @@ p.lesson-when > span {
 }
 
 .my-lessons__code summary:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
   border-radius: var(--squiggle-chip);
 }
 
@@ -4977,11 +4964,12 @@ p.lesson-when > span {
   box-shadow: none;
 }
 
-.booking-agreement__button:focus-visible::before,
-.booking-agreement__control > a:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 3px;
-  box-shadow: none;
+.booking-agreement__button:focus-visible::before {
+  outline: 2px solid var(--coral);
+  outline-offset: 5px;
+  box-shadow:
+    0 0 0 2px var(--paper-light),
+    0 0 0 5px var(--blue-deep);
 }
 
 /*
@@ -5105,7 +5093,7 @@ p.lesson-when > span {
   border: 1px solid var(--coral);
   border-radius: var(--squiggle-chip);
   padding: 0.3rem 0.7rem;
-  background: rgba(255, 255, 255, 0.6);
+  background: var(--paper-light);
   color: var(--coral-action);
   font-family: var(--ui);
   font-size: 0.85rem;
@@ -6408,7 +6396,7 @@ p.lesson-when > span {
    in, its two companions and its mark); elsewhere the site's deep blue,
    lavender and coral stand in. */
 .expression-card { min-width: 0; color: var(--ink); background: var(--raised); overflow-wrap: anywhere; }
-.expression-card .expression-card__title { margin: 0 0 1rem; font: 400 clamp(1.05rem, 1.6vw, 1.25rem)/2 var(--display); color: var(--blue-deep); }
+.expression-card .expression-card__title { margin: 0 0 1rem; font: 400 clamp(1.35rem, 1.8vw, 1.5rem)/1.8 var(--display); color: var(--blue-deep); }
 .expression-card__label { display: block; margin: 0; color: var(--paint-ink, var(--blue-deep)); font: 700 0.66rem/1.5 var(--ui); letter-spacing: 0.15em; text-transform: uppercase; }
 .expression-card__meanings { display: grid; gap: 0.95rem; margin: 0; }
 .expression-card__fact, .expression-card__examples, .expression-translations { position: relative; padding-left: 1.75rem; }
@@ -6484,7 +6472,6 @@ p.lesson-when > span {
   overflow: clip;
   border-radius: var(--squiggle-field);
   background: var(--raised);
-  box-shadow: 0 1px 0 rgba(139, 130, 211, 0.35), 0 18px 32px -26px rgba(32, 62, 130, 0.5);
 }
 .expression-reading[data-paint="blue"] { --paint: var(--blue); --paint-3: var(--blue-deep); }
 .expression-reading[data-paint="coral"] { --paint: var(--coral-action); --paint-2: var(--coral); --paint-3: var(--lavender); }
@@ -6807,10 +6794,6 @@ p.lesson-when > span {
 }
 @media (hover: hover) {
   .card-terms__lesson--choice:hover:not(:disabled) { border-color: var(--ink); }
-}
-.card-terms__lesson--choice:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
 }
 .card-terms__lesson--choice:disabled { cursor: default; }
 .card-terms__lesson--choice.is-left-out { opacity: 0.5; }

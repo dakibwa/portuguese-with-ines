@@ -3,6 +3,7 @@
 
    node design/claude-design/make.mjs                    measure out/ and write index.html
      --capture <file>     build from a capture saved earlier instead of measuring again
+     --no-live            skip comparing against the deployed live site (for pre-deploy PR builds)
      --save <file>        keep the capture
      --shots <dir>        the capture's screenshots, shown at 1x under Screens
      --artifact <dir>     also write the Claude Design project folder (--blobs <file>: the uploads' ids)
@@ -33,7 +34,7 @@ const problems = [];
 const problem = (message) => { problems.push(message); console.error(`✗ ${message}`); };
 
 const cap = arg('--capture') ? JSON.parse(readFileSync(arg('--capture'), 'utf8'))
-  : await capture({ dir: out, live: 'https://portuguesewithines.com', shots: arg('--shots') });
+  : await capture({ dir: out, live: argv.includes('--no-live') ? false : 'https://portuguesewithines.com', shots: arg('--shots') });
 if (arg('--save')) writeFileSync(arg('--save'), JSON.stringify(cap));
 for (const e of cap.errors) problem(`the site threw while measured: ${e}`);
 const commit = (() => { try { return execSync('git rev-parse --short HEAD', { cwd: root }).toString().trim(); } catch { return 'unknown'; } })();

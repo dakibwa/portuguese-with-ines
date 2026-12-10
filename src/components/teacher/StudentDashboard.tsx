@@ -8,7 +8,7 @@ import { fetchBookings, fetchStudentNotes, isStudentsBooking, onBookingsReloaded
 import { readSession } from "@/lib/auth-api";
 
 /**
- * One thing about a student: its name in small capitals and what it is
+ * One thing about a student: its name in capitals and what it is
  * beneath. What she can change has one pencil, beside its name, that opens
  * everything under it as fields where they stand (10 November 2026, Dan:
  * "the amount of pencils here is kind of ugly can we just have it by each

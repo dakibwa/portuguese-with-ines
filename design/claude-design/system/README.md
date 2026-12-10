@@ -27,7 +27,7 @@ What makes a screen hers, in the order a person notices it:
 | Ground | `paper`, `paper-light` | Paper under grain is the page; `paper-light` is raised paper: dialogs, cards, tabs. |
 | Identity | `blue-deep`, `lavender`, `lavender-soft` | The blue grounds the footer, the account bar, the Booking pill and the home's title column; lavender is the title bands of How I teach, Lessons and the FAQ, the script word, rules and paint; `lavender-soft` holds the principles, the trial lesson and, from 821px wide, the rails of How I teach and the FAQ index. |
 | Text | `ink`, `lavender-ink`, `lavender-soft` | `ink` for all text on paper (10.60:1); `lavender-ink` for labels and principle titles (6.14:1); `lavender-soft` for second lines on blue (7.33:1). |
-| Action | `coral-action`, `coral-pressed`, `coral` | `coral-action` fills Book a lesson (paper-light on it 5.36:1) and colours coral links; `coral-pressed` under the pointer; `coral` is paint and the focus outline, never text (2.84:1). |
+| Action | `coral-action`, `coral-pressed`, `coral` | `coral-action` fills Book a lesson (paper-light on it 5.36:1) and colours coral links on paper; `coral-pressed` under the pointer and for active/hovered FAQ index labels on `lavender-soft` (5.58:1); `coral` is paint and the focus outline, never text (2.84:1). |
 | Booking | `sheet`, `raised`, `booked`, `weekly`, `online-only` | The booking cards are lavender laid thinly over paper; what is pressed or read on them is raised paper; booked, weekly and online-only days have their own wash, never colour alone. |
 | Edges | `rule`, `rule-soft`, `outline-edge`, `outline-light-edge`, `lilac-on-blue` | Rules are decoration (2.06:1); a control's edge that must be seen is `outline-edge` (3.14:1 on paper) or `outline-light-edge` on blue (4.35:1); `lilac-on-blue` edges the calendar's blue lesson tips (4.62:1). |
 | Warning | `warning-ink` | Words that warn on a pale wash (5.63:1). |
@@ -53,11 +53,11 @@ What makes a screen hers, in the order a person notices it:
 - The page margin is `page-pad`, clamp(1.5rem, 4.4vw, 5rem): 56.32px at 1280; under 560px wide it is 1.25rem, 20px at 390. Content at 1280 is 1167px wide.
 - Twelve gap tokens run from 0.3rem to 2rem; the account bar and Inês's tools use six of them, the other six are declared but not yet used. Cards pad with `pad-card`, dialogs with `pad-dialog`.
 - The public header is 108px with a hairline of ink at 10% under it (84px on a phone). The account bar of booking and the schedule is 76px (64–65px on a phone).
-- Buttons, pills, tabs and the nav and footer links are at least 44px tall: the Booking pill, the footer links, the tabs and the dialog's close 44px, the coral button 60px (56px on a phone), the phone menu's close 46px. The account bar's Sign in and a few of Inês's smaller controls fall short (listed under Drift, in the repository's `design/claude-design/index.html`).
+- Buttons, pills, tabs, nav/footer links and Inês's schedule controls reach at least 44px tall: the Booking pill, Sign in, footer links, tabs, day toggles, free times, View page, Add an expression and dialog close are 44px (compact chips, pencils, pager arrows and the Meet pill reach 44px invisibly), the coral button 60px (56px on a phone), the phone menu's close 46px.
 
 ## Depth
 
-Paper and colour do the work. Six shadow tokens: `shadow-dialog` under dialogs, `shadow-menu` under the calendar's lesson tips, the three `shadow-lift-*` under a button as it lifts, and `shadow-raised` on the day toggle's thumb. Six rules of the site still cast shadows of their own (listed under Drift): faults to fold into these, never a pattern to copy.
+Paper and colour do the work. Six shadow tokens only: `shadow-dialog` under dialogs and the printed homework sheet preview, `shadow-menu` under floating menus and calendar lesson tips, the three `shadow-lift-*` under buttons and timetable lessons as they lift, and `shadow-raised` on the day toggle's thumb. Cards lie flat.
 
 ## Motion
 
@@ -69,7 +69,7 @@ Paper and colour do the work. Six shadow tokens: `shadow-dialog` under dialogs, 
 
 - **Pointer on Book a lesson:** `coral-pressed`, up 2px, `shadow-lift-coral`, corners shifted to `squiggle-button-shift`.
 - **Pointer on a nav link:** the label turns `coral-action`.
-- **Keyboard:** a 2px `coral` outline 5px out, around a ring of `paper-light` (2px) and `blue-deep` (5px), so it shows on paper and on blue alike. Inês's schedule and a few small buttons still draw rings of their own (listed under Drift).
+- **Keyboard:** a 2px `coral` outline 5px out, around a ring of `paper-light` (2px) and `blue-deep` (5px), so it shows cleanly on paper, lilac and blue alike across public pages, booking and Inês's schedule. Text fields show one clear blue boundary instead.
 
 ## Marks
 
@@ -84,7 +84,7 @@ Paper and colour do the work. Six shadow tokens: `shadow-dialog` under dialogs, 
 - **Home:** the blue column with “Portuguese Lessons”, the line “One to one, at your pace. Online or in person.”, Book a lesson and two compact outline buttons; beside it the lavender-soft column of three principles, each with a splat.
 - **How I teach:** the largest title, a fan of paint, three points with splats, the blue band “Meet Inês”, and the callout “Beginners welcome.” with its action.
 - **Lessons:** the title on lavender beside its painted field on blue, three cards (Trial lesson €20, 60-minute €25, 90-minute €35) and a closing band on blue.
-- **FAQ:** the title with a splat, an index of groups in `ink` with the current one in `coral-action`, questions that open in place, and “Ask me before you book.” with WhatsApp and Book a lesson.
+- **FAQ:** the title with a splat, an index of groups in `ink` with the current one in `coral-pressed` on the `lavender-soft` rail from 821px wide (`coral-action` on paper), questions that open in place, and “Ask me before you book.” with WhatsApp and Book a lesson.
 - **Booking** and **Your lessons:** the blue account bar with its cut splat, the choices, and the calendar of free days on the sheet.
 - **Inês's schedule:** the same bar, five tabs on raised paper (Students, Timetable, Receipts, Expressions, Profile), the lesson happening now and her week.
 - **Terms & privacy** is the one dialog every page opens: paper under the `sheet`, `squiggle-panel`, a `rule` edge, `shadow-dialog`.
@@ -94,7 +94,7 @@ Paper and colour do the work. Six shadow tokens: `shadow-dialog` under dialogs, 
 - **paper-grain** Every ground is paper or blue-deep with the grain over it.
 - **two-faces** Beth Ellen for titles, Montserrat for the rest; nothing else.
 - **sentence-case** Titles and copy in sentence case, but for the names Portuguese Lessons, Book a Lesson and Your Lessons; capitals come only from the label styles.
-- **coral-acts** Coral fills a view's main action (Book a lesson; on the FAQ, Message on WhatsApp) and nothing decorative; coral text sits only on paper, as `coral-action`.
+- **coral-acts** Coral fills a view's main action (Book a lesson; on the FAQ, Message on WhatsApp) and nothing decorative; coral text sits on paper as `coral-action`, or on `lavender-soft` as `coral-pressed`.
 - **squiggle-corners** A drawn surface takes a squiggle radius from the tokens; paired buttons alternate the two drawings.
 - **paint-marks** Ideas are marked with her splats, lists with dabs, calendar days with hatches.
 - **six-shadows** Depth comes from the six shadow tokens only.

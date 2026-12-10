@@ -1012,7 +1012,7 @@ export function WeeklyTimetable({
                               target="_blank"
                               rel="noopener noreferrer"
                               aria-label={`Join Google Meet with ${booking.student_name}, ${formatSlotTime(booking.starts_at)}`}
-                              style={{ top: short ? `calc(${top} + (${height} - 18px) / 2)` : `calc(${top} + ${height} - 24px)` }}
+                              style={{ top: short ? `calc(${top} + (${height} - 22px) / 2)` : `calc(${top} + ${height} - 26px)` }}
                             >
                               <Video size={12} aria-hidden="true" />
                               Meet

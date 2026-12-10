@@ -27,7 +27,7 @@ export const COLORS = [
   ['booked', 'A calendar day with a lesson booked: coral 15% over paper-light.'],
   ['weekly', 'A day with a weekly lesson: lavender 50% over paper-light.'],
   ['online-only', 'Time that can only be booked online, always beside the globe so it never rests on colour alone.'],
-  ['coral-pressed', 'Coral under the pointer or pressed. Paper-light on it 7.05:1.'],
+  ['coral-pressed', 'Coral under the pointer or pressed, and active/hovered FAQ index labels on the lavender-soft rail from 821px wide (5.58:1). Paper-light on it 7.05:1.'],
   ['lilac-pressed', 'A lilac button under the pointer; Inês’s profile menu.'],
   ['warning-ink', 'Words that warn: a Meet problem, a homework answer to retry. 5.63:1 on paper.'],
   ['outline-edge', 'An outline button’s edge on paper: 3.14:1.'],
@@ -65,9 +65,9 @@ export const SQUIGGLE = [
 ];
 
 export const SHADOW = [
-  ['shadow-dialog', 'Under dialogs: a lesson, the managed calendar, Terms & privacy.'], ['shadow-menu', 'Under the calendar’s lesson tips.'],
-  ['shadow-lift-coral', 'Under a coral button under the pointer.'], ['shadow-lift-blue', 'Under a blue button and the Meet link under the pointer.'],
-  ['shadow-lift-lilac', 'Under a lilac button under the pointer.'], ['shadow-raised', 'The thumb of the schedule’s day toggle.'],
+  ['shadow-dialog', 'Under dialogs and the printed homework sheet preview on screen.'], ['shadow-menu', 'Under floating menus and calendar lesson tips (the account menu, Inês’s slot menu, lesson tips).'],
+  ['shadow-lift-coral', 'Under a coral button (including the trial lesson card’s button) under the pointer.'], ['shadow-lift-blue', 'Under a blue button, filled lesson card button, Meet link or timetable lesson under the pointer.'],
+  ['shadow-lift-lilac', 'Under a lilac button or teacher-added timetable lesson under the pointer.'], ['shadow-raised', 'The thumb of the schedule’s day toggle.'],
 ];
 
 export const EASING = [
@@ -95,7 +95,7 @@ export const TYPE = [
     { name: 'contact-title', at: 'faq/desktop:contact-title', phone: 'faq/phone:contact-title', sample: 'Ask me before you book.', usage: 'The FAQ’s last word.' },
     { name: 'band-title', at: 'approach/desktop:teacher-title', phone: 'approach/phone:teacher-title', sample: 'Meet Inês', usage: 'A title on the blue band.' },
     { name: 'group-title', at: 'faq/desktop:group-title', phone: 'faq/phone:group-title', sample: 'Feeling nervous', usage: 'A group of questions.' },
-    { name: 'bar-title', at: 'book/desktop:bar-title', phone: 'book/phone:bar-title', sample: 'Your schedule', usage: 'The account bar: booking, Your lessons, the schedule. 21.6px on the schedule phone.' },
+    { name: 'bar-title', at: 'book/desktop:bar-title', phone: 'book/phone:bar-title', sample: 'Your schedule', usage: 'The account bar: booking, Your lessons, the schedule. 21.6px on a phone.' },
     { name: 'principle-title', at: 'home/desktop:principle-title', phone: 'home/phone:principle-title', sample: 'Slow is fine', usage: 'A principle on lilac, in lavender-ink.' },
   ] },
   { name: 'Text', family: 'body', note: 'Montserrat for everything read: sentence case, never justified.', styles: [
@@ -117,7 +117,7 @@ export const TYPE = [
     { name: 'nav-label', at: 'home/desktop:nav-link', sample: 'APPROACH', usage: 'The nav and the Booking pill.' },
     { name: 'button-label', at: 'home/desktop:button-coral', phone: 'home/phone:button-coral', sample: 'BOOK A LESSON', usage: 'The main button.' },
     { name: 'eyebrow-label', at: 'lessons/desktop:card-label', sample: 'TRIAL LESSON', usage: 'An eyebrow over a heading or in a card, in lavender-ink.' },
-    { name: 'index-label', at: 'faq/desktop:index-link', phone: 'faq/phone:index-link', sample: 'FEELING NERVOUS', usage: 'The FAQ index, in ink; the current group, and one under the pointer, in coral-action.' },
+    { name: 'index-label', at: 'faq/desktop:index-link', phone: 'faq/phone:index-link', sample: 'FEELING NERVOUS', usage: 'The FAQ index, in ink; the current group, and one under the pointer, in coral-pressed on the lavender-soft rail from 821px wide (5.58:1) and coral-action on paper.' },
     { name: 'footer-label', at: 'home/desktop:footer-link', sample: 'LESSONS', usage: 'Footer links.' },
     { name: 'legal-label', at: 'home/desktop:footer-legal', sample: 'Terms & privacy', usage: 'The footer’s legal link: not capitals.' },
     { name: 'duration-label', at: 'lessons/desktop:duration', sample: '60 MINS', usage: 'A duration tag on a squiggle pill.' },
@@ -126,16 +126,11 @@ export const TYPE = [
   ] },
 ];
 
-/* Where a rule of the system and the measured site still disagree: each a fault in the site to fix or a rule to change,
-   Dan's call. Where design/system/project/ only described the site wrongly, it was corrected (10 Dec 2026), so none is listed. */
-export const DRIFT = [
-  ['Shadows', 'six-shadows and flat-cards: depth comes only from the six shadow tokens; cards lie flat.', 'Six rules cast shadows of their own: the account menu (0 14px 26px), Inês’s slot menu (0 16px 34px), the expression card, a timetable lesson under the pointer (0 3px 0), a lesson card’s button while the card is under the pointer or holds focus (0 6px 14px) and the printed homework sheet.'],
-  ['Contrast', 'contrast-aa: text clears 4.5:1 on its ground; coral-action is for words on paper (5.00:1) or a sheet.', 'From 821px wide the FAQ index rail is lavender-soft, and the current group’s label, or one under the pointer, is coral-action on it: 4.25:1 at 12.48px (coral-pressed would read 5.58:1). The booking calendar’s weekday names are ink at 70% opacity, 4.45:1 on its wash; on a phone the chosen day’s name in Inês’s timetable is the same on lavender-soft, 4.23:1.'],
-  ['Targets', 'targets-44: buttons, pills, tabs and nav links are at least 44px tall.', 'The account bar’s Sign in pill is 42px tall, and its wordmark link 38px on a phone (42px on the schedule). In Inês’s schedule: the day toggles 22px, the next lesson’s name 25px, the free times 28px (36px on a phone), the Meet pill 18px (34px with its reach), Change email 30px and the quiet buttons (Edit weekly hours, Send reset link, Share your calendar) 32px, both 40px on a touch screen, and View page and Add an expression 40px. The calendar’s 36px pager arrows reach 44px, so they pass.'],
-  ['Smallest Beth Ellen', 'her-hand: Beth Ellen never below display-principle (1.35rem, 21.6px).', 'The account bar’s title on a phone: min(1.35rem, 5vw) beside the booking bar’s menu button, 19.5px at 390; 1.25rem or less in both bars at 360px and under. The Expressions tab’s “expressão idiomática” is 20.8px, 16.8px on a phone.'],
-  ['Focus ring', 'focus-ring: everything takes the site-wide ring, a 2px coral outline 5px out over a paper-light and blue-deep halo.', 'Inês’s schedule draws a 2px blue-deep outline instead, 1–6px out: with no halo on her tabs and round a student’s card for its profile button, over the halo on the tab panel, Edit weekly hours and the other quiet buttons, the days off coming up and Change email; booking’s Change date does the same. The small `my-lessons__change` buttons (Sign out, Cancel, Try again) ring in ink, and the account bar’s Sign in in paper. A lesson card’s button loses the halo to its lift shadow, so its coral outline stands alone: 2.82:1 on the card, 2.11:1 on the trial, under the 3:1 a focus ring needs.'],
-  ['White', 'no-white-no-black: never pure white on screen, but for Google’s sign-in button, Meet’s mark and the printed homework sheet.', 'White still shows in three places: the words of booking’s final button (`.booking-confirm-button`), a student’s account menu button while it is open, under the pointer or focused (#fff; its comment calls it deliberate since the hover wash sank it into its card on 9 Nov 2026), and the skipped-date chips (white at 60%). The tab strips (`.auth-tabs, .segmented`) declare a white track at 55%, but the next rule paints them `raised`, so it never shows: a dead line to delete.'],
-];
+/* Where a rule of the system and the measured site still disagree. All six rows
+   from the 10 Dec 2026 audit (shadows, contrast, targets, Beth Ellen floor, focus
+   ring, accidental white) are now fixed on the site; the student account menu
+   button's #fff on hover/open stays as a documented exception (9 Nov 2026). */
+export const DRIFT = [];
 
 /* The site's own image files the system carries, by group. */
 export const ASSETS = {
