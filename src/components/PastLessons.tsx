@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, CheckCircle2, ChevronDown, CircleX, Send } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronDown, CircleX, FileText, Send } from "lucide-react";
+import { MonthlyReceiptModal } from "@/components/MonthlyReceiptModal";
 import { readSession, type MyBooking } from "@/lib/auth-api";
-import { clockDiffersFromPorto, dateKeyIn, formatBookedLessonLabel, formatShortDay, formatSlotTime, formatTimeIn } from "@/lib/booking-api";
+import { clockDiffersFromPorto, dateKeyIn, formatBookedLessonLabel, formatShortDay, formatSlotTime, formatTimeIn, portoDateKey } from "@/lib/booking-api";
 import { BOOKING_TIME_ZONE } from "@/lib/config";
 import type { HomeworkSummary } from "@/lib/homework-api";
 import { HOMEWORK, IN_PERSON, LANGUAGE_CODE, TUTOR_NAME } from "@/lib/tutor";
@@ -63,6 +64,7 @@ export function PastLessons({ bookings, clock, onOpenHomework, onOpenLesson, zon
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [showAll, setShowAll] = useState(false);
+  const [receiptOpen, setReceiptOpen] = useState(false);
 
   useEffect(() => {
     // Hidden, homework is not even asked for, and its code never loads.
@@ -112,9 +114,22 @@ export function PastLessons({ bookings, clock, onOpenHomework, onOpenLesson, zon
   if (!rows.length && !failed) return null;
   const shown = showAll ? rows : rows.slice(0, SHOWN);
   const hidden = rows.length - shown.length;
+  const initialReceiptMonth = rows[0] ? portoDateKey(new Date(rows[0].at)).slice(0, 7) : undefined;
 
   return <section className="past-lessons" id="account-past-lessons" aria-labelledby="past-lessons-heading">
-    <h3 className="past-lessons__legend" id="past-lessons-heading">Past lessons</h3>
+    <div className="past-lessons__head">
+      <h3 className="past-lessons__legend" id="past-lessons-heading">Past lessons</h3>
+      {token && rows.length ? (
+        <button
+          className="teacher-quiet past-lessons__receipts"
+          onClick={() => setReceiptOpen(true)}
+          type="button"
+        >
+          <FileText size={14} aria-hidden="true" />
+          Monthly receipts
+        </button>
+      ) : null}
+    </div>
     {failed ? <p className="past-lessons__note" role="status">
       Your homework couldn&rsquo;t be loaded.{" "}
       <button className="past-lessons__retry" type="button" onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>Try again</button>
@@ -153,5 +168,13 @@ export function PastLessons({ bookings, clock, onOpenHomework, onOpenLesson, zon
     {hidden > 0 || showAll && rows.length > SHOWN ? <button className="past-lessons__more" type="button" aria-expanded={showAll} onClick={() => setShowAll(value => !value)}>
       <ChevronDown size={15} aria-hidden="true" />{showAll ? "Fewer lessons" : `${hidden} earlier ${hidden === 1 ? "lesson" : "lessons"}`}
     </button> : null}
+    {receiptOpen && token ? (
+      <MonthlyReceiptModal
+        initialMonth={initialReceiptMonth}
+        mode="student"
+        onClose={() => setReceiptOpen(false)}
+        token={token}
+      />
+    ) : null}
   </section>;
 }

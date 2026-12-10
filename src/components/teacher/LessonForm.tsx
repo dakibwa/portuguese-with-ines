@@ -5,8 +5,8 @@ import { useState } from "react";
 import { Globe, UserRound } from "lucide-react";
 import { AdminApiError, createBookingFor, type AdminStudent } from "@/lib/admin-api";
 import { forgetAvailability, formatPriceCents, portoTimeToUtc } from "@/lib/booking-api";
-import { lessonProducts } from "@/lib/lesson-products";
-import { priceFor } from "@/components/teacher/StudentPrice";
+import { useLiveSiteConfig } from "@/lib/live-config";
+import { priceFor, standardTrialPrice } from "@/components/teacher/StudentPrice";
 import { dateLabel } from "@/lib/teacher-calendar";
 import { LessonDatePicker } from "@/components/teacher/LessonDatePicker";
 import { PaidTick } from "@/components/teacher/PaidTick";
@@ -22,7 +22,6 @@ const empty = {
   repeat: "once" as Repeat,
 };
 
-const trialPrice = lessonProducts.find((product) => product.id === "trial")?.priceCents ?? 0;
 const RUN_LENGTHS: [Repeat, string][] = [[4, "4 weeks"], [6, "6 weeks"], [8, "8 weeks"], ["open", "Until stopped"]];
 
 /** When the chosen time starts, or nothing while it is incomplete or one the clocks skip. */
@@ -84,6 +83,8 @@ export function LessonForm({
   /** Re-read a student's price after the server refuses an obsolete quote. */
   onRefresh?: () => void;
 }) {
+  useLiveSiteConfig();
+  const trialPrice = standardTrialPrice();
   const [lesson, setLesson] = useState({ ...empty, date, time });
   // Nobody is emailed while their welcome is still to send, or while they
   // have no address at all (one who signed in from her invite is no longer

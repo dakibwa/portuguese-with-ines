@@ -143,6 +143,7 @@ export function WeeklyTimetable({
   // its click arrives, so that click is spent.
   const dragHandled = useRef(false);
   const [exactOpen, setExactOpen] = useState(false);
+  const [expandedWeekends, setExpandedWeekends] = useState<number[]>([]);
   const exactRef = useRef<HTMLDivElement>(null);
   const exactId = useId();
   const gridRef = useRef<HTMLDivElement>(null);
@@ -155,18 +156,25 @@ export function WeeklyTimetable({
     [bookings, weekStart],
   );
   const offDays = useMemo(() => daysOff(exceptions), [exceptions]);
-  // Inês doesn't teach at weekends, so Saturday and Sunday stay out of her
-  // week (10 October 2026, at Dan's request) unless one holds a lesson or
-  // extra hours that week, or weekly hours of its own; Set exact hours still
-  // offers every day.
-  const shown = WEEKDAYS.map((_, index) => index).filter(
-    (index) =>
-      index < 5 ||
-      (hours[WEEKDAYS[index].value] ?? []).length > 0 ||
+  // Keep Saturday and Sunday reachable on the timetable: unused weekend days
+  // collapse to narrow clickable rails on desktop (like Teaches) so Inês can
+  // expand one in a click to add one-off Saturday/Sunday extra hours or a lesson.
+  const shown = WEEKDAYS.map((_, index) => index);
+  const weekendActive = (index: number) => {
+    const dayValue = WEEKDAYS[index].value;
+    const date = shiftDate(weekStart, index);
+    return (
+      (hours[dayValue] ?? []).length > 0 ||
+      expandedWeekends.includes(index) ||
       (!editing &&
-        (segments.some((segment) => segment.date === shiftDate(weekStart, index)) ||
-          dateExtraWindows(exceptions, shiftDate(weekStart, index), interval).length > 0)),
-  );
+        (segments.some((segment) => segment.date === date) ||
+          dateExtraWindows(exceptions, date, interval).length > 0 ||
+          onlineOnlyHours(onlineOnly, date).length > 0 ||
+          offDays.has(date)))
+    );
+  };
+  const isCollapsedWeekend = (index: number) => index >= 5 && !weekendActive(index);
+  const dayCols = shown.map((index) => (isCollapsedWeekend(index) ? "44px" : "minmax(0, 1fr)")).join(" ");
   const activeDay = shown.includes(mobileDay)
     ? mobileDay
     : [...shown].reverse().find((index) => index < mobileDay) ?? shown[0];
@@ -711,23 +719,25 @@ export function WeeklyTimetable({
       <div
         className={`teacher-timetable ${editing ? "teacher-timetable--editing" : ""}`}
         ref={gridRef}
-        style={{ "--teacher-days": shown.length, "--slot-count": minutes.length, "--slot-step": step } as CSSProperties}
+        style={{ "--teacher-days": shown.length, "--teacher-day-cols": dayCols, "--slot-count": minutes.length, "--slot-step": step } as CSSProperties}
       >
         <div className="teacher-week-days">
           <span className="teacher-axis-heading" aria-hidden="true" />
           {shown.map((index) => {
             const day = WEEKDAYS[index];
             const date = shiftDate(weekStart, index);
-            return <div className="teacher-day-cell" key={day.value}>
+            const collapsed = isCollapsedWeekend(index);
+            return <div className={`teacher-day-cell${collapsed ? " teacher-day-cell--collapsed" : ""}`} key={day.value}>
               <div className="teacher-day-cell__band">
-                <button className={`teacher-day-heading ${activeDay === index ? "is-selected" : ""}${!editing && segments.some(segment => segment.date === date) ? " has-lessons" : ""}`}
-                  type="button" aria-label={editing ? `${day.name}, show weekly hours` : `${dateLabel(date)}${onlineAllDay(date) ? ", online only" : ""}, show lessons`}
+                <button className={`teacher-day-heading ${activeDay === index ? "is-selected" : ""}${!editing && segments.some(segment => segment.date === date) ? " has-lessons" : ""}${collapsed ? " is-collapsed-weekend" : ""}`}
+                  type="button" aria-label={collapsed ? `Open ${editing ? day.name : dateLabel(date)}` : editing ? `${day.name}, show weekly hours` : `${dateLabel(date)}${onlineAllDay(date) ? ", online only" : ""}, show lessons`}
                   aria-pressed={activeDay === index} onClick={() => {
+                    if (collapsed) setExpandedWeekends((cur) => (cur.includes(index) ? cur : [...cur, index]));
                     if (index !== activeDay) openDay(index);
                     onSelectDay(index);
                     setFocus(current => ({ ...current, day: day.value }));
                   }}>{dayLabel(index)}</button>
-                {!editing ? daySwitches(index) : null}
+                {!editing && !collapsed ? daySwitches(index) : null}
               </div>
             </div>;
           })}
@@ -805,12 +815,28 @@ export function WeeklyTimetable({
                       weekly: false,
                     }))),
                   ].filter((span) => span.end > start && span.start < end);
+              const collapsed = isCollapsedWeekend(index);
               return (
                 <div
                   key={day.value}
                   data-mobile-active={activeDay === index}
-                  className={`teacher-time-day ${off ? "teacher-time-day--off" : ""} ${!editing && past ? "teacher-time-day--past" : ""}`}
+                  className={`teacher-time-day ${off ? "teacher-time-day--off" : ""} ${!editing && past ? "teacher-time-day--past" : ""} ${collapsed ? "teacher-time-day--collapsed" : ""}`}
                 >
+                  {collapsed ? (
+                    <button
+                      aria-label={`Open ${editing ? day.name : dateLabel(date)} to add hours`}
+                      className="teacher-weekend-expand"
+                      onClick={() => {
+                        setExpandedWeekends((cur) => (cur.includes(index) ? cur : [...cur, index]));
+                        onSelectDay(index);
+                        setFocus((current) => ({ ...current, day: day.value }));
+                      }}
+                      title={`Open ${day.name}`}
+                      type="button"
+                    >
+                      <Plus size={14} aria-hidden="true" />
+                    </button>
+                  ) : null}
                   {off ? (
                     <span className="teacher-off-label">
                       Day off

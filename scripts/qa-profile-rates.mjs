@@ -148,20 +148,11 @@ try {
     // ready to open again for the other length's code.
     await expect(code).toHaveCount(0);
     await expect(openCode).toBeFocused();
-    await openCode.click();
-    await expect(code).toHaveValue("");
-    await code.fill("DEMO27");
-    await code.press("Enter");
-    await expect(editor.getByRole("status")).toHaveText("Saved. Your 90-minute lessons are now €27 each.");
-    await expect(rows).toHaveCount(2);
-    await expect(rows.nth(1)).toContainText("90-minute lessons");
-    await expect(rows.nth(1)).toContainText("€27 each");
-    assert.ok(await noOverflow(page), `Saved rates fit at ${width}px`);
-
     // A second code for a length that already has a rate is refused, saying
     // which length, and the typed code stays so a slip can be fixed.
     const alert = page.locator(".my-lessons__details .booking-alert[role=alert]");
     await openCode.click();
+    await expect(code).toHaveValue("");
     await code.fill("mock19");
     await add.click();
     await expect(alert).toContainText("You already have an agreed rate for 60-minute lessons. Ask Inês if it needs to change.");
@@ -171,10 +162,21 @@ try {
     await code.fill("NOPE15");
     await add.click();
     await expect(alert).toContainText("We don't recognise that code. Check it with Inês.");
-    await expect(rows).toHaveCount(2);
+    await expect(rows).toHaveCount(1);
     assert.ok(await noOverflow(page), `A refused code fits at ${width}px`);
+
+    // Adding the second length's code completes both custom prices and hides
+    // the code row so no empty prompt remains.
+    await code.fill("DEMO27");
+    await code.press("Enter");
+    await expect(editor.getByRole("status")).toHaveText("Saved. Your 90-minute lessons are now €27 each.");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(1)).toContainText("90-minute lessons");
+    await expect(rows.nth(1)).toContainText("€27 each");
+    await expect(codeRow).toHaveCount(0);
+    assert.ok(await noOverflow(page), `Saved rates fit at ${width}px`);
     // No length is ever sent: the code says which one it is for.
-    assert.deepEqual(state.posts, [{ code: "test15" }, { code: "DEMO27" }, { code: "mock19" }, { code: "NOPE15" }]);
+    assert.deepEqual(state.posts, [{ code: "test15" }, { code: "mock19" }, { code: "NOPE15" }, { code: "DEMO27" }]);
 
     // What was saved here prices the next weekly booking, without a reload and
     // without the code being typed again at the confirmation.

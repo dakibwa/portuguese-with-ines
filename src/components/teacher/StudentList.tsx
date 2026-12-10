@@ -29,7 +29,7 @@ const GROUPS: { key: Exclude<Group, "dormant">; title: string; hint?: string }[]
  * one card, in one lane; the one she opens is that card taken out of its lane
  * and shown once, across the whole width, above the board.
  */
-export function StudentList({ token, students, workspace, error, sending, request, onAddStudent, onStudentsChanged, onWelcome, onMeet, onDismiss, onRetry }: {
+export function StudentList({ token, students, workspace, error, sending, request, onAddStudent, onStudentsChanged, onStudentDeleted, onWelcome, onMeet, onDismiss, onWaive, waivingId = "", onRetry }: {
   token: string;
   students: AdminStudent[] | null;
   workspace: ReturnType<typeof studentWorkspace>;
@@ -38,10 +38,13 @@ export function StudentList({ token, students, workspace, error, sending, reques
   request: StudentOpenRequest | null;
   onAddStudent: () => void;
   onStudentsChanged: (student?: AdminStudent) => void;
+  onStudentDeleted?: (studentId: string, studentName: string) => void;
   /** Resolves true once their email has gone. */
   onWelcome: (student: AdminStudent, again?: boolean) => Promise<boolean> | void;
   onMeet: () => void;
   onDismiss: (key: string) => void;
+  onWaive?: (bookingId: string, part: "lesson" | "fee") => void;
+  waivingId?: string;
   onRetry: () => void;
 }) {
   const [query, setQuery] = useState("");
@@ -89,7 +92,7 @@ export function StudentList({ token, students, workspace, error, sending, reques
     (name ?? search.current)?.focus({ preventScroll: true });
   }, [expanded, busyStudent]);
   const noticeProps = {
-    onMeet, onDismiss,
+    onMeet, onDismiss, onWaive, waivingId,
     onStudent: (student: AdminStudent, panel: "lessons" | "history" = "lessons") => {
       if (!busyStudent) setExpanded({ studentId: student.id, panel });
     },
@@ -103,11 +106,15 @@ export function StudentList({ token, students, workspace, error, sending, reques
       locked={Boolean(busyStudent)}
       onBusy={busy => setBusyStudent(busy ? student.id : "")}
       onChanged={onStudentsChanged}
+      onDeleted={(id, name) => {
+        setExpanded(null);
+        onStudentDeleted?.(id, name);
+      }}
       notice={notices[student.id] ?? ""}
       onNotice={message => setNotices(current => current[student.id] === message || (!message && !current[student.id]) ? current : { ...current, [student.id]: message })}
       onSelect={panel => {
         if (!panel) focusBack.current = student.id;
-        setExpanded(panel ? { ...selected, studentId: student.id, panel, homeworkId: undefined } : null);
+        setExpanded(panel ? { ...selected, studentId: student.id, panel, homeworkId: undefined, openDetails: false } : null);
       }}
       onHomework={homeworkId => setExpanded(current => ({ studentId: student.id, panel: "history", homeworkId, homeworkRequestKey: (current?.homeworkRequestKey ?? 0) + 1 }))}
       onWelcome={onWelcome}
@@ -119,6 +126,7 @@ export function StudentList({ token, students, workspace, error, sending, reques
       time={selected?.time}
       homeworkId={selected?.homeworkId}
       homeworkRequestKey={selected?.homeworkRequestKey}
+      openDetails={selected?.openDetails}
       comeBackDefaultVersion={defaultVersion}
       token={token}
     />;

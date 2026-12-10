@@ -6,15 +6,16 @@ import { TeacherHomework } from "@/components/homework/lazy";
 import { PaidTick } from "@/components/teacher/PaidTick";
 import { PutBackButton } from "@/components/teacher/PutBack";
 import { addedByTeacher, canPutBack, paidByHand, setLessonPaid, type AdminBooking, type NoteHomework, type StudentNoteLesson } from "@/lib/admin-api";
-import { formatBookedLessonLabel, formatSlotTime } from "@/lib/booking-api";
+import { formatBookedLessonLabel, formatMoneyCents, formatSlotTime } from "@/lib/booking-api";
 import { dateKey, dateLabel, shownAsAdded } from "@/lib/teacher-calendar";
 import { IN_PERSON } from "@/lib/tutor";
 
 function paymentLabel(booking: AdminBooking) {
   if (booking.payment_status === "refunded") return "Refunded";
+  if (booking.payment_status === "waived") return "Waived";
   if (paidByHand(booking)) return "Paid by hand";
   switch (booking.payment_status) {
-    case "paid": return "Paid";
+    case "paid": return (booking.refunded_cents ?? 0) > 0 ? `Paid (${formatMoneyCents(booking.refunded_cents!)} refunded)` : "Paid";
     case "disputed": return "Disputed";
     case "dispute_lost": return "Dispute lost";
     case "payment_due": return "Payment due";
@@ -97,6 +98,7 @@ function lessonFacts(booking: AdminBooking, now: number) {
   const cancelled = booking.status === "cancelled";
   const changeFee = booking.same_day_fee_status === "paid" ? "Change fee paid"
     : booking.same_day_fee_status === "refunded" ? "Change fee refunded"
+      : booking.same_day_fee_status === "waived" ? "Change fee waived"
       : booking.same_day_fee_status === "disputed" ? "Change fee disputed"
         : booking.same_day_fee_status === "dispute_lost" ? "Change fee dispute lost"
           : booking.same_day_fee_status === "payment_due" ? "Change fee due"
@@ -104,7 +106,7 @@ function lessonFacts(booking: AdminBooking, now: number) {
               : booking.same_day_fee_status === "processing" ? "Change fee processing" : "";
   // A cancelled lesson's money only matters if some moved.
   // Where the tick shows, it says how it was paid.
-  const payment = settles(booking, now) || (cancelled && !paidByHand(booking) && !["paid", "refunded", "disputed", "dispute_lost"].includes(booking.payment_status)) ? "" : paymentLabel(booking);
+  const payment = settles(booking, now) || (cancelled && !paidByHand(booking) && !["paid", "refunded", "waived", "disputed", "dispute_lost"].includes(booking.payment_status)) ? "" : paymentLabel(booking);
   return [
     place(booking),
     lessonLength(booking),
@@ -304,7 +306,9 @@ export function StudentLessons({ bookings, notes, level, error, now, token, busy
           {actions}
         </div> : null}
         {paidError?.id === booking.id ? <p className="teacher-inline-error" role="alert">{paidError.message}</p> : null}
-        {note?.notes.trim() && !opened ? <p className="teacher-notes__text">{note.notes.trim()}</p> : null}
+        {(booking.teacher_note?.trim() || note?.notes.trim()) && !opened && !openDetails ? (
+          <p className="teacher-notes__text">{booking.teacher_note?.trim() || note?.notes.trim()}</p>
+        ) : null}
         {/* Open, its details say the student's note; her own message stays. */}
         {openDetails && booking.cancellation_message ? cancelSaid : null}
         {opened ? <TeacherHomework key={`${booking.id}-${token}`} bookingId={booking.id} token={token} onBusy={onBusy} /> : null}

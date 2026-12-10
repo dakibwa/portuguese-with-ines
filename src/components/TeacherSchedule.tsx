@@ -9,6 +9,7 @@ import { LessonDetails } from "@/components/teacher/LessonDetails";
 import { PutBackButton } from "@/components/teacher/PutBack";
 import { TeacherMeetConnection } from "@/components/teacher/TeacherMeetConnection";
 import { TeacherAccountProfile } from "@/components/teacher/TeacherAccountProfile";
+import { TeacherSettings } from "@/components/teacher/TeacherSettings";
 import { StudentPicker, type StudentPickerStart } from "@/components/teacher/StudentPicker";
 import { StudentList, type StudentOpenRequest } from "@/components/teacher/StudentList";
 import { NextLesson } from "@/components/teacher/NextLesson";
@@ -24,13 +25,18 @@ import {
   dismissNeedsYou,
   fetchBookings,
   fetchSchedule,
+  fetchStretches,
   fetchStudents,
+  fetchWaitlist,
   saveDayOff,
   saveRules,
   saveOnlineOnlyPeriods,
   sendStudentWelcome,
+  waiveBooking,
   type AdminBooking,
+  type AdminStretch,
   type AdminStudent,
+  type AdminWaitlistEntry,
   type AvailabilityException,
   type OnlineOnlyPeriod,
   type GoogleMeetConnection,
@@ -79,9 +85,10 @@ const emptyWeek = hoursFromRules([]);
 type DayChange = { dayOff?: boolean; blocks?: Span[]; extra?: Span[]; version: number };
 
 
-function profileRequested() {
+function settingsRequested() {
   const params = new URL(window.location.href).searchParams;
-  return params.has("emailToken") || params.get("tab") === "profile" || ["connected", "cancelled", "error"].includes(params.get("meet") ?? "");
+  const tab = params.get("tab");
+  return params.has("emailToken") || tab === "profile" || tab === "settings" || ["connected", "cancelled", "error"].includes(params.get("meet") ?? "");
 }
 
 export function TeacherSchedule() {
@@ -108,6 +115,9 @@ export function TeacherSchedule() {
   const [savedHours, setSavedHours] = useState<WeekHours>(emptyWeek);
   const [draftHours, setDraftHours] = useState<WeekHours>(emptyWeek);
   const [exceptions, setExceptions] = useState<AvailabilityException[]>([]);
+  const [stretches, setStretches] = useState<AdminStretch[]>([]);
+  const [waitlist, setWaitlist] = useState<AdminWaitlistEntry[]>([]);
+  const [waivingId, setWaivingId] = useState("");
   // Online only as last chosen; the refs hold what the Worker has confirmed
   // and the latest choice still to send (see sendOnlineOnly).
   const [onlineOnlyPeriods, setOnlineOnlyPeriods] = useState<OnlineOnlyPeriod[]>([]);
@@ -134,8 +144,8 @@ export function TeacherSchedule() {
   const [studentPicker, setStudentPicker] = useState<(StudentPickerStart & { key: number }) | null>(null);
   const [studentRequest, setStudentRequest] = useState<StudentOpenRequest | null>(null);
   const openStudentPicker = (start: StudentPickerStart) => setStudentPicker({ ...start, key: Date.now() });
-  const openStudent = (student: AdminStudent, panel: StudentOpenRequest["panel"], slot?: { date: string; time: string }) => {
-    setStudentRequest({ studentId: student.id, panel, ...slot, key: Date.now() });
+  const openStudent = (student: AdminStudent, panel: StudentOpenRequest["panel"], slot?: { date: string; time: string }, openDetails = false) => {
+    setStudentRequest({ studentId: student.id, panel, ...slot, ...(openDetails ? { openDetails: true } : {}), key: Date.now() });
     setActiveTab("students");
   };
   // Her students, read once with the page and again after each lesson she
@@ -225,6 +235,9 @@ export function TeacherSchedule() {
     setSavedHours(emptyWeek);
     setDraftHours(emptyWeek);
     setExceptions([]);
+    setStretches([]);
+    setWaitlist([]);
+    setWaivingId("");
     setOnlineOnlyPeriods([]);
     savedPeriods.current = [];
     wantedPeriods.current = null;
@@ -267,7 +280,7 @@ export function TeacherSchedule() {
   }, []);
 
   useEffect(() => {
-    if (profileRequested()) setActiveTab("profile");
+    if (settingsRequested()) setActiveTab("settings");
     else if (new URL(window.location.href).searchParams.get("tab") === "expressions") setActiveTab("expressions");
   }, []);
 
@@ -301,7 +314,7 @@ export function TeacherSchedule() {
         setMe(data?.student ?? null);
         if (data?.student.role === "teacher") {
           setToken(session);
-          if (profileRequested()) setActiveTab("profile");
+          if (settingsRequested()) setActiveTab("settings");
         }
       })
       .catch(() => {
@@ -457,6 +470,42 @@ export function TeacherSchedule() {
     document.addEventListener("visibilitychange", returned);
     return () => document.removeEventListener("visibilitychange", returned);
   }, [reloadBookings, reloadStudents, refreshSchedule]);
+
+  const reloadStretchesAndWaitlist = useCallback(async () => {
+    if (!token || readSession() !== token) return;
+    void fetchStretches(token)
+      .then((list) => { if (readSession() === token) setStretches(list); })
+      .catch(() => { /* Older/mock Worker stays empty cleanly. */ });
+    void fetchWaitlist(token)
+      .then((entries) => { if (readSession() === token) setWaitlist(entries); })
+      .catch(() => { /* Older/mock Worker stays empty cleanly. */ });
+  }, [token]);
+
+  useEffect(() => {
+    void reloadStretchesAndWaitlist();
+  }, [reloadStretchesAndWaitlist]);
+
+  /** 1-tap waive for a declined/unpaid charge straight from Needs you. */
+  async function waiveDeclinedCharge(bookingId: string, part: "lesson" | "fee") {
+    if (waivingId || !token) return;
+    const key = `${bookingId}:${part}`;
+    setWaivingId(key);
+    setError("");
+    setStatus("");
+    try {
+      await waiveBooking(token, bookingId, part);
+      if (readSession() !== token) return;
+      setStatus(part === "fee" ? "Late change fee waived." : "Unpaid lesson balance waived.");
+      void reloadBookings(true);
+      void reloadStudents();
+    } catch (caught) {
+      if (readSession() === token) {
+        setError(caught instanceof Error ? caught.message : "That charge couldn’t be waived.");
+      }
+    } finally {
+      if (readSession() === token) setWaivingId("");
+    }
+  }
 
   /** A notice that only tells her something, gone at once; a failed save puts it back and says so. */
   async function dismissNotice(key: string) {
@@ -811,7 +860,7 @@ export function TeacherSchedule() {
           setMe(student);
           if (student.role === "teacher") {
             setToken(readSession());
-            if (profileRequested()) setActiveTab("profile");
+            if (settingsRequested()) setActiveTab("settings");
           }
         }}
       />
@@ -891,11 +940,13 @@ export function TeacherSchedule() {
         <NeedsYou
           items={needs}
           onMeet={() => {
-            document.getElementById("teacher-tab-profile")?.focus({ preventScroll: true });
-            setActiveTab("profile");
+            document.getElementById("teacher-tab-settings")?.focus({ preventScroll: true });
+            setActiveTab("settings");
           }}
           onStudent={(student, panel = "lessons") => openStudent(student, panel)}
           onDismiss={key => void dismissNotice(key)}
+          onWaive={(bookingId, part) => void waiveDeclinedCharge(bookingId, part)}
+          waivingId={waivingId}
           onSeeAll={() => { setActiveTab("students"); document.getElementById("teacher-tab-students")?.focus({ preventScroll: true }); }}
         />
       ) : null}
@@ -1059,9 +1110,12 @@ export function TeacherSchedule() {
         ) : null}
         {!editing && bookingsShown && !bookingsError ? (
           <TimeAhead
+            token={token}
             bookings={bookings}
             exceptions={shownExceptions}
             onlineOnly={onlineOnlyPeriods}
+            stretches={stretches}
+            waitlist={waitlist}
             interval={interval}
             now={now}
             today={today}
@@ -1072,6 +1126,18 @@ export function TeacherSchedule() {
               setMobileDay((new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7);
               calendarTitleRef.current?.focus({ preventScroll: true });
               calendarTitleRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+            }}
+            onStretchesChanged={(cancelledAny) => {
+              forgetAvailability();
+              void refreshSchedule();
+              void reloadStretchesAndWaitlist();
+              if (cancelledAny) {
+                void reloadBookings(true);
+                void reloadStudents();
+              }
+            }}
+            onWaitlistRemoved={(id) => {
+              setWaitlist((current) => current.filter((entry) => entry.id !== id));
             }}
           />
         ) : null}
@@ -1084,12 +1150,19 @@ export function TeacherSchedule() {
         workspace={studentWork}
         error={studentsError || bookingsError}
         sending={welcoming}
-        onMeet={() => { setActiveTab("profile"); document.getElementById("teacher-tab-profile")?.focus({ preventScroll: true }); }}
+        onMeet={() => { setActiveTab("settings"); document.getElementById("teacher-tab-settings")?.focus({ preventScroll: true }); }}
         onDismiss={key => void dismissNotice(key)}
+        onWaive={(bookingId, part) => void waiveDeclinedCharge(bookingId, part)}
+        waivingId={waivingId}
         onRetry={() => { void reloadStudents(); void reloadBookings(); }}
         onWelcome={(student, again) => sendWelcome(student, again)}
         request={studentRequest}
         onAddStudent={() => openStudentPicker({ step: "new" })}
+        onStudentDeleted={(studentId, studentName) => {
+          setStudents((current) => current ? { ...current, list: current.list.filter((entry) => entry.id !== studentId) } : current);
+          setStatus(`${studentName} deleted.`);
+          void reloadStudents();
+        }}
         onStudentsChanged={student => {
           if (readSession() !== token) return;
           if (student) setStudents(current => current ? { ...current, list: current.list.map(entry => entry.id === student.id ? student : entry) } : current);
@@ -1099,12 +1172,31 @@ export function TeacherSchedule() {
       />
       </div>
       <div className="teacher-tab-view" hidden={activeTab !== "receipts"}>
-        {activeTab === "receipts" ? <ReceiptsTab token={token} today={today} /> : null}
+        {activeTab === "receipts" ? (
+          <ReceiptsTab
+            token={token}
+            today={today}
+            students={students?.list ?? []}
+            onOpenStudentDetails={(student) => openStudent(student, "history", undefined, true)}
+          />
+        ) : null}
       </div>
-      <div className="teacher-tab-view" hidden={activeTab !== "profile"}>
-        <div className="teacher-account-layout">
-          {me ? <TeacherAccountProfile token={token} student={me} disabled={savingDays || savingOnline || savingHours} onBusyChange={setAccountBusy} onStudentChange={setMe} onSignOut={signOut} /> : null}
-          <TeacherMeetConnection token={token} onConnectionChange={setMeet} />
+      <div className="teacher-tab-view" hidden={activeTab !== "settings"}>
+        <div className="teacher-settings-page">
+          <div className="teacher-account-layout">
+            {me ? <TeacherAccountProfile token={token} student={me} disabled={savingDays || savingOnline || savingHours} onBusyChange={setAccountBusy} onStudentChange={setMe} onSignOut={signOut} /> : null}
+            <TeacherMeetConnection token={token} onConnectionChange={setMeet} />
+          </div>
+          {activeTab === "settings" ? (
+            <TeacherSettings
+              token={token}
+              disabled={savingDays || savingOnline || savingHours}
+              onBusyChange={setAccountBusy}
+              onSettingsSynced={(updated) => {
+                if (updated.slot_interval_minutes) setIntervalMinutes(updated.slot_interval_minutes);
+              }}
+            />
+          ) : null}
         </div>
       </div>
       <div className="teacher-tab-view" hidden={activeTab !== "expressions"}>
@@ -1137,6 +1229,10 @@ export function TeacherSchedule() {
           now={now}
           afterChangeFocusRef={calendarTitleRef}
           onClose={() => setSelectedBooking(null)}
+          onNoteSaved={(bookingId, text) => {
+            setBookings((current) => current.map((entry) => entry.id === bookingId ? { ...entry, teacher_note: text } : entry));
+            setSelectedBooking((current) => current && current.id === bookingId ? { ...current, teacher_note: text } : current);
+          }}
           onChanged={(message, cancelled) => {
             if (readSession() !== token) return;
             setPutBack(cancelled ? { id: cancelled, firstName: selectedBooking.student_name.split(" ")[0], status: message } : null);

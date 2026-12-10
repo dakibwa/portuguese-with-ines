@@ -68,7 +68,7 @@
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr;
   align-items: stretch;
-  background-color: var(--green);
+  background-color: var(--blue);
   background-image: var(--paper-texture);
 }
 
@@ -79,7 +79,7 @@
   grid-template-columns: minmax(260px, 0.85fr) minmax(0, 1.8fr) clamp(140px, 12vw, 220px);
   align-items: center;
   padding: 1.2rem var(--page-pad);
-  background-color: var(--green);
+  background-color: var(--blue);
   background-image: var(--paper-texture);
   color: var(--paper);
   gap: clamp(1.5rem, 4vw, 4.5rem);
@@ -1121,6 +1121,14 @@ main.book-page .booking-composition {
   padding-bottom: 3rem;
 }
 
+.past-lessons__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.85rem;
+}
+
 .past-lessons__legend {
   margin: 0;
   color: var(--lavender-ink);
@@ -1421,10 +1429,21 @@ main.book-page .booking-composition {
   text-underline-offset: 0.2em;
 }
 
+.lesson-overview__empty-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.85rem;
+}
+
 .lesson-overview__empty {
   margin: 0;
   color: var(--lavender-ink);
   font-size: 0.95rem;
+}
+
+.lesson-overview__usual {
+  white-space: nowrap;
 }
 
 @media (max-width: 560px) {
@@ -2804,7 +2823,7 @@ p.lesson-when > span {
  */
 .calendar-week button.has-availability {
   background: var(--raised);
-  color: var(--green-deep);
+  color: var(--blue-deep);
   font-weight: 700;
 }
 
@@ -2813,7 +2832,7 @@ p.lesson-when > span {
    in the legend what the colour means?"). It opens like any day, to say so. */
 .calendar-week button.is-online-only {
   background: var(--online-only);
-  color: var(--green-deep);
+  color: var(--blue-deep);
   font-weight: 700;
 }
 
@@ -2903,7 +2922,7 @@ p.lesson-when > span {
 
 .calendar-week button.is-selected,
 .calendar-week button.is-selected.has-availability {
-  background: var(--green);
+  background: var(--blue);
   color: var(--paper);
 }
 
@@ -2914,7 +2933,7 @@ p.lesson-when > span {
 .calendar-week button.has-availability:focus-visible,
 .calendar-week button.is-online-only:hover,
 .calendar-week button.is-online-only:focus-visible {
-  background: var(--green);
+  background: var(--blue);
   color: var(--paper);
 }
 
@@ -2940,7 +2959,7 @@ p.lesson-when > span {
   /* A fill, so each time reads as its own thing rather than as an outline
      drawn on the page behind it. */
   background: var(--raised);
-  color: var(--green-deep);
+  color: var(--blue-deep);
   cursor: pointer;
   font-family: var(--ui);
   font-size: 0.94rem;
@@ -2955,8 +2974,8 @@ p.lesson-when > span {
 .slot-grid button:hover,
 .slot-grid button:focus-visible,
 .slot-grid button.is-selected {
-  border-color: var(--green);
-  background: var(--green);
+  border-color: var(--blue);
+  background: var(--blue);
   color: var(--paper);
 }
 
@@ -2968,7 +2987,7 @@ p.lesson-when > span {
   border-radius: var(--squiggle-chip);
   padding: 0.45rem 0.4rem;
   background: var(--online-only);
-  color: var(--green-deep);
+  color: var(--blue-deep);
   font-family: var(--ui);
   font-size: 0.94rem;
   font-weight: 700;
@@ -3493,7 +3512,7 @@ p.lesson-when > span {
   left: 4px;
   width: calc(50% - 6px);
   border-radius: var(--squiggle-thumb);
-  background: var(--green);
+  background: var(--blue);
   transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -3742,7 +3761,7 @@ p.lesson-when > span {
   border: 0;
   padding: 0.7rem 0.85rem;
   background: transparent;
-  color: var(--navy);
+  color: var(--ink);
   cursor: pointer;
   gap: 0.75rem;
   font-family: var(--ui);
@@ -3852,7 +3871,7 @@ p.lesson-when > span {
     display: block;
     width: calc((100% - 12px) / 2);
     border-radius: var(--squiggle-thumb);
-    background: var(--green);
+    background: var(--blue);
     transition: transform 260ms var(--motion-ease);
   }
 
@@ -4018,9 +4037,16 @@ p.lesson-when > span {
   visibility: visible;
 }
 
-/* Your details: an account card of details, each with its action beside it. */
+/* Your details: an account card of details, each with its action beside it.
+   On wide screens the card holds a reading width so each row's pencil sits
+   naturally close to its value instead of stranded across an empty strip. */
 .my-lessons__details {
   gap: 1rem;
+}
+
+.account-card.my-lessons__details {
+  max-width: 46rem;
+  margin-inline: auto;
 }
 
 .my-lessons__details :is(input, select) {
@@ -4406,6 +4432,7 @@ p.lesson-when > span {
 }
 
 .my-lessons__mark {
+  --mark-order: 0;
   display: inline-grid;
   aspect-ratio: 1;
   place-items: center;
@@ -5593,7 +5620,7 @@ p.lesson-when > span {
   }
 
   .lessons-loading__places > .is-current {
-    background: var(--green);
+    background: var(--blue);
     color: var(--paper-light);
     opacity: 1;
   }
@@ -6030,6 +6057,7 @@ p.lesson-when > span {
   .unified-calendar--overview > .calendar-panel > :not(.lesson-overview, .unified-calendar__toolbar),
   .unified-calendar--overview .lesson-overview__next,
   .unified-calendar--overview .lesson-overview__empty,
+  .unified-calendar--overview .lesson-overview__empty-row,
   .unified-calendar--overview .lessons-loading__next {
     min-width: 0;
     grid-column: 1 / -1;
@@ -6037,6 +6065,7 @@ p.lesson-when > span {
 
   .unified-calendar--overview .lesson-overview__next,
   .unified-calendar--overview .lesson-overview__empty,
+  .unified-calendar--overview .lesson-overview__empty-row,
   .unified-calendar--overview .lessons-loading__next {
     margin-top: 0.85rem;
   }
@@ -6429,6 +6458,7 @@ p.lesson-when > span {
   --paint-mark: color-mix(in srgb, color-mix(in srgb, var(--paint) 50%, var(--paint-2)) 30%, transparent);
   /* Where the painted lettering starts; the reading lines up with it. */
   --paint-text-x: 44px;
+  --paint-sheet-h: 0px;
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -6774,4 +6804,351 @@ p.lesson-when > span {
 .card-terms--approval .booking-payment-facts {
   padding-left: 0.2rem;
 }
+
+/* Waitlist: quiet offer when visible weeks have no free times. */
+.booking-waitlist {
+  display: grid;
+  margin-top: var(--gap-list);
+  gap: var(--gap-row);
+}
+
+.booking-waitlist__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-row) var(--gap-list);
+}
+
+.booking-waitlist__row > .booking-state-note {
+  margin: 0;
+}
+
+.booking-waitlist__form {
+  display: grid;
+  border-radius: var(--squiggle-field);
+  padding: 0.85rem 1rem;
+  background: var(--raised);
+  gap: 0.65rem;
+}
+
+.booking-waitlist__window {
+  margin: 0;
+  color: var(--lavender-ink);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.booking-waitlist__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.65rem;
+}
+
+.booking-waitlist__fields label {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--lavender-ink);
+  font: 600 0.72rem / 1.3 var(--ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.booking-waitlist__fields input {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--rule);
+  border-radius: var(--squiggle-field);
+  padding: 0 0.75rem;
+  background: var(--paper-light);
+  color: var(--ink);
+  font: 500 0.9rem / 1.4 var(--ui);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.booking-waitlist__fields input:focus-visible {
+  border: 2px solid var(--blue-deep);
+  outline: 0;
+}
+
+.booking-waitlist__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.75rem;
+}
+
+.booking-waitlist__controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--lavender-ink);
+  font: 600 0.72rem / 1.3 var(--ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.booking-waitlist__controls select {
+  min-height: 44px;
+  border: 1px solid var(--rule);
+  border-radius: var(--squiggle-field);
+  padding: 0 0.8rem;
+  background: var(--paper-light);
+  color: var(--ink);
+  font: 500 0.88rem / 1.4 var(--ui);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.booking-waitlist__controls select:focus-visible {
+  border: 2px solid var(--blue-deep);
+  outline: 0;
+  box-shadow: none;
+}
+
+.booking-waitlist__controls .button {
+  width: auto;
+  min-height: 44px;
+}
+
+.booking-waitlist__joined {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: var(--squiggle-field);
+  padding: 0.65rem 0.9rem;
+  background: var(--raised);
+  gap: 0.5rem 0.85rem;
+}
+
+.booking-waitlist__joined p {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.booking-waitlist__error {
+  margin: 0;
+  color: var(--warning-ink);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+/* Subscribable calendar feed row in Your details. */
+.my-lessons__fact[data-field="calendar"] {
+  align-items: start;
+  padding-right: 1rem;
+  padding-block: 0.65rem;
+}
+
+.my-lessons__fact[data-field="calendar"] > .my-lessons__fact-label {
+  margin-top: 0.2rem;
+}
+
+.my-lessons__calendar-feed {
+  display: grid;
+  min-width: 0;
+  gap: 0.45rem;
+}
+
+.my-lessons__calendar-feed > .my-lessons__details-note {
+  margin: 0;
+}
+
+.my-lessons__calendar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+/* Printable monthly receipt dialog (shared by Past lessons and Inês's student card). */
+dialog.monthly-receipt-dialog {
+  position: fixed;
+  width: min(560px, calc(100vw - 2rem));
+  max-height: min(86vh, 720px);
+  margin: auto;
+  overflow-y: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--squiggle-panel);
+  padding: var(--pad-dialog);
+  background: var(--dialog-surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-dialog);
+}
+
+dialog.monthly-receipt-dialog[open] {
+  display: grid;
+  gap: 0.9rem;
+}
+
+dialog.monthly-receipt-dialog::backdrop {
+  background: rgba(26, 49, 105, 0.34);
+}
+
+.monthly-receipt-dialog .teacher-dialog-close {
+  position: absolute;
+  top: 0.9rem;
+  right: 0.9rem;
+  display: inline-grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.monthly-receipt-dialog .teacher-dialog-close:hover:not(:disabled),
+.monthly-receipt-dialog .teacher-dialog-close:focus-visible {
+  background: var(--lavender-soft);
+}
+
+.monthly-receipt-dialog .teacher-icon-button {
+  position: relative;
+  display: inline-grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.monthly-receipt-dialog .teacher-icon-button::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+}
+
+.monthly-receipt-dialog .teacher-icon-button:hover:not(:disabled),
+.monthly-receipt-dialog .teacher-icon-button:focus-visible {
+  background: var(--lavender-soft);
+}
+
+.monthly-receipt__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: 2.5rem;
+  gap: 0.5rem 1rem;
+}
+
+.monthly-receipt__head h2 {
+  margin: 0;
+  font: 600 1.25rem / 1.25 var(--ui);
+}
+
+.monthly-receipt__who {
+  margin: 0.15rem 0 0;
+  color: var(--lavender-ink);
+  font-size: 0.84rem;
+}
+
+.monthly-receipt__pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.monthly-receipt__month {
+  min-width: 7.5rem;
+  font: 600 0.88rem / 1.3 var(--ui);
+  text-align: center;
+}
+
+.monthly-receipt__state {
+  margin: 0;
+  color: var(--lavender-ink);
+  font-size: 0.88rem;
+}
+
+.monthly-receipt__lines {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  gap: 0.45rem;
+  list-style: none;
+}
+
+.monthly-receipt__line {
+  display: grid;
+  border-radius: var(--squiggle-field);
+  padding: 0.65rem 0.9rem;
+  background: var(--raised);
+  gap: 0.15rem;
+}
+
+.monthly-receipt__line-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.86rem;
+}
+
+.monthly-receipt__amount {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.monthly-receipt__line-meta {
+  margin: 0;
+  color: var(--lavender-ink);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+
+.monthly-receipt__totals {
+  display: grid;
+  padding: 0.1rem 0.25rem;
+  gap: 0.3rem;
+}
+
+.monthly-receipt__total-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  color: var(--lavender-ink);
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.monthly-receipt__total-row.is-net {
+  color: var(--ink);
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+
+.monthly-receipt__footnote {
+  margin: 0;
+  color: var(--lavender-ink);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.monthly-receipt-dialog .teacher-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  margin-top: 0.2rem;
+}
+
+.monthly-receipt-dialog .teacher-dialog-actions .button {
+  width: auto;
+  min-height: 44px;
+  gap: 0.4rem;
+}
+
 

@@ -54,9 +54,10 @@ function isProgress(value: unknown): value is HomeworkProgress {
 }
 const invalid = () => new Error("Homework couldn’t be loaded. Please try again.");
 
-async function request(token: string, path: string, body?: unknown, signal?: AbortSignal) {
+async function request(token: string, path: string, body?: unknown, signal?: AbortSignal, method?: "GET" | "POST" | "DELETE") {
+  const httpMethod = method ?? (body === undefined ? "GET" : "POST");
   const response = await fetch(`${BOOKING_API_BASE_URL}${path}`, {
-    method: body === undefined ? "GET" : "POST", cache: "no-store", signal,
+    method: httpMethod, cache: "no-store", signal,
     headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
@@ -93,6 +94,18 @@ export async function fetchHomeworkSheet(token: string, id: string, signal?: Abo
 }
 export async function saveHomeworkAnswers(token: string, id: string, progress: HomeworkProgress, submit = false): Promise<HomeworkProgress> {
   const data = await request(token, `/me/homework/${encodeURIComponent(id)}${submit ? "/submit" : ""}`, { answers: progress.answers, updatedAt: progress.updatedAt });
+  if (!isProgress(data.progress)) throw invalid();
+  return data.progress;
+}
+/** Deletes a lesson's homework sheet and any student progress. */
+export async function deleteTeacherHomework(token: string, id: string): Promise<{ ok: true; deleted: true; bookingId: string }> {
+  const data = await request(token, `/admin/homework/${encodeURIComponent(id)}`, undefined, undefined, "DELETE");
+  if (data.ok !== true) throw invalid();
+  return data;
+}
+/** Takes back an unreviewed student homework submission so they can keep editing. */
+export async function takeBackHomework(token: string, id: string, updatedAt: string | null): Promise<HomeworkProgress> {
+  const data = await request(token, `/student/homework/${encodeURIComponent(id)}/take-back`, { updatedAt }, undefined, "POST");
   if (!isProgress(data.progress)) throw invalid();
   return data.progress;
 }

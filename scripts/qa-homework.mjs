@@ -62,6 +62,11 @@ try {
       if (url.pathname === "/admin/students") return json({ students: [{ ...student, signedIn: true, hasLessons: true, hasCard: true, prices: { 60: 2500 }, awaitingWelcome: false, upcoming: 0, homeworkToReview: homework.progress.submission && !homework.progress.submission.returnedAt ? [{ bookingId: lesson.id, submittedAt: homework.progress.submission.submittedAt }] : [] }] });
       if (url.pathname === "/admin/availability") return json({ rules: [{ id: 1, weekday: 3, start_minute: 540, last_start_minute: 1020 }], exceptions: [], settings: { slotIntervalMinutes: 30 } });
       if (url.pathname === "/admin/google-calendar") return json({ configured: false, connected: false });
+      if (url.pathname === "/admin/exceptions/stretch") return json({ stretches: [] });
+      if (url.pathname === "/admin/waitlist") return json({ entries: [] });
+      if (url.pathname === "/admin/settings") return json({ settings: {} });
+      if (url.pathname === "/admin/lesson-types") return json({ lessonTypes: [] });
+      if (url.pathname === "/admin/snippets") return json({ snippets: [], limit: 30 });
       if (url.pathname === `/admin/students/${student.id}/notes`) return json({ plan: "", planUpdatedAt: null, lessons: [{ bookingId: lesson.id, lessonAt: lesson.starts_at, minutes: 60,
         notes: homework.notes, level: homework.sheet ? homework.level : null, homework: !homework.publishedAt ? (homework.sheet ? "draft" : "none")
           : !homework.progress.submission ? "published" : homework.progress.submission.returnedAt ? "done" : "review" }] });

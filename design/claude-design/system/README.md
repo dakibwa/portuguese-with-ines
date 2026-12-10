@@ -32,7 +32,7 @@ What makes a screen hers, in the order a person notices it:
 | Edges | `rule`, `rule-soft`, `outline-edge`, `outline-light-edge`, `lilac-on-blue` | Rules are decoration (2.06:1); a control's edge that must be seen is `outline-edge` (3.14:1 on paper) or `outline-light-edge` on blue (4.35:1); `lilac-on-blue` edges the calendar's blue lesson tips (4.62:1). |
 | Warning | `warning-ink` | Words that warn on a pale wash (5.63:1). |
 
-`blue`, `green` and `green-deep` are older names for `blue-deep`, still used by the stylesheets. There is no green.
+`blue` is an alias for `blue-deep` in the stylesheets. There is no green.
 
 ## Type
 

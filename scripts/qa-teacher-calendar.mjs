@@ -180,6 +180,11 @@ async function fixture(width, options = {}) {
       return availableTimes(route);
     }
     if (path === "/admin/google-calendar") return route.fulfill({ json: { configured: false, connected: false, email: null, needsReconnect: false, pending: 0 } });
+    if (path === "/admin/exceptions/stretch" && request.method() === "GET") return route.fulfill({ json: { stretches: [] } });
+    if (path === "/admin/waitlist" && request.method() === "GET") return route.fulfill({ json: { entries: [] } });
+    if (path === "/admin/settings" && request.method() === "GET") return route.fulfill({ json: { settings: {} } });
+    if (path === "/admin/lesson-types" && request.method() === "GET") return route.fulfill({ json: { lessonTypes: [] } });
+    if (path === "/admin/snippets" && request.method() === "GET") return route.fulfill({ json: { snippets: [], limit: 30 } });
     if (path === "/admin/expressions" && request.method() === "GET") return route.fulfill({ json: { expressions: [{
       id: "original-1", expression: "Partir o coco a rir", meaningPt: "Rir muito.", meaningEn: "To split your sides laughing",
       literalEn: "To crack the coconut laughing", examples: ["Com aquela história, partimos o coco a rir."],
@@ -2011,7 +2016,7 @@ try {
     await page.goto(`${base}/schedule/?tab=time-off`);
     await page.locator("#teacher-week-title").waitFor();
     await expect(page.getByRole("tab", { name: "Timetable", exact: true })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("tab")).toHaveText(["Students", "Timetable", "Receipts", "Expressions", "Profile"]);
+    await expect(page.getByRole("tab")).toHaveText(["Students", "Timetable", "Receipts", "Expressions", "Settings"]);
     await page.getByRole("tab", { name: "Timetable", exact: true }).focus();
     await page.keyboard.press("ArrowRight");
     await expect(page.getByRole("tab", { name: "Receipts", exact: true })).toBeFocused();
@@ -2025,11 +2030,11 @@ try {
     await page.getByRole("tab", { name: /^Students/ }).click();
     await page.getByRole("tab", { name: /^Students/ }).focus();
     await page.keyboard.press("End");
-    await expect(page.getByRole("tab", { name: "Profile", exact: true })).toBeFocused();
+    await expect(page.getByRole("tab", { name: "Settings", exact: true })).toBeFocused();
     await noOverflow(page);
     {
       await page.setViewportSize({ width: 320, height: 900 });
-      await expect.poll(() => page.getByRole("tab", { name: "Profile", exact: true }).evaluate(node => {
+      await expect.poll(() => page.getByRole("tab", { name: "Settings", exact: true }).evaluate(node => {
         const tab = node.getBoundingClientRect();
         const strip = node.closest(".teacher-tabs-scroll").getBoundingClientRect();
         return tab.left >= strip.left - 1 && tab.right <= strip.right + 1;
@@ -2083,7 +2088,7 @@ try {
   const accountFixture = await fixture(390);
   const accountPage = accountFixture.page;
   const accountState = accountFixture.state;
-  await accountPage.getByRole("tab", { name: "Profile", exact: true }).click();
+  await accountPage.getByRole("tab", { name: "Settings", exact: true }).click();
   const account = accountPage.getByRole("region", { name: "Your profile", exact: true });
   await account.getByRole("button", { name: "Send reset link", exact: true }).click();
   await expect(account.getByRole("status")).toContainText(teacher.email);
@@ -2098,7 +2103,7 @@ try {
     path: "/me/email", data: { email: nextEmail }, authorization: "Bearer isolated-teacher-fixture",
   });
   await accountPage.goto(`${base}/book/?view=lessons&emailToken=isolated-teacher-email-proof`);
-  await expect(accountPage.getByRole("tab", { name: "Profile", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(accountPage.getByRole("tab", { name: "Settings", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(account.getByRole("status")).toContainText("Your sign-in email has been updated");
   await expect(account.getByText(nextEmail, { exact: true })).toBeVisible();
   assert.equal(new URL(accountPage.url()).pathname, "/schedule/");

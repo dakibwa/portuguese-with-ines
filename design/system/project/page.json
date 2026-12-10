@@ -5,8 +5,7 @@
   "colours": [
     ["paper, sheet and ink", "^(paper|paper-light|raised|sheet|ink|lavender-ink)$"],
     ["blue, lilac and coral", "^(blue|blue-deep|lavender|lavender-soft|lilac-on-blue|coral|coral-action|coral-pressed|lilac-pressed|warning-ink)$"],
-    ["washes, rules and edges", ""],
-    ["legacy names for the blue", "^green"]
+    ["washes, rules and edges", ""]
   ],
   "samples": {
     "display-hero": "Portuguese Lessons",

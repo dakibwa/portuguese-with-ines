@@ -7,7 +7,7 @@ const tabs = [
   { id: "week", label: "Timetable" },
   { id: "receipts", label: "Receipts" },
   { id: "expressions", label: "Expressions" },
-  { id: "profile", label: "Profile" },
+  { id: "settings", label: "Settings" },
 ] as const;
 
 export type TeacherTab = (typeof tabs)[number]["id"];

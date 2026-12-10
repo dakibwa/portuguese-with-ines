@@ -47,7 +47,7 @@ type Notes = { token: string; studentId: string; notes: StudentNotes | null; err
  * thing is said once. What she does with the student (add a lesson, a sign-in
  * link) is in their card's top row, not here.
  */
-export function StudentDashboard({ student, token, facts, homeworkId, homeworkRequestKey, onBusy, onPaidChanged }: {
+export function StudentDashboard({ student, token, facts, homeworkId, homeworkRequestKey, onBusy, onPaidChanged, onBookingCount }: {
   student: AdminStudent;
   token: string;
   /** Their details and price, as rows. */
@@ -58,6 +58,8 @@ export function StudentDashboard({ student, token, facts, homeworkId, homeworkRe
   onBusy?: (busy: boolean) => void;
   /** A lesson ticked paid, unticked, or changed, so their card's checks follow. */
   onPaidChanged?: () => void;
+  /** Reports loaded booking count (including cancelled) so Delete student only shows when truly empty. */
+  onBookingCount?: (count: number) => void;
 }) {
   const [history, setHistory] = useState<History | null>(null);
   const [notes, setNotes] = useState<Notes | null>(null);
@@ -66,6 +68,10 @@ export function StudentDashboard({ student, token, facts, homeworkId, homeworkRe
   // makes to one and on her return to the page.
   const [lessonsRead, setLessonsRead] = useState(0);
   const [notesAttempt, setNotesAttempt] = useState(0);
+  const onBookingCountRef = useRef(onBookingCount);
+  useEffect(() => {
+    onBookingCountRef.current = onBookingCount;
+  }, [onBookingCount]);
   // The lesson open in place, one at a time. Only its id is kept, so what is
   // shown follows the lessons as they reload.
   const [selected, setSelected] = useState<{ id: string; action: "view" | "refund" | "cancel"; following?: boolean } | null>(null);
@@ -103,6 +109,7 @@ export function StudentDashboard({ student, token, facts, homeworkId, homeworkRe
         (booking.status === "confirmed" || booking.status === "cancelled") &&
         isStudentsBooking(booking, { id: studentId, email }));
       setHistory({ token, studentId, email, bookings, error: "" });
+      onBookingCountRef.current?.(bookings.length);
     }).catch(caught => {
       if (!active || readSession() !== token) return;
       setHistory({ token, studentId, email, bookings: null, error: caught instanceof Error ? caught.message : "Lesson history couldn’t be loaded." });
@@ -215,6 +222,11 @@ export function StudentDashboard({ student, token, facts, homeworkId, homeworkRe
           afterChangeFocusRef={historyRef}
           onBusy={setBusy}
           onClose={() => setSelected(null)}
+          onNoteSaved={(bookingId, text) => {
+            setHistory((state) => state && state.bookings
+              ? { ...state, bookings: state.bookings.map((entry) => entry.id === bookingId ? { ...entry, teacher_note: text } : entry) }
+              : state);
+          }}
           onChanged={message => {
             if (readSession() !== token) return;
             setSelected(null);

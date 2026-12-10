@@ -114,12 +114,12 @@ export function LessonDatePicker({ token, lessonType, date, time, startAt = "", 
           <h3 id={monthId} ref={heading} tabIndex={-1} aria-live="polite"><MonthLabel month={month} /></h3>
           <TeacherPager
             away={month !== currentMonth}
+            disabled={disabled}
             headingRef={heading}
-            nextDisabled={disabled}
+            hidePrevious={month === earliestMonth}
             onCurrent={() => { if (!disabled) { setMonth(currentMonth); setFocused(today); } }}
             onNext={() => moveMonth(1)}
             onPrevious={() => moveMonth(-1)}
-            previousDisabled={disabled || month === earliestMonth}
             unit="month"
           />
         </div>

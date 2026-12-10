@@ -2,10 +2,9 @@ import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/page-metadata";
 import Link from "next/link";
 import { AssetMark } from "@/components/BrandMarks";
-import { LessonMark } from "@/components/LessonMarks";
+import { LessonsProgramme } from "@/components/LessonsProgramme";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
-import { lessonProducts } from "@/lib/lesson-products";
 
 export const metadata: Metadata = pageMetadata({
   title: "Lessons and prices",
@@ -41,36 +40,7 @@ export default function LessonsPage() {
         </section>
 
         <section className="lesson-programme" aria-label="Lessons and prices">
-          <div className="lesson-programme__grid">
-            {lessonProducts.map((product) => (
-              <article className={`lesson-product lesson-product--${product.id}`} key={product.id}>
-                <div className="lesson-product__head">
-                  <p className="eyebrow">{product.title}</p>
-                  <LessonMark
-                    className="lesson-product__mark"
-                    durationMinutes={product.durationMinutes}
-                    lands
-                    lessonTypeId={product.id}
-                  />
-                </div>
-                <div className="lesson-product__pricing">
-                  <p className="lesson-product__price">{product.price}</p>
-                  {product.id === "trial" ? <p className="lesson-product__duration">{product.duration}</p> : null}
-                </div>
-                <p className="lesson-product__description">{product.description}</p>
-                <div className="lesson-product__action">
-                  {/* The link stretches over the whole card, so the card itself is the target. */}
-                  <Link
-                    className={`button button--compact lesson-product__link ${product.id === "trial" ? "button--coral" : "button--outline"}`}
-                    href={`/book/?lesson=${product.id}`}
-                    prefetch={false}
-                  >
-                    {product.bookingLabel}
-                  </Link>
-                </div>
-              </article>
-            ))}
-          </div>
+          <LessonsProgramme />
         </section>
 
         <section className="lessons-closing" aria-label="Where lessons happen and paying">

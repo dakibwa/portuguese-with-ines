@@ -9,9 +9,7 @@ export const TAGLINE = 'One to one, at your pace. Online or in person.';
 /* Colours in the order the site declares them, with what each is for. */
 export const COLORS = [
   ['blue-deep', 'The one brand blue: footer, account bar, Booking pill, wordmark, what is chosen. Paper text on it 8.63:1.'],
-  ['blue', 'The same blue under a second name, still written across the stylesheets.'],
-  ['green', 'An old name for the blue, kept because the stylesheets still write it. Never a green; write blue.'],
-  ['green-deep', 'An old name for the blue, kept because the stylesheets still write it. Never a green; write blue-deep.'],
+  ['blue', 'The same blue under a second name, written across the stylesheets.'],
   ['lavender', 'Her second colour: the title bands of How I teach, Lessons and the FAQ (ink on it 5.4:1), the script word, editorial rules, splats. On blue only as display type (4.42:1).'],
   ['lavender-soft', 'The principles column, the trial lesson card and, from 821px wide, the rails of How I teach and the FAQ index (ink on it 9.00:1); second lines on blue (7.33:1 on blue-deep).'],
   ['lavender-ink', 'Principle titles, card labels, durations: lavender deep enough for text, 6.14:1 on paper.'],

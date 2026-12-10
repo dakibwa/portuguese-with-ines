@@ -68,6 +68,11 @@ try {
       if (path === "/admin/students") return json({ students: [] });
       if (path === "/admin/availability") return json({ rules: [{ id: 1, weekday: 3, start_minute: 540, last_start_minute: 1020 }], exceptions: [], settings: { slotIntervalMinutes: 30 } });
       if (path === "/admin/google-calendar") return json({ configured: false, connected: false });
+      if (path === "/admin/exceptions/stretch") return json({ stretches: [] });
+      if (path === "/admin/waitlist") return json({ entries: [] });
+      if (path === "/admin/settings") return json({ settings: {} });
+      if (path === "/admin/lesson-types") return json({ lessonTypes: [] });
+      if (path === "/admin/snippets") return json({ snippets: [], limit: 30 });
       return json({ error: "Unexpected fixture request" }, 404);
     });
     const page = await context.newPage();

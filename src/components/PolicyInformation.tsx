@@ -1,11 +1,24 @@
-import { CONTACT_WHATSAPP_NUMBER, CONTACT_WHATSAPP_URL, LESSON_CHANGE_DEADLINE, NO_SHOW_FEE_LABEL, NOTICE_HOURS, SAME_DAY_FEE_LABEL } from "@/lib/config";
+"use client";
+
+import { LESSON_CHANGE_DEADLINE } from "@/lib/config";
+import { formatPriceCents } from "@/lib/booking-api";
+import { useLiveSiteConfig, whatsappUrlFor } from "@/lib/live-config";
 import { HOMEWORK } from "@/lib/tutor";
 
-export function TermsPrivacyInformation() {
+export function TermsPrivacyInformation({ hydrate = true }: { hydrate?: boolean } = {}) {
+  const live = useLiveSiteConfig(hydrate);
+  const noticeHours = live.minimumNoticeHours;
+  const lateFee = formatPriceCents(live.sameDayFeeCents);
+  const noShowFee = formatPriceCents(live.noShowFeeCents);
+  const contactEmail = live.contactEmail;
+  const contactWhatsapp = live.contactWhatsapp;
+  const whatsappUrl = whatsappUrlFor(contactWhatsapp);
+  const address = live.portoAddress;
+
   return (
     <div className="policy-information" data-nosnippet="">
       <h2 id="booking" tabIndex={-1}>Booking</h2>
-      <p>Book at least {NOTICE_HOURS} hours ahead. Choose your lessons and check the price before confirming.</p>
+      <p>Book at least {noticeHours} hours ahead. Choose your lessons and check the price before confirming.</p>
 
       <h2>Payments</h2>
       <ul>
@@ -17,14 +30,14 @@ export function TermsPrivacyInformation() {
       <h2 id="change-booking" tabIndex={-1}>Changes</h2>
       <p>{LESSON_CHANGE_DEADLINE}</p>
       <ul>
-        <li><strong>{NOTICE_HOURS} hours or more before:</strong> free.</li>
-        <li><strong>Less than {NOTICE_HOURS} hours before, or during the lesson:</strong> {SAME_DAY_FEE_LABEL} once per lesson, charged to your saved card when you confirm the change or cancellation.</li>
+        <li><strong>{noticeHours} hours or more before:</strong> free.</li>
+        <li><strong>Less than {noticeHours} hours before, or during the lesson:</strong> {lateFee} once per lesson, charged to your saved card when you confirm the change or cancellation.</li>
         <li>If you change a lesson, its price is charged after it takes place. If you cancel, there is no lesson charge.</li>
-        <li><strong>No-show:</strong> {NO_SHOW_FEE_LABEL} instead of the lesson price if recorded by Inês. Any earlier {SAME_DAY_FEE_LABEL} late change fee still applies.</li>
+        <li><strong>No-show:</strong> {noShowFee} instead of the lesson price if recorded by Inês. Any earlier {lateFee} late change fee still applies.</li>
         <li>If Inês changes or cancels a lesson, there is no late change fee.</li>
       </ul>
       <p>
-        Ongoing lessons repeat until you stop them in your calendar. Any lesson less than {NOTICE_HOURS} hours away stays booked.
+        Ongoing lessons repeat until you stop them in your calendar. Any lesson less than {noticeHours} hours away stays booked.
       </p>
 
       <h2>Your rights</h2>
@@ -33,7 +46,7 @@ export function TermsPrivacyInformation() {
         Email Inês your name and booking reference; she handles these requests personally.
       </p>
       <p>
-        Where this legal right applies, there is no {SAME_DAY_FEE_LABEL} late change fee. Any refund you are legally owed
+        Where this legal right applies, there is no {lateFee} late change fee. Any refund you are legally owed
         is due within 14 days of your notice.
       </p>
       <p>
@@ -41,11 +54,11 @@ export function TermsPrivacyInformation() {
       </p>
       <p>
         <strong>Your teacher.</strong> Inês Dias Baía, sole trader trading as Português com a Inês. NIF 248899945.
-        Contact address: Época, Rua do Rosário, 22, Porto, Portugal.
+        Contact address: {address}.
       </p>
       <p>
-        <strong>Contact.</strong> <a href="mailto:aprenderportugues.ines@gmail.com">aprenderportugues.ines@gmail.com</a> or
-        {" "}<a href={CONTACT_WHATSAPP_URL} target="_blank" rel="noreferrer">{CONTACT_WHATSAPP_NUMBER} (WhatsApp)</a> for
+        <strong>Contact.</strong> <a href={`mailto:${contactEmail}`}>{contactEmail}</a> or
+        {" "}<a href={whatsappUrl} target="_blank" rel="noreferrer">{contactWhatsapp} (WhatsApp)</a> for
         bookings, payments, refunds, complaints or privacy requests.
       </p>
 

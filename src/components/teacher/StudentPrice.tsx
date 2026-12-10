@@ -6,6 +6,7 @@ import { EditActions } from "@/components/teacher/EditControls";
 import { setStudentPrices, type AdminStudent, type StudentPrices } from "@/lib/admin-api";
 import { formatPriceCents } from "@/lib/booking-api";
 import { lessonProducts } from "@/lib/lesson-products";
+import { getLiveSiteConfig, useLiveSiteConfig } from "@/lib/live-config";
 
 const LENGTHS = [60, 90] as const;
 type Length = (typeof LENGTHS)[number];
@@ -16,7 +17,18 @@ export const PRICE_RANGE_ERROR = "Each price needs to be €0 (free) or between 
 
 /** The price anyone pays for a length unless Inês has set them their own. */
 export function standardPrice(minutes: Length) {
+  const live = getLiveSiteConfig().lessonTypes.find(
+    (item) => item.id !== "trial" && (item.id === (minutes === 90 ? "long" : "single") || item.duration_minutes === minutes),
+  );
+  if (live) return live.price_cents;
   return lessonProducts.find((product) => product.id !== "trial" && product.durationMinutes === minutes)?.priceCents ?? 0;
+}
+
+/** Standard trial lesson price, hydrating live from `GET /lesson-types`. */
+export function standardTrialPrice() {
+  const live = getLiveSiteConfig().lessonTypes.find((item) => item.id === "trial");
+  if (live) return live.price_cents;
+  return lessonProducts.find((product) => product.id === "trial")?.priceCents ?? 0;
 }
 
 /** A student's price for a length, theirs or the standard one. */
@@ -84,6 +96,7 @@ export function PriceFields({ draft, disabled, idPrefix, invalid, onChange }: {
   invalid?: boolean;
   onChange: (draft: PriceDraft) => void;
 }) {
+  useLiveSiteConfig();
   return (
     <div className="teacher-price-fields">
       {LENGTHS.map((minutes) => (
@@ -131,6 +144,7 @@ export function StudentPrice({ token, student, onChanged, idPrefix = "teacher-pr
   onClose: () => void;
   onBusy?: (busy: boolean) => void;
 }) {
+  useLiveSiteConfig();
   const [saved, setSaved] = useState("");
   return (
     <section className="teacher-price" aria-labelledby={labelledBy}>
