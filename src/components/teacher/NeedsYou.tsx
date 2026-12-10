@@ -98,7 +98,11 @@ export function NeedsYou({ items, onMeet, onStudent, onDismiss, onSeeAll, embedd
     } else if (item.kind === "payment") {
       const { review, part } = item;
       const name = review.student_name;
-      const what = part === "lesson" ? "payment" : part === "fee" ? "late change fee" : "refund";
+      const what = part === "lesson" ? "payment"
+        : part === "fee" ? "late change fee"
+        : part === "dispute" ? "disputed payment"
+        : part === "fee-dispute" ? "disputed late change fee"
+        : "refund";
       full = name ? `${name}’s ${what} needs checking` : "A payment needs checking";
       who = embedded ? `${what[0].toUpperCase()}${what.slice(1)} needs checking` : full;
       // A reference is read and quoted whole, so it never breaks at its hyphen.
@@ -106,7 +110,7 @@ export function NeedsYou({ items, onMeet, onStudent, onDismiss, onSeeAll, embedd
       action = (
         <a
           className="teacher-quiet"
-          href={stripeHref(part === "fee" ? review.same_day_fee_payment_intent : review.stripe_payment_intent)}
+          href={stripeHref((part === "fee" || part === "fee-dispute") ? review.same_day_fee_payment_intent : review.stripe_payment_intent)}
           target="_blank"
           rel="noopener noreferrer"
         >

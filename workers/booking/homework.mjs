@@ -1,3 +1,4 @@
+import { EMAIL_MAX_ATTEMPTS } from "./email.mjs";
 import { takeRateLimit } from "./rates.mjs";
 import { homeworkSubmitted } from "./email-templates.mjs";
 import { homeZone, formatInZone, zoneName } from "./time.mjs";
@@ -370,6 +371,7 @@ export async function homeworkReturns(env) {
  */
 export async function notifyHomeworkSubmissions(env, { to, send, link, bookingId = null }) {
   if (!to) return 0;
+  const nowIso = new Date().toISOString();
   const stale = new Date(Date.now() - 120000).toISOString();
   const recent = new Date(Date.now() - 3 * 86400000).toISOString();
   const rows = (await env.DB.prepare(`SELECT p.booking_id, p.student_id FROM homework_progress p
@@ -380,9 +382,11 @@ export async function notifyHomeworkSubmissions(env, { to, send, link, bookingId
         AND json_extract(p.submission_json, '$.returnedAt') IS NULL
         AND json_extract(p.submission_json, '$.submittedAt') > ?
         AND COALESCE(e.status, '') != 'unconfirmed'
+        AND COALESCE(e.attempts, 0) < ${EMAIL_MAX_ATTEMPTS}
+        AND (e.next_retry_at IS NULL OR e.next_retry_at <= ?)
         AND (p.notified_submission_id IS NOT json_extract(p.submission_json, '$.id')
           OR ((p.notified_at IS NULL OR p.notified_at <= ?) AND COALESCE(e.status, '') NOT IN ('sent', 'dry-run')))
-      LIMIT 10`).bind(bookingId, bookingId, recent, stale).all()).results ?? [];
+      LIMIT 10`).bind(bookingId, bookingId, recent, nowIso, stale).all()).results ?? [];
   let sent = 0;
   for (const { booking_id: lessonId, student_id: studentId } of rows) {
     // Reading through savedProgress applies the 90-second hand-off first.
@@ -407,6 +411,7 @@ export async function notifyHomeworkSubmissions(env, { to, send, link, bookingId
         // The homework sweep owns retries after checking the submission.
         bookingId: null, dedupeKey: `teacher:homework-submitted:${submission.id}`,
         replyTo: lesson?.student_email || undefined,
+        respectBackoff: true,
         ...homeworkSubmitted({ tutor: tutorOf(env), name, title: lesson?.title ?? "", when: when ? `${when}, ${zoneName(homeZone())}` : "", url: link(lessonId, studentId) }),
       });
     } catch { result = { ok: false }; }

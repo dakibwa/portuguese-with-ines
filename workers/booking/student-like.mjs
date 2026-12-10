@@ -1,4 +1,4 @@
-import { NO_EMAIL_YET } from "./no-email.mjs";
+import { ERASED_EMAIL, NO_EMAIL_YET } from "./no-email.mjs";
 
 /*
  * Who has lessons with Inês (17 October 2026, Dan): every student, and a
@@ -13,23 +13,24 @@ import { NO_EMAIL_YET } from "./no-email.mjs";
  */
 export function studentLikeSql(alias = "") {
   const column = alias ? `${alias}.` : "";
-  return `(${column}role = 'student' OR ${column}also_student = 1)`;
+  return `((${column}role = 'student' OR ${column}also_student = 1) AND ${column}erased_at IS NULL)`;
 }
 
 /** True for a student, or a teacher who is also one. */
 export function isStudentLike(row) {
-  return Boolean(row && (row.role === "student" || Number(row.also_student) === 1));
+  return Boolean(row && !row.erased_at && (row.role === "student" || Number(row.also_student) === 1));
 }
 
 /**
  * SQL true when the lesson `alias` names can be emailed to its student: a
- * real address, not the stand-in for one set up with no email yet, and not a
- * student Inês added who still waits for her welcome with no way in of their
- * own. Nothing reaches them before that welcome.
+ * real address, not the stand-in for one set up with no email yet or erased,
+ * and not a student Inês added who still waits for her welcome with no way in
+ * of their own. Nothing reaches them before that welcome.
  */
 export function studentEmailableSql(alias) {
   return `(${alias}.student_email NOT LIKE '${NO_EMAIL_YET}%'
+    AND ${alias}.student_email NOT LIKE '${ERASED_EMAIL}%'
     AND NOT EXISTS (SELECT 1 FROM students held WHERE held.email = lower(trim(${alias}.student_email))
-      AND held.role = 'student' AND held.awaiting_welcome = 1 AND COALESCE(held.password_hash, '') = ''
-      AND COALESCE(held.google_sub, '') = '' AND held.last_login_at IS NULL))`;
+      AND (held.erased_at IS NOT NULL OR (held.role = 'student' AND held.awaiting_welcome = 1 AND COALESCE(held.password_hash, '') = ''
+      AND COALESCE(held.google_sub, '') = '' AND held.last_login_at IS NULL))))`;
 }

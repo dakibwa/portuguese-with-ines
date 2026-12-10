@@ -18,6 +18,7 @@ function shiftMonth(month: string, amount: number) {
 const STATE_LABEL: Record<ReceiptLine["state"], string> = {
   paid: "Paid",
   refunded: "Refunded",
+  disputed: "Disputed",
   due: "Payment due",
   charging: "Being charged",
 };
@@ -111,7 +112,7 @@ export function ReceiptsTab({ token, today }: { token: string; today: string }) 
 
   const lines = data?.month === month ? data.receipts : [];
   const ready = lines.filter((line) => line.ready);
-  const waiting = lines.filter((line) => !line.ready && line.state !== "refunded");
+  const waiting = lines.filter((line) => !line.ready && line.state !== "refunded" && line.state !== "disputed");
   const total = ready.reduce((sum, line) => sum + (line.amountCents ?? 0), 0);
   const year = data?.month === month ? data.year : undefined;
   const toCheck = lines.filter((line) => line.vatCheck).length;
@@ -211,7 +212,7 @@ export function ReceiptsTab({ token, today }: { token: string; today: string }) 
                   </td>
                   <td data-label="For">{line.label}</td>
                   <td data-label="Amount">{line.amountCents === null ? "Not set yet" : formatMoneyCents(line.amountCents)}</td>
-                  <td data-label="Status"><span className={`teacher-receipts__state is-${line.ready ? "ready" : line.state}`}>{paidLabel(line)}</span></td>
+                  <td data-label="Status"><span className={`teacher-receipts__state is-${line.ready ? "ready" : line.state === "disputed" ? "due" : line.state}`}>{paidLabel(line)}</span></td>
                 </tr>
               ))}
             </tbody>

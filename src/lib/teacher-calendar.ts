@@ -661,7 +661,7 @@ export const NEEDS_YOU_AHEAD_DAYS = 7;
  */
 export type NeedsYouItem =
   | { kind: "meet"; key: "meet"; reconnect: boolean }
-  | { kind: "payment"; key: string; review: PaymentReview; part: "lesson" | "fee" | "refund" }
+  | { kind: "payment"; key: string; review: PaymentReview; part: "lesson" | "fee" | "refund" | "dispute" | "fee-dispute" }
   | { kind: "changed"; key: string; dismiss: string; booking: AdminBooking; count: number; first: boolean }
   | { kind: "cancelled"; key: string; dismiss: string; booking: AdminBooking; count: number }
   | { kind: "first"; key: string; dismiss: string; booking: AdminBooking }
@@ -875,7 +875,10 @@ export function needsYou({ now, meet, payments, students, lessons, cancellations
   if (meet?.configured && (meet.needsReconnect || !meet.connected))
     first.push({ kind: "meet", key: "meet", reconnect: Boolean(meet.needsReconnect) });
   for (const review of payments) {
-    const part = review.payment_status === "processing" ? "lesson" : review.same_day_fee_status === "processing" ? "fee" : "refund";
+    const part = review.payment_status === "disputed" ? "dispute"
+      : review.same_day_fee_status === "disputed" ? "fee-dispute"
+      : review.payment_status === "processing" ? "lesson"
+      : review.same_day_fee_status === "processing" ? "fee" : "refund";
     first.push({ kind: "payment", key: `payment:${review.id}`, review, part });
   }
   for (const student of students) {

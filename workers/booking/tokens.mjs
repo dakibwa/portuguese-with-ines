@@ -68,6 +68,25 @@ export async function readManageToken(token, secret) {
   return mismatch === 0 ? bookingId : null;
 }
 
+/**
+ * Signed RFC 8058 one-click unsubscribe token, domain-separated from manage
+ * links ("unsub:") so neither kind can ever verify as the other.
+ */
+export async function createUnsubscribeToken(studentId, secret) {
+  return `${studentId}.${await sign(`unsub:${studentId}`, secret)}`;
+}
+
+export async function readUnsubscribeToken(token, secret) {
+  const raw = String(token ?? "");
+  const separator = raw.lastIndexOf(".");
+  if (separator <= 0) return null;
+
+  const studentId = raw.slice(0, separator);
+  const provided = raw.slice(separator + 1);
+  const expected = await sign(`unsub:${studentId}`, secret);
+  return safeEqual(provided, expected) ? studentId : null;
+}
+
 /** Constant-time equality for the admin bearer token. */
 export function safeEqual(a, b) {
   const left = String(a ?? "");

@@ -117,6 +117,11 @@ CREATE TABLE IF NOT EXISTS students (
   dormant_at TEXT,
   -- When her come-back email to dormant students last went to them.
   dormant_emailed_at TEXT,
+  -- When the student opted out of dormant come-back emails (RFC 8058, migration 0040).
+  dormant_unsubscribed_at TEXT,
+  -- When the student's account was erased under GDPR (migration 0040); statutory
+  -- tax/receipt rows remain scrubbed of contact PII.
+  erased_at TEXT,
   -- Her plan for them on their Notes & homework page (migration 0038).
   lesson_plan TEXT NOT NULL DEFAULT '',
   lesson_plan_updated_at TEXT
@@ -237,10 +242,13 @@ CREATE TABLE IF NOT EXISTS bookings (
   -- no-show amount. Keep it separate from amount_cents, which is the booked
   -- lesson price and must remain available for audit.
   charged_cents INTEGER,
+  -- Amount refunded in Stripe (partial or full, Dashboard or app, migration 0040).
+  refunded_cents INTEGER NOT NULL DEFAULT 0,
   -- A same-day move/cancellation is a separate charge from the later lesson.
   -- One booking can incur it at most once, even if the action is retried.
   same_day_fee_status TEXT NOT NULL DEFAULT 'not_required',
   same_day_fee_cents INTEGER,
+  same_day_fee_refunded_cents INTEGER NOT NULL DEFAULT 0,
   same_day_fee_payment_intent TEXT,
   same_day_fee_session_id TEXT,
   -- Set when this lesson is one occurrence of a weekly series. Nullable: a
@@ -262,12 +270,31 @@ CREATE TABLE IF NOT EXISTS booking_refunds (
   attempted_at TEXT
 );
 
+-- Stripe disputes tracked per dispute id so out-of-order webhooks never rewind
+-- closed outcomes (migration 0040).
+CREATE TABLE IF NOT EXISTS booking_disputes (
+  id TEXT PRIMARY KEY,
+  booking_id TEXT NOT NULL REFERENCES bookings(id),
+  part TEXT NOT NULL CHECK (part IN ('lesson', 'fee')),
+  payment_intent TEXT NOT NULL,
+  charge_id TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL,
+  amount_cents INTEGER,
+  reason TEXT NOT NULL DEFAULT '',
+  event_created INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_booking_disputes_booking ON booking_disputes (booking_id, part);
+
 -- Availability is computed by subtracting confirmed bookings from the rules,
 -- so this index carries every read on the hot path.
 CREATE INDEX IF NOT EXISTS idx_bookings_window ON bookings (status, starts_at);
 CREATE INDEX IF NOT EXISTS idx_bookings_email ON bookings (student_email);
 CREATE INDEX IF NOT EXISTS idx_bookings_student ON bookings (student_id, starts_at);
 CREATE INDEX IF NOT EXISTS idx_bookings_session ON bookings (stripe_session_id);
+CREATE INDEX IF NOT EXISTS idx_bookings_payment_intent ON bookings (stripe_payment_intent);
+CREATE INDEX IF NOT EXISTS idx_bookings_same_day_fee_payment_intent ON bookings (same_day_fee_payment_intent);
 CREATE INDEX IF NOT EXISTS idx_bookings_due_charge ON bookings (payment_status, ends_at);
 CREATE INDEX IF NOT EXISTS idx_bookings_due_same_day_fee ON bookings (same_day_fee_status, updated_at);
 
@@ -297,7 +324,17 @@ CREATE TABLE IF NOT EXISTS email_log (
   lifecycle_json TEXT,
   first_attempt_at TEXT,
   send_claim_id TEXT,
-  send_claim_until TEXT
+  send_claim_until TEXT,
+  -- Exponential retry backoff and attempt cap (migration 0040).
+  attempts INTEGER NOT NULL DEFAULT 0,
+  next_retry_at TEXT
+);
+
+-- Lightweight D1 lease preventing overlapping 1-minute cron sweeps (migration 0040).
+CREATE TABLE IF NOT EXISTS sweep_leases (
+  name TEXT PRIMARY KEY,
+  owner TEXT NOT NULL,
+  leased_until TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS settings (

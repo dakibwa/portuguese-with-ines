@@ -875,7 +875,7 @@ export function welcome({ tutor = currentTutor(), first, welcome, book, free, ro
  * carries; a teacher who is also a student signs in as themselves, so theirs
  * opens the booking page.
  */
-export function dormantInvite({ tutor = currentTutor(), subject, message, signInUrl = "", bookUrl }) {
+export function dormantInvite({ tutor = currentTutor(), subject, message, signInUrl = "", bookUrl, unsubscribeUrl = "" }) {
   return {
     subject,
     content: {
@@ -883,7 +883,8 @@ export function dormantInvite({ tutor = currentTutor(), subject, message, signIn
       preheader: `Choose a time on ${tutor.shortName}’s website.`,
       intro: message,
       action: signInUrl ? { label: "Choose a time", url: signInUrl } : { label: "Book a lesson", url: bookUrl },
-      footer: signInUrl ? welcomeFooter(tutor) : `Reply to this email to write to ${tutor.shortName}.`
+      footer: signInUrl ? welcomeFooter(tutor) : `Reply to this email to write to ${tutor.shortName}.`,
+      ...(unsubscribeUrl ? { unsubscribeUrl } : {})
     }
   };
 }

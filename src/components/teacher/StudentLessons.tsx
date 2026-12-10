@@ -15,6 +15,8 @@ function paymentLabel(booking: AdminBooking) {
   if (paidByHand(booking)) return "Paid by hand";
   switch (booking.payment_status) {
     case "paid": return "Paid";
+    case "disputed": return "Disputed";
+    case "dispute_lost": return "Dispute lost";
     case "payment_due": return "Payment due";
     case "processing": return "Payment processing";
     case "scheduled": return "Payment scheduled";
@@ -94,12 +96,15 @@ function settles(booking: AdminBooking, now: number) {
 function lessonFacts(booking: AdminBooking, now: number) {
   const cancelled = booking.status === "cancelled";
   const changeFee = booking.same_day_fee_status === "paid" ? "Change fee paid"
-    : booking.same_day_fee_status === "payment_due" ? "Change fee due"
-      : booking.same_day_fee_status === "scheduled" ? "Change fee scheduled"
-        : booking.same_day_fee_status === "processing" ? "Change fee processing" : "";
+    : booking.same_day_fee_status === "refunded" ? "Change fee refunded"
+      : booking.same_day_fee_status === "disputed" ? "Change fee disputed"
+        : booking.same_day_fee_status === "dispute_lost" ? "Change fee dispute lost"
+          : booking.same_day_fee_status === "payment_due" ? "Change fee due"
+            : booking.same_day_fee_status === "scheduled" ? "Change fee scheduled"
+              : booking.same_day_fee_status === "processing" ? "Change fee processing" : "";
   // A cancelled lesson's money only matters if some moved.
   // Where the tick shows, it says how it was paid.
-  const payment = settles(booking, now) || (cancelled && !paidByHand(booking) && !["paid", "refunded"].includes(booking.payment_status)) ? "" : paymentLabel(booking);
+  const payment = settles(booking, now) || (cancelled && !paidByHand(booking) && !["paid", "refunded", "disputed", "dispute_lost"].includes(booking.payment_status)) ? "" : paymentLabel(booking);
   return [
     place(booking),
     lessonLength(booking),

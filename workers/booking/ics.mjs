@@ -14,18 +14,35 @@
  *   - METHOD is REQUEST for a booking or change, CANCEL for a cancellation.
  */
 
-import { isNoEmailYet } from "./no-email.mjs";
+import { isPlaceholderEmail } from "./no-email.mjs";
 import { currentTutor } from "./tutor.mjs";
 
 const CRLF = "\r\n";
+// Strip C0 (except HTAB/LF/CR), DEL, C1 (including NEL U+0085), and Unicode LS/PS.
+const ICS_CONTROL_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u2028\u2029]/g;
 
-/** RFC 5545 text escaping: backslash first, or it double-escapes the others. */
+/** RFC 5545 text escaping: scrub controls/Unicode breaks, backslash first, and escape bare CR too. */
 function escapeText(value) {
   return String(value ?? "")
+    .replace(/\r\n|\r|\n/g, "\n")
+    .replace(ICS_CONTROL_CHARS, "")
     .replace(/\\/g, "\\\\")
     .replace(/;/g, "\\;")
     .replace(/,/g, "\\,")
-    .replace(/\r?\n/g, "\\n");
+    .replace(/\n/g, "\\n");
+}
+
+/** RFC 5545 §3.3.13 URI value: never TEXT-escaped (`;` and `,` stay literal), percent-encoded safely. */
+function escapeUri(value) {
+  const cleaned = String(value ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, "").trim();
+  if (!cleaned) return "";
+  try {
+    const parsed = new URL(cleaned);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+    return parsed.href.replace(/[\s\\]/g, (ch) => encodeURIComponent(ch));
+  } catch {
+    return encodeURI(cleaned).replace(/[\s\\]/g, (ch) => encodeURIComponent(ch));
+  }
 }
 
 /**
@@ -79,7 +96,9 @@ function icsTimestamp(date) {
  * the address off the ATTENDEE line. Section 3.1 says to quote instead.
  */
 function escapeParam(value) {
-  const clean = String(value ?? "").replace(/[\r\n"]/g, " ");
+  const clean = String(value ?? "")
+    .replace(ICS_CONTROL_CHARS, "")
+    .replace(/[\r\n"]/g, " ");
   return /[;:,]/.test(clean) ? `"${clean}"` : clean;
 }
 
@@ -113,9 +132,10 @@ function veventLines({
     "TRANSP:OPAQUE"
   ];
 
-  if (url) lines.push(`URL:${escapeText(url)}`);
+  const safeUrl = escapeUri(url);
+  if (safeUrl) lines.push(`URL:${safeUrl}`);
 
-  for (const attendee of attendees.filter((entry) => !isNoEmailYet(entry.email))) {
+  for (const attendee of attendees.filter((entry) => !isPlaceholderEmail(entry.email))) {
     lines.push(
       `ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=${
         method === "CANCEL" ? "DECLINED" : "ACCEPTED"

@@ -21,6 +21,8 @@ import { DOMESTIC_VAT, countryName, normaliseCountry, receiptVat } from "./resid
 const LESSON_STATES = {
   paid: "paid",
   refunded: "refunded",
+  disputed: "disputed",
+  dispute_lost: "disputed",
   payment_due: "due",
   scheduled: "charging",
   processing: "charging"
@@ -28,6 +30,9 @@ const LESSON_STATES = {
 
 const FEE_STATES = {
   paid: "paid",
+  refunded: "refunded",
+  disputed: "disputed",
+  dispute_lost: "disputed",
   payment_due: "due",
   scheduled: "charging",
   processing: "charging"
@@ -87,32 +92,54 @@ export function receiptLines(rows, now = new Date(), noShowCents = null) {
       state = "paid";
       method = "by hand";
     }
-    // A lesson still to come only counts once its money is in.
-    if (state && !ended && state !== "paid" && state !== "refunded") state = null;
+    // A lesson still to come only counts once its money is in (or refunded/disputed).
+    if (state && !ended && state !== "paid" && state !== "refunded" && state !== "disputed") state = null;
     // A cancelled lesson keeps only money that moved.
-    if (row.status === "cancelled" && state !== "paid" && state !== "refunded") state = null;
+    if (row.status === "cancelled" && state !== "paid" && state !== "refunded" && state !== "disputed") state = null;
     if (state) {
+      // A no-show still charging is due the no-show amount, not the lesson's.
+      const grossCents = row.charged_cents ?? (noShow ? requestedCents(row.charge_request) ?? noShowCents : null) ?? row.amount_cents ?? row.price_cents ?? null;
+      const refundedCents = method === "card" ? Math.max(0, Number(row.refunded_cents ?? 0) || 0) : 0;
+      let amountCents = grossCents;
+      if (state === "paid" && grossCents !== null && refundedCents > 0) {
+        if (refundedCents >= grossCents) {
+          state = "refunded";
+          amountCents = grossCents;
+        } else {
+          amountCents = grossCents - refundedCents;
+        }
+      }
       lines.push({
         ...base,
         id: `${row.id}:lesson`,
         kind: noShow ? "no-show" : "lesson",
         label: noShow ? "No-show" : lessonLabel(row),
-        // A no-show still charging is due the no-show amount, not the lesson's.
-        amountCents: row.charged_cents ?? (noShow ? requestedCents(row.charge_request) ?? noShowCents : null) ?? row.amount_cents ?? row.price_cents ?? null,
+        amountCents,
         method,
         state,
         ready: state === "paid",
         stripePaymentIntent: method === "card" ? row.stripe_payment_intent || "" : ""
       });
     }
-    const feeState = FEE_STATES[row.same_day_fee_status] ?? null;
+    let feeState = FEE_STATES[row.same_day_fee_status] ?? null;
     if (feeState && row.same_day_fee_cents) {
+      const feeGross = row.same_day_fee_cents;
+      const feeRefunded = Math.max(0, Number(row.same_day_fee_refunded_cents ?? 0) || 0);
+      let feeAmount = feeGross;
+      if (feeState === "paid" && feeRefunded > 0) {
+        if (feeRefunded >= feeGross) {
+          feeState = "refunded";
+          feeAmount = feeGross;
+        } else {
+          feeAmount = feeGross - feeRefunded;
+        }
+      }
       lines.push({
         ...base,
         id: `${row.id}:fee`,
         kind: "late-change-fee",
         label: "Late change fee",
-        amountCents: row.same_day_fee_cents,
+        amountCents: feeAmount,
         method: "card",
         state: feeState,
         ready: feeState === "paid",
