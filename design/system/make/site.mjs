@@ -17,6 +17,10 @@
          anywhere: draws the system kept in DIR (OUT is DIR-page/ unless named;
          page/ beside it for a system kept in design/system/project, which
          git ignores there)
+     node site.mjs --system DIR --brief FILE [--check]
+         compiles DIR into one compact, deterministic Markdown design brief at
+         FILE (ready for Claude Design or any AI chat); --check (or
+         --brief-check FILE) verifies FILE matches DIR and exits 1 on drift
 
    Open OUT/index.html. The page is a view: change the files, then run this
    again; never edit the page, and never commit it.
@@ -75,13 +79,25 @@ import { execFileSync } from 'node:child_process';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
-const named = k => { const i = args.indexOf(k); return i < 0 ? null : args.splice(i, 2)[1]; };
-const SYSTEM = named('--system'), OUTARG = named('--out') || args[0];
-const native = !SYSTEM && existsSync(join(HERE, 'build.mjs'));
+const flag = k => { const i = args.indexOf(k); if (i < 0) return false; args.splice(i, 1); return true; };
+const named = k => {
+  const i = args.indexOf(k);
+  if (i < 0) return null;
+  const val = args[i + 1];
+  if (val == null || val.startsWith('--')) throw new Error(`${k} requires a path`);
+  args.splice(i, 2);
+  return val;
+};
+const SYSTEM = named('--system');
+const BRIEF_CHECK = named('--brief-check');
+const BRIEF = BRIEF_CHECK || named('--brief');
+const CHECK = Boolean(BRIEF_CHECK) || flag('--check');
+const OUTARG = named('--out') || args[0];
+if (CHECK && !BRIEF) throw new Error('--check requires --brief <file>');
+if (BRIEF && OUTARG) throw new Error('use either --out (page) or --brief (design brief), not both');
+const native = !SYSTEM && !BRIEF && existsSync(join(HERE, 'build.mjs'));
 const SOURCE = realpathSync(resolve(SYSTEM || join(HERE, '..', 'project')));
 if (!existsSync(join(SOURCE, 'tokens.json')) && !existsSync(join(SOURCE, 'README.md'))) throw new Error(`no design system in ${SOURCE}`);
-// in the shared layout the page goes in design/system/page, which git ignores there
-const target = resolve(OUTARG || (native ? join(HERE, '..', 'page') : join(dirname(SOURCE), basename(SOURCE) === 'project' ? 'page' : basename(SOURCE) + '-page')));
 
 // Resolve existing parents too, so an alias cannot put the output inside its source.
 function canonical(dir) {
@@ -91,6 +107,390 @@ function contains(parent, child) {
   const path = relative(parent, child);
   return path !== '..' && !path.startsWith('..' + sep) && !isAbsolute(path);
 }
+
+/* ---- portable design brief (--brief FILE [--check]) ---- */
+function compileBrief(sourceDir) {
+  const hasIn = (...p) => existsSync(join(sourceDir, ...p));
+  const readIn = (...p) => readFileSync(join(sourceDir, ...p), 'utf8').replace(/\r/g, '');
+  const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const section = (text, heading) => {
+    const m = new RegExp(`^## ${escRe(heading)}[ \\t]*\\n([\\s\\S]*?)(?=^## )`, 'm').exec(text + '\n## \n');
+    return m ? m[1].trim() : '';
+  };
+  const stripMeta = s => String(s ?? '')
+    .replace(/\s*\((?:[^()]*["“”][^()]*|(?:`?(?:Dan\b|AGENTS\.md|README\b|\d+-[a-z0-9-]+\.md)`?|On \d+)[^()]*)\)/g, '')
+    .replace(/\s*\(\s*\)/g, '')
+    .replace(/\s+([,.;:])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const leadOf = src => {
+    const after = src.replace(/^[\s\S]*?^# .*$/m, '').replace(/^\s+/, '');
+    const m = /^(?!#)([\s\S]*?)(?:\n\s*\n|\n#|$)/.exec(after);
+    return m ? m[1].replace(/\s+/g, ' ').trim() : '';
+  };
+  function splitSentences(raw) {
+    const s = stripMeta(raw);
+    const out = [];
+    let start = 0, bt = false, dq = false, curDq = 0, par = 0;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (ch === '`') { bt = !bt; continue; }
+      if (bt) continue;
+      if (ch === '"') { dq = !dq; continue; }
+      if (ch === '“') { curDq++; continue; }
+      if (ch === '”') { curDq = Math.max(0, curDq - 1); continue; }
+      if (ch === '(') { par++; continue; }
+      if (ch === ')') { par = Math.max(0, par - 1); continue; }
+      if (!dq && !curDq && par === 0 && (ch === '.' || ch === '!' || ch === '?')) {
+        const prev = s[i - 1] || '', next = s[i + 1] || '', after = s[i + 2] || '';
+        if (ch === '.' && /\d/.test(prev) && /\d/.test(next)) continue;
+        if (ch === '!' && /Life$/i.test(s.slice(Math.max(0, i - 4), i)) && /^\s+Studios/i.test(s.slice(i + 1))) continue;
+        if (!next || (/\s/.test(next) && (!after || /[A-Z0-9`"“‘]/.test(after)))) {
+          out.push(s.slice(start, i + 1).trim());
+          start = i + 1;
+          while (start < s.length && /\s/.test(s[start])) start++;
+          i = start - 1;
+        }
+      }
+    }
+    const tail = s.slice(start).trim();
+    if (tail) out.push(tail);
+    return out;
+  }
+  function firstSentence(raw, maxSoft = 145) {
+    const s = splitSentences(raw)[0] || stripMeta(raw);
+    if (s.length <= maxSoft) return s;
+    let bt = false, dq = false, par = 0;
+    for (let i = 30; i < s.length; i++) {
+      const ch = s[i];
+      if (ch === '`') bt = !bt;
+      else if (!bt && ch === '"') dq = !dq;
+      else if (!bt && !dq && ch === '(') par++;
+      else if (!bt && !dq && ch === ')') par = Math.max(0, par - 1);
+      else if (!bt && !dq && par === 0 && (ch === ';' || ch === '—') && i <= maxSoft) {
+        return s.slice(0, i).trim().replace(/[,:]+$/, '') + '.';
+      }
+    }
+    return s;
+  }
+  function shortLabel(raw, skipName = '', max = 46) {
+    if (!raw) return '';
+    const sent = firstSentence(raw, 220).replace(/\.$/, '').trim();
+    let bt = false, dq = false, par = 0, colon = -1, semi = -1, comma = -1;
+    for (let i = 0; i < sent.length; i++) {
+      const ch = sent[i];
+      if (ch === '`') bt = !bt;
+      else if (!bt && ch === '"') dq = !dq;
+      else if (!bt && !dq && ch === '(') par++;
+      else if (!bt && !dq && ch === ')') par = Math.max(0, par - 1);
+      else if (!bt && !dq && par === 0) {
+        if (ch === ':' && colon < 0 && i >= 3) colon = i;
+        if ((ch === ';' || ch === '—') && semi < 0 && i >= 6) semi = i;
+        if (ch === ',' && comma < 0 && i >= 4) comma = i;
+      }
+    }
+    let out = sent;
+    if (colon > 0) {
+      const before = sent.slice(0, colon).replace(/^(?:The|A|An)\s+/i, '').trim();
+      const after = sent.slice(colon + 1).trim();
+      const normKey = s => s.toLowerCase().replace(/[\s_-]+/g, '');
+      if (skipName && (normKey(before) === normKey(skipName) || (before.length < 8 && !/\s/.test(before) && after))) {
+        out = shortLabel(after, '', max);
+      } else if (before.length <= max + 6) out = before;
+    } else if (semi > 0 && semi <= max + 6) {
+      out = sent.slice(0, semi).trim();
+    } else if (out.length > max && comma > 0 && comma <= max + 6) {
+      const head = sent.slice(0, comma).trim();
+      if (!/^(on |in |at |for |with |when |where |if |under |the name$)/i.test(head)) out = head;
+    }
+    out = out.replace(/^(?:The|A|An)\s+/i, '').trim();
+    if (!out || out.length > max) return '';
+    if (skipName && out.toLowerCase() === skipName.toLowerCase()) return '';
+    return out;
+  }
+  function componentPurpose(raw, name, max = 64) {
+    const lbl = shortLabel(raw, name, max);
+    if (lbl) return lbl;
+    const sent = firstSentence(raw, max + 30).replace(/\.$/, '').trim();
+    let bt = false, dq = false, par = 0;
+    for (let i = 10; i < Math.min(sent.length, max + 20); i++) {
+      const ch = sent[i];
+      if (ch === '`') bt = !bt;
+      else if (!bt && ch === '"') dq = !dq;
+      else if (!bt && !dq && ch === '(') par++;
+      else if (!bt && !dq && ch === ')') par = Math.max(0, par - 1);
+      else if (!bt && !dq && par === 0 && (ch === ':' || ch === ';')) {
+        const before = sent.slice(0, i).replace(/^(?:The|A|An)\s+/i, '').trim();
+        const after = sent.slice(i + 1).trim();
+        if (before.toLowerCase() === name.toLowerCase() && after) return componentPurpose(after, '', max);
+        return before;
+      }
+    }
+    return sent.replace(/^(?:The|A|An)\s+/i, '').trim();
+  }
+  function parseBlocks(text) {
+    const lines = text.split('\n');
+    const items = [];
+    let sub = '';
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i];
+      if (!l.trim()) continue;
+      if (/^###\s+/.test(l) || /^\*\*[^*]+\*\*\s*$/.test(l.trim())) {
+        sub = l.replace(/^###\s+/, '').replace(/^\*\*|\*\*$/g, '').trim();
+        items.push({ kind: 'head', text: sub });
+      } else if (/^\s+- check:/.test(l)) {
+        if (items.length && items[items.length - 1].kind === 'bullet') items[items.length - 1].checked = true;
+      } else if (/^- /.test(l)) {
+        let t = l.slice(2).trim();
+        while (i + 1 < lines.length && lines[i + 1].trim() && !/^(- |### |\*\*[^*]+\*\*\s*$|Never:)/.test(lines[i + 1]) && !/^\s+- check:/.test(lines[i + 1])) {
+          t += ' ' + lines[++i].trim();
+        }
+        items.push({ kind: 'bullet', text: t, sub, checked: false });
+      } else if (/^Never:/i.test(l)) {
+        let t = l.replace(/^Never:\s*/i, '').trim();
+        while (i + 1 < lines.length && lines[i + 1].trim() && !/^(- |### )/.test(lines[i + 1])) {
+          t += ' ' + lines[++i].trim();
+        }
+        items.push({ kind: 'never', text: t });
+      }
+    }
+    return items;
+  }
+
+  let gitRoot = '';
+  try { gitRoot = realpathSync(execFileSync('git', ['-C', sourceDir, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()); } catch {}
+  const relSource = (gitRoot && contains(gitRoot, sourceDir) ? relative(gitRoot, sourceDir).split(sep).join('/') : basename(sourceDir)) + '/';
+
+  const readme = hasIn('README.md') ? readIn('README.md') : '';
+  const tokens = hasIn('tokens.json') ? JSON.parse(readIn('tokens.json')) : {};
+  const page = hasIn('page.json') ? JSON.parse(readIn('page.json')) : {};
+  const name = tokens.name || (/^#\s+(.*)$/m.exec(readme)?.[1] ?? basename(sourceDir)).trim();
+  const themeList = tokens.color?.themes?.length ? tokens.color.themes : [{ id: 'light', name: 'light' }];
+  const themes = themeList.map(t => t.id), first = themes[0];
+  const valueIn = (t, th) => typeof t.value === 'string' ? t.value : (t.value?.[th] ?? t.value?.[first] ?? '');
+  const fmtVal = t => {
+    if (typeof t.value === 'string') return t.value;
+    const vals = themes.map(th => valueIn(t, th));
+    return vals.every(v => v === vals[0]) ? vals[0] : vals.join('/');
+  };
+  const writeOf = (t, fam) => t.write || fam?.write || '';
+
+  const out = [`# ${name} — Design Brief`];
+  const leadSents = splitSentences(leadOf(readme));
+  if (leadSents.length) {
+    let intro = leadSents[0];
+    const taste = leadSents.slice(1).find(s => /\b(looks? like|feel|catalogue|taste|bar)\b/i.test(s) && !/\bthis folder\b/i.test(s));
+    if (taste && intro.length + taste.length <= 290) intro += ' ' + taste;
+    else if (intro.length < 100 && leadSents[1] && !/\bthis folder\b/i.test(leadSents[1]) && intro.length + leadSents[1].length <= 280) intro += ' ' + leadSents[1];
+    out.push('', intro);
+  }
+
+  // Visual Signature
+  const sigItems = parseBlocks(section(readme, 'Signature'));
+  const sigBullets = sigItems.filter(x => x.kind === 'bullet' || x.kind === 'head');
+  if (sigBullets.length) {
+    out.push('', '## Signature');
+    for (const it of sigBullets) {
+      if (it.kind === 'head') out.push(`**${it.text}**`);
+      else out.push(`- ${firstSentence(it.text, 145)}`);
+    }
+  }
+
+  // Palette (exact hex/var names & roles)
+  const allColours = tokens.color?.tokens ?? [];
+  const retired = [];
+  for (const [famKey, fam] of Object.entries(tokens)) {
+    if (!fam || typeof fam !== 'object' || !Array.isArray(fam.tokens)) continue;
+    for (const t of fam.tokens) if (t.retired) retired.push({ name: t.name, use: t.retired, write: writeOf(t, fam), fam: famKey });
+  }
+  const colours = allColours.filter(t => !t.retired);
+  if (colours.length) {
+    out.push('', `## Palette (${themes.join(' / ')})`);
+    const sets = (page.colours?.length ? page.colours : [['', '']]).map(([h, p]) => ({ h, re: p ? new RegExp(p) : null }));
+    const taken = t => sets.some(s => s.re?.test(t.name));
+    const dense = colours.length > 45;
+    const extraGroups = [];
+    for (const s of sets) {
+      const list = colours.filter(t => s.re ? s.re.test(t.name) : !taken(t));
+      if (!list.length) continue;
+      const allNonVar = list.every(t => writeOf(t, tokens.color) !== 'var');
+      if (dense && allNonVar && list.length > 5) {
+        const sample = list.slice(0, 3).map(t => `${t.name.replace(/^[^-]+-/, '')} \`${fmtVal(t)}\``).join(', ');
+        const label = (s.h || 'other').replace(/,.*$/, '');
+        extraGroups.push({ label, count: list.length, mode: writeOf(list[0], tokens.color) || 'value', via: [...new Set(list.flatMap(t => [].concat(t.via ?? [])))], sample });
+        continue;
+      }
+      const allAlias = list.every(t => /^\{.+\}$/.test(fmtVal(t)));
+      const rawRoles = list.map(t => (!allAlias && list.length <= 12) ? shortLabel(t.usage, t.name, 46) : '');
+      const baseOf = r => r.replace(/\s*\([^)]*\)$/, '').trim().toLowerCase();
+      const freq = new Map();
+      for (const r of rawRoles) if (r) freq.set(baseOf(r), (freq.get(baseOf(r)) || 0) + 1);
+      const headLow = (s.h || '').toLowerCase();
+      const items = list.map((t, idx) => {
+        const w = writeOf(t, tokens.color);
+        const nm = w === 'var' ? `--${t.name}` : t.name;
+        let role = rawRoles[idx];
+        if (role && ((freq.get(baseOf(role)) || 0) >= 3 || headLow.includes(baseOf(role)))) role = '';
+        const via = w === 'never' ? [].concat(t.via ?? []) : [];
+        const note = w === 'never' ? (via.length ? `computed; use ${via.join('/')}` : 'computed; do not hardcode') : role;
+        return `\`${nm}\` \`${fmtVal(t)}\`${note ? ` (${note})` : ''}`;
+      }).join(', ');
+      out.push(`- **${s.h || 'tokens'}**: ${items}`);
+    }
+    if (extraGroups.length) {
+      const total = extraGroups.reduce((n, g) => n + g.count, 0);
+      const modes = [...new Set(extraGroups.map(g => g.mode))].join('/');
+      const summary = extraGroups.map(g => `${g.label} (${g.count}: ${g.sample}${g.via.length ? `; use ${g.via.join('/')}` : ''})`).join('; ');
+      out.push(`- **Additional ${modes} palettes (${total} tokens in \`tokens.json\`)**: ${summary}`);
+    }
+  }
+
+  // Typography
+  const fontFamilies = Object.entries(tokens.type?.families ?? {});
+  const typeGroups = tokens.type?.groups ?? [];
+  if (fontFamilies.length || typeGroups.length) {
+    out.push('', '## Typography');
+    if (fontFamilies.length) out.push(`- **Faces**: ${fontFamilies.map(([k, v]) => `\`${k}\` ${v}`).join('; ')}`);
+    const anySelector = typeGroups.some(g => (g.styles ?? []).some(s => s.selector));
+    if (!anySelector && tokens.format === 2 && typeGroups.length) out.push('- *Type styles are measurements, not CSS classes.*');
+    for (const g of typeGroups) {
+      const styles = (g.styles ?? []).map(s => {
+        const sel = s.selector ? ` (\`${[].concat(s.selector).join(', ')}\`)` : '';
+        const ls = s.letterSpacing ? ` ls ${s.letterSpacing}` : '';
+        const size = s.fontSize && s.lineHeight ? `${s.fontSize}/${s.lineHeight}` : (s.fontSize || '');
+        const weight = s.fontWeight != null ? ` w${s.fontWeight}` : '';
+        return `\`${s.name}\`${sel}${size ? ' ' + size : ''}${weight}${ls}`;
+      }).join('; ');
+      if (styles) out.push(`- **${g.name}**${g.family ? ` (\`${g.family}\`)` : ''}: ${styles}`);
+    }
+  }
+
+  // Layout, radii, spacing & motion
+  const otherFams = Object.entries(tokens).filter(([k, v]) => k !== 'color' && k !== 'type' && v && Array.isArray(v.tokens) && v.tokens.length);
+  if (otherFams.length) {
+    out.push('', '## Layout, Radii, Spacing & Motion');
+    for (const [k, f] of otherFams) {
+      const active = f.tokens.filter(t => !t.retired);
+      if (!active.length) continue;
+      const items = active.map(t => {
+        const w = writeOf(t, f);
+        const nm = w === 'var' ? `--${t.name}` : t.name;
+        const v = fmtVal(t);
+        if (v.length > 125) {
+          const role = shortLabel(t.usage, t.name, 42);
+          return `\`${nm}\` (${role ? role + '; ' : ''}see \`tokens.json\`)`;
+        }
+        return `\`${nm}\` \`${v}\``;
+      }).join(', ');
+      out.push(`- **${k}**: ${items}`);
+    }
+  }
+
+  // Hard bans & non-negotiable rules
+  const nevers = sigItems.filter(x => x.kind === 'never').map(x => stripMeta(x.text)).filter(Boolean);
+  const ruleItems = parseBlocks(section(readme, 'Rules')).filter(x => x.kind === 'bullet').map(r => {
+    const m = /^\*\*([^*]+)\*\*\s*(.*)$/.exec(r.text);
+    return m ? { id: m[1], text: m[2], sub: r.sub, checked: r.checked } : { id: '', text: r.text, sub: r.sub, checked: r.checked };
+  });
+  if (nevers.length || retired.length || ruleItems.length) {
+    out.push('', '## Hard Bans & Rules');
+    if (nevers.length) out.push(`- **Never**: ${nevers.join('; ')}`);
+    if (retired.length) {
+      out.push(`- **Retired tokens**: ${retired.map(r => `never use \`${r.write === 'var' ? '--' : ''}${r.name}\` (use \`${r.use}\`)`).join('; ')}`);
+    }
+    if (ruleItems.length) {
+      const subs = [...new Set(ruleItems.map(r => r.sub || ''))];
+      const budget = 700;
+      let used = 0;
+      const picked = new Set();
+      const queues = subs.map(sub => {
+        const pool = ruleItems.filter(r => (r.sub || '') === sub);
+        return [...pool.filter(r => r.checked), ...pool.filter(r => !r.checked)];
+      });
+      let progress = true;
+      while (progress) {
+        progress = false;
+        for (const q of queues) {
+          while (q.length) {
+            const r = q.shift();
+            const line = r.id ? `- **${r.id}**: ${firstSentence(r.text, 115)}` : `- ${firstSentence(r.text, 115)}`;
+            if (picked.size < 4 || used + line.length + 1 <= budget) {
+              picked.add(r);
+              used += line.length + 1;
+              progress = true;
+              break;
+            }
+          }
+        }
+      }
+      for (const r of ruleItems) {
+        if (!picked.has(r)) continue;
+        out.push(r.id ? `- **${r.id}**: ${firstSentence(r.text, 115)}` : `- ${firstSentence(r.text, 115)}`);
+      }
+      const rest = ruleItems.length - picked.size;
+      if (rest > 0) out.push(`- *+${rest} more rules in \`${relSource}README.md\`.*`);
+    }
+  }
+
+  // Component inventory
+  const comps = hasIn('components')
+    ? readdirSync(join(sourceDir, 'components')).filter(n => n !== 'Cover' && hasIn('components', n, 'README.md')).sort()
+    : [];
+  if (comps.length) {
+    out.push('', '## Components');
+    if (comps.length <= 6) {
+      for (const n of comps) {
+        out.push(`- **${n}**: ${componentPurpose(leadOf(readIn('components', n, 'README.md')), n, 76)}`);
+      }
+    } else {
+      const byGroup = new Map();
+      for (const n of comps) {
+        const prev = hasIn('components', n, 'preview.html') ? readIn('components', n, 'preview.html') : '';
+        const g = /group="([^"]*)"/.exec(prev.split('\n')[0] || '')?.[1] || 'Other';
+        if (!byGroup.has(g)) byGroup.set(g, []);
+        byGroup.get(g).push(`\`${n}\` (${componentPurpose(leadOf(readIn('components', n, 'README.md')), n, 52)})`);
+      }
+      for (const [g, list] of byGroup) out.push(`- **${g}**: ${list.join('; ')}`);
+    }
+  }
+
+  const pointerFiles = [
+    ...(hasIn('README.md') ? ['`README.md`'] : []),
+    ...(hasIn('tokens.json') ? ['`tokens.json`'] : []),
+    ...(comps.length ? ['`components/README.md`'] : []),
+  ];
+  out.push('', `> Canonical source: \`${relSource}\`${pointerFiles.length ? ` (${pointerFiles.join(', ')})` : ''}. Compiled by \`site.mjs --brief\`; do not edit by hand.`);
+  return { name, text: out.join('\n') + '\n' };
+}
+
+if (BRIEF) {
+  const briefTarget = resolve(BRIEF);
+  const briefStat = lstatSync(briefTarget, { throwIfNoEntry: false });
+  if (briefStat?.isDirectory()) throw new Error(`choose a file path, not a directory: ${BRIEF}`);
+  if (briefStat?.isSymbolicLink()) throw new Error(`choose a real file path, not a symlink: ${BRIEF}`);
+  if (contains(SOURCE, canonical(briefTarget))) throw new Error('choose a brief path outside the system folder');
+  const { name: sysName, text } = compileBrief(SOURCE);
+  const bytes = Buffer.byteLength(text, 'utf8');
+  if (CHECK) {
+    const current = briefStat ? readFileSync(briefTarget, 'utf8') : null;
+    if (current === text) {
+      console.log(`design brief: ${sysName} is up to date (${bytes} bytes) — ${BRIEF}`);
+      process.exit(0);
+    }
+    const why = current == null ? 'is missing' : 'is out of date';
+    const scriptRel = relative(process.cwd(), fileURLToPath(import.meta.url));
+    const scriptRef = !scriptRel.startsWith('..') && !isAbsolute(scriptRel) ? scriptRel.split(sep).join('/') : 'site.mjs';
+    console.log(`error  brief-fresh     ${BRIEF}: ${why}: run node ${scriptRef} --system ${SYSTEM || relative(process.cwd(), SOURCE)} --brief ${BRIEF}`);
+    process.exit(1);
+  }
+  mkdirSync(dirname(briefTarget), { recursive: true });
+  writeFileSync(briefTarget, text);
+  console.log(`design brief: ${sysName} (${bytes} bytes) -> ${briefTarget}`);
+  process.exit(0);
+}
+
+// in the shared layout the page goes in design/system/page, which git ignores there
+const target = resolve(OUTARG || (native ? join(HERE, '..', 'page') : join(dirname(SOURCE), basename(SOURCE) === 'project' ? 'page' : basename(SOURCE) + '-page')));
 const destination = canonical(target);
 if (contains(SOURCE, destination) || contains(destination, SOURCE)) throw new Error('choose an output folder separate from the source');
 if (lstatSync(target, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error('choose a real output directory');
