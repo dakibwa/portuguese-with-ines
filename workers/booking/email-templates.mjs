@@ -426,7 +426,7 @@ export function lessonBookedTeacher({ student, byTeacher, held = false, noEmailY
  * was not ready for the confirmation (`linkOnly`).
  */
 export function lessonReminder({ tutor = currentTutor(), first, lessonName, lesson, place, reference, when, shortWhen, meetingUrl = "", meetComing = false,
-  manageUrl, cutoff = "", policy = "card", fee = "", linkOnly = false }) {
+  manageUrl, cutoff = "", policy = "card", fee = "", linkOnly = false, expression = null }) {
   const manage = manageUrl ? { label: MANAGE_LABEL, url: manageUrl } : null;
   if (linkOnly) {
     return {
@@ -454,6 +454,9 @@ export function lessonReminder({ tutor = currentTutor(), first, lessonName, less
         : fee
           ? [`Free to change or cancel until ${cutoff}.`, `${fee} to move or cancel later.`]
           : [`Need to change or cancel it? Please do so by ${cutoff}.`];
+  const phrase = String(expression?.expression ?? "").trim();
+  const gloss = String(expression?.meaningEn ?? expression?.literalEn ?? "").trim();
+  const signOff = phrase && gloss ? { phrase, gloss } : null;
   return {
     subject: `Your lesson is coming up — ${shortWhen}`,
     content: {
@@ -469,7 +472,8 @@ export function lessonReminder({ tutor = currentTutor(), first, lessonName, less
       // Coral marks the one thing still to do: join, when there is a link.
       action: meetingUrl ? { label: JOIN_LABEL, url: meetingUrl } : manage,
       ...(meetingUrl && manage ? { link: manage } : {}),
-      footer
+      footer,
+      ...(signOff ? { signOff } : {})
     }
   };
 }

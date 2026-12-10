@@ -227,7 +227,7 @@ const section = (html, { top = 24, align = "" } = {}) =>
  * Sections, in order: heading and introduction, a message, the date panel, one
  * note, the facts, numbered steps, one button, one quiet link, the footer.
  */
-function layout({ heading, preheader, intro, hero, heroNote, rows = [], callout, message, steps, action, link, footer, unsubscribeUrl = "" }, tutor) {
+function layout({ heading, preheader, intro, hero, heroNote, rows = [], callout, message, steps, action, link, footer, signOff = null, unsubscribeUrl = "" }, tutor) {
   // Each fact is a line beside one of the confirm step's dabs, its label small
   // above it: a list to glance down rather than a ruled table.
   //   lesson  the label is the lesson's own short date, bold and sentence case
@@ -420,7 +420,13 @@ ${STYLE}
                   ? `<p class="pwi-quiet" style="margin:0;font:${footerFont};overflow-wrap:anywhere">${richTogether(footer)}</p>`
                   : ""
             }
-            <p class="pwi-quiet" style="margin:${footer && footer.length ? 10 : 0}px 0 0;font:${footerFont}">
+            ${
+              signOff?.phrase && signOff?.gloss
+                ? `<p class="pwi-text" style="margin:${footer && footer.length ? 16 : 0}px 0 0;font:600 13px/1.5 ${SANS};color:${BRAND.ink};overflow-wrap:anywhere" lang="pt-PT">${richTogether(signOff.phrase)}</p>
+            <p class="pwi-quiet" style="margin:2px 0 0;font:${footerFont};overflow-wrap:anywhere">${richTogether(signOff.gloss)}</p>`
+                : ""
+            }
+            <p class="pwi-quiet" style="margin:${(footer && footer.length) || (signOff?.phrase && signOff?.gloss) ? 12 : 0}px 0 0;font:${footerFont}">
               <a class="pwi-link" href="https://${tutor.site.domain}" style="color:${BRAND.lavenderInk};text-decoration:underline">${tutor.site.domain}</a>${
                 unsubscribeUrl
                   ? ` · <a class="pwi-link" href="${escapeHtml(unsubscribeUrl)}" style="color:${BRAND.lavenderInk};text-decoration:underline">Unsubscribe</a>`
@@ -443,7 +449,7 @@ ${STYLE}
  * deleted anything a student had written between angle brackets, including part
  * of an address, from the text part while the HTML part showed it correctly.
  */
-function plainText({ heading, intro, hero, heroNote, rows = [], callout, message, steps, action, link, footer, unsubscribeUrl = "" }, tutor) {
+function plainText({ heading, intro, hero, heroNote, rows = [], callout, message, steps, action, link, footer, signOff = null, unsubscribeUrl = "" }, tutor) {
   const clean = (value) => String(value ?? "").trim();
   const lines = [heading, "", clean(intro)];
   if (message?.body?.trim()) lines.push("", clean(message.label), clean(message.body));
@@ -465,7 +471,9 @@ function plainText({ heading, intro, hero, heroNote, rows = [], callout, message
   if (steps?.items?.length) lines.push("", steps.title, ...steps.items.map((item, index) => `${index + 1}. ${clean(item)}`));
   if (action) lines.push("", `${action.label}: ${action.url}`);
   if (link) lines.push("", `${link.label}: ${link.url}`);
-  lines.push("", clean([].concat(footer ?? "").filter(Boolean).join(" ")), tutor.site.domain);
+  lines.push("", clean([].concat(footer ?? "").filter(Boolean).join(" ")));
+  if (signOff?.phrase && signOff?.gloss) lines.push("", clean(signOff.phrase), clean(signOff.gloss));
+  lines.push(tutor.site.domain);
   if (unsubscribeUrl) lines.push(`Unsubscribe: ${unsubscribeUrl}`);
   return lines.join("\n");
 }

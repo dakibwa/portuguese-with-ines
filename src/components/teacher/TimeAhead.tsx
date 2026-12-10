@@ -63,6 +63,7 @@ export function TimeAhead({
   today,
   weekStart,
   onOpenBooking,
+  onOpenStudent,
   onGoTo,
   onStretchesChanged,
   onWaitlistRemoved,
@@ -79,6 +80,7 @@ export function TimeAhead({
   today: string;
   weekStart: string;
   onOpenBooking: (booking: AdminBooking) => void;
+  onOpenStudent?: (studentId: string) => void;
   onGoTo: (date: string) => void;
   onStretchesChanged: (cancelledAny: boolean) => void;
   onWaitlistRemoved: (id: string) => void;
@@ -211,7 +213,7 @@ export function TimeAhead({
           <h3 className="teacher-eyebrow" id="teacher-clashes-title">Clashes</h3>
           <ul className="teacher-lesson-cards">
             {clashes.map(({ booking, reason }) => (
-              <BookedLessonCard booking={booking} disabled={false} key={booking.id} note={reason} onOpen={onOpenBooking} />
+              <BookedLessonCard booking={booking} disabled={false} key={booking.id} note={reason} onOpen={onOpenBooking} onOpenStudent={onOpenStudent} />
             ))}
           </ul>
         </section>

@@ -9,7 +9,7 @@ import {
   NOTICE_HOURS,
   SAME_DAY_RESCHEDULE_FEE_CENTS,
 } from "@/lib/config";
-import { listLessonTypes, type LessonType, type LessonTypesResponse } from "@/lib/booking-api";
+import { listLessonTypes, type ExpressionOfTheWeek, type LessonType, type LessonTypesResponse } from "@/lib/booking-api";
 import { staticLessonTypes } from "@/lib/lesson-products";
 import type { AdminLessonType, AdminSettings } from "@/lib/admin-api";
 
@@ -25,6 +25,7 @@ export type LiveSiteConfig = {
   contactEmail: string;
   portoAddress: string;
   expressionsOpenToStudents?: boolean;
+  expressionOfTheWeek?: ExpressionOfTheWeek | null;
 };
 
 const DEFAULT_CONTACT_EMAIL = "aprenderportugues.ines@gmail.com";
@@ -70,6 +71,8 @@ function mergeFromPublicReply(reply: LessonTypesResponse): LiveSiteConfig {
     contactEmail: reply.contactEmail?.trim() || currentConfig.contactEmail,
     portoAddress: reply.portoAddress?.trim() || currentConfig.portoAddress,
     expressionsOpenToStudents: reply.expressionsOpenToStudents ?? currentConfig.expressionsOpenToStudents,
+    expressionOfTheWeek:
+      reply.expressionOfTheWeek !== undefined ? reply.expressionOfTheWeek : currentConfig.expressionOfTheWeek,
   };
   return next;
 }
@@ -108,6 +111,8 @@ export function applyAdminToLiveConfig(
     contactEmail: settings?.contact_email?.trim() || currentConfig.contactEmail,
     portoAddress: settings?.porto_address?.trim() || currentConfig.portoAddress,
     expressionsOpenToStudents: settings?.expressions_for_students ?? currentConfig.expressionsOpenToStudents,
+    expressionOfTheWeek:
+      settings?.expressions_for_students === false ? null : currentConfig.expressionOfTheWeek,
   };
   loadedAt = Date.now();
   if (!sameConfig(currentConfig, next)) {

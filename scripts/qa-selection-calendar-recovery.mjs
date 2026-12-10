@@ -65,6 +65,7 @@ async function fixture(width, reply = async () => null, signed = true) {
       if (path === "/admin/settings") return route.fulfill({ headers: cors, json: { settings: {} } });
       if (path === "/admin/lesson-types") return route.fulfill({ headers: cors, json: { lessonTypes: [] } });
       if (path === "/admin/snippets") return route.fulfill({ headers: cors, json: { snippets: [], limit: 30 } });
+      if (path === "/admin/series") return route.fulfill({ headers: cors, json: { series: [] } });
     }
     errors.push(`Unexpected ${request.method()} ${path}`);
     return route.abort();
@@ -122,6 +123,7 @@ async function takeOff(page, cell) {
 }
 async function monday(page) {
   await page.goto(`${base}/schedule/`);
+  await page.getByRole("button", { name: "Edit hours", exact: true }).click();
   await page.getByRole("button", { name: "Next week", exact: true }).click();
   await page.getByRole("button", { name: "Monday 5 October, show lessons", exact: true }).click();
 }
@@ -322,17 +324,14 @@ try {
       });
       try {
         const { page } = state;
-        await monday(page); await page.getByRole("button", { name: "Edit weekly hours", exact: true }).click();
+        await monday(page);
+        await selectRadio(page, "Every week");
         await page.getByRole("button", { name: "Monday, show weekly hours", exact: true }).click();
         await slot(page, 1, 600).click();
-        const save = page.getByRole("button", { name: "Save weekly hours", exact: true });
-        await save.click();
         await expect(page.getByRole("alert").filter({ hasText: unreadable })).toBeVisible();
-        await expect(save).toBeEnabled();
-        await expect(page.getByText("Weekly hours saved. Students can now book these times.", { exact: true })).toHaveCount(0);
-        await save.click();
-        await expect(page.getByText("Weekly hours saved. Students can now book these times.", { exact: true })).toBeVisible();
-        await expect(save).toBeDisabled();
+        await expect(page.getByText("Weekly hours saved.", { exact: false })).toHaveCount(0);
+        await slot(page, 1, 630).click();
+        await expect(page.getByText("Weekly hours saved.", { exact: false })).toBeVisible();
         await check(state); assert.equal(writes, 2); cases += 1;
       } finally { await state.context.close(); }
     }
@@ -678,7 +677,7 @@ try {
           recovered = true;
           if (malformed.startsWith("teacher-")) {
             await page.getByRole("button", { name: "Try again", exact: true }).click();
-            await expect(page.getByRole("button", { name: "Edit weekly hours", exact: true })).toBeVisible();
+            await expect(page.getByRole("button", { name: "Edit hours", exact: true })).toBeVisible();
           } else {
             await warning.getByRole("button", { name: "Try again", exact: true }).click();
             await expect(page.locator("#account-menu-button")).toBeAttached();

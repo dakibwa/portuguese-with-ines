@@ -94,7 +94,7 @@ import { buildMonthlyStatement, renderMonthlyStatementHtml } from "./statement.m
 import { ExpressionProblem, expressionsRequest } from "./expressions.mjs";
 import { approvedTranslations, pendingTranslationCount, submitTranslation, translationsMissing, translationsReview } from "./expression-translations.mjs";
 import { HomeworkProblem, HOMEWORK_PHOTO_BODY_LIMIT, deleteHomework, teacherHomework, studentHomework, homeworkReturns, notifyHomeworkSubmissions, studentNotes, saveStudentPlan } from "./homework.mjs";
-import { closedExpressions, expressionsOpenToStudents, pickExpression, studentExpressions } from "./student-expressions.mjs";
+import { closedExpressions, expressionOfTheWeek, expressionsOpenToStudents, pickExpression, studentExpressions } from "./student-expressions.mjs";
 import { findRecurringCode, studentRates, studentLessonType, lessonPriceSnapshot, lessonPriceSnapshotSql, studentTypePriceSql, priceForMove, teacherRate, withDerived, rateLimitAddress, takeRateLimit, recentBookingUsage, bookingBudget, prepareBookingMarkers } from "./rates.mjs";
 import { nifProblem, normaliseNif } from "./nif.mjs";
 import { DOMESTIC_VAT, connectionCountry, countryName, normaliseCountry, receiptVat } from "./residence.mjs";
@@ -703,7 +703,7 @@ const REMINDER_QUIET_HOURS = 36;
 const REMINDER_BATCH = 6;
 const REMINDER_RETRY_MINUTES = 5;
 
-function reminderEmail({ tutor, row, lessonType, settings, manageUrl, meetingLink, meetComing }) {
+function reminderEmail({ tutor, row, lessonType, settings, manageUrl, meetingLink, meetComing, expression = null }) {
   const start = new Date(row.starts_at);
   const zone = lessonZone(row);
   return lessonReminder({ tutor,
@@ -711,7 +711,8 @@ function reminderEmail({ tutor, row, lessonType, settings, manageUrl, meetingLin
     reference: row.reference, when: lessonWhen(start, zone), shortWhen: formatShort(start, zone), meetingUrl: meetingLink || "", meetComing, manageUrl,
     cutoff: formatShort(new Date(start.getTime() - settings.minimumNoticeHours * 3600000), zone),
     policy: row.payment_status === FREE ? "free" : row.payment_consent_version === PAID_BY_HAND_MARK ? "paidByHand" : row.payment_status === "paid" ? "paid" : "card",
-    fee: settings.sameDayChangeFeeCents > 0 ? formatEuros(settings.sameDayChangeFeeCents) : ""
+    fee: settings.sameDayChangeFeeCents > 0 ? formatEuros(settings.sameDayChangeFeeCents) : "",
+    expression
   });
 }
 
@@ -768,6 +769,10 @@ export async function sendLessonReminders(env, now = new Date()) {
 
   const lessonTypes = new Map();
   let meetComing;
+  const weeklyExpression =
+    (results?.length ?? 0) > 0 && tutorOf(env).features?.expressions && expressionsOpenToStudents(env, settings)
+      ? await expressionOfTheWeek(env.DB, now, homeZone()).catch(() => null)
+      : null;
   for (const candidate of results ?? []) {
     try {
       // The version selected may have been cancelled or moved since: a newer
@@ -789,7 +794,8 @@ export async function sendLessonReminders(env, now = new Date()) {
       const { subject, content } = reminderEmail({ tutor: tutorOf(env),
         row, lessonType, settings, meetingLink,
         meetComing: !meetingLink && row.location === "online" && meetComing === true,
-        manageUrl: studentManageUrl(env, await createManageToken(row.id, env.BOOKING_TOKEN_SECRET))
+        manageUrl: studentManageUrl(env, await createManageToken(row.id, env.BOOKING_TOKEN_SECRET)),
+        expression: weeklyExpression
       });
       const result = await deliver(env, {
         to: row.student_email,
@@ -1771,6 +1777,11 @@ async function teacherStudentList(env, studentId = null) {
          (s.password_hash != '' OR s.google_sub IS NOT NULL OR s.last_login_at IS NOT NULL) AS signed_in,
          (EXISTS (SELECT 1 FROM bookings b WHERE b.student_id = s.id AND b.status = 'confirmed')
            OR (s.email NOT LIKE 'no-email:%' AND EXISTS (SELECT 1 FROM bookings b WHERE b.student_id IS NULL AND b.student_email = s.email AND b.status = 'confirmed'))) AS has_lessons,
+         (SELECT COUNT(*) FROM bookings b WHERE b.student_id = s.id AND b.status = 'confirmed' AND b.ends_at <= ?
+            AND b.attendance_status = 'expected') AS lessons_taught,
+         (SELECT COALESCE(SUM(l.duration_minutes), 0) FROM bookings b JOIN lesson_types l ON l.id = b.lesson_type_id
+            WHERE b.student_id = s.id AND b.status = 'confirmed' AND b.ends_at <= ?
+            AND b.attendance_status = 'expected') AS minutes_taught,
          (SELECT MIN(b.starts_at) FROM bookings b WHERE b.student_id = s.id AND b.status = 'confirmed' AND b.ends_at > ?) AS next_lesson_at,
          (SELECT COUNT(*) FROM bookings b WHERE b.student_id = s.id AND b.status = 'confirmed' AND b.ends_at > ?
             AND b.added_by_teacher = 1 AND b.payment_status = 'not_required'
@@ -1792,7 +1803,7 @@ async function teacherStudentList(env, studentId = null) {
          AND s.email NOT LIKE 'launch-check-%@example.invalid' AND (? IS NULL OR s.id = ?)
        ORDER BY s.name COLLATE NOCASE`
     )
-      .bind(now, now, now, now, now, studentId, studentId)
+      .bind(now, now, now, now, now, now, now, studentId, studentId)
       .all(),
     /*
      * A saved card that was declined used to be an email to her and is now a
@@ -1836,6 +1847,8 @@ async function teacherStudentList(env, studentId = null) {
     awaitingWelcome: Boolean(row.awaiting_welcome) && !row.signed_in,
     hasCard: Boolean(row.has_card),
     hasLessons: Boolean(row.has_lessons),
+    lessonsTaught: Number(row.lessons_taught ?? 0),
+    minutesTaught: Number(row.minutes_taught ?? 0),
     cardForAllLessons: Boolean(row.has_card && row.card_consent_at),
     nextLessonAt: row.next_lesson_at ?? null,
     unpaidUpcoming: Number(row.unpaid_upcoming ?? 0),
@@ -2540,6 +2553,11 @@ async function answer(request, env, ctx) {
     if (request.method === "GET" && path === "/lesson-types") {
       // The page adapts without a rebuild when saved-card charging or self-serve settings change.
       const settings = await loadSettings(env);
+      const openExpressions = expressionsOpenToStudents(env, settings);
+      const weeklyExpression =
+        tutorOf(env).features?.expressions && openExpressions
+          ? await expressionOfTheWeek(env.DB, new Date(), homeZone())
+          : null;
       return json(
         {
           lessonTypes: await listLessonTypes(env),
@@ -2555,7 +2573,8 @@ async function answer(request, env, ctx) {
           contactWhatsapp: settings.contactWhatsapp,
           contactEmail: settings.contactEmail,
           portoAddress: settings.portoAddress,
-          expressionsOpenToStudents: expressionsOpenToStudents(env, settings)
+          expressionsOpenToStudents: openExpressions,
+          expressionOfTheWeek: weeklyExpression
         },
         200,
         request,

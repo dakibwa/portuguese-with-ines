@@ -85,6 +85,14 @@ export type ManagedBooking = {
   cardOffer?: { priceCents: number; everyWeek: boolean; replacesCard: boolean };
 };
 
+export type ExpressionOfTheWeek = {
+  id: string;
+  expression: string;
+  meaningPt: string;
+  meaningEn: string;
+  literalEn: string;
+};
+
 export type LessonTypesResponse = {
   lessonTypes: LessonType[];
   paymentMode?: "off" | "prepay" | "postpay";
@@ -102,6 +110,7 @@ export type LessonTypesResponse = {
   contactEmail?: string;
   portoAddress?: string;
   expressionsOpenToStudents?: boolean;
+  expressionOfTheWeek?: ExpressionOfTheWeek | null;
 };
 
 export type WaitlistEntry = {
@@ -193,6 +202,14 @@ function validateLessonTypes(data: LessonTypesResponse) {
     (data.contactEmail !== undefined && typeof data.contactEmail !== "string") ||
     (data.portoAddress !== undefined && typeof data.portoAddress !== "string") ||
     (data.expressionsOpenToStudents !== undefined && typeof data.expressionsOpenToStudents !== "boolean") ||
+    (data.expressionOfTheWeek !== undefined && data.expressionOfTheWeek !== null && (
+      !isRecord(data.expressionOfTheWeek) ||
+      typeof data.expressionOfTheWeek.id !== "string" ||
+      typeof data.expressionOfTheWeek.expression !== "string" ||
+      typeof data.expressionOfTheWeek.meaningPt !== "string" ||
+      typeof data.expressionOfTheWeek.meaningEn !== "string" ||
+      typeof data.expressionOfTheWeek.literalEn !== "string"
+    )) ||
     !Array.isArray(data.lessonTypes) || !data.lessonTypes.every((type) =>
     isRecord(type) && typeof type.id === "string" && typeof type.name === "string" &&
     typeof type.duration_minutes === "number" && Number.isFinite(type.duration_minutes) && type.duration_minutes > 0 &&

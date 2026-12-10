@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { CalendarPlus, Check, Euro, FileText, KeyRound, Repeat, Trash2, X } from "lucide-react";
+import { CalendarPlus, Check, Euro, FileText, KeyRound, Mail, MessageCircle, Phone, Repeat, Trash2, X } from "lucide-react";
 import { AccountAvatar } from "@/components/AccountMenu";
 import { MonthlyReceiptModal } from "@/components/MonthlyReceiptModal";
 import { ComeBackEmail, firstName } from "@/components/teacher/DormantEmail";
@@ -13,14 +13,14 @@ import { WhatsAppInvite } from "@/components/teacher/WhatsAppInvite";
 import { ResidenceSelect } from "@/components/ResidenceSelect";
 import { countryName } from "@/lib/countries";
 import { deleteStudent, setStudentDormant, updateStudentDetails, type AdminStudent } from "@/lib/admin-api";
-import { dateKey, dateLabel, hasLessons, type StudentProgress } from "@/lib/teacher-calendar";
+import { dateKey, dateLabel, hasLessons, studentEmailHref, studentTelHref, studentWhatsAppHref, taughtGlanceLabel, type StudentProgress } from "@/lib/teacher-calendar";
 import { formatMoneyCents } from "@/lib/booking-api";
 import { defaultStudentMark } from "@/lib/student-marks";
 import { HOMEWORK } from "@/lib/tutor";
 
 /** Their profile, or one piece of it open in its place. */
 export type StudentPanel = "history" | "lessons" | "invite" | "come-back";
-export type StudentRowSelection = { studentId: string; panel: StudentPanel; date?: string; time?: string; homeworkId?: string; homeworkRequestKey?: number; openDetails?: boolean };
+export type StudentRowSelection = { studentId: string; panel: StudentPanel; date?: string; time?: string; homeworkId?: string; homeworkRequestKey?: number; openDetails?: boolean; silentFocus?: boolean };
 
 const shortDate = (at: string) => dateLabel(dateKey(new Date(at)), { day: "numeric", month: "short" });
 
@@ -100,7 +100,7 @@ function DetailsEdit({ student, onSave, onClose, onBusy }: { student: AdminStude
  * management stuff more simple for Ines"). Their name opens their profile in
  * the same card: details, price and lessons, and from there the rest.
  */
-export function StudentSetupRow({ student, progress, token, step: requestedStep, date, time, homeworkId, homeworkRequestKey, openDetails = false, comeBackDefaultVersion, sending, locked, attention, notice, onNotice, onSelect, onHomework, onChanged, onDeleted, onWelcome, onBusy }: {
+export function StudentSetupRow({ student, progress, token, step: requestedStep, date, time, homeworkId, homeworkRequestKey, openDetails = false, silentFocus = false, comeBackDefaultVersion, sending, locked, attention, notice, onNotice, onSelect, onHomework, onChanged, onDeleted, onWelcome, onBusy }: {
   student: AdminStudent;
   progress: StudentProgress;
   token: string;
@@ -111,6 +111,8 @@ export function StudentSetupRow({ student, progress, token, step: requestedStep,
   homeworkRequestKey?: number;
   /** Open straight into Details editing (e.g. jumped from Receipts to fix missing NIF/country). */
   openDetails?: boolean;
+  /** Desktop master-detail auto-selection keeps focus on the tab/toolbar instead of stealing it. */
+  silentFocus?: boolean;
   /** Changes when she saves a new default come-back email. */
   comeBackDefaultVersion?: number;
   sending: string;
@@ -142,7 +144,16 @@ export function StudentSetupRow({ student, progress, token, step: requestedStep,
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [loadedBookingCount, setLoadedBookingCount] = useState<number | null>(null);
+  const [loadedTaught, setLoadedTaught] = useState<{ lessons: number; minutes: number } | null>(null);
   const [receiptOpen, setReceiptOpen] = useState(false);
+  const taughtSummary = taughtGlanceLabel(
+    student.lessonsTaught ?? loadedTaught?.lessons,
+    student.minutesTaught ?? loadedTaught?.minutes,
+  );
+  const contactEmail = studentEmailHref(student.email);
+  const contactTel = studentTelHref(student.phone);
+  const contactWhatsApp = studentWhatsAppHref(student.phone);
+  const hasContactLinks = Boolean(contactEmail || contactTel || contactWhatsApp);
   const setNotice = onNotice;
   const [problem, setProblem] = useState("");
   const row = useRef<HTMLLIElement>(null);
@@ -190,6 +201,7 @@ export function StudentSetupRow({ student, progress, token, step: requestedStep,
 
   useEffect(() => {
     if (!step || !body.current) return;
+    if (silentFocus && step === "history") return;
     const field = step === "lessons" ? body.current.querySelector<HTMLButtonElement>('.teacher-lesson-picker [data-lesson-date][tabindex="0"]') : null;
     (field ?? body.current).focus({ preventScroll: true });
     if (!header.current) return;
@@ -199,8 +211,10 @@ export function StudentSetupRow({ student, progress, token, step: requestedStep,
     const inset = siteHeader && (headerPosition === "sticky" || headerPosition === "fixed")
       ? Math.max(0, siteHeader.getBoundingClientRect().bottom) : 0;
     const top = inset + 16;
-    // Reveal the name and checks, rather than aligning a tall editor's bottom.
-    if (bounds.top < top || body.current.getBoundingClientRect().bottom > window.innerHeight - 16)
+    const inSplitDetail = Boolean(row.current?.closest(".teacher-students-detail"));
+    // Reveal the name and checks when scrolled out of view; inside the desktop
+    // master-detail split, only scroll if the card header itself is clipped off top.
+    if (bounds.top < top || (!inSplitDetail && body.current.getBoundingClientRect().bottom > window.innerHeight - 16))
       window.scrollBy({ top: bounds.top - top, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }, [step, date, time]);
   // Saved or cancelled, focus goes back to the pencil that opened it.
@@ -384,7 +398,7 @@ export function StudentSetupRow({ student, progress, token, step: requestedStep,
           disabled={disabled}
           onClick={() => open(profile ? null : "history")}
           type="button"
-        ><AccountAvatar mark={student.mark || defaultStudentMark(student.id)} name={student.name} /><span className="teacher-setup__identity"><strong>{student.name}</strong>{student.dormant ? <span className="teacher-student__label">Dormant</span> : null}</span></button>
+        ><AccountAvatar mark={student.mark || defaultStudentMark(student.id)} name={student.name} /><span className="teacher-setup__identity"><strong>{student.name}</strong>{student.dormant ? <span className="teacher-student__label">Dormant</span> : null}{taughtSummary ? <span className="teacher-student__taught">{taughtSummary}</span> : null}</span></button>
       </div>
       {/* Open, how far they have got and what she can do sit in this one row
           (9 November 2026, Dan: "more consolidate and simple"): their checks
@@ -459,6 +473,7 @@ export function StudentSetupRow({ student, progress, token, step: requestedStep,
           homeworkRequestKey={homeworkRequestKey}
           onBusy={setBusy}
           onBookingCount={setLoadedBookingCount}
+          onTaughtStats={setLoadedTaught}
           onPaidChanged={() => onChanged?.()}
           facts={<>
             {/* One pencil by each name (10 November 2026, Dan); what is not
@@ -471,10 +486,42 @@ export function StudentSetupRow({ student, progress, token, step: requestedStep,
                 onSave={saveDetails}
                 student={student}
               /> : <>
-                <span className={`teacher-fact__line${student.email ? "" : " teacher-fact__empty"}`}>{student.email || "No email yet"}</span>
-                {student.phone ? <span className="teacher-fact__line">{student.phone}</span> : null}
+                {contactEmail ? (
+                  <a className="teacher-fact__line teacher-fact__link" href={contactEmail}>{student.email}</a>
+                ) : (
+                  <span className="teacher-fact__line teacher-fact__empty">No email yet</span>
+                )}
+                {student.phone ? (
+                  contactTel ? (
+                    <a className="teacher-fact__line teacher-fact__link" href={contactTel}>{student.phone}</a>
+                  ) : (
+                    <span className="teacher-fact__line">{student.phone}</span>
+                  )
+                ) : null}
                 {student.nif ? <span className="teacher-fact__line">NIF {student.nif}</span> : null}
                 {student.residence ? <span className="teacher-fact__line">Lives in {countryName(student.residence)}</span> : null}
+                {hasContactLinks ? (
+                  <div className="teacher-contact-links teacher-fact__contacts" aria-label={`Contact ${first}`}>
+                    {contactWhatsApp ? (
+                      <a className="teacher-contact-chip" href={contactWhatsApp} rel="noopener noreferrer" target="_blank">
+                        <MessageCircle size={13} aria-hidden="true" />
+                        WhatsApp
+                      </a>
+                    ) : null}
+                    {contactTel ? (
+                      <a className="teacher-contact-chip" href={contactTel}>
+                        <Phone size={13} aria-hidden="true" />
+                        Call
+                      </a>
+                    ) : null}
+                    {contactEmail ? (
+                      <a className="teacher-contact-chip" href={contactEmail}>
+                        <Mail size={13} aria-hidden="true" />
+                        Email
+                      </a>
+                    ) : null}
+                  </div>
+                ) : null}
               </>}
             </FactRow>
             <FactRow label="Price" labelId={`${paneId}-price-label`}

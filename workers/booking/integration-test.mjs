@@ -9251,6 +9251,113 @@ await test("waitlist unsubscribe GET never mutates, POST removes entry, and /hea
   }
 });
 
+await test("expression of the week is gated by published + expressions_for_students on /lesson-types and reminder emails, and /admin/students reports taught stats", async () => {
+  const prevOpen = env.EXPRESSIONS_FOR_STUDENTS;
+  const prevEmailDry = env.EMAIL_DRY_RUN;
+  const prevKey = env.RESEND_API_KEY;
+  const studentId = "eotw-student";
+  const bookingId = "eotw-rem-1";
+  const bookingIdClosed = "eotw-rem-closed";
+  const pastTaughtId = "eotw-past-1";
+  const pastTaught90Id = "eotw-past-2";
+  const pastNoShowId = "eotw-past-noshow";
+  student(studentId);
+  const now = new Date("2026-10-14T10:00:00.000Z"); // Wed in Porto
+  const prevClock = clock;
+  clock = now.getTime();
+  const expIds = ["eotw-a", "eotw-b"];
+  try {
+    // Seed 2 expressions (initially unpublished)
+    for (const [idx, [id, expr, en]] of [
+      ["eotw-a", "Partir o coco a rir", "To laugh your head off"],
+      ["eotw-b", "Ficar a ver navios", "To be left empty-handed"]
+    ].entries()) {
+      db.prepare(
+        `INSERT INTO expressions (id, expression, normalized, meaning_pt, meaning_en, literal_en, examples, notes, source_url, tags, image_url, image_alt, published, sort_order, created_at, updated_at)
+         VALUES (?, ?, ?, 'Significado', ?, 'Literal', '["Exemplo."]', '', '', '[]', '', '', 0, ?, ?, ?)`
+      ).run(id, expr, expr.toLowerCase(), en, idx, now.toISOString(), now.toISOString());
+    }
+    // Reset any DB override on expressions_for_students
+    db.prepare("DELETE FROM settings WHERE key = 'expressions_for_students'").run();
+    env.EXPRESSIONS_FOR_STUDENTS = "0";
+
+    // Closed -> /lesson-types omits expressionOfTheWeek even after publishing
+    db.prepare("UPDATE expressions SET published = 1 WHERE id IN (?, ?)").run(...expIds);
+    const closedTypes = await (await call("/lesson-types", { method: "GET", user: null })).json();
+    assert.equal(closedTypes.expressionsOpenToStudents, false);
+    assert.equal(closedTypes.expressionOfTheWeek, null);
+
+    // Closed reminder omits sign-off
+    const startClosed = new Date(now.getTime() + 20 * 3600000).toISOString();
+    const endClosed = new Date(now.getTime() + 21 * 3600000).toISOString();
+    const createdOld = new Date(now.getTime() - 72 * 3600000).toISOString();
+    db.prepare(
+      `INSERT INTO bookings (id, reference, lesson_type_id, student_id, student_name, student_email, location, starts_at, ends_at, status, payment_status, created_at, updated_at)
+       VALUES (?, 'PT-EW1', 'single', ?, 'Eva Silva', 'eva-eotw@example.invalid', 'online', ?, ?, 'confirmed', 'scheduled', ?, ?)`
+    ).run(bookingIdClosed, studentId, startClosed, endClosed, createdOld, createdOld);
+    env.EMAIL_DRY_RUN = "0";
+    env.RESEND_API_KEY = "re_test_mock";
+    const beforeClosed = sentEmails.length;
+    await sendLessonReminders(env, now);
+    assert.equal(sentEmails.length, beforeClosed + 1);
+    assert.doesNotMatch(sentEmails[sentEmails.length - 1].html, /lang="pt-PT"/, "reminder omits expression while expressions_for_students is closed");
+
+    // Open -> /lesson-types returns deterministic expressionOfTheWeek
+    env.EXPRESSIONS_FOR_STUDENTS = "1";
+    const openTypes1 = await (await call("/lesson-types", { method: "GET", user: null })).json();
+    assert.equal(openTypes1.expressionsOpenToStudents, true);
+    assert.ok(openTypes1.expressionOfTheWeek && expIds.includes(openTypes1.expressionOfTheWeek.id));
+    // Next Monday rotates to the other expression
+    clock = Date.parse("2026-10-19T10:00:00.000Z");
+    const openTypes2 = await (await call("/lesson-types", { method: "GET", user: null })).json();
+    assert.ok(openTypes2.expressionOfTheWeek && expIds.includes(openTypes2.expressionOfTheWeek.id));
+    assert.notEqual(openTypes2.expressionOfTheWeek.id, openTypes1.expressionOfTheWeek.id);
+
+    // Reminder with expressions open includes that week's expression sign-off
+    clock = now.getTime();
+    db.prepare(
+      `INSERT INTO bookings (id, reference, lesson_type_id, student_id, student_name, student_email, location, starts_at, ends_at, status, payment_status, created_at, updated_at)
+       VALUES (?, 'PT-EW2', 'single', ?, 'Eva Silva', 'eva-eotw@example.invalid', 'online', ?, ?, 'confirmed', 'scheduled', ?, ?)`
+    ).run(bookingId, studentId, startClosed, endClosed, createdOld, createdOld);
+    const beforeOpen = sentEmails.length;
+    await sendLessonReminders(env, now);
+    assert.equal(sentEmails.length, beforeOpen + 1);
+    const sent = sentEmails[sentEmails.length - 1];
+    assert.ok(sent.text.includes(openTypes1.expressionOfTheWeek.expression), "reminder plain text includes expression");
+    assert.ok(sent.text.includes(openTypes1.expressionOfTheWeek.meaningEn), "reminder plain text includes English gloss");
+    assert.ok(sent.html.includes('lang="pt-PT"'), "reminder HTML includes lang=pt-PT sign-off");
+
+    // Taught stats on /admin/students: 1x60m + 1x90m = 2 lessons, 150m; no-show & future excluded
+    db.prepare(
+      `INSERT INTO bookings (id, reference, lesson_type_id, student_id, student_name, student_email, location, starts_at, ends_at, status, payment_status, attendance_status, created_at, updated_at)
+       VALUES
+         (?, 'PT-EW3', 'single', ?, 'Eva Silva', 'eva-eotw@example.invalid', 'online', '2026-09-01T10:00:00.000Z', '2026-09-01T11:00:00.000Z', 'confirmed', 'paid', 'expected', ?, ?),
+         (?, 'PT-EW4', 'long', ?, 'Eva Silva', 'eva-eotw@example.invalid', 'online', '2026-09-08T10:00:00.000Z', '2026-09-08T11:30:00.000Z', 'confirmed', 'paid', 'expected', ?, ?),
+         (?, 'PT-EW5', 'single', ?, 'Eva Silva', 'eva-eotw@example.invalid', 'online', '2026-09-15T10:00:00.000Z', '2026-09-15T11:00:00.000Z', 'confirmed', 'paid', 'no_show', ?, ?)`
+    ).run(pastTaughtId, studentId, createdOld, createdOld, pastTaught90Id, studentId, createdOld, createdOld, pastNoShowId, studentId, createdOld, createdOld);
+
+    const studentsRes = await (await call("/admin/students", { method: "GET", user: "teacher" })).json();
+    const found = studentsRes.students.find((s) => s.id === studentId);
+    assert.ok(found);
+    assert.equal(found.lessonsTaught, 2);
+    assert.equal(found.minutesTaught, 150);
+
+    // Unpublished only -> /lesson-types returns null even when open
+    db.prepare("UPDATE expressions SET published = 0 WHERE id IN (?, ?)").run(...expIds);
+    const nonePublished = await (await call("/lesson-types", { method: "GET", user: null })).json();
+    assert.equal(nonePublished.expressionOfTheWeek, null);
+  } finally {
+    clock = prevClock;
+    env.EXPRESSIONS_FOR_STUDENTS = prevOpen;
+    env.EMAIL_DRY_RUN = prevEmailDry;
+    env.RESEND_API_KEY = prevKey;
+    db.prepare("DELETE FROM email_log WHERE booking_id IN (?, ?)").run(bookingId, bookingIdClosed);
+    db.prepare("DELETE FROM bookings WHERE id IN (?, ?, ?, ?, ?)").run(bookingId, bookingIdClosed, pastTaughtId, pastTaught90Id, pastNoShowId);
+    db.prepare("DELETE FROM expressions WHERE id IN (?, ?)").run(...expIds);
+    db.prepare("DELETE FROM students WHERE id = ?").run(studentId);
+  }
+});
+
 console.log(`${passed} booking integration tests passed.`);
 globalThis.fetch = nativeFetch;
 globalThis.Date = NativeDate;

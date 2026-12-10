@@ -39,6 +39,7 @@ import { buildCalendarFeed, buildCalendarInvite, buildCalendarSeriesInvite, cale
 import { normaliseWeeks, occurrenceInstants, outstandingFor, planOccurrences, slotOf, SERIES_LENGTHS } from "./series.mjs";
 import { createManageToken, createUnsubscribeToken, readManageToken, readUnsubscribeToken, safeEqual, bookingReference } from "./tokens.mjs";
 import { rateLimitAddress } from "./rates.mjs";
+import { expressionWeekIndex, pickExpressionOfTheWeek } from "./student-expressions.mjs";
 import {
   PAID_BY_HAND_MARK,
   PAYMENT_CONSENT_VERSION,
@@ -2365,6 +2366,49 @@ await test("new Pass 1A email templates render safely without unescaped HTML", (
     assert.ok(out.html.includes("<!doctype html>") && out.text.length > 20);
     assert.ok(!out.html.includes("<b>Ana</b>") && !out.html.includes("<img onerror=1>"));
   }
+});
+
+await test("expression of the week is Monday-anchored in Porto time and renders a quiet 2-line reminder sign-off", () => {
+  const items = [
+    { id: "e1", expression: "Partir o coco a rir", meaningEn: "To laugh your head off", literalEn: "To crack the coconut laughing" },
+    { id: "e2", expression: "Ficar a ver navios", meaningEn: "To be left empty-handed", literalEn: "To stay watching ships" },
+    { id: "e3", expression: "Dar com a língua nos dentes", meaningEn: "To spill the beans", literalEn: "To hit your teeth with your tongue" }
+  ];
+  assert.equal(pickExpressionOfTheWeek([], new Date("2026-10-14T12:00:00Z"), "Europe/Lisbon"), null);
+
+  // Sunday 18 Oct 2026 22:59 UTC is 23:59 WEST (still Sunday in Porto).
+  // Sunday 18 Oct 2026 23:01 UTC is 00:01 WEST on Monday 19 Oct 2026 (next Porto week).
+  const sunNight = new Date("2026-10-18T22:59:00Z");
+  const monStart = new Date("2026-10-18T23:01:00Z");
+  const friMid = new Date("2026-10-23T15:00:00Z");
+  assert.equal(expressionWeekIndex(monStart, "Europe/Lisbon"), expressionWeekIndex(sunNight, "Europe/Lisbon") + 1);
+  assert.equal(expressionWeekIndex(monStart, "Europe/Lisbon"), expressionWeekIndex(friMid, "Europe/Lisbon"));
+  assert.equal(pickExpressionOfTheWeek(items, monStart, "Europe/Lisbon").id, pickExpressionOfTheWeek(items, friMid, "Europe/Lisbon").id);
+  assert.notEqual(pickExpressionOfTheWeek(items, sunNight, "Europe/Lisbon").id, pickExpressionOfTheWeek(items, monStart, "Europe/Lisbon").id);
+
+  // Reminder with expression includes the 2-line sign-off in both HTML (explicit colours, dark-mode classes) and plain text.
+  const base = {
+    first: "Ana", lessonName: "60-minute lesson", lesson: "60-minute lesson", place: "Online",
+    reference: "PT-ONE", when: "Tuesday, 13 October 2026 at 17:00, Porto time", shortWhen: "Tue 13 Oct, 17:00",
+    manageUrl: "https://x.invalid/m", cutoff: "Tue 13 Oct, 03:00", fee: "€5"
+  };
+  const withSignOff = renderEmail(templates.lessonReminder({
+    ...base,
+    expression: { expression: "Ficar a ver navios <script>", meaningEn: "To be left empty-handed", literalEn: "" }
+  }).content);
+  assert.match(withSignOff.html, /lang="pt-PT">Ficar a ver navios&nbsp;&lt;script&gt;/);
+  assert.match(withSignOff.html, /To be left/);
+  assert.ok(!withSignOff.html.includes("<script>"));
+  assert.ok(!/<p class="[^"]*" style="(?![^"]*color:)/.test(withSignOff.html), "every paragraph has an explicit colour");
+  assert.match(withSignOff.text, /\n\nFicar a ver navios <script>\nTo be left empty-handed\nportuguesewithines\.com$/);
+
+  // Without expression (or linkOnly), no sign-off is rendered.
+  const without = renderEmail(templates.lessonReminder({ ...base, expression: null }).content);
+  assert.doesNotMatch(without.html, /lang="pt-PT"/);
+  const linkOnly = renderEmail(templates.lessonReminder({
+    ...base, linkOnly: true, meetingUrl: "https://meet.google.com/abc-defg-hij", expression: items[0]
+  }).content);
+  assert.doesNotMatch(linkOnly.html, /Partir o coco a rir/);
 });
 
 // --- Report -----------------------------------------------------------------

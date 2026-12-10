@@ -7,7 +7,7 @@ Each piece in one line: what it is, then the first line of what you write. Writt
 - **Agreement** Agree to terms & privacy: one raised control that turns blue once pressed, with the terms link kept as its own action.
 - **BookingBar** The lesson's three choices in one bar: Lesson (Trial, Single, Weekly), Where (Online, In Porto) and Length with its price.
 - **BookingPage** Book a Lesson: the site header becomes a blue bar that names the page, and the booking card beneath it opens on the lesson's choices and the calendar. `<BookingFlow />`
-- **BookingSuccess** You're booked in: the lessons, where the confirmation went, Join Google Meet, the way to Your lessons, and the reference.
+- **BookingSuccess** You're booked in: the lessons, where the confirmation went, Join Google Meet, the way to Your lessons, the reference, and — when Inês has published expressions open to students — a quiet Expression of the week card beneath.
 - **ConfirmBooking** The last step: the choices and chosen lessons on the left, and one card on the right that confirms them.
 - **PaymentFacts** What payment means, as four short facts, each led by a dab of paint. `<FeeFacts feeCents={lateFeeCents} noticeHours={noticeHours} noShow={postpay || !lateFeeCents} />`
 - **SelectionBar** A chosen time waiting to be confirmed: its lesson's mark, the date and time in full, and the clock it is on.
@@ -54,13 +54,13 @@ Each piece in one line: what it is, then the first line of what you write. Writt
 - **NextLesson** The blue band over Inês's tabs: the lesson happening now or next, and Join Meet. `<NextLesson bookings={bookings} now={now} onOpen={setSelectedBooking} />`
 - **Receipts** Receipts: the month's payments with what still needs a receipt issued, and Download CSV. `<ReceiptsTab token={token} today={today} />`
 - **ScheduleExpressions** Inês's Expressions tab: write and paint an expression, search her collection, and check the translations students add.
-- **ScheduleLessonDialog** A lesson opened from Inês's timetable: who, when, Join Google Meet, how it is paid, the marks she can set, and her three actions.
+- **ScheduleLessonDialog** A lesson opened from Inês's timetable: who (clicking their name jumps straight to their card in Students), when, Join Google Meet, 1-tap contact chips (WhatsApp, Call, Email), how it is paid, the marks she can set, private note + snippets, and her actions.
 - **ScheduleProfile** Inês's Settings tab: standard lessons & prices, booking rules, contact & notification toggles, note snippets, her own sign-in details (name, email and password), and Google Meet — all using the same raised-row pattern.
 - **ScheduleTabs** The five tabs of Inês's schedule on one cream track, the chosen tab a blue thumb.
 - **StudentInvite** A student's card opened to invite them: one WhatsApp link that signs them in once, within 14 days, in a message she can edit, sent with Copy or Send on WhatsApp.
-- **StudentProfile** A student's card opened on their profile: their three checks and what she can do on the top row, then their details, price and plan, each a raised row with a pencil to edit, beside their lessons.
-- **Students** Inês's Students tab: find a student, add one, see how many are all set, and the students in four groups, each card with three checks and one next button.
-- **Timetable** Inês's week in hours: a column per day with its date and Day off switch, lessons as blue blocks, lunch hatched, and hours off shaded.
+- **StudentProfile** A student's card opened on their profile: their name, taught glance line, three checks and actions on the top row, then their details (with 1-tap WhatsApp/Call/Email links), price, every-lesson summary and click-straight-in autosaving plan as raised rows, beside their lessons (with inline `Change` and `Pause`/`Resume` on weekly runs).
+- **Students** Inês's Students tab: find a student, filter by chip (`All`, `Active`, `Weekly`, `Needs attention`, `Dormant`), add one, see how many are all set, and work side by side on desktop in a master-detail split (or stacked cards on a phone).
+- **Timetable** Inês's week in hours: a calm column per day with lessons as blue blocks, lunch hatched, and hours off shaded, beside a sticky desktop right-hand inspector and overview rail.
 
 ## Phone
 

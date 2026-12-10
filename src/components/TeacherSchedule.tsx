@@ -4,8 +4,9 @@ import { IN_PERSON, TUTOR_NAME } from "@/lib/tutor";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Check, CheckCircle2, ChevronDown } from "lucide-react";
 import { AuthPanel } from "@/components/AuthPanel";
-import { WeeklyTimetable } from "@/components/teacher/WeeklyTimetable";
+import { WeeklyTimetable, type HoursMode } from "@/components/teacher/WeeklyTimetable";
 import { LessonDetails } from "@/components/teacher/LessonDetails";
+import { QuickAddLesson } from "@/components/teacher/QuickAddLesson";
 import { PutBackButton } from "@/components/teacher/PutBack";
 import { TeacherMeetConnection } from "@/components/teacher/TeacherMeetConnection";
 import { TeacherAccountProfile } from "@/components/teacher/TeacherAccountProfile";
@@ -22,12 +23,14 @@ import { ScheduleLoading, WeekLoading } from "@/components/teacher/ScheduleLoadi
 import { deferred } from "@/lib/deferred";
 import {
   AdminApiError,
+  changeLesson,
   dismissNeedsYou,
   fetchBookings,
   fetchSchedule,
   fetchStretches,
   fetchStudents,
   fetchWaitlist,
+  rescheduleBookingAs,
   saveDayOff,
   saveRules,
   saveOnlineOnlyPeriods,
@@ -44,7 +47,7 @@ import {
   type WeeklyRule,
 } from "@/lib/admin-api";
 import { clearSession, fetchMe, readSession, subscribeToSession, type Student } from "@/lib/auth-api";
-import { forgetAvailability, portoTimeToUtc } from "@/lib/booking-api";
+import { forgetAvailability, formatSlotTime, portoTimeToUtc } from "@/lib/booking-api";
 import { BOOKING_CONFIGURED } from "@/lib/config";
 import { SITE_BASE_PATH } from "@/lib/paths";
 import {
@@ -58,6 +61,7 @@ import {
   hoursFromRules,
   chooseHours,
   hoursProblem,
+  minuteLabel,
   mondayOf,
   needsYou,
   onlineOnlyHours,
@@ -70,6 +74,7 @@ import {
   type HoursBlock,
   type HoursChoice,
   type Span,
+  type TeachingWindow,
   type WeekHours,
   shortDateLabel,
 } from "@/lib/teacher-calendar";
@@ -83,6 +88,12 @@ const emptyWeek = hoursFromRules([]);
 
 /** A date's time off and extra hours as last chosen, until the Worker confirms them. */
 type DayChange = { dayOff?: boolean; blocks?: Span[]; extra?: Span[]; version: number };
+
+/** 5-second undo entry after an auto-saved Edit hours change (This week or Every week). */
+type HoursUndo = { id: number; label: string; undo: () => void };
+
+/** Inline undo entry after dragging a lesson on Timetable to a new slot. */
+type MoveUndo = { bookingId: string; studentName: string; previousStartAt: string; useReschedule: boolean; status: string };
 
 
 function settingsRequested() {
@@ -108,12 +119,37 @@ export function TeacherSchedule() {
   const [activeTab, setActiveTab] = useState<TeacherTab>("week");
   const [expressionEditing, setExpressionEditing] = useState(false);
   const revealExpressionDraft = useCallback(() => setActiveTab("expressions"), []);
-  const [editingHours, setEditingHours] = useState(false);
-  const editing = activeTab === "week" && editingHours;
+  const [hoursMode, setHoursMode] = useState<HoursMode>(null);
+  const activeHoursMode: HoursMode = activeTab === "week" ? hoursMode : null;
+  const editingWeekly = activeHoursMode === "weekly";
+  const editingHours = activeHoursMode !== null;
+  // Non-modal desktop right-hand inspector panel (>= 1040px) coordinates with
+  // NextLesson & NeedsYou so opening a lesson never shifts the Timetable grid.
+  const [isDesktopRail, setIsDesktopRail] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 1040px)");
+    const sync = () => setIsDesktopRail(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
   // Her Google Meet connection, read in Profile and listed in Needs you when it needs her.
   const [meet, setMeet] = useState<GoogleMeetConnection | null>(null);
   const [savedHours, setSavedHours] = useState<WeekHours>(emptyWeek);
   const [draftHours, setDraftHours] = useState<WeekHours>(emptyWeek);
+  const [weeklySessionBaseline, setWeeklySessionBaseline] = useState<WeekHours | null>(null);
+  const savedHoursRef = useRef<WeekHours>(emptyWeek);
+  const draftHoursRef = useRef<WeekHours>(emptyWeek);
+  const wantedHours = useRef<{ hours: WeekHours; undoTo?: WeekHours; note?: string } | null>(null);
+  const sendingHours = useRef(false);
+  const hoursSaveTimer = useRef<number | null>(null);
+  const undoHoursBeforeBatch = useRef<WeekHours | null>(null);
+  const [hoursUndo, setHoursUndo] = useState<HoursUndo | null>(null);
+  const hoursUndoTimer = useRef<number | null>(null);
+  const hoursUndoSeq = useRef(0);
+  const [movingLesson, setMovingLesson] = useState(false);
+  const [moveUndo, setMoveUndo] = useState<MoveUndo | null>(null);
+  const [quickAdd, setQuickAdd] = useState<{ date: string; minute: number; key: number } | null>(null);
   const [exceptions, setExceptions] = useState<AvailabilityException[]>([]);
   const [stretches, setStretches] = useState<AdminStretch[]>([]);
   const [waitlist, setWaitlist] = useState<AdminWaitlistEntry[]>([]);
@@ -151,6 +187,12 @@ export function TeacherSchedule() {
   // Her students, read once with the page and again after each lesson she
   // adds: the form suggests them and Your students lists them.
   const [students, setStudents] = useState<{ list: AdminStudent[]; cardsAccepted: boolean } | null>(null);
+  const openStudentById = (studentId: string, panel: StudentOpenRequest["panel"] = "history") => {
+    const found = students?.list.find((entry) => entry.id === studentId);
+    if (!found) return;
+    setSelectedBooking(null);
+    openStudent(found, panel);
+  };
   const [studentsError, setStudentsError] = useState("");
   // Notices she has dismissed, kept by the Worker for all her devices; one
   // still being saved is gone already, and comes back if the save fails.
@@ -191,6 +233,8 @@ export function TeacherSchedule() {
     accountGeneration.current += 1;
     bookingRequest.current += 1;
     studentRequestGeneration.current += 1;
+    if (hoursSaveTimer.current != null) window.clearTimeout(hoursSaveTimer.current);
+    if (hoursUndoTimer.current != null) window.clearTimeout(hoursUndoTimer.current);
   }, []);
   const shownExceptions = useMemo(
     () => withDayChanges(exceptions, dayChanges),
@@ -198,8 +242,17 @@ export function TeacherSchedule() {
   );
   const hoursDirty = serialiseHours(savedHours) !== serialiseHours(draftHours);
   const invalidHours = hoursProblem(draftHours);
-  // Only an unsaved change to her hours can touch a lesson.
-  const affectedLessons = useMemo(() => hoursDirty ? bookingsAffectedByHours(bookings, savedHours, draftHours, now) : [], [hoursDirty, bookings, savedHours, draftHours, now]);
+  // Show clash warning whenever newly edited weekly hours drop a booked future
+  // lesson (comparing against baseline captured when entering Every week mode,
+  // so warnings remain visible right after auto-save too).
+  const clashBaseline = weeklySessionBaseline ?? savedHours;
+  const affectedLessons = useMemo(
+    () =>
+      editingWeekly && serialiseHours(clashBaseline) !== serialiseHours(draftHours)
+        ? bookingsAffectedByHours(bookings, clashBaseline, draftHours, now)
+        : [],
+    [editingWeekly, clashBaseline, bookings, draftHours, now],
+  );
   const needs = useMemo(
     () => needsYou({ now, meet, payments: paymentReview, students: students?.list ?? [], lessons: bookings, cancellations: studentCancellations, dismissed: hiddenNotices }),
     [now, meet, paymentReview, students, bookings, studentCancellations, hiddenNotices],
@@ -219,7 +272,17 @@ export function TeacherSchedule() {
     setInitialised(false);
     setActiveTab("week");
     setExpressionEditing(false);
-    setEditingHours(false);
+    setHoursMode(null);
+    setQuickAdd(null);
+    setMoveUndo(null);
+    setMovingLesson(false);
+    setHoursUndo(null);
+    if (hoursSaveTimer.current != null) { window.clearTimeout(hoursSaveTimer.current); hoursSaveTimer.current = null; }
+    if (hoursUndoTimer.current != null) { window.clearTimeout(hoursUndoTimer.current); hoursUndoTimer.current = null; }
+    wantedHours.current = null;
+    sendingHours.current = false;
+    setWeeklySessionBaseline(null);
+    undoHoursBeforeBatch.current = null;
     setMeet(null);
     setSelectedBooking(null);
     setStudentPicker(null);
@@ -234,6 +297,8 @@ export function TeacherSchedule() {
     setPaymentReview([]);
     setSavedHours(emptyWeek);
     setDraftHours(emptyWeek);
+    savedHoursRef.current = emptyWeek;
+    draftHoursRef.current = emptyWeek;
     setExceptions([]);
     setStretches([]);
     setWaitlist([]);
@@ -338,6 +403,8 @@ export function TeacherSchedule() {
     const hours = hoursFromRules(schedule.rules);
     rulesRead.current = schedule.rules.map((rule) => ({ weekday: rule.weekday, startMinute: rule.start_minute, lastStartMinute: rule.last_start_minute }));
     exceptionsRead.current = schedule.exceptions;
+    savedHoursRef.current = hours;
+    draftHoursRef.current = hours;
     setSavedHours(hours);
     setDraftHours(hours);
     setExceptions(schedule.exceptions);
@@ -377,7 +444,9 @@ export function TeacherSchedule() {
   // her phone. Never over anything she has not saved, or is saving, here; a
   // read that fails is left for the next return.
   const scheduleUnsaved = useRef(false);
-  scheduleUnsaved.current = hoursDirty || dayChanges.size > 0 || savingOnline || savingHours || savingDays;
+  useEffect(() => {
+    scheduleUnsaved.current = hoursDirty || dayChanges.size > 0 || savingOnline || savingHours || savingDays;
+  }, [hoursDirty, dayChanges.size, savingOnline, savingHours, savingDays]);
   const refreshSchedule = useCallback(async () => {
     if (!token || readSession() !== token || scheduleUnsaved.current) return;
     try {
@@ -559,35 +628,229 @@ export function TeacherSchedule() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [hoursDirty, dayChanges, savingOnline]);
 
-  async function saveHours() {
-    if (savingHours || invalidHours || bookingsLoading || bookingsError) return;
+  function clearHoursUndo() {
+    if (hoursUndoTimer.current != null) {
+      window.clearTimeout(hoursUndoTimer.current);
+      hoursUndoTimer.current = null;
+    }
+    setHoursUndo(null);
+  }
+
+  function registerHoursUndo(label: string, undo: () => void) {
+    if (hoursUndoTimer.current != null) window.clearTimeout(hoursUndoTimer.current);
+    const id = ++hoursUndoSeq.current;
+    setHoursUndo({ id, label, undo });
+    hoursUndoTimer.current = window.setTimeout(() => {
+      setHoursUndo((current) => (current?.id === id ? null : current));
+      hoursUndoTimer.current = null;
+    }, 5_000);
+  }
+
+  /** Coalescing auto-save queue for Every week hours so quick drags never race. */
+  async function sendWeeklyHours() {
+    if (sendingHours.current) return;
     const account = accountGeneration.current;
+    sendingHours.current = true;
     setSavingHours(true);
+    try {
+      while (wantedHours.current) {
+        if (account !== accountGeneration.current) return;
+        const job = wantedHours.current;
+        wantedHours.current = null;
+        const rules = Object.entries(job.hours).flatMap(([day, windows]) =>
+          windows.map((window) => ({
+            weekday: Number(day),
+            startMinute: window.start,
+            lastStartMinute: window.end,
+          })),
+        );
+        try {
+          await saveRules(token, rules, rulesRead.current);
+          if (account !== accountGeneration.current || readSession() !== token) return;
+          rulesRead.current = rules;
+          const previousSaved = savedHoursRef.current;
+          savedHoursRef.current = job.hours;
+          setSavedHours(job.hours);
+          forgetAvailability();
+          const clashes = bookingsAffectedByHours(bookings, job.undoTo ?? previousSaved, job.hours, now).length;
+          const noteText = job.note ?? `Weekly hours saved.${stayBooked(clashes)}`;
+          setDayNote({ error: false, text: noteText });
+          if (job.undoTo && serialiseHours(job.undoTo) !== serialiseHours(job.hours)) {
+            const restoreTarget = job.undoTo;
+            registerHoursUndo(noteText, () => {
+              clearHoursUndo();
+              draftHoursRef.current = restoreTarget;
+              setDraftHours(restoreTarget);
+              queueWeeklyHoursSave(restoreTarget, undefined, "Weekly hours put back.");
+            });
+          }
+        } catch (caught) {
+          if (account !== accountGeneration.current) return;
+          wantedHours.current = null;
+          setDayNote({
+            error: true,
+            text: caught instanceof Error ? caught.message : "Your hours couldn’t be saved. Your changes are still here.",
+          });
+          if (caught instanceof AdminApiError && caught.status === 409) {
+            try {
+              const schedule = await fetchSchedule(token);
+              if (account !== accountGeneration.current) return;
+              showSchedule(schedule);
+            } catch {
+              // Next edit retries against latest server revision.
+            }
+          }
+        }
+      }
+    } finally {
+      if (account === accountGeneration.current) {
+        sendingHours.current = false;
+        setSavingHours(false);
+      }
+    }
+  }
+
+  function queueWeeklyHoursSave(hours: WeekHours, undoTo?: WeekHours, note?: string) {
+    if (hoursProblem(hours)) return;
+    wantedHours.current = { hours, undoTo, note };
+    void sendWeeklyHours();
+  }
+
+  function flushWeeklyHoursSave() {
+    if (hoursSaveTimer.current != null) {
+      window.clearTimeout(hoursSaveTimer.current);
+      hoursSaveTimer.current = null;
+    }
+    const latest = draftHoursRef.current;
+    if (hoursProblem(latest)) return;
+    if (serialiseHours(latest) !== serialiseHours(savedHoursRef.current)) {
+      const prev = undoHoursBeforeBatch.current ?? savedHoursRef.current;
+      undoHoursBeforeBatch.current = null;
+      queueWeeklyHoursSave(latest, prev);
+    }
+  }
+
+  function handleDraftHoursChange(day: number, windows: TeachingWindow[]) {
+    const prevSaved = undoHoursBeforeBatch.current ?? savedHoursRef.current;
+    if (!undoHoursBeforeBatch.current) undoHoursBeforeBatch.current = prevSaved;
+    const next = { ...draftHoursRef.current, [day]: windows };
+    draftHoursRef.current = next;
+    setDraftHours(next);
+    setStatus("");
+    if (hoursSaveTimer.current != null) window.clearTimeout(hoursSaveTimer.current);
+    if (hoursProblem(next)) return;
+    hoursSaveTimer.current = window.setTimeout(() => {
+      hoursSaveTimer.current = null;
+      const snapshot = draftHoursRef.current;
+      const undoFrom = undoHoursBeforeBatch.current ?? savedHoursRef.current;
+      undoHoursBeforeBatch.current = null;
+      if (!hoursProblem(snapshot) && serialiseHours(snapshot) !== serialiseHours(savedHoursRef.current)) {
+        queueWeeklyHoursSave(snapshot, undoFrom);
+      }
+    }, 450);
+  }
+
+  function switchHoursMode(next: HoursMode) {
+    if (hoursMode === "weekly" && next !== "weekly") {
+      flushWeeklyHoursSave();
+      setWeeklySessionBaseline(null);
+    }
+    if (next === "weekly" && hoursMode !== "weekly") {
+      setWeeklySessionBaseline(savedHoursRef.current);
+    }
+    if (next !== null) setSelectedBooking(null);
+    setHoursMode(next);
+  }
+
+  /** Drag-to-move a lesson on Timetable, preserving Change-lesson flow & Undo. */
+  async function handleMoveBooking(booking: AdminBooking, targetDate: string, targetMinute: number) {
+    if (movingLesson || !token) return;
+    const time = minuteLabel(targetMinute);
+    let newStartAt = "";
+    try {
+      newStartAt = portoTimeToUtc(targetDate, time, booking.starts_at);
+    } catch {
+      setError("That time isn’t available in Porto.");
+      return;
+    }
+    const previousStartAt = booking.starts_at;
+    const pastCard =
+      Date.parse(booking.starts_at) <= now.getTime() &&
+      (["paid", "disputed", "dispute_lost", "payment_due", "processing", "free", "scheduled"].includes(booking.payment_status) ||
+        Boolean(booking.charge_started_at));
+    setMovingLesson(true);
     setError("");
     setStatus("");
-    const submitted = draftHours;
-    const rules = Object.entries(submitted).flatMap(([day, windows]) =>
-      windows.map((window) => ({
-        weekday: Number(day),
-        startMinute: window.start,
-        lastStartMinute: window.end,
-      })),
-    );
+    setPutBack(null);
+    setMoveUndo(null);
     try {
-      await saveRules(token, rules, rulesRead.current);
-      if (account !== accountGeneration.current) return;
-      rulesRead.current = rules;
-      setSavedHours(submitted);
-      setStatus(`Weekly hours saved. Students can now book these times.${stayBooked(affectedLessons.length)}`);
-    } catch (caught) {
-      if (account !== accountGeneration.current) return;
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : "Your hours couldn’t be saved. Your changes are still here.",
+      const moved = pastCard
+        ? await rescheduleBookingAs(token, booking.id, newStartAt)
+        : await changeLesson(token, booking.id, { startAt: newStartAt, following: false });
+      if (readSession() !== token) return;
+      const when = `${shortDateLabel(targetDate)}, ${time}`;
+      const message = moved.emailed === false
+        ? `Moved ${booking.student_name} to ${when}.`
+        : `Moved ${booking.student_name} to ${when}. They’ve been emailed.`;
+      setStatus(message);
+      setMoveUndo({
+        bookingId: booking.id,
+        studentName: booking.student_name,
+        previousStartAt,
+        useReschedule: pastCard,
+        status: message,
+      });
+      // Keep desktop inspector synced to moved times if this lesson was open.
+      const durationMs = Date.parse(booking.ends_at) - Date.parse(booking.starts_at);
+      const nextEndAt = new Date(Date.parse(newStartAt) + durationMs).toISOString();
+      setSelectedBooking((current) =>
+        current && current.id === booking.id ? { ...current, starts_at: newStartAt, ends_at: nextEndAt } : current,
       );
+      void reloadBookings(true);
+      void reloadStudents();
+    } catch (caught) {
+      if (readSession() === token) {
+        setError(caught instanceof Error ? caught.message : "That lesson couldn’t be moved.");
+      }
     } finally {
-      if (account === accountGeneration.current) setSavingHours(false);
+      if (readSession() === token) setMovingLesson(false);
+    }
+  }
+
+  async function undoLessonMove(entry: MoveUndo) {
+    if (movingLesson || !token) return;
+    setMovingLesson(true);
+    setError("");
+    try {
+      const result = entry.useReschedule
+        ? await rescheduleBookingAs(token, entry.bookingId, entry.previousStartAt)
+        : await changeLesson(token, entry.bookingId, { startAt: entry.previousStartAt, following: false });
+      if (readSession() !== token) return;
+      setMoveUndo(null);
+      const prevDate = dateKey(new Date(entry.previousStartAt));
+      const prevTime = formatSlotTime(entry.previousStartAt);
+      setStatus(
+        result.emailed === false
+          ? `Moved ${entry.studentName} back to ${shortDateLabel(prevDate)}, ${prevTime}.`
+          : `Moved ${entry.studentName} back to ${shortDateLabel(prevDate)}, ${prevTime}. They’ve been emailed.`,
+      );
+      setSelectedBooking((current) => {
+        if (!current || current.id !== entry.bookingId) return current;
+        const durationMs = Date.parse(current.ends_at) - Date.parse(current.starts_at);
+        return {
+          ...current,
+          starts_at: entry.previousStartAt,
+          ends_at: new Date(Date.parse(entry.previousStartAt) + durationMs).toISOString(),
+        };
+      });
+      void reloadBookings(true);
+      void reloadStudents();
+    } catch (caught) {
+      if (readSession() === token) {
+        setError(caught instanceof Error ? caught.message : "That move couldn’t be undone.");
+      }
+    } finally {
+      if (readSession() === token) setMovingLesson(false);
     }
   }
 
@@ -763,27 +1026,39 @@ export function TeacherSchedule() {
 
   /**
    * A day is open, off or online only, never two (11 November 2026): taking
-   * it off takes its online-only hours away too.
+   * it off takes its online-only hours away too. Auto-saves with 5-second Undo.
    */
   function takeDayOff(date: string, off: boolean) {
-    const online = off && onlineOnlyHours(latestPeriods(), date).length > 0;
+    const prevOff = daysOff(shownExceptions).has(date);
+    const prevOnline = onlineOnlyHours(latestPeriods(), date);
+    const online = off && prevOnline.length > 0;
     if (online) changeOnlineOnly(() => setOnlineOnlyHours(latestPeriods(), date, [], today), shortDateLabel(date));
-    changeDay(
-      date,
-      { dayOff: off },
-      off
-        ? `${shortDateLabel(date)} is a day off.${stayBooked(lessonsDuring(date))}`
-        : `${shortDateLabel(date)} is open again.`,
-    );
+    const text = off
+      ? `${shortDateLabel(date)} is a day off.${stayBooked(lessonsDuring(date))}`
+      : `${shortDateLabel(date)} is open again.`;
+    changeDay(date, { dayOff: off }, text);
+    registerHoursUndo(text, () => {
+      clearHoursUndo();
+      if (online) changeOnlineOnly(() => setOnlineOnlyHours(latestPeriods(), date, prevOnline, today), shortDateLabel(date));
+      changeDay(date, { dayOff: prevOff }, `${shortDateLabel(date)} restored.`);
+    });
   }
 
-  /** Online only all day; a day off opens again first. Hours off stay. */
+  /** Online only all day; a day off opens again first. Hours off stay. Auto-saves with 5-second Undo. */
   function makeDayOnline(date: string, on: boolean) {
+    const prevOff = daysOff(shownExceptions).has(date);
+    const prevOnline = onlineOnlyHours(latestPeriods(), date);
     if (!changeOnlineOnly(() => setOnlineOnlyHours(latestPeriods(), date, on ? [ALL_DAY] : [], today), shortDateLabel(date))) return;
-    if (on && daysOff(shownExceptions).has(date)) changeDay(date, { dayOff: false }, "");
-    setDayNote({
-      error: false,
-      text: on ? `${shortDateLabel(date)} is online only.` : `${shortDateLabel(date)} can be booked ${IN_PERSON.replace(/^In /, "in ")} again.`,
+    if (on && prevOff) changeDay(date, { dayOff: false }, "");
+    const text = on
+      ? `${shortDateLabel(date)} is online only.`
+      : `${shortDateLabel(date)} can be booked ${IN_PERSON.replace(/^In /, "in ")} again.`;
+    setDayNote({ error: false, text });
+    registerHoursUndo(text, () => {
+      clearHoursUndo();
+      changeOnlineOnly(() => setOnlineOnlyHours(latestPeriods(), date, prevOnline, today), shortDateLabel(date));
+      if (on && prevOff) changeDay(date, { dayOff: true }, `${shortDateLabel(date)} restored.`);
+      else setDayNote({ error: false, text: `${shortDateLabel(date)} restored.` });
     });
   }
 
@@ -791,7 +1066,7 @@ export function TeacherSchedule() {
    * What she chose for some hours of one date, at the times themselves:
    * time off, online only, extra hours, open again (`kind` null) or not
    * working. `original` is the block she pressed, which these hours replace.
-   * Time off and extra hours change together, in one save of the date.
+   * Time off and extra hours change together, in one save of the date, with 5-second Undo.
    */
   function chooseTimes(date: string, original: HoursBlock | null, kind: HoursChoice, span: Span) {
     const current = { off: dateBlocks(shownExceptions, date), online: onlineOnlyHours(latestPeriods(), date), extra: dateExtras(shownExceptions, date, interval) };
@@ -802,12 +1077,28 @@ export function TeacherSchedule() {
       : kind === "online" ? `${when} is online only.`
       : kind === "extra" ? `Working hours ${when}.`
       : kind === "not working" ? `Not working ${when}.` : `${when} is open again.`;
-    if (!same(next.online, current.online) &&
+    const onlineChanged = !same(next.online, current.online);
+    if (onlineChanged &&
       !changeOnlineOnly(() => setOnlineOnlyHours(latestPeriods(), date, next.online, today), shortDateLabel(date))) return;
     const blocks = same(next.off, current.off) ? undefined : next.off;
     const extra = same(next.extra, current.extra) ? undefined : next.extra;
     if (blocks || extra) changeDay(date, { ...(blocks ? { blocks } : {}), ...(extra ? { extra } : {}) }, text);
     setDayNote({ error: false, text });
+    if (onlineChanged || blocks || extra) {
+      registerHoursUndo(text, () => {
+        clearHoursUndo();
+        if (onlineChanged) changeOnlineOnly(() => setOnlineOnlyHours(latestPeriods(), date, current.online, today), shortDateLabel(date));
+        if (blocks || extra) {
+          changeDay(
+            date,
+            { ...(blocks ? { blocks: current.off } : {}), ...(extra ? { extra: current.extra } : {}) },
+            `${shortDateLabel(date)} restored.`,
+          );
+        } else {
+          setDayNote({ error: false, text: `${shortDateLabel(date)} restored.` });
+        }
+      });
+    }
   }
 
   const weekEnd = shiftDate(weekStart, 6);
@@ -889,10 +1180,281 @@ export function TeacherSchedule() {
     resetAccount();
   }
 
+  const showDesktopRail = isDesktopRail && !editingHours;
+  const selectedStudent = selectedBooking
+    ? students?.list.find((entry) => entry.id === selectedBooking.student_id)
+    : undefined;
+  const lessonInspector = selectedBooking ? (
+    <LessonDetails
+      key={selectedBooking.id}
+      booking={selectedBooking}
+      weekly={selectedBooking.series_id ? bookings.filter((lesson) => lesson.series_id === selectedBooking.series_id) : undefined}
+      student={selectedStudent}
+      token={token}
+      now={now}
+      presentation={showDesktopRail ? "panel" : "dialog"}
+      afterChangeFocusRef={calendarTitleRef}
+      onOpenStudent={(student) => {
+        setSelectedBooking(null);
+        openStudent(student, "history");
+      }}
+      onClose={() => setSelectedBooking(null)}
+      onNoteSaved={(bookingId, text) => {
+        setBookings((current) => current.map((entry) => entry.id === bookingId ? { ...entry, teacher_note: text } : entry));
+        setSelectedBooking((current) => current && current.id === bookingId ? { ...current, teacher_note: text } : current);
+      }}
+      onChanged={(message, cancelled) => {
+        if (readSession() !== token) return;
+        setMoveUndo(null);
+        setPutBack(cancelled ? { id: cancelled, firstName: selectedBooking.student_name.split(" ")[0], status: message } : null);
+        setSelectedBooking(null);
+        setStatus(message);
+        void reloadBookings();
+        // A lesson's change shows in their row too: next lesson, paid by hand, Needs you.
+        void reloadStudents();
+      }}
+    />
+  ) : null;
+
+  const hasNextLesson = bookingsShown && bookings.some((b) => b.status === "confirmed" && Date.parse(b.ends_at) > now.getTime());
+  const saveNoteNode = (
+    <div className="teacher-save-strip">
+      <p
+        className={`teacher-save-state ${dayNote?.error ? "is-error" : ""}`}
+        role={dayNote?.error ? "alert" : "status"}
+      >
+        {savingDays || savingOnline || savingHours ? (
+          "Saving…"
+        ) : dayNote ? (
+          <>
+            {dayNote.error ? null : <Check size={15} aria-hidden="true" />}
+            {dayNote.text}
+          </>
+        ) : null}
+      </p>
+      {editingWeekly && dayNote?.error && hoursDirty && !invalidHours ? (
+        <button
+          className="teacher-quiet teacher-hours-undo"
+          disabled={savingHours}
+          onClick={() => flushWeeklyHoursSave()}
+          type="button"
+        >
+          Try again
+        </button>
+      ) : hoursUndo && !dayNote?.error ? (
+        <button
+          className="teacher-quiet teacher-hours-undo"
+          disabled={savingDays || savingOnline || savingHours}
+          onClick={hoursUndo.undo}
+          type="button"
+        >
+          Undo
+        </button>
+      ) : null}
+    </div>
+  );
+
+  const weekSection = (
+    <section className={`teacher-week${editingHours ? " teacher-week--editing" : ""}`} aria-labelledby="teacher-week-title">
+      <div className="teacher-week-toolbar">
+        <div className="teacher-week-title">
+          <div className="teacher-week-heading">
+            <h2 id="teacher-week-title" ref={calendarTitleRef} tabIndex={-1}>
+              {editingWeekly ? "Your weekly hours" : <MonthLabel month={weekStart} />}
+            </h2>
+          </div>
+        </div>
+        {editingHours ? (
+          <div className="teacher-hours-switcher" role="group" aria-label="Hours mode">
+            <div className={`segmented${editingWeekly ? " segmented--second" : ""}`}>
+              <span aria-hidden="true" className="segmented__thumb" />
+              <label className={activeHoursMode === "week" ? "is-active" : ""}>
+                <input
+                  checked={activeHoursMode === "week"}
+                  name="teacher-hours-scope"
+                  onChange={() => switchHoursMode("week")}
+                  type="radio"
+                  value="week"
+                />
+                This week
+              </label>
+              <label className={editingWeekly ? "is-active" : ""}>
+                <input
+                  checked={editingWeekly}
+                  name="teacher-hours-scope"
+                  onChange={() => switchHoursMode("weekly")}
+                  type="radio"
+                  value="weekly"
+                />
+                Every week
+              </label>
+            </div>
+          </div>
+        ) : null}
+        {editingWeekly ? (
+          <ul className="booking-payment-facts teacher-week-hint">
+            <li>Tap or drag to mark your <strong>working hours</strong></li>
+            <li>Saves automatically · repeats every week</li>
+          </ul>
+        ) : activeHoursMode === "week" ? (
+          <ul className="booking-payment-facts teacher-week-hint">
+            <li>Toggle a day or click/drag times for <strong>time off, online only or extra hours</strong></li>
+            <li>Saves automatically</li>
+          </ul>
+        ) : null}
+        {editingWeekly ? (
+          <div className="teacher-week-actions">
+            <div className="teacher-week-exact" ref={setExactHost} />
+          </div>
+        ) : null}
+        <button
+          className={`${editingHours ? "button button--outline button--compact" : "teacher-quiet"} teacher-week-mode`}
+          type="button"
+          onClick={() => switchHoursMode(editingHours ? null : "week")}
+        >
+          {editingHours ? "Done" : "Edit hours"}
+        </button>
+        {activeHoursMode === "week" ? <div className="teacher-week-day-control" ref={setDayControlHost} /> : null}
+        {!editingWeekly ? (
+          <TeacherPager
+            unit="week"
+            away={weekStart !== mondayOf(today)}
+            headingRef={calendarTitleRef}
+            onCurrent={() => setWeekStart(mondayOf(today))}
+            onNext={() => setWeekStart(shiftDate(weekStart, 7))}
+            onPrevious={() => setWeekStart(shiftDate(weekStart, -7))}
+          />
+        ) : null}
+      </div>
+      {editingWeekly && affectedLessons.length ? (
+        <div className="teacher-hours-warning" aria-live="polite">
+          {bookingsLoading ? <p>Checking booked lessons…</p> : bookingsError ? <div role="alert"><p>Booked lessons couldn’t be checked.</p><button className="button button--outline button--small" onClick={() => void reloadBookings()} type="button">Try again</button></div> : <>
+            <p className="teacher-hours-warning__lead">
+              <AlertCircle size={16} aria-hidden="true" />
+              {affectedLessons.length === 1 ? "This lesson is" : `These ${affectedLessons.length} lessons are`} outside your new hours. {affectedLessons.length === 1 ? "It stays" : "They stay"} booked.
+            </p>
+            <ul className="teacher-lesson-cards" aria-label="Lessons that clash with your hours">
+              {affectedLessons.slice(0, 4).map(booking => (
+                <BookedLessonCard
+                  key={booking.id}
+                  booking={booking}
+                  disabled={savingHours}
+                  onOpen={setSelectedBooking}
+                  onOpenStudent={(studentId) => openStudentById(studentId)}
+                />
+              ))}
+            </ul>
+            {affectedLessons.length > 4 ? (
+              <details className="teacher-hours-clashes-more">
+                <summary className="teacher-quiet"><ChevronDown size={15} aria-hidden="true" />{affectedLessons.length - 4} more {affectedLessons.length === 5 ? "lesson" : "lessons"}</summary>
+                <ul className="teacher-lesson-cards" aria-label="More lessons that clash with your hours">
+                  {affectedLessons.slice(4).map(booking => (
+                    <BookedLessonCard
+                      key={booking.id}
+                      booking={booking}
+                      disabled={savingHours}
+                      onOpen={setSelectedBooking}
+                      onOpenStudent={(studentId) => openStudentById(studentId)}
+                    />
+                  ))}
+                </ul>
+              </details>
+            ) : null}
+          </>}
+        </div>
+      ) : null}
+      {!editingWeekly && bookingsError ? (
+        <div className="teacher-calendar-loading" role="alert">
+          <p>{bookingsError}</p>
+          <button
+            className="button button--outline button--small"
+            type="button"
+            onClick={() => {
+              calendarTitleRef.current?.focus({ preventScroll: true });
+              void reloadBookings();
+            }}
+          >
+            Try again
+          </button>
+        </div>
+      ) : (
+        <WeeklyTimetable
+          weekStart={weekStart}
+          hours={editingWeekly ? draftHours : savedHours}
+          bookings={bookings}
+          exceptions={shownExceptions}
+          onlineOnly={onlineOnlyPeriods}
+          hoursMode={activeHoursMode}
+          selectedBookingId={selectedBooking?.id ?? null}
+          now={now}
+          interval={interval}
+          disabled={savingHours || movingLesson}
+          mobileDay={mobileDay}
+          dayControlHost={dayControlHost}
+          exactHost={exactHost}
+          status={saveNoteNode}
+          onSelectDay={setMobileDay}
+          onChange={handleDraftHoursChange}
+          onDayOff={takeDayOff}
+          onOnlineDay={makeDayOnline}
+          onChooseHours={chooseTimes}
+          onAddLesson={(date, minute) => setQuickAdd({ date, minute, key: Date.now() })}
+          onSelectBooking={setSelectedBooking}
+          onMoveBooking={(booking, targetDate, targetMinute) => void handleMoveBooking(booking, targetDate, targetMinute)}
+          onMoveBlocked={(reason) => setError(reason)}
+        />
+      )}
+      {editingWeekly && invalidHours ? (
+        <p className="teacher-inline-error teacher-hours-invalid" role="alert">
+          {invalidHours}
+        </p>
+      ) : !editingWeekly && !bookingsLoading && !bookingsError && !weekCount ? (
+        <p className="teacher-empty-week">
+          {weekEnd < today ? "No lessons that week." : "No lessons booked this week."}
+        </p>
+      ) : null}
+      {!editingWeekly && bookingsShown && !bookingsError ? (
+        <TimeAhead
+          token={token}
+          bookings={bookings}
+          exceptions={shownExceptions}
+          onlineOnly={onlineOnlyPeriods}
+          stretches={stretches}
+          waitlist={waitlist}
+          interval={interval}
+          now={now}
+          today={today}
+          weekStart={weekStart}
+          onOpenBooking={setSelectedBooking}
+          onOpenStudent={(studentId) => openStudentById(studentId)}
+          onGoTo={date => {
+            setWeekStart(mondayOf(date));
+            setMobileDay((new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7);
+            calendarTitleRef.current?.focus({ preventScroll: true });
+            calendarTitleRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+          }}
+          onStretchesChanged={(cancelledAny) => {
+            forgetAvailability();
+            void refreshSchedule();
+            void reloadStretchesAndWaitlist();
+            if (cancelledAny) {
+              void reloadBookings(true);
+              void reloadStudents();
+            }
+          }}
+          onWaitlistRemoved={(id) => {
+            setWaitlist((current) => current.filter((entry) => entry.id !== id));
+          }}
+        />
+      ) : null}
+    </section>
+  );
+
   return (
     <div className="teacher-workspace">
       <div className="teacher-tools-header">
         <TeacherTabs current={activeTab} hoursDirty={hoursDirty} needsCount={studentWork.attentionCount} onSelect={tab => {
+          if (activeTab === "week" && tab !== "week" && hoursMode === "weekly") flushWeeklyHoursSave();
           // A note about the days she had chosen means nothing on another tab; one that says a save failed stays.
           if (tab !== activeTab) { setStatus(""); setError(""); setDayNote(note => note?.error ? note : undefined); }
           setActiveTab(tab);
@@ -925,226 +1487,70 @@ export function TeacherSchedule() {
             }}
             onError={(message) => setError(message)}
           /> : null}
+          {moveUndo?.status === status ? (
+            <button
+              className="teacher-quiet teacher-put-back"
+              disabled={movingLesson}
+              onClick={() => void undoLessonMove(moveUndo)}
+              type="button"
+            >
+              {movingLesson ? "Undoing…" : "Undo"}
+            </button>
+          ) : null}
         </div>
       ) : null}
 
       <div className="teacher-tools-panel" id="teacher-tools-panel" role="tabpanel" aria-labelledby={`teacher-tab-${activeTab}`} tabIndex={0}>
       {/* The first week's lessons are still on their way: the held week stays,
           so her next lesson and the week arrive together, nothing pushed down. */}
-      {activeTab === "week" && !editing && !bookingsShown && !bookingsError ? <WeekLoading weekStart={weekStart} /> : null}
-      {activeTab === "week" && (editing || bookingsShown || bookingsError) ? <>
-      {!editing && bookingsShown ? (
-        <NextLesson bookings={bookings} now={now} onOpen={setSelectedBooking} />
-      ) : null}
-      {!editing && bookingsShown ? (
-        <NeedsYou
-          items={needs}
-          onMeet={() => {
-            document.getElementById("teacher-tab-settings")?.focus({ preventScroll: true });
-            setActiveTab("settings");
-          }}
-          onStudent={(student, panel = "lessons") => openStudent(student, panel)}
-          onDismiss={key => void dismissNotice(key)}
-          onWaive={(bookingId, part) => void waiveDeclinedCharge(bookingId, part)}
-          waivingId={waivingId}
-          onSeeAll={() => { setActiveTab("students"); document.getElementById("teacher-tab-students")?.focus({ preventScroll: true }); }}
-        />
-      ) : null}
-
-      <section className={`teacher-week${editing ? " teacher-week--editing" : ""}`} aria-labelledby="teacher-week-title">
-        <div className="teacher-week-toolbar">
-          <div className="teacher-week-title">
-            <div className="teacher-week-heading">
-              <h2 id="teacher-week-title" ref={calendarTitleRef} tabIndex={-1}>
-                {editing
-                  ? "Your weekly hours"
-                  : <MonthLabel month={weekStart} />}
-              </h2>
-            </div>
-          </div>
-          {editing ? (
-            <ul className="booking-payment-facts teacher-week-hint">
-              <li>Tap or drag to mark your <strong>working hours</strong></li>
-              <li>Repeats every week</li>
-            </ul>
-          ) : null}
-          {/* Her hours' tools share the top row with the way back, so Save
-              is in view however long the day (27 October 2026, Dan). */}
-          {editing ? (
-            <div className="teacher-week-actions">
-              <div className="teacher-week-exact" ref={setExactHost} />
-              {/* Said to a screen reader; the coral Save already shows it. */}
-              <span className="teacher-save-note visually-hidden" aria-live="polite">
-                {hoursDirty ? "Not saved yet" : ""}
-              </span>
-              {/* Discard and Save stay a pair when a phone wraps the row. */}
-              <span className="teacher-week-save">
-                {hoursDirty ? (
-                  <button
-                    className="button button--outline button--small"
-                    type="button"
-                    disabled={savingHours}
-                    onClick={() => setDraftHours(savedHours)}
-                  >
-                    Discard
-                  </button>
-                ) : null}
-                <button
-                  className="button button--coral button--compact"
-                  type="button"
-                  disabled={savingHours || !hoursDirty || Boolean(invalidHours) || bookingsLoading || Boolean(bookingsError)}
-                  onClick={() => void saveHours()}
-                >
-                  {savingHours ? "Saving…" : "Save weekly hours"}
-                </button>
-              </span>
-            </div>
-          ) : null}
-          <button
-            className={`${editing ? "button button--outline button--compact" : "teacher-quiet"} teacher-week-mode`}
-            type="button"
-            onClick={() => setEditingHours(value => !value)}
-          >
-            {editing ? "View lessons" : "Edit weekly hours"}
-            {!editing && hoursDirty ? <span className="teacher-tab-dot" aria-label="unsaved changes" /> : null}
-          </button>
-          {!editing ? <div className="teacher-week-day-control" ref={setDayControlHost} /> : null}
-          {!editing ? (
-            <TeacherPager
-              unit="week"
-              away={weekStart !== mondayOf(today)}
-              headingRef={calendarTitleRef}
-              onCurrent={() => setWeekStart(mondayOf(today))}
-              onNext={() => setWeekStart(shiftDate(weekStart, 7))}
-              onPrevious={() => setWeekStart(shiftDate(weekStart, -7))}
-            />
-          ) : null}
-        </div>
-        {editing && hoursDirty ? (
-          <div className="teacher-hours-warning" aria-live="polite">
-            {bookingsLoading ? <p>Checking booked lessons…</p> : bookingsError ? <div role="alert"><p>Booked lessons couldn’t be checked.</p><button className="button button--outline button--small" onClick={() => void reloadBookings()} type="button">Try again</button></div> : affectedLessons.length ? <>
-              <p className="teacher-hours-warning__lead">
-                <AlertCircle size={16} aria-hidden="true" />
-                {affectedLessons.length === 1 ? "This lesson is" : `These ${affectedLessons.length} lessons are`} outside your new hours. {affectedLessons.length === 1 ? "It stays" : "They stay"} booked.
-              </p>
-              <ul className="teacher-lesson-cards" aria-label="Lessons that clash with your hours">
-                {affectedLessons.slice(0, 4).map(booking => <BookedLessonCard key={booking.id} booking={booking} disabled={savingHours} onOpen={setSelectedBooking} />)}
-              </ul>
-              {affectedLessons.length > 4 ? (
-                <details className="teacher-hours-clashes-more">
-                  <summary className="teacher-quiet"><ChevronDown size={15} aria-hidden="true" />{affectedLessons.length - 4} more {affectedLessons.length === 5 ? "lesson" : "lessons"}</summary>
-                  <ul className="teacher-lesson-cards" aria-label="More lessons that clash with your hours">
-                    {affectedLessons.slice(4).map(booking => <BookedLessonCard key={booking.id} booking={booking} disabled={savingHours} onOpen={setSelectedBooking} />)}
-                  </ul>
-                </details>
-              ) : null}
-            </> : null}
-          </div>
-        ) : null}
-        {!editing && bookingsError ? (
-          <div className="teacher-calendar-loading" role="alert">
-            <p>{bookingsError}</p>
-            <button
-              className="button button--outline button--small"
-              type="button"
-              onClick={() => {
-                calendarTitleRef.current?.focus({ preventScroll: true });
-                void reloadBookings();
-              }}
-            >
-              Try again
-            </button>
-          </div>
+      {activeTab === "week" && !editingWeekly && !bookingsShown && !bookingsError ? <WeekLoading weekStart={weekStart} /> : null}
+      {activeTab === "week" && (editingWeekly || bookingsShown || bookingsError) ? (
+        editingHours ? (
+          <>
+            {weekSection}
+            {lessonInspector}
+          </>
         ) : (
-          <WeeklyTimetable
-            weekStart={weekStart}
-            hours={editing ? draftHours : savedHours}
-            bookings={bookings}
-            exceptions={shownExceptions}
-            onlineOnly={onlineOnlyPeriods}
-            editing={editing}
-            interval={interval}
-            disabled={savingHours}
-            mobileDay={mobileDay}
-            dayControlHost={dayControlHost}
-            exactHost={exactHost}
-            status={
-              editing ? null : (
-                <p
-                  className={`teacher-save-state ${dayNote?.error ? "is-error" : ""}`}
-                  role={dayNote?.error ? "alert" : "status"}
-                >
-                  {savingDays || savingOnline ? (
-                    "Saving…"
-                  ) : dayNote ? (
-                    <>
-                      {dayNote.error ? null : (
-                        <Check size={15} aria-hidden="true" />
-                      )}
-                      {dayNote.text}
-                    </>
-                  ) : null}
-                </p>
-              )
-            }
-            onSelectDay={setMobileDay}
-            onChange={(day, windows) => {
-              setDraftHours((current) => ({ ...current, [day]: windows }));
-              setStatus("");
-            }}
-            onDayOff={takeDayOff}
-            onOnlineDay={makeDayOnline}
-            onChooseHours={chooseTimes}
-            onAddLesson={(date, minute) => openStudentPicker({ step: "pick", date, minute })}
-            onSelectBooking={setSelectedBooking}
-          />
-        )}
-        {editing && invalidHours ? (
-          <p className="teacher-inline-error teacher-hours-invalid" role="alert">
-            {invalidHours}
-          </p>
-        ) : !bookingsLoading && !bookingsError && !weekCount ? (
-          <p className="teacher-empty-week">
-            {weekEnd < today ? "No lessons that week." : "No lessons booked this week."}
-          </p>
-        ) : null}
-        {!editing && bookingsShown && !bookingsError ? (
-          <TimeAhead
-            token={token}
-            bookings={bookings}
-            exceptions={shownExceptions}
-            onlineOnly={onlineOnlyPeriods}
-            stretches={stretches}
-            waitlist={waitlist}
-            interval={interval}
-            now={now}
-            today={today}
-            weekStart={weekStart}
-            onOpenBooking={setSelectedBooking}
-            onGoTo={date => {
-              setWeekStart(mondayOf(date));
-              setMobileDay((new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7);
-              calendarTitleRef.current?.focus({ preventScroll: true });
-              calendarTitleRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-            }}
-            onStretchesChanged={(cancelledAny) => {
-              forgetAvailability();
-              void refreshSchedule();
-              void reloadStretchesAndWaitlist();
-              if (cancelledAny) {
-                void reloadBookings(true);
-                void reloadStudents();
-              }
-            }}
-            onWaitlistRemoved={(id) => {
-              setWaitlist((current) => current.filter((entry) => entry.id !== id));
-            }}
-          />
-        ) : null}
-      </section>
-      </> : null}
+          <div className="teacher-week-layout">
+            <div className="teacher-week-main">{weekSection}</div>
+            <aside className="teacher-week-rail" aria-label="Lesson details and overview">
+              {showDesktopRail ? lessonInspector : null}
+              {bookingsShown ? (
+                <NextLesson
+                  bookings={bookings}
+                  now={now}
+                  onOpen={setSelectedBooking}
+                  onOpenStudent={(studentId) => openStudentById(studentId)}
+                />
+              ) : null}
+              {bookingsShown ? (
+                <NeedsYou
+                  items={needs}
+                  onMeet={() => {
+                    document.getElementById("teacher-tab-settings")?.focus({ preventScroll: true });
+                    setActiveTab("settings");
+                  }}
+                  onStudent={(student, panel = "lessons") => openStudent(student, panel)}
+                  onDismiss={key => void dismissNotice(key)}
+                  onWaive={(bookingId, part) => void waiveDeclinedCharge(bookingId, part)}
+                  waivingId={waivingId}
+                  onSeeAll={() => { setActiveTab("students"); document.getElementById("teacher-tab-students")?.focus({ preventScroll: true }); }}
+                />
+              ) : null}
+              {showDesktopRail && !selectedBooking && !hasNextLesson && !needs.length ? (
+                <section className="teacher-rail-empty" aria-label="Timetable tips">
+                  <p className="teacher-eyebrow">Lesson inspector</p>
+                  <p>Select a lesson to see notes, payment and options, or click any open time to add one.</p>
+                </section>
+              ) : null}
+            </aside>
+            {!showDesktopRail ? lessonInspector : null}
+          </div>
+        )
+      ) : null}
       <div className="teacher-tab-view" hidden={activeTab !== "students"}>
       <StudentList
+        active={activeTab === "students"}
         token={token}
         students={students?.list ?? null}
         workspace={studentWork}
@@ -1203,6 +1609,35 @@ export function TeacherSchedule() {
         {activeTab === "expressions" || expressionEditing ? <ExpressionsTab accountId={me?.id ?? "teacher"} key={token} onEditingChange={setExpressionEditing} onReveal={revealExpressionDraft} token={token} /> : null}
       </div>
       </div>
+      {quickAdd ? (
+        <QuickAddLesson
+          date={quickAdd.date}
+          key={quickAdd.key}
+          known={students?.list ?? []}
+          minute={quickAdd.minute}
+          onClose={() => setQuickAdd(null)}
+          onCreated={(student, line) => {
+            if (readSession() !== token) return;
+            setQuickAdd(null);
+            setPutBack(null);
+            setMoveUndo(null);
+            setError("");
+            setStatus(`Lesson added for ${student.name}: ${line}.`);
+            void reloadBookings();
+            void reloadStudents();
+          }}
+          onRefreshStudents={() => void reloadStudents()}
+          onStudentAdded={(student) => {
+            if (readSession() !== token) return;
+            setStudents((current) =>
+              current
+                ? { ...current, list: [...current.list.filter((entry) => entry.id !== student.id), student] }
+                : { list: [student], cardsAccepted: false },
+            );
+          }}
+          token={token}
+        />
+      ) : null}
       {studentPicker ? <StudentPicker
         key={studentPicker.key}
         token={token}
@@ -1219,31 +1654,6 @@ export function TeacherSchedule() {
         }}
         onClose={() => setStudentPicker(null)}
       /> : null}
-      {selectedBooking ? (
-        <LessonDetails
-          key={selectedBooking.id}
-          booking={selectedBooking}
-          weekly={selectedBooking.series_id ? bookings.filter((lesson) => lesson.series_id === selectedBooking.series_id) : undefined}
-          student={students?.list.find((entry) => entry.id === selectedBooking.student_id)}
-          token={token}
-          now={now}
-          afterChangeFocusRef={calendarTitleRef}
-          onClose={() => setSelectedBooking(null)}
-          onNoteSaved={(bookingId, text) => {
-            setBookings((current) => current.map((entry) => entry.id === bookingId ? { ...entry, teacher_note: text } : entry));
-            setSelectedBooking((current) => current && current.id === bookingId ? { ...current, teacher_note: text } : current);
-          }}
-          onChanged={(message, cancelled) => {
-            if (readSession() !== token) return;
-            setPutBack(cancelled ? { id: cancelled, firstName: selectedBooking.student_name.split(" ")[0], status: message } : null);
-            setSelectedBooking(null);
-            setStatus(message);
-            void reloadBookings();
-            // A lesson's change shows in their row too: next lesson, paid by hand, Needs you.
-            void reloadStudents();
-          }}
-        />
-      ) : null}
     </div>
   );
 }

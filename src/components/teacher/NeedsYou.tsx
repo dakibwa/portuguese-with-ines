@@ -75,7 +75,7 @@ export function NeedsYou({ items, onMeet, onStudent, onDismiss, onWaive, waiving
     requestAnimationFrame(() => {
       const near = list?.isConnected ? (list.children[at] ?? list.children[at - 1]) : null;
       const home = card
-        ? Array.from(document.querySelectorAll<HTMLElement>("[data-student-id]")).find(entry => entry.dataset.studentId === card)?.querySelector<HTMLElement>(".teacher-setup__profile")
+        ? Array.from(document.querySelectorAll<HTMLElement>(".teacher-student[data-student-id]")).find(entry => entry.dataset.studentId === card)?.querySelector<HTMLElement>(".teacher-setup__profile")
         : document.getElementById("teacher-week-title");
       (near?.querySelector<HTMLElement>("button, a") ?? home)?.focus({ preventScroll: true });
     });

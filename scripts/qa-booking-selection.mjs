@@ -22,6 +22,14 @@ try {
     const student = { id: "selection-preview", name: "Preview Student", email: "preview@example.invalid", phone: "", timezone: "Europe/Lisbon", role: "student", residence: "" };
     const requests = [];
     let bookings = [], series = [], rejectNext = false, rates = { 60: 1500 }, onlineOnly = true;
+    let expressionsOpenToStudents = true;
+    const sampleExpression = {
+      id: "expr-week-1",
+      expression: "Dar com a língua nos dentes",
+      meaningPt: "Contar um segredo sem querer.",
+      meaningEn: "To spill the beans",
+      literalEn: "To hit your teeth with your tongue",
+    };
     const availabilityPlaces = [];
     const json = (route, body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
     await context.addInitScript(() => localStorage.setItem("ines-student-session", "isolated-selection-fixture"));
@@ -36,7 +44,14 @@ try {
         pendingTerms = route;
         return;
       }
-      return json(route, { lessonTypes: types, paymentMode: "postpay", postpay: true, paymentReady: true });
+      return json(route, {
+        lessonTypes: types,
+        paymentMode: "postpay",
+        postpay: true,
+        paymentReady: true,
+        expressionsOpenToStudents,
+        expressionOfTheWeek: expressionsOpenToStudents ? sampleExpression : null,
+      });
     });
     await context.route("**/availability?*", route => {
       const url = new URL(route.request().url());
@@ -178,10 +193,20 @@ try {
     await checkOverflow();
     await page.getByRole("button", { name: "Book lesson & agree to pay", exact: true }).click();
     await page.getByRole("heading", { name: "You’re booked in.", exact: true }).waitFor();
+    // Quiet Expression of the week sits beneath the confirmation card when enabled.
+    const eotw = page.locator(".booking-success__expression");
+    await expect(eotw).toBeVisible();
+    await expect(eotw).toContainText("Expression of the week");
+    await expect(eotw).toContainText("Dar com a língua nos dentes");
+    await expect(eotw).toContainText("To spill the beans");
+    await expect(eotw).toContainText("Literally: To hit your teeth with your tongue");
+    assert.equal(await page.locator(".booking-success .booking-success__expression").count(), 0, "Expression of the week is a flat sibling, never nested inside the confirmation card");
+    await checkOverflow();
     assert.deepEqual(Object.keys(requests.at(-1)).sort(), ["expectedPriceCents", "lessonType", "location", "notes", "paymentConsent", "residence", "startAt", "timezone"]);
     assert.equal(requests.at(-1).residence, "US");
     assert.equal(requests.at(-1).location, "online");
     assert.equal(requests.at(-1).startAt, "2026-09-14T09:00:00.000Z");
+    expressionsOpenToStudents = false;
     onlineOnly = false; bookings = []; series = [];
     await start();
     await choose("2026-09-14");
@@ -221,6 +246,7 @@ try {
     assert.equal(await page.locator('.booking-chosen-lessons li').count(), 3, "Failure retains the entire selection");
     await page.getByRole("button", { name: "Book 3 lessons & agree to pay", exact: true }).click();
     await page.getByRole("heading", { name: "You’re booked in.", exact: true }).waitFor();
+    await expect(page.locator(".booking-success__expression")).toHaveCount(0);
     assert.deepEqual(requests.at(-1).startAts.map(start => start.slice(0, 10)).sort(), ["2026-09-16", "2026-09-17", "2026-09-30"]);
     assert.equal(requests.at(-1).expectedPriceCents, 1500, "The student's own price applies to one-off lessons too");
     assert.equal(requests.at(-1).residence, "US", "Each online booking says again where they live, as they said last");
