@@ -1,6 +1,6 @@
 # PhoneMenu
 
-The phone menu: the wordmark and a close button, the four destinations with their marks and a line each, and a blue card to book or message.
+The phone menu: the wordmark and a close button, the four places with their marks and a line each, then Sign in for anyone not signed in, and a blue card to book or message.
 
 **Markup:** `<div class="nav-mobile is-open" role="dialog" aria-modal="true">` with `.nav-mobile__inner`: the header row, `.nav-mobile__link` items (splat, `APPROACH` in `nav-label` large, `How the lessons work`), then `.nav-mobile__cta` (`One to one, online or in Porto.`, coral `Book a lesson`, lilac `Message on WhatsApp`).
 

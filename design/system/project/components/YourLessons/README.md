@@ -6,7 +6,7 @@ A student's home on the site: their name and Book a lesson on one row, the next 
 
 - One `sheet` card. The account menu is a raised cream button with the student's splat and name; on a narrower card it is their initial.
 - The next lesson is one plain line on the card's own colour: `Monday, 14 September 2026, 10:00` in `ink` 700, `90 mins · In Porto` beneath, its mark beside it.
-- The month title is `month-title` with a `?` beside it; the arrows are solid `blue-deep` with a white arrow, and a coral count shows lessons further on.
+- The month title is `month-title` with a `?` beside it; the arrows are solid `blue-deep` with a `paper-light` arrow, drawn 36px with a 44px reach, and a coral count shows lessons further on.
 - Days are `raised` tiles cut `squiggle-tile`. A one-off booked day is `coral-action` filled (the next lesson) or `booked`; a weekly one `weekly`; each shows its time and a globe (online) or a little person (in Porto). Past days fade.
 - Hovering a day shows its lessons in full; pressing one opens the LessonDialog. The key sits under the weeks: One-off lesson, Weekly lesson, Online, In Porto.
 

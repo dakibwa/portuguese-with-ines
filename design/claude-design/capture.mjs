@@ -80,7 +80,7 @@ export const PIECES = [
   { id: 'ApproachIntro', page: 'approach/desktop', selector: '.approach-composition', group: 'Approach', subtitle: 'How I teach: the title, the fan of paint and three points' },
   { id: 'TeacherBand', page: 'approach/desktop', selector: '.teacher-band', group: 'Approach', subtitle: 'Who teaches, on blue' },
   { id: 'EditorialCallout', page: 'approach/desktop', selector: '.editorial-callout', group: 'Approach', subtitle: 'A closing line and its action' },
-  { id: 'LessonsHero', page: 'lessons/desktop', selector: '.lessons-hero', group: 'Lessons', subtitle: 'The lessons title over its painted field' },
+  { id: 'LessonsHero', page: 'lessons/desktop', selector: '.lessons-hero', group: 'Lessons', subtitle: 'The lessons title beside its painted field' },
   { id: 'LessonProducts', page: 'lessons/desktop', selector: '.lesson-programme', group: 'Lessons', subtitle: 'The three lessons and their prices' },
   { id: 'LessonsClosing', page: 'lessons/desktop', selector: '.lessons-closing', group: 'Lessons', subtitle: 'The closing band on blue' },
   { id: 'FaqHero', page: 'faq/desktop', selector: '.faq-hero', group: 'FAQ', subtitle: 'The questions title and its splat' },

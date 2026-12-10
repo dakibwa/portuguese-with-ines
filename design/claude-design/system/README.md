@@ -25,7 +25,7 @@ What makes a screen hers, in the order a person notices it:
 | Role | Tokens | Rule |
 | --- | --- | --- |
 | Ground | `paper`, `paper-light` | Paper under grain is the page; `paper-light` is raised paper: dialogs, cards, tabs. |
-| Identity | `blue-deep`, `lavender`, `lavender-soft` | The blue grounds the footer, the account bar, the Booking pill and the home's title column; lavender is the script word, rules and paint; `lavender-soft` holds the principles and the trial lesson. |
+| Identity | `blue-deep`, `lavender`, `lavender-soft` | The blue grounds the footer, the account bar, the Booking pill and the home's title column; lavender is the title bands of How I teach, Lessons and the FAQ, the script word, rules and paint; `lavender-soft` holds the principles, the trial lesson and, from 821px wide, the rails of How I teach and the FAQ index. |
 | Text | `ink`, `lavender-ink`, `lavender-soft` | `ink` for all text on paper (10.60:1); `lavender-ink` for labels and principle titles (6.14:1); `lavender-soft` for second lines on blue (7.33:1). |
 | Action | `coral-action`, `coral-pressed`, `coral` | `coral-action` fills Book a lesson (paper-light on it 5.36:1) and colours coral links; `coral-pressed` under the pointer; `coral` is paint and the focus outline, never text (2.84:1). |
 | Booking | `sheet`, `raised`, `booked`, `weekly`, `online-only` | The booking cards are lavender laid thinly over paper; what is pressed or read on them is raised paper; booked, weekly and online-only days have their own wash, never colour alone. |
@@ -52,8 +52,8 @@ What makes a screen hers, in the order a person notices it:
 
 - The page margin is `page-pad`, clamp(1.5rem, 4.4vw, 5rem): 56.32px at 1280; under 560px wide it is 1.25rem, 20px at 390. Content at 1280 is 1167px wide.
 - Twelve gap tokens run from 0.3rem to 2rem; the account bar and Inês's tools use six of them, the other six are declared but not yet used. Cards pad with `pad-card`, dialogs with `pad-dialog`.
-- The public header is 108px with a 1px rule under it (84px on a phone). The account bar of booking and the schedule is 76px (64–65px on a phone).
-- Buttons, pills, tabs and the nav and footer links are at least 44px tall: the Booking pill, the footer links, the tabs and the dialog's close 44px, the coral button 60px (56px on a phone), the phone menu's close 46px.
+- The public header is 108px with a hairline of ink at 10% under it (84px on a phone). The account bar of booking and the schedule is 76px (64–65px on a phone).
+- Buttons, pills, tabs and the nav and footer links are at least 44px tall: the Booking pill, the footer links, the tabs and the dialog's close 44px, the coral button 60px (56px on a phone), the phone menu's close 46px. The account bar's Sign in and a few of Inês's smaller controls fall short (listed under Drift, in the repository's `design/claude-design/index.html`).
 
 ## Depth
 
@@ -69,13 +69,13 @@ Paper and colour do the work. Six shadow tokens: `shadow-dialog` under dialogs, 
 
 - **Pointer on Book a lesson:** `coral-pressed`, up 2px, `shadow-lift-coral`, corners shifted to `squiggle-button-shift`.
 - **Pointer on a nav link:** the label turns `coral-action`.
-- **Keyboard:** a 2px `coral` outline 5px out, around a ring of `paper-light` (2px) and `blue-deep` (5px), so it shows on paper and on blue alike.
+- **Keyboard:** a 2px `coral` outline 5px out, around a ring of `paper-light` (2px) and `blue-deep` (5px), so it shows on paper and on blue alike. Inês's schedule and a few small buttons still draw rings of their own (listed under Drift).
 
 ## Marks
 
 - **The wordmark** is one cream artwork (`wordmark-cream.webp`, 760 × 236) used as a mask and filled with the text colour: `blue-deep` in the paper header, `paper` in the blue footer. Its two circumflexes are separate layers. Never shown as a picture, never another colour.
 - **Splats** are her paint, one per idea: the three principles on the home, the three points of How I teach, each phone menu row, each lesson card, the FAQ title. Never an icon set, never recoloured, never cropped.
-- **Fields** are the painted grounds behind the How I teach and Lessons titles, each with a phone cut.
+- **Fields** are the two painted grounds by the page titles: the fan behind How I teach's title and the open-centre splat on the blue column beside the Lessons title, each with a phone cut.
 - **Dabs**: `--payment-dab`, a paint dab drawn as a mask, is the bullet where facts are listed; the booking emails use four dab images.
 - **Hatches** mark days in the calendar: a day off is hatched one way; a day with a lesson takes `--hatch-booked`, finer and fainter, leaning the other. Never an underline or a dot.
 
@@ -83,8 +83,8 @@ Paper and colour do the work. Six shadow tokens: `shadow-dialog` under dialogs, 
 
 - **Home:** the blue column with “Portuguese Lessons”, the line “One to one, at your pace. Online or in person.”, Book a lesson and two compact outline buttons; beside it the lavender-soft column of three principles, each with a splat.
 - **How I teach:** the largest title, a fan of paint, three points with splats, the blue band “Meet Inês”, and the callout “Beginners welcome.” with its action.
-- **Lessons:** the title over its painted field, three cards (Trial lesson €20, 60-minute €25, 90-minute €35) and a closing band on blue.
-- **FAQ:** the title with a splat, an index of groups in `coral-action`, questions that open in place, and “Ask me before you book.” with WhatsApp and Book a lesson.
+- **Lessons:** the title on lavender beside its painted field on blue, three cards (Trial lesson €20, 60-minute €25, 90-minute €35) and a closing band on blue.
+- **FAQ:** the title with a splat, an index of groups in `ink` with the current one in `coral-action`, questions that open in place, and “Ask me before you book.” with WhatsApp and Book a lesson.
 - **Booking** and **Your lessons:** the blue account bar with its cut splat, the choices, and the calendar of free days on the sheet.
 - **Inês's schedule:** the same bar, five tabs on raised paper (Students, Timetable, Receipts, Expressions, Profile), the lesson happening now and her week.
 - **Terms & privacy** is the one dialog every page opens: paper under the `sheet`, `squiggle-panel`, a `rule` edge, `shadow-dialog`.

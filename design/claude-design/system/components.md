@@ -4,7 +4,7 @@ One section per piece. The first sentence is the summary Claude Design shows; th
 
 ## SiteHeader
 
-The header on every public page: the wordmark home, three links and the one Booking pill. It is `paper` under the grain, 108px tall with a 1px rule under it (84px on a phone, where the links fold into a menu button). Links are `nav-label` in `blue-deep` and turn `coral-action` under the pointer; Booking is the only pill, `blue-deep` with `paper-light` text on `squiggle-pill`, 44px tall.
+The header on every public page: the wordmark home, three links and the one Booking pill. It is `paper` under the grain, 108px tall with a hairline of ink at 10% under it (84px on a phone, where the links fold into a menu button). Links are `nav-label` in `blue-deep` and turn `coral-action` under the pointer; Booking is the only pill, `blue-deep` with `paper-light` text on `squiggle-pill`, 44px tall.
 
 ## AccountBar
 
@@ -20,7 +20,7 @@ The footer under every page: `blue-deep` with a 2px `lavender` rule along its to
 
 ## PhoneMenu
 
-The menu on a phone, open over the page. Each link is a row 78px tall with its own splat beside it; under them a `blue-deep` card on `squiggle-panel` holds Booking. The close button is 46px with a `rule` edge.
+The menu on a phone, open over the page. Each place is a row 78px tall with its own splat beside it, and Sign in closes the list for anyone not signed in; under them a `blue-deep` card on `squiggle-panel` holds Book a lesson and Message on WhatsApp. The close button is 46px with a `rule` edge.
 
 ## HomeHero
 
@@ -28,7 +28,7 @@ The home: her title, Book a lesson, and three principles on lilac. Left, a `blue
 
 ## ApproachIntro
 
-How I teach: the largest title on the site, a fan of paint and three points. The title is `page-title` (71.68px, 46.8px on a phone) in `ink` with one phrase in `blue-deep`; the cream and blue fan field sits behind it. Each point is a splat, an `item-title` and a line or two of `item-text`.
+How I teach: the largest title on the site, a fan of paint and three points. The title is `page-title` (71.68px, 46.8px on a phone) in `ink` with its last word in `blue-deep`, on a `lavender` column with the cream and blue fan field behind it. Each point is a splat, an `item-title` and a line or two of `item-text`, on a `lavender-soft` rail from 821px wide.
 
 ## TeacherBand
 
@@ -40,7 +40,7 @@ A closing line and its action. One sentence in `callout-title` (58.88px at -0.04
 
 ## LessonsHero
 
-The Lessons title over its painted field. `lessons-title` (56.32px, 31.2px on a phone) in `ink` on the open-centre lavender field, which has its own phone cut.
+The Lessons title beside its painted field. `lessons-title` (56.32px, 31.2px on a phone) in `ink` on a `lavender` column; beside it a `blue-deep` column holds the open-centre lavender field. On a phone the title takes the band and the blue column is a strip at its right edge, with the field's phone cut.
 
 ## LessonProducts
 
@@ -48,7 +48,7 @@ The three lessons and their prices. Each card is cut by its own radii (not a tok
 
 ## LessonsClosing
 
-The closing band of Lessons, on blue. A splat that lands, “In Porto or online” in `closing-label` capitals (19.2px, 15.2px on a phone) in `paper`, a line about price, and two compact buttons: Book a lesson in coral and Payment questions in outline, on a `blue-deep` band cut by `squiggle-card`.
+The closing band of Lessons, on blue. A splat that lands, “In Porto or online” in `closing-label` capitals (19.2px, 15.2px on a phone) in `paper`, a line about price, and two compact buttons: Book a lesson in coral and Payment questions in outline, on a `blue-deep` band cut by `squiggle-panel` (`squiggle-card` on a phone).
 
 ## FaqHero
 
@@ -56,7 +56,7 @@ The questions title and its splat. `questions-title` (58.88px, 37.44px on a phon
 
 ## FaqReference
 
-The index and the groups of questions, one open. The index lists each group in `index-label` capitals in `coral-action`, 56px rows; each group has a `group-title` in Beth Ellen; each question is a disclosure row (`question-text`) with a drawn symbol, and its answer in `answer-text`. Questions open in place; nothing navigates.
+The index and the groups of questions, one open. The index lists each group in `index-label` capitals in `ink`, the current one in `coral-action`, in 56px rows on a `lavender-soft` rail from 821px wide; each group has a `group-title` in Beth Ellen; each question is a disclosure row (`question-text`) with a drawn symbol, and its answer in `answer-text`. Questions open in place; nothing navigates.
 
 ## FaqContact
 
