@@ -9,13 +9,13 @@ import {
   slotOf
 } from "./series.mjs";
 import { buildCalendarInvite, buildCalendarSeriesInvite, calendarUid } from "./ics.mjs";
-import { deliver as sendEmail, emailLifecycle, emailLifecycleMatchesSql, LIFECYCLE_EMAIL_KINDS, purgeExpiredEmailPayloads, retryEmail, splitWhen } from "./email.mjs";
+import { deliver as sendEmail, EMAIL_MAX_ATTEMPTS, emailLifecycle, emailLifecycleMatchesSql, LIFECYCLE_EMAIL_KINDS, purgeExpiredEmailPayloads, retryEmail, splitWhen } from "./email.mjs";
 import {
   FREE_LABEL, emailChangeConfirm, emailChangeNotice, lessonBookedTeacher, lessonCancelledTeacher, lessonMovedTeacher, lessonReminder,
   passwordReset, paymentFailed, paymentReceipt, paymentReceivedTeacher, priceValue, signInLink, studentBooked,
   studentCancelled, studentMoved, welcome as welcomeTemplate, dormantInvite
 } from "./email-templates.mjs";
-import { NO_EMAIL_YET, isNoEmailYet, realEmail, withRealEmail } from "./no-email.mjs";
+import { ERASED_EMAIL, NO_EMAIL_YET, isNoEmailYet, isPlaceholderEmail, realEmail, withRealEmail } from "./no-email.mjs";
 import { isStudentLike, studentEmailableSql, studentLikeSql } from "./student-like.mjs";
 import {
   chargeSavedCard,
@@ -27,7 +27,9 @@ import {
   expireCheckoutSession,
   listCompletedCheckoutSessions,
   refundPayment,
+  retrieveCharge,
   retrieveCheckoutSession,
+  retrievePaymentIntent,
   retrieveRefund,
   retrieveSetupIntent,
   lessonCardSessionProblem,
@@ -80,7 +82,7 @@ import {
 } from "./time.mjs";
 import { asTutor, currentTutor, tutorOf } from "./tutor.mjs";
 import { envForTutor, everyTutor, tutorForRequest } from "./directory.mjs";
-import { bookingReference, createManageToken, readManageToken, safeEqual } from "./tokens.mjs";
+import { bookingReference, createManageToken, createUnsubscribeToken, readManageToken, readUnsubscribeToken, safeEqual, sign } from "./tokens.mjs";
 import { receiptLines, receiptMonth, yearTotals } from "./receipts.mjs";
 import { ExpressionProblem, expressionsRequest } from "./expressions.mjs";
 import { approvedTranslations, pendingTranslationCount, submitTranslation, translationsMissing, translationsReview } from "./expression-translations.mjs";
@@ -715,7 +717,11 @@ export async function sendLessonReminders(env, now = new Date()) {
        AND NOT EXISTS (
          SELECT 1 FROM email_log e
          WHERE e.dedupe_key = 'student:reminder:' || b.id || ':' || b.sequence
-           AND (e.status NOT IN ('failed', 'pending') OR e.created_at > ?3 OR e.send_claim_until > ?5))
+           AND (e.status NOT IN ('failed', 'pending')
+             OR e.attempts >= ${EMAIL_MAX_ATTEMPTS}
+             OR e.send_claim_until > ?5
+             OR (e.next_retry_at IS NOT NULL AND e.next_retry_at > ?5)
+             OR (e.next_retry_at IS NULL AND e.status = 'failed' AND e.created_at > ?3)))
        AND ${studentEmailableSql("b")}
      ORDER BY b.starts_at LIMIT ${REMINDER_BATCH}`
   )
@@ -754,7 +760,9 @@ export async function sendLessonReminders(env, now = new Date()) {
         bookingId: row.id,
         dedupeKey: `student:reminder:${row.id}:${row.sequence}`,
         replyTo: settings.replyToEmail || env.TEACHER_EMAIL || settings.teacherEmail || undefined,
-        content
+        content,
+        respectBackoff: true,
+        backoffNow: now
       });
       // The link was delivered here, so the "Your online lesson link" email must
       // not follow. A held send delivered nothing and is not marked.
@@ -1183,7 +1191,7 @@ async function currentStudent(request, env) {
     env.DB.prepare("SELECT * FROM students WHERE id = ?").bind(studentId).first(),
     sessionHash(bearer).then((hash) => env.DB.prepare("SELECT token_hash FROM revoked_sessions WHERE token_hash = ?").bind(hash).first())
   ]);
-  if (!student || sessionVersion(bearer) !== (student.session_version ?? 0)) return null;
+  if (!student || student.erased_at || sessionVersion(bearer) !== (student.session_version ?? 0)) return null;
   return revoked ? null : student;
 }
 
@@ -1662,27 +1670,37 @@ function dormantEmailInput(body) {
 function dormantAuthorization(env, student, teacher) {
   const sql = `(${teacher.sql}) AND EXISTS (SELECT 1 FROM students dormant_owner
     WHERE dormant_owner.id = ? AND dormant_owner.email = ? AND dormant_owner.session_version = ? AND dormant_owner.role = ?
+      AND dormant_owner.dormant_unsubscribed_at IS NULL
       AND ${studentLikeSql("dormant_owner")} AND ${dormantSql("dormant_owner")})`;
   const values = [...teacher.values, student.id, student.email, student.session_version ?? 0, student.role];
   return { sql, values, async assert() {
     await teacher.assert();
     if (!await env.DB.prepare(`SELECT 1 AS allowed WHERE ${sql}`).bind(...values).first()) {
-      throw new WelcomeChangedError("Their details have changed, or they are no longer dormant. Please reload before sending again.");
+      throw new WelcomeChangedError("Their details have changed, they are no longer dormant, or they’ve unsubscribed. Please reload before sending again.");
     }
   } };
+}
+
+function unsubscribeUrl(env, token, apiOrigin = "") {
+  const base = String(env.PUBLIC_API_URL || apiOrigin || tutorOf(env).site.url).replace(/\/+$/, "");
+  return `${base}/unsubscribe?token=${encodeURIComponent(token)}`;
 }
 
 /**
  * Her come-back email to one dormant student. A student is given the
  * one-click way in her welcome uses, so someone she set up and never welcomed
  * isn't turned away for having no password; it then counts as their welcome.
+ * Carries RFC 8058 List-Unsubscribe headers and a visible opt-out link.
  * Trying the same words again the same day after a failure resends the first
  * attempt's exact request, so a reply lost on the way never sends it twice.
  */
-async function sendDormantInvite(env, { student, settings, words, owner }) {
+async function sendDormantInvite(env, { student, settings, words, owner, apiOrigin = "" }) {
   const signIn = student.role === "student" ? await issueSignInLink(env, student, WELCOME_LINK_MINUTES, owner) : null;
+  const unsubToken = await createUnsubscribeToken(student.id, env.BOOKING_TOKEN_SECRET);
+  const unsubLink = unsubscribeUrl(env, unsubToken, apiOrigin);
   const { subject, content } = dormantInvite({ tutor: tutorOf(env),
-    subject: words.subject, message: words.message, signInUrl: signIn?.url ?? "", bookUrl: siteUrl(env, "/book/")
+    subject: words.subject, message: words.message, signInUrl: signIn?.url ?? "", bookUrl: siteUrl(env, "/book/"),
+    unsubscribeUrl: unsubLink
   });
   const sameSend = await sessionHash(JSON.stringify([student.email, words.subject, words.message]));
   return deliver(env, {
@@ -1691,6 +1709,10 @@ async function sendDormantInvite(env, { student, settings, words, owner }) {
     kind: "student_dormant_invite",
     dedupeKey: `dormant:${student.id}:${student.session_version ?? 0}:${dateKey(new Date(), homeZone())}:${sameSend}`,
     replyTo: settings.replyToEmail || env.TEACHER_EMAIL || settings.teacherEmail || undefined,
+    headers: {
+      "List-Unsubscribe": `<${unsubLink}>`,
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"
+    },
     content, authorization: owner
   });
 }
@@ -1704,7 +1726,7 @@ async function teacherStudentList(env, studentId = null) {
   const [{ results }, { results: declinedRows }, { results: rates }] = await Promise.all([
     env.DB.prepare(
       `SELECT s.id, s.name, s.email, s.phone, COALESCE(s.nif, '') AS nif, COALESCE(s.residence_country, '') AS residence, s.created_at, COALESCE(s.mark, '') AS mark, s.awaiting_welcome,
-         ${dormantSql("s")} AS dormant, s.dormant_emailed_at,
+         ${dormantSql("s")} AS dormant, s.dormant_emailed_at, s.dormant_unsubscribed_at,
          (COALESCE(s.stripe_customer_id, '') != '' AND COALESCE(s.stripe_payment_method, '') != '') AS has_card,
          s.card_consent_at,
          (s.password_hash != '' OR s.google_sub IS NOT NULL OR s.last_login_at IS NOT NULL) AS signed_in,
@@ -1783,6 +1805,7 @@ async function teacherStudentList(env, studentId = null) {
     weekly: Number(row.weekly ?? 0),
     dormant: Boolean(row.dormant),
     dormantEmailedAt: row.dormant_emailed_at ?? null,
+    dormantUnsubscribedAt: row.dormant_unsubscribed_at ?? null,
     // What they pay, a 90-minute price derived from a 60-minute one included,
     // and the prices set for them, which is what she edits.
     prices: withDerived(own[row.id] ?? {}),
@@ -2319,6 +2342,98 @@ async function getBookingByToken(env, token) {
   return env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(bookingId).first();
 }
 
+/** HMAC-hash the normalized client IP before storing it in `request_limits`. */
+async function rateLimitIp(env, request) {
+  const normalized = rateLimitAddress(request.headers.get("CF-Connecting-IP"));
+  return sign(`ip:${normalized}`, env.BOOKING_TOKEN_SECRET);
+}
+
+function escapeHtmlPage(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function unsubscribeHtmlResponse(title, bodyHtml, status = 200) {
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtmlPage(title)}</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#f5ecd9;color:#1a3169;margin:0;padding:40px 16px}main{max-width:460px;margin:0 auto;background:#fbf4e5;border-radius:16px;padding:28px 24px}h1{margin:0 0 12px;font-size:22px}p{margin:0 0 18px;line-height:1.55}button{background:#b43a26;color:#fff;border:0;border-radius:20px;padding:12px 22px;font:600 15px/1.2 inherit;cursor:pointer}</style></head><body><main><h1>${escapeHtmlPage(title)}</h1>${bodyHtml}</main></body></html>`;
+  return new Response(html, {
+    status,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Referrer-Policy": "no-referrer",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'"
+    }
+  });
+}
+
+/**
+ * RFC 8058 one-click unsubscribe for dormant student come-back emails.
+ * GET renders a confirmation page and NEVER mutates state (preventing email
+ * link scanners from auto-unsubscribing); POST verifies the signed token and
+ * records `dormant_unsubscribed_at`.
+ */
+async function handleUnsubscribe(request, env, url) {
+  const tutor = tutorOf(env);
+  if (request.method === "GET") {
+    const token = url.searchParams.get("token") ?? "";
+    const studentId = await readUnsubscribeToken(token, env.BOOKING_TOKEN_SECRET);
+    if (!studentId) {
+      return unsubscribeHtmlResponse("Invalid unsubscribe link", "<p>This unsubscribe link is not valid.</p>", 400);
+    }
+    const student = await env.DB.prepare("SELECT dormant_unsubscribed_at FROM students WHERE id = ?").bind(studentId).first();
+    if (student?.dormant_unsubscribed_at) {
+      return unsubscribeHtmlResponse(
+        "Already unsubscribed",
+        `<p>You’re already unsubscribed from come-back emails from ${escapeHtmlPage(tutor.brand)}. You’ll still receive emails about any lessons you book.</p>`,
+        200
+      );
+    }
+    return unsubscribeHtmlResponse(
+      "Unsubscribe from come-back emails",
+      `<p>Confirm below to stop receiving come-back emails from ${escapeHtmlPage(tutor.brand)}. You’ll still receive emails about any lessons you book.</p>` +
+        `<form method="POST" action="/unsubscribe"><input type="hidden" name="token" value="${escapeHtmlPage(token)}"><input type="hidden" name="List-Unsubscribe" value="One-Click"><button type="submit">Unsubscribe</button></form>`,
+      200
+    );
+  }
+
+  if (request.method !== "POST") return new Response("Method not allowed.", { status: 405 });
+  const origin = request.headers.get("Origin");
+  const allowed = String(env.ALLOWED_ORIGIN ?? "").split(",").map((value) => value.trim()).filter(Boolean);
+  if (origin && origin !== url.origin && !allowed.includes(origin)) {
+    return new Response("This origin is not allowed.", { status: 403 });
+  }
+  const ip = await rateLimitIp(env, request);
+  if (!await takeRateLimit(env, `unsubscribe:${ip}`, 30)) {
+    return unsubscribeHtmlResponse("Too many requests", "<p>Please wait a few minutes and try again.</p>", 429);
+  }
+  let token = url.searchParams.get("token") ?? "";
+  if (!token) {
+    const raw = await readBody(request, 4096);
+    const contentType = (request.headers.get("Content-Type") ?? "").toLowerCase();
+    if (contentType.startsWith("application/x-www-form-urlencoded")) {
+      token = new URLSearchParams(raw).get("token") ?? "";
+    } else if (contentType.startsWith("application/json")) {
+      try { token = String(JSON.parse(raw)?.token ?? ""); } catch { token = ""; }
+    }
+  }
+  const studentId = await readUnsubscribeToken(token, env.BOOKING_TOKEN_SECRET);
+  if (!studentId) {
+    return unsubscribeHtmlResponse("Invalid unsubscribe link", "<p>This unsubscribe link is not valid.</p>", 400);
+  }
+  await env.DB.prepare(
+    "UPDATE students SET dormant_unsubscribed_at = COALESCE(dormant_unsubscribed_at, ?) WHERE id = ?"
+  ).bind(new Date().toISOString(), studentId).run();
+  return unsubscribeHtmlResponse(
+    "You’ve been unsubscribed",
+    `<p>You won’t receive come-back emails from ${escapeHtmlPage(tutor.brand)} again. You’ll still receive emails about any lessons you book.</p>`,
+    200
+  );
+}
+
 /** Answer one request, as the tutor it belongs to, from their own env. */
 async function answer(request, env, ctx) {
   if (request.method === "OPTIONS") {
@@ -2334,6 +2449,10 @@ async function answer(request, env, ctx) {
     if (!tutorOf(env).features?.expressions && EXPRESSIONS_PATH.test(path)) return fail("Not found.", 404, request, env);
     if (!env.BOOKING_TOKEN_SECRET) return fail("The booking service is not fully configured.", 500, request, env);
 
+    if (path === "/unsubscribe" && (request.method === "GET" || request.method === "POST")) {
+      return await handleUnsubscribe(request, env, url);
+    }
+
     if (request.method !== "GET" && request.method !== "HEAD" && path !== "/stripe/webhook") {
       const origin = request.headers.get("Origin");
       const allowed = String(env.ALLOWED_ORIGIN ?? "").split(",").map((value) => value.trim()).filter(Boolean);
@@ -2347,8 +2466,9 @@ async function answer(request, env, ctx) {
       }
       if (Number(request.headers.get("Content-Length") || 0) > bodyLimitFor(path)) return fail("Request too large.", 413, request, env);
       // Cloudflare supplies this trusted edge header. It cannot be replaced
-      // with an arbitrary body/email key to bypass unauthenticated limits.
-      const ip = rateLimitAddress(request.headers.get("CF-Connecting-IP"));
+      // with an arbitrary body/email key to bypass unauthenticated limits, and
+      // is HMAC-hashed so raw IPs are never stored in D1.
+      const ip = await rateLimitIp(env, request);
       if (path.startsWith("/auth/") && !await takeRateLimit(env, `auth:${ip}`, 40)) {
         return fail("Too many attempts. Please wait 15 minutes.", 429, request, env);
       }
@@ -2504,33 +2624,96 @@ const worker = {
   }
 };
 
+const SWEEP_LEASE_MS = 90_000;
+const NIGHTLY_LEASE_MS = 5 * 60_000;
+const TOKEN_PRUNE_GRACE_MS = 2 * 3600000;
+
+/**
+ * Lightweight D1 lease preventing overlapping 1-minute cron fan-out when a
+ * slow sweep outlasts 60 seconds. Released immediately in `finally`, and
+ * self-healing after `ttlMs` if an isolate is terminated mid-sweep.
+ */
+export async function acquireSweepLease(env, name = "minute", ttlMs = SWEEP_LEASE_MS, now = new Date()) {
+  const owner = crypto.randomUUID();
+  const nowIso = now.toISOString();
+  const leasedUntil = new Date(now.getTime() + ttlMs).toISOString();
+  const claimed = await env.DB.prepare(
+    `INSERT INTO sweep_leases (name, owner, leased_until) VALUES (?, ?, ?)
+     ON CONFLICT(name) DO UPDATE SET owner = excluded.owner, leased_until = excluded.leased_until
+     WHERE sweep_leases.leased_until <= ?`
+  ).bind(name, owner, leasedUntil, nowIso).run();
+  return (claimed?.meta?.changes ?? 0) > 0 ? owner : null;
+}
+
+export async function releaseSweepLease(env, name, owner) {
+  if (!owner) return;
+  await env.DB.prepare("DELETE FROM sweep_leases WHERE name = ? AND owner = ?")
+    .bind(name, owner).run().catch(() => {});
+}
+
+/** Nightly cleanup of expired tokens, sessions, OAuth states and rate windows. */
+export async function pruneExpiredRows(env, now = new Date()) {
+  const nowIso = now.toISOString();
+  const tokenCutoff = new Date(now.getTime() - TOKEN_PRUNE_GRACE_MS).toISOString();
+  await env.DB.batch([
+    // A day after its start, any window (an hour at most) has closed.
+    env.DB.prepare("DELETE FROM request_limits WHERE window < ?").bind(Math.floor(now.getTime() / 1000) - 86400),
+    env.DB.prepare("DELETE FROM revoked_sessions WHERE expires_at < ?").bind(now.getTime()),
+    env.DB.prepare("DELETE FROM sign_in_links WHERE expires_at < ?").bind(nowIso),
+    env.DB.prepare("DELETE FROM password_resets WHERE created_at < ?").bind(tokenCutoff),
+    env.DB.prepare("DELETE FROM email_changes WHERE created_at < ?").bind(tokenCutoff),
+    env.DB.prepare("DELETE FROM google_calendar_oauth_states WHERE expires_at < ?").bind(nowIso)
+  ]);
+}
+
+async function runMinuteSweep(env) {
+  const lease = await acquireSweepLease(env, "minute", SWEEP_LEASE_MS);
+  if (!lease) return false;
+  try {
+    await Promise.allSettled([
+      syncMissingCheckoutContacts(env).catch((error) => console.error("sync-checkout-contacts", String(error?.message ?? error))),
+      chargeDueLessons(env).catch((error) => console.error("charge-due-lessons", String(error?.message ?? error))),
+      chargeDueSameDayFees(env).catch((error) => console.error("charge-due-same-day-fees", String(error?.message ?? error))),
+      retryPaymentRecovery(env).catch((error) => console.error("retry-payment-recovery", String(error?.message ?? error))),
+      retryRefunds(env).catch((error) => console.error("retry-refunds", String(error?.message ?? error))),
+      resendFailedEmails(env).catch((error) => console.error("resend-failed-emails", String(error?.message ?? error))),
+      syncPendingMeetings(env, row => notifyMeetingReady(env, row), { leadHours: REMINDER_LEAD_HOURS, quietHours: REMINDER_QUIET_HOURS })
+        .catch((error) => console.error("sync-pending-meetings", String(error?.message ?? error))),
+      sendLessonReminders(env).catch((error) => console.error("send-lesson-reminders", String(error?.message ?? error))),
+      // Homework whose marking was interrupted, or whose notice failed to send.
+      homeworkNotices(env).catch((error) => console.error("homework-notices", String(error?.message ?? error))),
+      releaseExpiredHolds(env).catch((error) => console.error("release-holds", String(error?.message ?? error)))
+    ]);
+    return true;
+  } finally {
+    await releaseSweepLease(env, "minute", lease);
+  }
+}
+
+async function runNightlySweep(env) {
+  const lease = await acquireSweepLease(env, "nightly", NIGHTLY_LEASE_MS);
+  if (!lease) return false;
+  try {
+    await Promise.allSettled([
+      topUpOpenSeries(env).catch((error) => console.error("top-up-series", String(error?.message ?? error))),
+      pruneExpiredRows(env).catch((error) => console.error("prune-expired-rows", String(error?.message ?? error)))
+    ]);
+    return true;
+  } finally {
+    await releaseSweepLease(env, "nightly", lease);
+  }
+}
+
 /** One tutor's share of the minute and nightly work. */
 function sweep(event, env, ctx) {
-  ctx.waitUntil(syncMissingCheckoutContacts(env));
-  ctx.waitUntil(chargeDueLessons(env));
-  ctx.waitUntil(chargeDueSameDayFees(env));
-  ctx.waitUntil(retryPaymentRecovery(env));
-  ctx.waitUntil(retryRefunds(env));
-  ctx.waitUntil(resendFailedEmails(env));
-  ctx.waitUntil(syncPendingMeetings(env, row => notifyMeetingReady(env, row), { leadHours: REMINDER_LEAD_HOURS, quietHours: REMINDER_QUIET_HOURS }));
-  ctx.waitUntil(sendLessonReminders(env));
-  // Homework whose marking was interrupted, or whose notice failed to send.
-  ctx.waitUntil(homeworkNotices(env));
-  ctx.waitUntil(releaseExpiredHolds(env).catch((error) => console.error("release-holds", String(error?.message ?? error))));
+  ctx.waitUntil(runMinuteSweep(env));
 
   // The account has a finite trigger allowance. One per-minute trigger owns
   // prompt money work, and only its 03:10 UTC tick runs the larger nightly
-  // calendar extension query.
+  // calendar extension and expired-token pruning queries under their own lease.
   const scheduledAt = new Date(event?.scheduledTime ?? Date.now());
   if (!event?.cron || (scheduledAt.getUTCHours() === 3 && scheduledAt.getUTCMinutes() === 10)) {
-    ctx.waitUntil(topUpOpenSeries(env));
-    ctx.waitUntil(env.DB.batch([
-      // A day after its start, any window (an hour at most) has closed.
-      env.DB.prepare("DELETE FROM request_limits WHERE window < ?").bind(Math.floor(Date.now() / 1000) - 86400),
-      env.DB.prepare("DELETE FROM revoked_sessions WHERE expires_at < ?").bind(Date.now())
-    ]));
-    ctx.waitUntil(env.DB.prepare("DELETE FROM sign_in_links WHERE expires_at < ?").bind(new Date().toISOString()).run()
-      .catch((error) => console.error("prune-sign-in-links", String(error?.message ?? error))));
+    ctx.waitUntil(runNightlySweep(env));
   }
 }
 
@@ -2756,7 +2939,13 @@ export async function chargeDueSameDayFees(env, now = new Date()) {
   )
     .bind(staleProcessing, retryCutoff)
     .all();
-  for (const row of results ?? []) await chargeOneSameDayFee(env, row.id, now);
+  for (const row of results ?? []) {
+    try {
+      await chargeOneSameDayFee(env, row.id, now);
+    } catch (error) {
+      console.error("same-day-fee-sweep", row.id, String(error?.message ?? error));
+    }
+  }
 }
 
 /**
@@ -2983,14 +3172,26 @@ export async function retryPaymentRecovery(env) {
         FROM outstanding)
       SELECT * FROM repair WHERE repair_lesson OR repair_fee ORDER BY updated_at LIMIT 20`).all();
     for (const row of results ?? []) {
-      const lessonType = await env.DB.prepare("SELECT * FROM lesson_types WHERE id = ?").bind(row.lesson_type_id).first();
-      if (!lessonType) continue;
-      if (row.repair_lesson) {
-        await notifyPaymentDue(env, { row, lessonType, amountCents: row.charged_cents ?? row.amount_cents,
-          purpose: row.attendance_status === "no_show" ? "no-show" : "lesson" });
-      }
-      if (row.repair_fee) {
-        await notifyPaymentDue(env, { row, lessonType, amountCents: row.same_day_fee_cents, purpose: "same-day-fee" });
+      try {
+        const lessonType = await env.DB.prepare("SELECT * FROM lesson_types WHERE id = ?").bind(row.lesson_type_id).first();
+        if (!lessonType) continue;
+        if (row.repair_lesson) {
+          try {
+            await notifyPaymentDue(env, { row, lessonType, amountCents: row.charged_cents ?? row.amount_cents,
+              purpose: row.attendance_status === "no_show" ? "no-show" : "lesson" });
+          } catch (error) {
+            console.error("payment-recovery-lesson", row.reference ?? row.id, String(error?.message ?? error));
+          }
+        }
+        if (row.repair_fee) {
+          try {
+            await notifyPaymentDue(env, { row, lessonType, amountCents: row.same_day_fee_cents, purpose: "same-day-fee" });
+          } catch (error) {
+            console.error("payment-recovery-fee", row.reference ?? row.id, String(error?.message ?? error));
+          }
+        }
+      } catch (error) {
+        console.error("payment-recovery-row", row.reference ?? row.id, String(error?.message ?? error));
       }
     }
   }
@@ -3040,10 +3241,14 @@ export async function retryPaymentRecovery(env) {
       SELECT b.*, CASE WHEN attendance_status = 'no_show' THEN 'no-show' ELSE 'lesson' END AS purpose,
         COALESCE(charged_cents, amount_cents) AS captured_amount FROM bookings b)
     SELECT e.dedupe_key FROM email_log e JOIN payment b ON b.id = e.booking_id
-    WHERE ((e.status = 'failed' AND e.created_at < ?) OR e.status = 'pending')
-      AND e.request_json IS NOT NULL AND e.created_at > ?
-      AND (e.first_attempt_at IS NULL OR e.first_attempt_at > ?)
-      AND (e.send_claim_until IS NULL OR e.send_claim_until <= ?)
+    WHERE (
+        (e.status = 'failed' AND ((e.next_retry_at IS NOT NULL AND e.next_retry_at <= ?4) OR (e.next_retry_at IS NULL AND e.created_at < ?1)))
+        OR e.status = 'pending'
+      )
+      AND e.attempts < ${EMAIL_MAX_ATTEMPTS}
+      AND e.request_json IS NOT NULL AND e.created_at > ?2
+      AND (e.first_attempt_at IS NULL OR e.first_attempt_at > ?3)
+      AND (e.send_claim_until IS NULL OR e.send_claim_until <= ?4)
       AND (
         (b.captured_amount > 0
           AND (b.charge_request IS NULL OR CASE WHEN json_valid(b.charge_request)
@@ -3065,8 +3270,8 @@ export async function retryPaymentRecovery(env) {
                 OR (e.kind = 'teacher_same_day_fee_paid' AND e.dedupe_key = 'same-day-paid-teacher:' || b.id)))))
       )
       AND ((e.kind LIKE 'student_%' AND e.recipient = b.student_email AND ${studentEmailableSql("b")})
-        OR (e.kind LIKE 'teacher_%' AND e.recipient = ?))
-    ORDER BY e.created_at LIMIT 25`)
+        OR (e.kind LIKE 'teacher_%' AND e.recipient = ?5))
+    ORDER BY COALESCE(e.next_retry_at, e.created_at) LIMIT 25`)
     .bind(failedBefore, cutoff, cutoff, now, env.TEACHER_EMAIL || settings.teacherEmail || "").all();
   for (const notice of notices ?? []) {
     try { await retryEmail(env, notice.dedupe_key); }
@@ -3082,15 +3287,19 @@ export async function resendFailedEmails(env) {
   const teacherEnabled = teacherNotificationsEnabled(env) && Boolean(env.TEACHER_EMAIL || settings.teacherEmail);
   const { results } = await env.DB.prepare(
     `SELECT e.* FROM email_log e JOIN bookings b ON b.id = e.booking_id
-     WHERE ((e.status = 'failed' AND e.created_at < ?) OR e.status = 'pending')
-       AND e.request_json IS NOT NULL AND (e.send_claim_until IS NULL OR e.send_claim_until <= ?)
+     WHERE (
+         (e.status = 'failed' AND ((e.next_retry_at IS NOT NULL AND e.next_retry_at <= ?2) OR (e.next_retry_at IS NULL AND e.created_at < ?1)))
+         OR e.status = 'pending'
+       )
+       AND e.attempts < ${EMAIL_MAX_ATTEMPTS}
+       AND e.request_json IS NOT NULL AND (e.send_claim_until IS NULL OR e.send_claim_until <= ?2)
        AND e.kind IN (${LIFECYCLE_EMAIL_KINDS.map(kind => `'${kind}'`).join(", ")})
        AND ${emailLifecycleMatchesSql("e")}
        AND (
          (e.kind LIKE 'student_%' AND e.recipient = b.student_email AND ${studentEmailableSql("b")})
-         OR (e.kind LIKE 'teacher_%' AND ? = 1 AND e.recipient = ?)
+         OR (e.kind LIKE 'teacher_%' AND ?3 = 1 AND e.recipient = ?4)
        )
-     ORDER BY e.created_at LIMIT 25`
+     ORDER BY COALESCE(e.next_retry_at, e.created_at) LIMIT 25`
   )
     // Match every member's immutable snapshot before the limit, including
     // consolidated series and selections. Reminders, Meet and payment notices
@@ -3182,9 +3391,14 @@ async function handleHealth(request, env) {
     const row = await env.DB.prepare("SELECT COUNT(*) AS count FROM lesson_types WHERE active = 1").first();
     lessonTypes = row?.count ?? 0;
     // Sign-up writes nif (migration 0017), every Google sign-in and password
-    // reset writes email_verified_at (0020), and receipts read where a student
-    // lives (0039), so the absence of any is an outage.
-    await env.DB.prepare("SELECT nif, email_verified_at, residence_country, residence_set_by FROM students LIMIT 0").first();
+    // reset writes email_verified_at (0020), receipts read where a student
+    // lives (0039), and reliability hardening adds dispute/refund, backoff,
+    // lease, opt-out and erasure schema (0040), so the absence of any is an outage.
+    await env.DB.prepare("SELECT nif, email_verified_at, residence_country, residence_set_by, dormant_unsubscribed_at, erased_at FROM students LIMIT 0").first();
+    await env.DB.prepare("SELECT refunded_cents, same_day_fee_refunded_cents FROM bookings LIMIT 0").first();
+    await env.DB.prepare("SELECT attempts, next_retry_at FROM email_log LIMIT 0").first();
+    await env.DB.prepare("SELECT id FROM booking_disputes LIMIT 0").first();
+    await env.DB.prepare("SELECT name FROM sweep_leases LIMIT 0").first();
     settings = await loadSettings(env);
     teacherEmail = env.TEACHER_EMAIL || settings.teacherEmail;
   } catch {
@@ -3419,7 +3633,7 @@ async function handleCreate(request, env, ctx) {
   // bounds above are per account. Bound them per connection as well, so fresh
   // accounts cannot keep the calendar held.
   if (needsCardSetup) {
-    const ip = rateLimitAddress(request.headers.get("CF-Connecting-IP"));
+    const ip = await rateLimitIp(env, request);
     if (!await takeRateLimit(env, `hold:${ip}`, 8, 3600)) {
       return fail(`That’s several bookings in a short time. Please email ${tutorOf(env).shortName} directly instead.`, 429, request, env);
     }
@@ -4868,7 +5082,7 @@ async function completeRefund(env, bookingId, now = new Date()) {
   const settle = async () => {
     const [settled] = await env.DB.batch([
       env.DB.prepare(`UPDATE bookings SET status = 'cancelled', cancelled_at = ?, cancelled_by = ?, sequence = sequence + 1,
-        same_day_change = 0, payment_status = 'refunded', updated_at = ?,
+        same_day_change = 0, payment_status = 'refunded', refunded_cents = COALESCE(charged_cents, amount_cents, 0), updated_at = ?,
         same_day_fee_status = CASE WHEN ? = 'teacher' AND same_day_fee_status IN ('scheduled', 'payment_due') THEN 'not_required' ELSE same_day_fee_status END
         WHERE id = ? AND status = 'confirmed' AND payment_status = 'processing'
           AND EXISTS (SELECT 1 FROM booking_refunds WHERE booking_id = bookings.id AND status = 'pending' AND created_at = ? AND attempted_at = ?)`)
@@ -4899,13 +5113,15 @@ async function completeRefund(env, bookingId, now = new Date()) {
     // booked and paid, as a refusal is, and the claim stays as `failed`, which
     // keeps it in her Needs you until a new cancellation replaces it.
     if (refund.status === "failed" || refund.status === "canceled") {
+      const restoreStatus = `CASE WHEN EXISTS (SELECT 1 FROM booking_disputes WHERE booking_id = bookings.id AND part = 'lesson'
+        AND status IN ('warning_needs_response', 'warning_under_review', 'needs_response', 'under_review')) THEN 'disputed' ELSE 'paid' END`;
       const [released] = await env.DB.batch([
-        env.DB.prepare(`UPDATE bookings SET payment_status = 'paid', cancellation_message = NULL, updated_at = ?
+        env.DB.prepare(`UPDATE bookings SET payment_status = ${restoreStatus}, cancellation_message = NULL, updated_at = ?
           WHERE id = ? AND status = 'confirmed' AND payment_status = 'processing'
             AND EXISTS (SELECT 1 FROM booking_refunds WHERE booking_id = bookings.id AND status = 'pending' AND stripe_refund_id = ? AND created_at = ? AND attempted_at = ?)`)
           .bind(attemptAt, bookingId, refund.id, operation.created_at, attemptAt),
         env.DB.prepare(`UPDATE booking_refunds SET status = 'failed' WHERE booking_id = ? AND status = 'pending' AND stripe_refund_id = ? AND created_at = ? AND attempted_at = ?
-            AND EXISTS (SELECT 1 FROM bookings WHERE id = booking_refunds.booking_id AND status = 'confirmed' AND payment_status = 'paid')`)
+            AND EXISTS (SELECT 1 FROM bookings WHERE id = booking_refunds.booking_id AND status = 'confirmed' AND payment_status IN ('paid', 'disputed'))`)
           .bind(bookingId, refund.id, operation.created_at, attemptAt)
       ]);
       if (!(released?.meta?.changes > 0)) return null;
@@ -4926,15 +5142,17 @@ async function completeRefund(env, bookingId, now = new Date()) {
     if (!operation.stripe_refund_id && stripeRefused(error)) {
       try {
         if (error.stripeCode === "charge_already_refunded") return await settle();
+        const restoreStatus = `CASE WHEN EXISTS (SELECT 1 FROM booking_disputes WHERE booking_id = bookings.id AND part = 'lesson'
+          AND status IN ('warning_needs_response', 'warning_under_review', 'needs_response', 'under_review')) THEN 'disputed' ELSE 'paid' END`;
         const finalizeClaim = payload.generation
           ? env.DB.prepare(`UPDATE booking_refunds SET status = 'failed' WHERE booking_id = ? AND status = 'pending' AND stripe_refund_id IS NULL AND created_at = ? AND attempted_at = ?
-              AND EXISTS (SELECT 1 FROM bookings WHERE id = booking_refunds.booking_id AND status = 'confirmed' AND payment_status = 'paid')`)
+              AND EXISTS (SELECT 1 FROM bookings WHERE id = booking_refunds.booking_id AND status = 'confirmed' AND payment_status IN ('paid', 'disputed'))`)
               .bind(bookingId, operation.created_at, attemptAt)
           : env.DB.prepare(`DELETE FROM booking_refunds WHERE booking_id = ? AND status = 'pending' AND stripe_refund_id IS NULL AND created_at = ? AND attempted_at = ?
-              AND EXISTS (SELECT 1 FROM bookings WHERE id = booking_refunds.booking_id AND status = 'confirmed' AND payment_status = 'paid')`)
+              AND EXISTS (SELECT 1 FROM bookings WHERE id = booking_refunds.booking_id AND status = 'confirmed' AND payment_status IN ('paid', 'disputed'))`)
               .bind(bookingId, operation.created_at, attemptAt);
         const [released] = await env.DB.batch([
-          env.DB.prepare(`UPDATE bookings SET payment_status = 'paid', cancellation_message = NULL, updated_at = ?
+          env.DB.prepare(`UPDATE bookings SET payment_status = ${restoreStatus}, cancellation_message = NULL, updated_at = ?
             WHERE id = ? AND status = 'confirmed' AND payment_status = 'processing'
               AND EXISTS (SELECT 1 FROM booking_refunds WHERE booking_id = bookings.id AND status = 'pending' AND stripe_refund_id IS NULL AND created_at = ? AND attempted_at = ?)`)
             .bind(attemptAt, bookingId, operation.created_at, attemptAt),
@@ -4960,10 +5178,14 @@ export async function retryRefunds(env, now = new Date()) {
     AND (stripe_refund_id IS NOT NULL OR created_at >= ?) AND (attempted_at IS NULL OR attempted_at < ?) ORDER BY created_at LIMIT 25`)
     .bind(cutoff, new Date(now.getTime() - 10 * 60000).toISOString()).all();
   for (const operation of results ?? []) {
-    const row = await completeRefund(env, operation.booking_id, now);
-    if (!row || row.refused) continue;
-    const lessonType = await env.DB.prepare("SELECT * FROM lesson_types WHERE id = ?").bind(row.lesson_type_id).first();
-    await notify(env, { event: "cancelled", row, lessonType, settings: await loadSettings(env), manageUrl: "", byTeacher: row.cancelled_by === "teacher" });
+    try {
+      const row = await completeRefund(env, operation.booking_id, now);
+      if (!row || row.refused) continue;
+      const lessonType = await env.DB.prepare("SELECT * FROM lesson_types WHERE id = ?").bind(row.lesson_type_id).first();
+      await notify(env, { event: "cancelled", row, lessonType, settings: await loadSettings(env), manageUrl: "", byTeacher: row.cancelled_by === "teacher" });
+    } catch (error) {
+      console.error("refund-sweep", operation.booking_id, String(error?.message ?? error));
+    }
   }
 }
 
@@ -5449,6 +5671,223 @@ async function confirmLessonCard(env, session) {
  * delivery permanently labelled as handled. A 200 is returned for events we
  * deliberately ignore, or Stripe keeps retrying them.
  */
+const HANDLED_STRIPE_EVENTS = new Set([
+  "checkout.session.completed",
+  "charge.refunded",
+  "refund.created",
+  "refund.updated",
+  "refund.failed",
+  "charge.dispute.created",
+  "charge.dispute.updated",
+  "charge.dispute.closed"
+]);
+const OPEN_DISPUTE_STATUSES = new Set([
+  "warning_needs_response",
+  "warning_under_review",
+  "needs_response",
+  "under_review"
+]);
+
+async function findBookingByPaymentIntent(env, paymentIntentId) {
+  if (!paymentIntentId || typeof paymentIntentId !== "string") return null;
+  const row = await env.DB.prepare(
+    "SELECT * FROM bookings WHERE stripe_payment_intent = ? OR same_day_fee_payment_intent = ? LIMIT 1"
+  ).bind(paymentIntentId, paymentIntentId).first();
+  if (!row) return null;
+  return { row, part: row.stripe_payment_intent === paymentIntentId ? "lesson" : "fee" };
+}
+
+/**
+ * Recompute a booking's lesson or fee payment status and refunded total from
+ * live Stripe Charge state plus recorded Stripe disputes, so Dashboard refunds
+ * and disputes never leave `payment_status = 'paid'` inflating receipts or VAT.
+ */
+async function syncPaymentStateFromCharge(env, { row, part, charge }) {
+  const { results: disputes } = await env.DB.prepare(
+    "SELECT status FROM booking_disputes WHERE booking_id = ? AND part = ?"
+  ).bind(row.id, part).all();
+  const hasOpenDispute = (disputes ?? []).some((d) => OPEN_DISPUTE_STATUSES.has(d.status));
+  const hasLostDispute = (disputes ?? []).some((d) => d.status === "lost");
+  const grossCents = part === "fee"
+    ? (row.same_day_fee_cents ?? charge?.amount ?? 0)
+    : (row.charged_cents ?? row.amount_cents ?? charge?.amount ?? 0);
+  const rawRefunded = Number.isSafeInteger(charge?.amount_refunded) && charge.amount_refunded >= 0
+    ? charge.amount_refunded
+    : (part === "fee" ? (row.same_day_fee_refunded_cents ?? 0) : (row.refunded_cents ?? 0));
+  const refundedCents = grossCents > 0 ? Math.min(grossCents, rawRefunded) : rawRefunded;
+  const fullyRefunded = Boolean(charge?.refunded) || (grossCents > 0 && refundedCents >= grossCents);
+  const nextStatus = hasOpenDispute ? "disputed"
+    : hasLostDispute ? "dispute_lost"
+    : fullyRefunded ? "refunded"
+    : "paid";
+  const now = new Date().toISOString();
+  if (part === "fee") {
+    await env.DB.prepare(
+      `UPDATE bookings SET same_day_fee_status = ?, same_day_fee_refunded_cents = ?, updated_at = ?
+       WHERE id = ? AND same_day_fee_payment_intent = ?
+         AND same_day_fee_status IN ('paid', 'refunded', 'disputed', 'dispute_lost')`
+    ).bind(nextStatus, refundedCents, now, row.id, row.same_day_fee_payment_intent).run();
+  } else {
+    await env.DB.prepare(
+      `UPDATE bookings SET payment_status = ?, refunded_cents = ?, updated_at = ?
+       WHERE id = ? AND stripe_payment_intent = ?
+         AND payment_status IN ('paid', 'refunded', 'disputed', 'dispute_lost')`
+    ).bind(nextStatus, refundedCents, now, row.id, row.stripe_payment_intent).run();
+  }
+}
+
+async function fetchLiveCharge(env, chargeId) {
+  try {
+    return { charge: await retrieveCharge(env, chargeId) };
+  } catch (error) {
+    if (Number(error?.stripeStatus ?? 0) === 404) return { missing: true };
+    return { error: true };
+  }
+}
+
+async function handleStripeChargeRefunded(env, ctx, event) {
+  const obj = event.data?.object ?? {};
+  if (typeof obj.id !== "string" || !obj.id) return new Response("Invalid charge.", { status: 400 });
+  const fetched = await fetchLiveCharge(env, obj.id);
+  if (fetched.missing) return new Response("Unknown charge.", { status: 200 });
+  if (fetched.error || !fetched.charge || fetched.charge.id !== obj.id) {
+    return new Response("Charge couldn’t be verified.", { status: 503 });
+  }
+  const charge = fetched.charge;
+  const paymentIntent = typeof charge.payment_intent === "string" ? charge.payment_intent : "";
+  if (!paymentIntent) return new Response("Ignored.", { status: 200 });
+  const match = await findBookingByPaymentIntent(env, paymentIntent);
+  if (!match) return new Response("Unknown payment.", { status: 200 });
+  if (match.part === "lesson" && match.row.payment_status === "processing") {
+    const pendingRefund = await env.DB.prepare("SELECT booking_id FROM booking_refunds WHERE booking_id = ? AND status = 'pending'")
+      .bind(match.row.id).first();
+    if (pendingRefund) {
+      const settled = await completeRefund(env, match.row.id);
+      if (settled && !settled.refused) {
+        const lessonType = await env.DB.prepare("SELECT * FROM lesson_types WHERE id = ?").bind(settled.lesson_type_id).first();
+        ctx.waitUntil(notify(env, { event: "cancelled", row: settled, lessonType, settings: await loadSettings(env), manageUrl: "", byTeacher: settled.cancelled_by === "teacher" }));
+      }
+    }
+  }
+  const freshRow = await env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(match.row.id).first();
+  if (freshRow) await syncPaymentStateFromCharge(env, { row: freshRow, part: match.part, charge });
+  return new Response("ok", { status: 200 });
+}
+
+async function handleStripeRefundEvent(env, ctx, event) {
+  const obj = event.data?.object ?? {};
+  if (typeof obj.id !== "string" || !obj.id) return new Response("Invalid refund.", { status: 400 });
+  let refund;
+  try {
+    refund = await retrieveRefund(env, obj.id);
+  } catch (error) {
+    if (Number(error?.stripeStatus ?? 0) === 404) return new Response("Unknown refund.", { status: 200 });
+    return new Response("Refund couldn’t be verified.", { status: 503 });
+  }
+  if (!refund || refund.id !== obj.id) return new Response("Refund couldn’t be verified.", { status: 503 });
+
+  let chargeId = typeof refund.charge === "string" ? refund.charge : (typeof obj.charge === "string" ? obj.charge : "");
+  let paymentIntent = typeof refund.payment_intent === "string" ? refund.payment_intent : (typeof obj.payment_intent === "string" ? obj.payment_intent : "");
+  let charge = null;
+
+  if (!chargeId && paymentIntent) {
+    try {
+      const pi = await retrievePaymentIntent(env, paymentIntent);
+      if (typeof pi?.latest_charge === "string") chargeId = pi.latest_charge;
+    } catch (error) {
+      if (Number(error?.stripeStatus ?? 0) !== 404) return new Response("Payment couldn’t be verified.", { status: 503 });
+    }
+  }
+  if (chargeId) {
+    const fetched = await fetchLiveCharge(env, chargeId);
+    if (fetched.missing) return new Response("Unknown charge.", { status: 200 });
+    if (fetched.error || !fetched.charge || fetched.charge.id !== chargeId) {
+      return new Response("Charge couldn’t be verified.", { status: 503 });
+    }
+    charge = fetched.charge;
+    if (paymentIntent && charge.payment_intent && charge.payment_intent !== paymentIntent) {
+      return new Response("Refund does not match charge.", { status: 400 });
+    }
+    if (!paymentIntent && typeof charge.payment_intent === "string") paymentIntent = charge.payment_intent;
+  }
+  if (!paymentIntent) return new Response("Ignored.", { status: 200 });
+  const match = await findBookingByPaymentIntent(env, paymentIntent);
+  if (!match) return new Response("Unknown payment.", { status: 200 });
+
+  if (match.part === "lesson") {
+    const operation = await env.DB.prepare("SELECT * FROM booking_refunds WHERE booking_id = ?").bind(match.row.id).first();
+    if (operation?.status === "pending" && operation.stripe_refund_id === refund.id &&
+        ["succeeded", "failed", "canceled"].includes(refund.status)) {
+      const settled = await completeRefund(env, match.row.id);
+      if (settled && !settled.refused) {
+        const lessonType = await env.DB.prepare("SELECT * FROM lesson_types WHERE id = ?").bind(settled.lesson_type_id).first();
+        ctx.waitUntil(notify(env, { event: "cancelled", row: settled, lessonType, settings: await loadSettings(env), manageUrl: "", byTeacher: settled.cancelled_by === "teacher" }));
+      }
+    } else if (operation?.status === "completed" && operation.stripe_refund_id === refund.id &&
+        (refund.status === "failed" || refund.status === "canceled")) {
+      // An already-completed refund later failed asynchronously: surface in Needs you.
+      await env.DB.prepare("UPDATE booking_refunds SET status = 'failed' WHERE booking_id = ? AND stripe_refund_id = ? AND status = 'completed'")
+        .bind(match.row.id, refund.id).run();
+    }
+  }
+
+  const freshRow = await env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(match.row.id).first();
+  if (freshRow && charge) {
+    await syncPaymentStateFromCharge(env, { row: freshRow, part: match.part, charge });
+  }
+  return new Response("ok", { status: 200 });
+}
+
+async function handleStripeDisputeEvent(env, event) {
+  const obj = event.data?.object ?? {};
+  if (typeof obj.id !== "string" || !obj.id || typeof obj.status !== "string" || !obj.status) {
+    return new Response("Invalid dispute.", { status: 400 });
+  }
+  const chargeId = typeof obj.charge === "string" ? obj.charge : (typeof obj.charge?.id === "string" ? obj.charge.id : "");
+  let paymentIntent = typeof obj.payment_intent === "string" ? obj.payment_intent : (typeof obj.payment_intent?.id === "string" ? obj.payment_intent.id : "");
+  let charge = null;
+  if (chargeId) {
+    const fetched = await fetchLiveCharge(env, chargeId);
+    if (fetched.missing) return new Response("Unknown charge.", { status: 200 });
+    if (fetched.error || !fetched.charge || fetched.charge.id !== chargeId) {
+      return new Response("Charge couldn’t be verified.", { status: 503 });
+    }
+    charge = fetched.charge;
+    if (paymentIntent && charge.payment_intent && charge.payment_intent !== paymentIntent) {
+      return new Response("Dispute does not match charge.", { status: 400 });
+    }
+    if (!paymentIntent && typeof charge.payment_intent === "string") paymentIntent = charge.payment_intent;
+  }
+  if (!paymentIntent) return new Response("Ignored.", { status: 200 });
+  const match = await findBookingByPaymentIntent(env, paymentIntent);
+  if (!match) return new Response("Unknown payment.", { status: 200 });
+
+  const eventCreated = Number.isSafeInteger(event.created) ? event.created : Math.floor(Date.now() / 1000);
+  const amountCents = Number.isSafeInteger(obj.amount) && obj.amount >= 0 ? obj.amount : null;
+  const reason = typeof obj.reason === "string" ? obj.reason.slice(0, 120) : "";
+  const now = new Date().toISOString();
+
+  await env.DB.prepare(
+    `INSERT INTO booking_disputes (id, booking_id, part, payment_intent, charge_id, status, amount_cents, reason, event_created, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       status = excluded.status,
+       amount_cents = COALESCE(excluded.amount_cents, booking_disputes.amount_cents),
+       reason = CASE WHEN excluded.reason != '' THEN excluded.reason ELSE booking_disputes.reason END,
+       event_created = excluded.event_created,
+       updated_at = excluded.updated_at
+     WHERE excluded.event_created > booking_disputes.event_created
+        OR (excluded.event_created = booking_disputes.event_created
+            AND booking_disputes.status NOT IN ('won', 'lost', 'warning_closed'))
+        OR (excluded.status IN ('won', 'lost', 'warning_closed')
+            AND booking_disputes.status NOT IN ('won', 'lost', 'warning_closed'))`
+  ).bind(obj.id, match.row.id, match.part, paymentIntent, chargeId, obj.status, amountCents, reason, eventCreated, now).run();
+
+  const freshRow = await env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(match.row.id).first();
+  if (freshRow) await syncPaymentStateFromCharge(env, { row: freshRow, part: match.part, charge });
+  return new Response("ok", { status: 200 });
+}
+
 async function handleStripeWebhook(request, env, ctx) {
   if (!env.STRIPE_WEBHOOK_SECRET) return new Response("Not configured.", { status: 503 });
   if (!stripeReady(env)) return new Response("Stripe mode is not ready.", { status: 503 });
@@ -5464,7 +5903,7 @@ async function handleStripeWebhook(request, env, ctx) {
     return new Response("Bad payload.", { status: 400 });
   }
 
-  if (event.type !== "checkout.session.completed") {
+  if (!HANDLED_STRIPE_EVENTS.has(event.type)) {
     return new Response("Ignored.", { status: 200 });
   }
 
@@ -5474,6 +5913,22 @@ async function handleStripeWebhook(request, env, ctx) {
 
   const handled = await env.DB.prepare("SELECT id FROM stripe_events WHERE id = ?").bind(event.id).first();
   if (handled) return new Response("Already handled.", { status: 200 });
+
+  if (event.type === "charge.refunded") {
+    const response = await handleStripeChargeRefunded(env, ctx, event);
+    if (response.status >= 400) return response;
+    return recordStripeEvent(env, event, response);
+  }
+  if (event.type === "refund.created" || event.type === "refund.updated" || event.type === "refund.failed") {
+    const response = await handleStripeRefundEvent(env, ctx, event);
+    if (response.status >= 400) return response;
+    return recordStripeEvent(env, event, response);
+  }
+  if (event.type === "charge.dispute.created" || event.type === "charge.dispute.updated" || event.type === "charge.dispute.closed") {
+    const response = await handleStripeDisputeEvent(env, event);
+    if (response.status >= 400) return response;
+    return recordStripeEvent(env, event, response);
+  }
 
   const session = event.data?.object ?? {};
   // A card saved from a student's account names the student, not a booking.
@@ -5838,7 +6293,7 @@ async function handleRegister(request, env) {
 
   // Accounts need no email proof, so the address they come from is the only
   // brake on minting them to hold slots or to send mail.
-  const ip = rateLimitAddress(request.headers.get("CF-Connecting-IP"));
+  const ip = await rateLimitIp(env, request);
   if (!await takeRateLimit(env, `register:${ip}`, 5, 3600)) {
     return fail("Too many new accounts from this connection. Please try again in an hour.", 429, request, env);
   }
@@ -6529,7 +6984,7 @@ const STUDENT_MARKS = new Set(["", "burst", "bloom", "pool", "dance", "drift", "
  * wait for a real one.
  */
 function hasEmail(student) {
-  return !isNoEmailYet(student?.email);
+  return !isPlaceholderEmail(student?.email);
 }
 
 /** The details Inês can give for a student she sets up; each is optional. */
@@ -6725,7 +7180,7 @@ async function isAdmin(request, env) {
   // per-connection budget BEFORE comparing it, so a locked-out connection is
   // refused even when it finally holds the right token — the comparison stays
   // constant-time, and this caps how fast the token can be tried at all.
-  const ip = rateLimitAddress(request.headers.get("CF-Connecting-IP"));
+  const ip = await rateLimitIp(env, request);
   if (!await takeRateLimit(env, `admin-fail:${ip}`, 20)) return "throttled";
   if (env.ADMIN_TOKEN && safeEqual(provided, env.ADMIN_TOKEN)) return { via: "token", student: null };
 
@@ -7645,6 +8100,8 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     const { results: reconciliation } = await env.DB.prepare(`SELECT id, reference, payment_status, same_day_fee_status, student_name, starts_at, stripe_payment_intent, same_day_fee_payment_intent FROM bookings
       WHERE (payment_status = 'processing' AND (charge_started_at IS NULL OR charge_started_at < ?))
          OR (same_day_fee_status = 'processing' AND (same_day_fee_started_at IS NULL OR same_day_fee_started_at < ?))
+         OR payment_status = 'disputed'
+         OR same_day_fee_status = 'disputed'
          OR EXISTS (SELECT 1 FROM booking_refunds WHERE booking_id = bookings.id AND status IN ('pending', 'failed'))`)
       .bind(cutoff, cutoff).all();
     return json({ bookings, manualPaymentReconciliation: reconciliation ?? [] }, 200, request, env);
@@ -8158,6 +8615,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
       .bind(dormantInviteFor[1]).first();
     if (!student) return fail("That student couldn’t be found.", 404, request, env);
     if (!student.dormant) return fail("They aren’t dormant any more.", 409, request, env);
+    if (student.dormant_unsubscribed_at) return fail("They’ve unsubscribed from come-back emails.", 409, request, env);
     if (!hasEmail(student)) return fail("Add their email first, so the email has somewhere to go.", 400, request, env);
     const owner = dormantAuthorization(env, student, authorization);
     // Read before the claim, so nothing between the claim and the send can
@@ -8174,7 +8632,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     }
     let sent = null;
     try {
-      sent = await sendDormantInvite(env, { student, settings, words, owner });
+      sent = await sendDormantInvite(env, { student, settings, words, owner, apiOrigin: url.origin });
     } finally {
       // Not sent, so not counted: she can try again straight away.
       if (!sent?.ok) {
@@ -8192,6 +8650,133 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
       .bind(student.id, ...owner.values).run();
     const [listed] = await teacherStudentList(env, student.id);
     return json({ ok: true, student: listed }, 200, request, env);
+  }
+
+  // GDPR student account erasure: scrubs PII, sessions, tokens, homework,
+  // expressions and queued email bodies while preserving statutory 10-year
+  // Portuguese tax/receipt rows (and blocking while upcoming lessons or open
+  // payments/disputes exist, per PolicyInformation.tsx).
+  const eraseStudent = path.match(/^\/admin\/students\/([^/]+)\/erase$/);
+  if (eraseStudent && request.method === "POST") {
+    const student = await env.DB.prepare("SELECT * FROM students WHERE id = ?").bind(eraseStudent[1]).first();
+    if (!student) return fail("That student couldn’t be found.", 404, request, env);
+    if (student.role === "teacher") return fail("Teacher accounts can’t be erased.", 409, request, env);
+    if (student.erased_at) {
+      const kept = await env.DB.prepare("SELECT COUNT(*) AS count FROM bookings WHERE student_id = ?").bind(student.id).first();
+      return json({ ok: true, erased: true, alreadyErased: true, preservedReceipts: Number(kept?.count ?? 0) }, 200, request, env);
+    }
+    const now = new Date().toISOString();
+    const upcoming = await env.DB.prepare(
+      "SELECT id FROM bookings WHERE student_id = ? AND status = 'confirmed' AND ends_at > ? LIMIT 1"
+    ).bind(student.id, now).first();
+    if (upcoming) return fail("Cancel their upcoming lessons before erasing this account.", 409, request, env);
+
+    const unresolved = await env.DB.prepare(
+      `SELECT id FROM bookings WHERE student_id = ? AND (
+         status = 'pending_payment'
+         OR payment_status IN ('pending', 'processing', 'payment_due', 'disputed')
+         OR same_day_fee_status IN ('scheduled', 'processing', 'payment_due', 'disputed')
+         OR EXISTS (SELECT 1 FROM booking_refunds br WHERE br.booking_id = bookings.id AND br.status = 'pending')
+       ) LIMIT 1`
+    ).bind(student.id).first();
+    if (unresolved) {
+      return fail("This account has an open payment, refund or dispute and can’t be erased until it is resolved.", 409, request, env);
+    }
+
+    const financialSql = `(
+      payment_status IN ('paid', 'refunded', 'dispute_lost')
+      OR same_day_fee_status IN ('paid', 'refunded', 'dispute_lost')
+      OR COALESCE(payment_consent_version, '') = '${PAID_BY_HAND_MARK}'
+      OR (payment_status = 'not_required' AND status = 'confirmed' AND attendance_status != 'no_show' AND ends_at <= ?)
+      OR EXISTS (SELECT 1 FROM booking_refunds br WHERE br.booking_id = bookings.id)
+      OR EXISTS (SELECT 1 FROM booking_disputes bd WHERE bd.booking_id = bookings.id)
+    )`;
+    const financialRow = await env.DB.prepare(
+      `SELECT id FROM bookings WHERE student_id = ? AND ${financialSql} LIMIT 1`
+    ).bind(student.id, now).first();
+    const keepTaxEvidence = financialRow ? 1 : 0;
+    const erasedEmail = `${ERASED_EMAIL}${student.id}`;
+    const originalEmail = String(student.email ?? "");
+    const hadRealEmail = hasEmail(student);
+    const erasedNowGuard = "EXISTS (SELECT 1 FROM students WHERE id = ? AND erased_at = ?)";
+
+    const [erased] = await env.DB.batch([
+      env.DB.prepare(
+        `UPDATE students SET
+           email = ?, name = 'Erased student', phone = '', mark = '',
+           nif = CASE WHEN ? = 1 THEN nif ELSE '' END,
+           residence_country = CASE WHEN ? = 1 THEN residence_country ELSE '' END,
+           residence_declared_at = CASE WHEN ? = 1 THEN residence_declared_at ELSE NULL END,
+           residence_set_by = CASE WHEN ? = 1 THEN residence_set_by ELSE '' END,
+           residence_connection_country = CASE WHEN ? = 1 THEN residence_connection_country ELSE '' END,
+           password_hash = '', google_sub = NULL, email_verified_at = NULL,
+           stripe_customer_id = NULL, stripe_payment_method = NULL, card_consent_at = NULL,
+           card_setup_version = card_setup_version + 1,
+           session_version = session_version + 1,
+           awaiting_welcome = 0, dormant_at = NULL, dormant_emailed_at = NULL,
+           dormant_unsubscribed_at = COALESCE(dormant_unsubscribed_at, ?),
+           lesson_plan = '', lesson_plan_updated_at = NULL,
+           erased_at = ?
+         WHERE id = ? AND role = 'student' AND erased_at IS NULL
+           AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.student_id = students.id AND (
+             (b.status = 'confirmed' AND b.ends_at > ?)
+             OR b.status = 'pending_payment'
+             OR b.payment_status IN ('pending', 'processing', 'payment_due', 'disputed')
+             OR b.same_day_fee_status IN ('scheduled', 'processing', 'payment_due', 'disputed')
+             OR EXISTS (SELECT 1 FROM booking_refunds br WHERE br.booking_id = b.id AND br.status = 'pending')
+           ))
+           AND (${authorization.sql})`
+      ).bind(
+        erasedEmail, keepTaxEvidence, keepTaxEvidence, keepTaxEvidence, keepTaxEvidence, keepTaxEvidence,
+        now, now, student.id, now, ...authorization.values
+      ),
+      env.DB.prepare(`DELETE FROM password_resets WHERE student_id = ? AND ${erasedNowGuard}`).bind(student.id, student.id, now),
+      env.DB.prepare(`DELETE FROM sign_in_links WHERE student_id = ? AND ${erasedNowGuard}`).bind(student.id, student.id, now),
+      env.DB.prepare(`DELETE FROM email_changes WHERE student_id = ? AND ${erasedNowGuard}`).bind(student.id, student.id, now),
+      env.DB.prepare(`DELETE FROM login_attempts WHERE email = ? AND ${erasedNowGuard}`).bind(originalEmail, student.id, now),
+      env.DB.prepare(`DELETE FROM student_recurring_rates WHERE student_id = ? AND ${erasedNowGuard}`).bind(student.id, student.id, now),
+      env.DB.prepare(`DELETE FROM expression_picks WHERE student_id = ? AND ${erasedNowGuard}`).bind(student.id, student.id, now),
+      env.DB.prepare(`DELETE FROM expression_translations WHERE student_id = ? AND ${erasedNowGuard}`).bind(student.id, student.id, now),
+      env.DB.prepare(`DELETE FROM homework_progress WHERE student_id = ? AND ${erasedNowGuard}`).bind(student.id, student.id, now),
+      env.DB.prepare(`DELETE FROM lesson_homework WHERE student_id = ? AND ${erasedNowGuard}`).bind(student.id, student.id, now),
+      env.DB.prepare(
+        `DELETE FROM request_limits WHERE key IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) AND ${erasedNowGuard}`
+      ).bind(
+        `login:${originalEmail}`, `email-change-to:${originalEmail}`, `forgot:${student.id}`, `rate:${student.id}`,
+        `email-change:${student.id}`, `welcome:${student.id}`, `card-link:${student.id}`, `invite-link:${student.id}`,
+        `rebook:${student.id}`, `lesson-card:${student.id}`, `stripe-contact:${student.id}`,
+        student.id, now
+      ),
+      env.DB.prepare(
+        `UPDATE email_log SET recipient = ?, request_json = NULL, lifecycle_json = NULL,
+           send_claim_id = NULL, send_claim_until = NULL, next_retry_at = NULL,
+           status = CASE WHEN status IN ('pending', 'failed') THEN 'unconfirmed' ELSE status END
+         WHERE (recipient = ? OR booking_id IN (SELECT id FROM bookings WHERE student_id = ?)) AND ${erasedNowGuard}`
+      ).bind(erasedEmail, originalEmail, student.id, student.id, now),
+      env.DB.prepare(
+        `UPDATE booking_series SET status = 'ended', ended_at = COALESCE(ended_at, ?), notes = '', updated_at = ?
+         WHERE student_id = ? AND ${erasedNowGuard}`
+      ).bind(now, now, student.id, student.id, now),
+      env.DB.prepare(
+        `DELETE FROM bookings WHERE student_id = ? AND NOT (${financialSql}) AND ${erasedNowGuard}`
+      ).bind(student.id, now, student.id, now),
+      env.DB.prepare(
+        `UPDATE bookings SET student_name = 'Erased student', student_email = ?, student_phone = '',
+           notes = '', cancellation_message = NULL, updated_at = ?
+         WHERE student_id = ? AND ${erasedNowGuard}`
+      ).bind(erasedEmail, now, student.id, student.id, now),
+      ...(hadRealEmail ? [env.DB.prepare(
+        `UPDATE bookings SET student_name = 'Erased student', student_email = ?, student_phone = '',
+           notes = '', cancellation_message = NULL, updated_at = ?
+         WHERE student_id IS NULL AND lower(trim(student_email)) = ? AND ${erasedNowGuard}`
+      ).bind(erasedEmail, now, originalEmail.trim().toLowerCase(), student.id, now)] : [])
+    ]);
+    if (!(erased?.meta?.changes > 0)) {
+      await authorization.assert();
+      return fail("That student couldn’t be erased just now. Please reload and try again.", 409, request, env);
+    }
+    const kept = await env.DB.prepare("SELECT COUNT(*) AS count FROM bookings WHERE student_id = ?").bind(student.id).first();
+    return json({ ok: true, erased: true, preservedReceipts: Number(kept?.count ?? 0) }, 200, request, env);
   }
 
   if (request.method === "POST" && path === "/admin/bookings") {

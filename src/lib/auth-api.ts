@@ -53,7 +53,7 @@ export type MyBooking = {
   sameDayFeeAutomatic?: boolean;
   /** Only a legacy lesson already paid under the old policy is locked. */
   changeLocked?: boolean;
-  paymentStatus?: "not_required" | "pending" | "scheduled" | "processing" | "paid" | "payment_due" | "refunded" | "recorded" | "free";
+  paymentStatus?: "not_required" | "pending" | "scheduled" | "processing" | "paid" | "payment_due" | "refunded" | "disputed" | "dispute_lost" | "recorded" | "free";
   /** Set when this lesson is one occurrence of a weekly series. */
   seriesId: string | null;
   /** Inês added it herself rather than the student booking it. */

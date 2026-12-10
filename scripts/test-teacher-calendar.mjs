@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { candidateStartMinutes } from "../workers/booking/availability.mjs";
 import { wallTimeToUtc } from "../src/lib/wall-time.ts";
 import { csvCell } from "../src/lib/csv.ts";
+import { loadStripeJs, resetStripeJsLoader } from "../src/lib/stripe-js.ts";
 import { tryOutExpressions } from "../src/lib/expression-try-out.ts";
 import { timetableBounds } from "../src/lib/timetable-bounds.ts";
 import { hasStudentSide, opensSchedule } from "../src/lib/account-workspace.ts";
@@ -757,4 +758,76 @@ test("a lesson she added reads Added by you until the student takes it on: on th
   assert.equal(added({ payment_status: "free" }), true, "free, never signed in");
   assert.equal(added({ payment_status: "free", student_signed_in: 1 }), false, "free, in their own lessons");
   assert.equal(shownAsAdded({ added_by_teacher: 0, payment_status: "pending", payment_consent_version: null }), false, "booked by the student");
+});
+
+test("receipt CSV neutralises NFKC full-width formula prefixes and leading control characters", () => {
+  assert.equal(csvCell("＝SUM(A1:A2)"), "'＝SUM(A1:A2)");
+  assert.equal(csvCell("＋1+1"), "'＋1+1");
+  assert.equal(csvCell("－1"), "'－1");
+  assert.equal(csvCell("＠SUM(1,2)"), `"'＠SUM(1,2)"`);
+  assert.equal(csvCell("\t=1+1"), "'\t=1+1");
+  assert.equal(csvCell("\r=1+1"), "\"'\r=1+1\"");
+  assert.equal(csvCell("\tplain"), "'\tplain");
+  assert.equal(csvCell("\u200B=1+1"), "'\u200B=1+1");
+  assert.equal(csvCell("\u3000＝1"), "'\u3000＝1");
+  assert.equal(csvCell("Maria"), "Maria");
+  assert.equal(csvCell(-5), "-5");
+});
+
+test("Needs you surfaces disputed lesson and fee payments until resolved", () => {
+  const now = new Date("2026-09-08T10:00:00Z");
+  const items = needsYou({
+    now,
+    meet: null,
+    payments: [
+      { id: "d1", reference: "PT-D1", payment_status: "disputed", stripe_payment_intent: "pi_d1" },
+      { id: "d2", reference: "PT-D2", payment_status: "paid", same_day_fee_status: "disputed", same_day_fee_payment_intent: "pi_d2" }
+    ],
+    students: [],
+    lessons: [],
+    cancellations: []
+  });
+  assert.deepEqual(items.map((item) => [item.key, item.kind === "payment" ? item.part : null]), [
+    ["payment:d1", "dispute"],
+    ["payment:d2", "fee-dispute"]
+  ]);
+});
+
+test("loadStripeJs times out a stalled script and resets so a retry succeeds", async () => {
+  const origWindow = globalThis.window;
+  const origDocument = globalThis.document;
+  const scripts = [];
+  const fakeWindow = {};
+  const fakeDocument = {
+    head: {
+      appendChild(el) {
+        scripts.push(el);
+        return el;
+      }
+    },
+    createElement() {
+      const el = { src: "", onload: null, onerror: null, removed: false, remove() { el.removed = true; } };
+      return el;
+    }
+  };
+  globalThis.window = fakeWindow;
+  globalThis.document = fakeDocument;
+  resetStripeJsLoader();
+  try {
+    // First load stalls and times out, removing the script and clearing the cached promise.
+    await assert.rejects(() => loadStripeJs(25), /couldn’t load/);
+    assert.equal(scripts.length, 1);
+    assert.equal(scripts[0].removed, true, "stalled script is removed on timeout");
+
+    // Second load creates a fresh script and resolves once window.Stripe is present.
+    const retry = loadStripeJs(200);
+    assert.equal(scripts.length, 2, "failed promise was reset so retry mounts a fresh script");
+    fakeWindow.Stripe = () => ({ initEmbeddedCheckout: async () => ({ mount() {}, destroy() {} }) });
+    scripts[1].onload();
+    await retry;
+  } finally {
+    resetStripeJsLoader();
+    if (origWindow === undefined) delete globalThis.window; else globalThis.window = origWindow;
+    if (origDocument === undefined) delete globalThis.document; else globalThis.document = origDocument;
+  }
 });

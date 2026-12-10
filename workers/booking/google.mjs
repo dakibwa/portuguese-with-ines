@@ -14,9 +14,19 @@
 
 const CERTS_URL = "https://www.googleapis.com/oauth2/v3/certs";
 const ISSUERS = new Set(["accounts.google.com", "https://accounts.google.com"]);
+const CERTS_TIMEOUT_MS = 10_000;
+const UNKNOWN_KID_COOLDOWN_MS = 60_000;
 
 let cachedKeys = null;
 let cachedUntil = 0;
+let lastForcedRefreshAt = 0;
+
+/** Reset cached Google signing keys and cooldown (used by tests). */
+export function resetGoogleKeysCache() {
+  cachedKeys = null;
+  cachedUntil = 0;
+  lastForcedRefreshAt = 0;
+}
 
 function base64UrlToBytes(value) {
   const padded = value.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(value.length / 4) * 4, "=");
@@ -30,9 +40,16 @@ function base64UrlToJson(value) {
 
 /** Google rotates these; the cache follows the Cache-Control it sends back. */
 async function googleKeys(refresh = false) {
-  if (!refresh && cachedKeys && Date.now() < cachedUntil) return cachedKeys;
+  const now = Date.now();
+  if (!refresh && cachedKeys && now < cachedUntil) return cachedKeys;
+  // Throttle unknown-kid forced refetches so bogus tokens cannot trigger a
+  // JWKS fetch on every request.
+  if (refresh && cachedKeys && now - lastForcedRefreshAt < UNKNOWN_KID_COOLDOWN_MS) {
+    return cachedKeys;
+  }
+  if (refresh) lastForcedRefreshAt = now;
 
-  const response = await fetch(CERTS_URL);
+  const response = await fetch(CERTS_URL, { signal: AbortSignal.timeout(CERTS_TIMEOUT_MS) });
   if (!response.ok) throw new Error("Could not fetch Google's signing keys.");
 
   const body = await response.json();

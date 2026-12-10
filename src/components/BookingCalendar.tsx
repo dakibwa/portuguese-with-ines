@@ -33,6 +33,7 @@ import { PastLessons } from "@/components/PastLessons";
 import { CHARGED_EACH, CHARGED_IT, FeeFacts } from "@/components/FeeFacts";
 import { ResidenceSelect } from "@/components/ResidenceSelect";
 import { deferred } from "@/lib/deferred";
+import { loadStripeJs } from "@/lib/stripe-js";
 /*
  * Loaded when it is needed, not before. The sign-in panel — with the Google
  * button, the segmented tabs and the whole account form behind it — is only
@@ -477,29 +478,6 @@ declare global {
       }>;
     };
   }
-}
-
-let stripeJs: Promise<void> | null = null;
-function loadStripeJs() {
-  if (typeof window !== "undefined" && typeof window.Stripe === "function") return Promise.resolve();
-  if (!stripeJs) {
-    stripeJs = new Promise((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = "https://js.stripe.com/v3/";
-      const failed = () => {
-        script.remove();
-        stripeJs = null;
-        reject(new Error("The payment form couldn’t load. Please check your connection and try again."));
-      };
-      script.onload = () => {
-        if (typeof window.Stripe !== "function") failed();
-        else resolve();
-      };
-      script.onerror = failed;
-      document.head.appendChild(script);
-    });
-  }
-  return stripeJs;
 }
 
 let bookingMotionTimer: number | null = null;

@@ -110,6 +110,7 @@ function keptLine(kept: KeptLesson[]) {
  */
 function lengthHeld(lesson: AdminBooking, cents: number) {
   if (lesson.payment_status === "paid") return "it’s already paid";
+  if (lesson.payment_status === "disputed" || lesson.payment_status === "dispute_lost") return "its payment is disputed";
   if (lesson.payment_status === "payment_due") return "it has a payment due";
   if (lesson.payment_status === "processing" || lesson.charge_started_at) return "its payment is going through";
   if (lesson.payment_status === "free" && cents > 0) return "it’s free";
@@ -129,6 +130,7 @@ function changeHeld(lesson: AdminBooking, length: "single" | "long" | null, cent
  */
 function pastHeld(lesson: AdminBooking) {
   if (lesson.payment_status === "paid") return "it’s already paid";
+  if (lesson.payment_status === "disputed" || lesson.payment_status === "dispute_lost") return "its payment is disputed";
   if (lesson.payment_status === "payment_due") return "it has a payment due";
   if (lesson.payment_status === "processing" || lesson.charge_started_at) return "its payment is going through";
   if (lesson.payment_status === "free") return "it’s free";
@@ -339,6 +341,8 @@ export function LessonDetails({
   const paid = ticked && booking.payment_status !== "refunded" ? "paid to you by hand" : {
     paid: "paid by card",
     refunded: "refunded",
+    disputed: "disputed",
+    dispute_lost: "disputed (lost)",
     payment_due: "payment due",
     processing: "payment processing",
     scheduled: `charged to their card ${CHARGED}`,
@@ -353,7 +357,7 @@ export function LessonDetails({
   // lesson, which has nothing to pay, nor on one paid, due or charging by card.
   const tickable = booking.status === "confirmed" && (ticked || (booking.payment_status === "recorded" && cents !== 0) ||
     (["scheduled", "not_required"].includes(booking.payment_status) && !booking.charge_started_at));
-  const money = booking.status === "cancelled" && !ticked && !["paid", "refunded"].includes(booking.payment_status)
+  const money = booking.status === "cancelled" && !ticked && !["paid", "refunded", "disputed", "dispute_lost"].includes(booking.payment_status)
     ? ""
     : cents ? `${formatMoneyCents(cents)} · ${paid}` : paid.charAt(0).toUpperCase() + paid.slice(1);
   const backdropHandlers = useDialogBackdrop(() => { if (!busy) onClose(); });

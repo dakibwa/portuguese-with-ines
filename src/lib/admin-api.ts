@@ -39,6 +39,8 @@ export type AdminStudent = {
   dormant?: boolean;
   /** When her come-back email last went to them. */
   dormantEmailedAt?: string | null;
+  /** When they opted out of dormant come-back emails (RFC 8058). */
+  dormantUnsubscribedAt?: string | null;
   /** What they pay per lesson length, in cents, a 90-minute price derived from their 60 included; a missing length is the standard price. */
   prices?: Partial<Record<60 | 90, number>>;
   /** The prices set for them (by her or a code), which is what she edits. */
@@ -110,7 +112,10 @@ export type AdminBooking = {
     | "scheduled"
     | "processing"
     | "paid"
-    | "payment_due";
+    | "payment_due"
+    | "refunded"
+    | "disputed"
+    | "dispute_lost";
   reschedule_count: number;
   payment_status:
     | "not_required"
@@ -120,6 +125,8 @@ export type AdminBooking = {
     | "paid"
     | "payment_due"
     | "refunded"
+    | "disputed"
+    | "dispute_lost"
     /** A lesson she recorded after it happened: for the record only. */
     | "recorded"
     /** A lesson at a price she set to €0: never charged, chased or receipted. */
@@ -257,7 +264,7 @@ export function fetchBookings(token: string, from?: string, studentId?: string) 
       isApiRecord(row) && typeof row.id === "string" && typeof row.reference === "string" &&
       typeof row.student_name === "string" && typeof row.student_email === "string" && typeof row.lesson_name === "string" &&
       ["confirmed", "cancelled", "pending_payment"].includes(row.status as string) && ["online", "porto"].includes(row.location as string) &&
-      ["not_required", "pending", "scheduled", "processing", "paid", "payment_due", "refunded", "recorded", "free"].includes(row.payment_status as string) &&
+      ["not_required", "pending", "scheduled", "processing", "paid", "payment_due", "refunded", "disputed", "dispute_lost", "recorded", "free"].includes(row.payment_status as string) &&
       (row.notes === undefined || typeof row.notes === "string") &&
       isApiInstant(row.starts_at) && isApiInstant(row.ends_at) && Date.parse(row.ends_at) > Date.parse(row.starts_at)
     ) || (data.manualPaymentReconciliation !== undefined && (!Array.isArray(data.manualPaymentReconciliation) || !data.manualPaymentReconciliation.every((row) =>
@@ -421,7 +428,7 @@ export type ReceiptLine = {
   nif: string;
   amountCents: number | null;
   method: "card" | "by hand";
-  state: "paid" | "refunded" | "due" | "charging";
+  state: "paid" | "refunded" | "disputed" | "due" | "charging";
   ready: boolean;
   stripePaymentIntent: string;
   /** Where the lesson was. */
@@ -450,7 +457,7 @@ export function fetchReceipts(token: string, month: string) {
     if (data.month !== month || !Array.isArray(data.receipts) || !data.receipts.every(line =>
       isApiRecord(line) && (["id", "bookingId", "reference", "studentName", "studentEmail", "nif", "label", "stripePaymentIntent"] as const).every(key => typeof line[key] === "string") &&
       isApiInstant(line.lessonStartsAt) && ["lesson", "no-show", "late-change-fee"].includes(line.kind as string) &&
-      ["card", "by hand"].includes(line.method as string) && ["paid", "refunded", "due", "charging"].includes(line.state as string) &&
+      ["card", "by hand"].includes(line.method as string) && ["paid", "refunded", "disputed", "due", "charging"].includes(line.state as string) &&
       typeof line.ready === "boolean" && (line.amountCents === null || (Number.isInteger(line.amountCents) && Number(line.amountCents) >= 0))
     )) throw new Error(BOOKING_REPLY_ERROR);
     return data;

@@ -12,15 +12,26 @@
  * is somewhere to send to, `realEmail` for what a reader or provider may see.
  */
 export const NO_EMAIL_YET = "no-email:";
+export const ERASED_EMAIL = "erased:";
 
 /** True for the placeholder (and only the placeholder). */
 export function isNoEmailYet(address) {
   return String(address ?? "").trim().toLowerCase().startsWith(NO_EMAIL_YET);
 }
 
-/** The address itself, or "" while there is none yet. */
+/** True for an erased student's non-routable placeholder key. */
+export function isErasedEmail(address) {
+  return String(address ?? "").trim().toLowerCase().startsWith(ERASED_EMAIL);
+}
+
+/** True for any internal non-routable placeholder address. */
+export function isPlaceholderEmail(address) {
+  return isNoEmailYet(address) || isErasedEmail(address);
+}
+
+/** The address itself, or "" while there is none yet or after erasure. */
 export function realEmail(address) {
-  return isNoEmailYet(address) ? "" : String(address ?? "");
+  return isPlaceholderEmail(address) ? "" : String(address ?? "");
 }
 
 /** A booking as the browser or her automation may see it: no placeholder address. */

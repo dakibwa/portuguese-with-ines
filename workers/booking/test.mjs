@@ -7,7 +7,7 @@
  */
 
 import assert from "node:assert/strict";
-import { deliver, renderEmail, splitWhen } from "./email.mjs";
+import { deliver, EMAIL_MAX_ATTEMPTS, emailBackoffMs, renderEmail, splitWhen } from "./email.mjs";
 import * as templates from "./email-templates.mjs";
 import { candidateStartMinutes, computeAvailability, isSlotBookable } from "./availability.mjs";
 import {
@@ -17,7 +17,9 @@ import {
   createCheckoutSession,
   expireCheckoutSession,
   refundPayment,
+  retrieveCharge,
   retrieveCheckoutSession,
+  retrievePaymentIntent,
   setupSessionProblem,
   stripeMode,
   stripeProblemIsRetryable,
@@ -25,7 +27,7 @@ import {
   stripeRefused,
   verifyWebhook
 } from "./stripe.mjs";
-import { verifyGoogleIdToken } from "./google.mjs";
+import { resetGoogleKeysCache, verifyGoogleIdToken } from "./google.mjs";
 import { hashPassword, verifyPassword, passwordProblem } from "./auth.mjs";
 import { nifProblem, normaliseNif } from "./nif.mjs";
 import { receiptLines, yearTotals } from "./receipts.mjs";
@@ -34,7 +36,7 @@ import { readFileSync } from "node:fs";
 import { formatEuros } from "./money.mjs";
 import { buildCalendarInvite, buildCalendarSeriesInvite, calendarUid } from "./ics.mjs";
 import { normaliseWeeks, occurrenceInstants, outstandingFor, planOccurrences, slotOf, SERIES_LENGTHS } from "./series.mjs";
-import { createManageToken, readManageToken, safeEqual, bookingReference } from "./tokens.mjs";
+import { createManageToken, createUnsubscribeToken, readManageToken, readUnsubscribeToken, safeEqual, bookingReference } from "./tokens.mjs";
 import { rateLimitAddress } from "./rates.mjs";
 import {
   PAID_BY_HAND_MARK,
@@ -538,11 +540,51 @@ await test("UID is stable so updates land on the original event", () => {
   assert.notEqual(calendarUid("abc"), calendarUid("def"));
 });
 
+await test("ICS URL is URI-encoded without TEXT backslash escaping, and Unicode line breaks and C0/C1 controls are stripped", () => {
+  const ics = buildCalendarInvite({
+    method: "REQUEST",
+    uid: "uri-test@x",
+    sequence: 0,
+    summary: "Aula\u2028com\u2029Inês\u0085\v\f\u0000\u0007\u007f\u0090",
+    description: "line 1\rline 2\u2028next\u001bclean",
+    location: "Porto\u2029Center\u0085",
+    startsAt: "2026-09-03T09:00:00.000Z",
+    endsAt: "2026-09-03T10:00:00.000Z",
+    organiserName: "Inês\u2028\u0085\v\f\u0000",
+    organiserEmail: "a@b.com",
+    attendees: [{ name: "Ana\u2029\u0007\u0090;Silva", email: "ana@example.com" }],
+    url: "https://portuguesewithines.com/book/?a=1;b=2,3&n=Inês Silva\r\nINJECT:1"
+  });
+  const unfolded = ics.replace(/\r\n /g, "");
+  assert.ok(unfolded.includes("URL:https://portuguesewithines.com/book/?a=1;b=2,3&n=In%C3%AAs%20SilvaINJECT:1"), `unexpected URL line in:\n${unfolded}`);
+  assert.ok(!unfolded.includes("\\;b=2\\,3"), "URL must not be TEXT-escaped with backslashes");
+  assert.ok(!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u2028\u2029]/.test(unfolded), "stripped all C0/C1 controls and Unicode line/paragraph breaks");
+  assert.ok(unfolded.includes("SUMMARY:AulacomInês"), "summary keeps clean text without control chars");
+  assert.ok(unfolded.includes("DESCRIPTION:line 1\\nline 2nextclean"), "bare CR becomes \\n and controls are stripped");
+  assert.ok(unfolded.includes('CN="Ana;Silva":mailto:ana@example.com'), "param keeps quoting while stripping controls");
+
+  const unsafeUrlIcs = buildCalendarInvite({
+    method: "REQUEST", uid: "u2@x", sequence: 0, summary: "s", description: "d", location: "l",
+    startsAt: "2026-09-03T09:00:00.000Z", endsAt: "2026-09-03T10:00:00.000Z",
+    organiserName: "I", organiserEmail: "a@b.com", url: "javascript:alert(1)"
+  });
+  assert.ok(!unsafeUrlIcs.includes("URL:"), "non-http(s) URLs are omitted");
+});
+
 // --- Tokens -----------------------------------------------------------------
 
 await test("a manage token round-trips", async () => {
   const token = await createManageToken("booking-1", "secret");
   assert.equal(await readManageToken(token, "secret"), "booking-1");
+});
+
+await test("unsubscribe tokens round-trip and are domain-separated from manage tokens", async () => {
+  const unsub = await createUnsubscribeToken("student-1", "secret");
+  const manage = await createManageToken("student-1", "secret");
+  assert.equal(await readUnsubscribeToken(unsub, "secret"), "student-1");
+  assert.equal(await readUnsubscribeToken(`${unsub}x`, "secret"), null);
+  assert.equal(await readUnsubscribeToken(manage, "secret"), null, "manage token cannot verify as unsubscribe token");
+  assert.equal(await readManageToken(unsub, "secret"), null, "unsubscribe token cannot verify as manage token");
 });
 
 await test("a tampered or re-signed token is rejected", async () => {
@@ -1162,19 +1204,44 @@ await test("an unsigned token is rejected", async () => {
   assert.equal(await verifyGoogleIdToken(`${header}.${payload}.`, CLIENT_ID), null);
 });
 
-await test("an unknown Google key is refreshed once so a rotated key can sign in", async () => {
-  assert.equal(await verifyGoogleIdToken(await makeIdToken({}, { kid: "not-a-real-key" }), CLIENT_ID), null);
+await test("an unknown Google key is refreshed once so a rotated key can sign in, then cooled down for 60s", async () => {
+  resetGoogleKeysCache();
   const originalFetch = globalThis.fetch;
   let requests = 0;
-  globalThis.fetch = async () => {
+  let servedKid = "test-key";
+  globalThis.fetch = async (_url, options) => {
     requests += 1;
-    return Response.json({ keys: [{ ...publicJwk, kid: "rotated-key", alg: "RS256", use: "sig" }] });
+    assert.ok(options?.signal, "JWKS fetch carries a timeout signal");
+    return Response.json({ keys: [{ ...publicJwk, kid: servedKid, alg: "RS256", use: "sig" }] });
   };
   try {
+    // Prime cache with initial key.
+    assert.equal((await verifyGoogleIdToken(await makeIdToken({}, { kid: "test-key" }), CLIENT_ID))?.email, "joana@example.com");
+    assert.equal(requests, 1);
+
+    // Rotated key triggers one forced refresh and succeeds.
+    servedKid = "rotated-key";
     assert.equal((await verifyGoogleIdToken(await makeIdToken({}, { kid: "rotated-key" }), CLIENT_ID))?.email, "joana@example.com");
-    assert.equal(requests, 1, "refreshes the cached key set on an unfamiliar signing key");
+    assert.equal(requests, 2, "refreshes the cached key set on an unfamiliar signing key");
+
+    // Repeated unknown kids inside the 60s cooldown do not refetch JWKS.
+    assert.equal(await verifyGoogleIdToken(await makeIdToken({}, { kid: "not-a-real-key-1" }), CLIENT_ID), null);
+    assert.equal(await verifyGoogleIdToken(await makeIdToken({}, { kid: "not-a-real-key-2" }), CLIENT_ID), null);
+    assert.equal(requests, 2, "unknown-kid refetches are throttled during the 60s cooldown");
+
+    // After 60s, a rotated key can refresh again.
+    const realNow = Date.now;
+    Date.now = () => realNow() + 61_000;
+    try {
+      servedKid = "rotated-key-2";
+      assert.equal((await verifyGoogleIdToken(await makeIdToken({}, { kid: "rotated-key-2" }), CLIENT_ID))?.email, "joana@example.com");
+      assert.equal(requests, 3, "allows another refresh after the 60s cooldown");
+    } finally {
+      Date.now = realNow;
+    }
   } finally {
     globalThis.fetch = originalFetch;
+    resetGoogleKeysCache();
   }
 });
 
@@ -2122,6 +2189,73 @@ await test("a welcome tells a weekly run as one line, its gaps and a changed les
     { ...base, series_id: null, location: "porto", starts_at: at(23) }
   ]);
   assert.deepEqual(twoClocks.map((line) => line.title ?? line.label), ["Lessons", "Thursday 22 October, 12:00 · New York time", "Friday 23 October, 17:00 · Porto time"]);
+});
+
+await test("Stripe POST and GET requests attach a 10s AbortSignal timeout", async () => {
+  const originalFetch = globalThis.fetch;
+  const signals = [];
+  globalThis.fetch = async (url, options) => {
+    signals.push({ url: String(url), method: options?.method ?? "GET", hasSignal: options?.signal instanceof AbortSignal });
+    return Response.json({ id: "ok_1", status: "complete", url: "https://checkout.stripe.com/ok" });
+  };
+  try {
+    const stripeEnv = { STRIPE_SECRET_KEY: "rk_test_timeout_check" };
+    await createCheckoutSession(stripeEnv, {
+      booking: { id: "b1", reference: "PT-1" },
+      lessonType: { id: "single", name: "Single", duration_minutes: 60, price_cents: 2500 },
+      successUrl: "https://example.com/ok", cancelUrl: "https://example.com/cancel", customerEmail: "a@example.com"
+    });
+    await retrievePaymentIntent(stripeEnv, "pi_123");
+    await retrieveCharge(stripeEnv, "ch_123");
+    assert.equal(signals.length, 3);
+    assert.ok(signals.every((entry) => entry.hasSignal), "both stripeRequest and stripeGet pass AbortSignal.timeout");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+await test("email retry backoff doubles from 5 minutes up to a 6-hour cap with an 8-attempt limit", () => {
+  assert.equal(EMAIL_MAX_ATTEMPTS, 8);
+  const minutes = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((attempt) => emailBackoffMs(attempt) / 60000);
+  assert.deepEqual(minutes, [5, 10, 20, 40, 80, 160, 320, 360, 360]);
+});
+
+await test("receipts and VAT yearTotals exclude disputes and full refunds and net partial refunds", () => {
+  const now = new Date("2026-10-31T12:00:00Z");
+  const base = {
+    lesson_type_id: "single", duration_minutes: 60, price_cents: 2500, amount_cents: 2500,
+    charged_cents: 2500, status: "confirmed", attendance_status: "expected",
+    starts_at: "2026-10-10T10:00:00.000Z", ends_at: "2026-10-10T11:00:00.000Z",
+    student_name: "Ana", student_email: "ana@example.com", student_nif: "",
+    location: "online", student_residence: "PT"
+  };
+  const lines = receiptLines([
+    // Disputed lesson (Portugal) -> excluded from ready & yearTotals
+    { ...base, id: "disp", reference: "PT-D1", payment_status: "disputed", stripe_payment_intent: "pi_d1" },
+    // Lost dispute (abroad) -> excluded from ready & yearTotals
+    { ...base, id: "lost", reference: "PT-D2", student_residence: "US", payment_status: "dispute_lost", stripe_payment_intent: "pi_d2" },
+    // Partially refunded lesson (Portugal): €25 - €10 = €15 net ready
+    { ...base, id: "part", reference: "PT-P1", payment_status: "paid", refunded_cents: 1000, stripe_payment_intent: "pi_p1" },
+    // Fully refunded via refunded_cents (abroad) -> excluded
+    { ...base, id: "full", reference: "PT-F1", student_residence: "GB", payment_status: "paid", refunded_cents: 2500, stripe_payment_intent: "pi_f1" },
+    // Paid lesson (abroad) with a disputed fee and a partially refunded fee
+    { ...base, id: "fee-disp", reference: "PT-FD", student_residence: "GB", payment_status: "paid", stripe_payment_intent: "pi_fd",
+      same_day_fee_status: "disputed", same_day_fee_cents: 500, same_day_fee_payment_intent: "pi_fee_d" },
+    { ...base, id: "fee-part", reference: "PT-FP", student_residence: "PT", payment_status: "refunded", refunded_cents: 2500, stripe_payment_intent: "pi_fp",
+      same_day_fee_status: "paid", same_day_fee_cents: 500, same_day_fee_refunded_cents: 200, same_day_fee_payment_intent: "pi_fee_p" },
+    { ...base, id: "fee-ref", reference: "PT-FR", student_residence: "PT", payment_status: "refunded", refunded_cents: 2500, stripe_payment_intent: "pi_fr",
+      same_day_fee_status: "refunded", same_day_fee_cents: 500, same_day_fee_refunded_cents: 500, same_day_fee_payment_intent: "pi_fee_r" }
+  ], now);
+  const byId = Object.fromEntries(lines.map((line) => [line.id, line]));
+  assert.deepEqual({ state: byId["disp:lesson"].state, ready: byId["disp:lesson"].ready }, { state: "disputed", ready: false });
+  assert.deepEqual({ state: byId["lost:lesson"].state, ready: byId["lost:lesson"].ready }, { state: "disputed", ready: false });
+  assert.deepEqual({ state: byId["part:lesson"].state, ready: byId["part:lesson"].ready, amountCents: byId["part:lesson"].amountCents }, { state: "paid", ready: true, amountCents: 1500 });
+  assert.deepEqual({ state: byId["full:lesson"].state, ready: byId["full:lesson"].ready }, { state: "refunded", ready: false });
+  assert.deepEqual({ state: byId["fee-disp:fee"].state, ready: byId["fee-disp:fee"].ready }, { state: "disputed", ready: false });
+  assert.deepEqual({ state: byId["fee-part:fee"].state, ready: byId["fee-part:fee"].ready, amountCents: byId["fee-part:fee"].amountCents }, { state: "paid", ready: true, amountCents: 300 });
+  assert.deepEqual({ state: byId["fee-ref:fee"].state, ready: byId["fee-ref:fee"].ready }, { state: "refunded", ready: false });
+  // Portugal: 1500 (part lesson) + 300 (fee-part) = 1800; Abroad: 2500 (fee-disp lesson)
+  assert.deepEqual(yearTotals(lines), { portugalCents: 1800, abroadCents: 2500 });
 });
 
 // --- Report -----------------------------------------------------------------

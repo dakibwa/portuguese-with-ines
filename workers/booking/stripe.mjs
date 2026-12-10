@@ -18,6 +18,7 @@ const currency = () => currentTutor().place.currency.toLowerCase();
 const API = "https://api.stripe.com/v1";
 const API_VERSION = "2026-08-26.dahlia";
 const INTEGRATION_IDENTIFIER = "portugues-com-a-ines-qjmrbzva";
+const STRIPE_TIMEOUT_MS = 10_000;
 
 function stripeHeaders(env, { contentType = false, idempotencyKey = "" } = {}) {
   return {
@@ -54,6 +55,7 @@ async function stripeRequest(env, path, body, { idempotencyKey = "" } = {}) {
     // Workers forwards Authorization even across hostnames when following a
     // redirect. Stripe credentials must only reach the fixed API origin.
     redirect: "manual",
+    signal: AbortSignal.timeout(STRIPE_TIMEOUT_MS),
     headers: stripeHeaders(env, { contentType: true, idempotencyKey }),
     body: formEncode(body)
   });
@@ -107,12 +109,17 @@ export function stripeRefused(error) {
 async function stripeGet(env, path) {
   const response = await fetch(`${API}${path}`, {
     redirect: "manual",
+    signal: AbortSignal.timeout(STRIPE_TIMEOUT_MS),
     headers: stripeHeaders(env)
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
     logKeyRejected(response.status, path);
-    throw new Error(payload?.error?.message ?? `Stripe returned ${response.status}`);
+    const error = new Error(payload?.error?.message ?? `Stripe returned ${response.status}`);
+    error.stripeStatus = response.status;
+    error.stripeType = payload?.error?.type ?? "";
+    error.stripeCode = payload?.error?.code ?? "";
+    throw error;
   }
   return payload;
 }
@@ -120,6 +127,11 @@ async function stripeGet(env, path) {
 /** The payment intent behind a finished checkout — where the saved card lives. */
 export function retrievePaymentIntent(env, paymentIntentId) {
   return stripeGet(env, `/payment_intents/${encodeURIComponent(paymentIntentId)}`);
+}
+
+/** Live Charge state, used to verify Dashboard refunds and disputes fresh from Stripe. */
+export function retrieveCharge(env, chargeId) {
+  return stripeGet(env, `/charges/${encodeURIComponent(chargeId)}`);
 }
 
 export function retrieveSetupIntent(env, setupIntentId) {

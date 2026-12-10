@@ -277,12 +277,21 @@ try {
   await test("an overlapping nightly job cannot duplicate lessons or overwrite the winning bookmark", async f => {
     const gate = f.pause("batch", extension);
     const oldTick = f.tick(); await gate.arrival;
-    // Drain the new job separately: the old job is deliberately still held.
+    // While the active lease is held, an overlapping tick skips cleanly.
+    const skipped = [];
+    await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.parse("2026-10-03T03:10:00Z") }, f.env,
+      { waitUntil(promise) { skipped.push(promise); } });
+    await Promise.all(skipped);
+    assert.equal(f.lessons().length, 1, "active sweep lease prevents overlapping nightly fan-out");
+    // Even if the lease expires and a replacement job runs first while the old
+    // isolate is paused, the stale job still cannot duplicate lessons or rewind the bookmark.
+    f.db.prepare("UPDATE sweep_leases SET leased_until = '2020-01-01T00:00:00.000Z'").run();
     const tasks = [];
     await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.parse("2026-10-03T03:10:00Z") }, f.env,
       { waitUntil(promise) { tasks.push(promise); } });
     await Promise.all(tasks);
     const before = f.lessons(); const recipe = { ...f.series() };
+    assert.ok(before.length > 1);
     gate.resume(); await oldTick;
     assert.deepEqual(f.lessons(), before); assert.deepEqual({ ...f.series() }, recipe);
     assert.equal(new Set(before.map(row => row.starts_at)).size, before.length);

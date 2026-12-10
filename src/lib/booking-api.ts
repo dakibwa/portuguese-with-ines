@@ -51,7 +51,7 @@ export type Booking = {
   sameDayFeeCents: number;
   sameDayFeeAutomatic?: boolean;
   /** Automatic-payment states appear once Stripe is on; older bookings say 'not_required'. */
-  paymentStatus?: "not_required" | "pending" | "scheduled" | "processing" | "paid" | "payment_due" | "refunded" | "recorded" | "free";
+  paymentStatus?: "not_required" | "pending" | "scheduled" | "processing" | "paid" | "payment_due" | "refunded" | "disputed" | "dispute_lost" | "recorded" | "free";
   amountCents?: number | null;
   /** Inês added it herself; read from the lesson's own link. */
   addedByTeacher?: boolean;

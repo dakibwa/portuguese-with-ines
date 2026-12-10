@@ -10,7 +10,7 @@
  * reconciliation sweep instead of being thrown back at them.
  */
 
-import { isNoEmailYet, realEmail } from "./no-email.mjs";
+import { isPlaceholderEmail, realEmail } from "./no-email.mjs";
 import { currentTutor, tutorOf } from "./tutor.mjs";
 
 const BRAND = {
@@ -227,7 +227,7 @@ const section = (html, { top = 24, align = "" } = {}) =>
  * Sections, in order: heading and introduction, a message, the date panel, one
  * note, the facts, numbered steps, one button, one quiet link, the footer.
  */
-function layout({ heading, preheader, intro, hero, heroNote, rows = [], callout, message, steps, action, link, footer }, tutor) {
+function layout({ heading, preheader, intro, hero, heroNote, rows = [], callout, message, steps, action, link, footer, unsubscribeUrl = "" }, tutor) {
   // Each fact is a line beside one of the confirm step's dabs, its label small
   // above it: a list to glance down rather than a ruled table.
   //   lesson  the label is the lesson's own short date, bold and sentence case
@@ -421,7 +421,11 @@ ${STYLE}
                   : ""
             }
             <p class="pwi-quiet" style="margin:${footer && footer.length ? 10 : 0}px 0 0;font:${footerFont}">
-              <a class="pwi-link" href="https://${tutor.site.domain}" style="color:${BRAND.lavenderInk};text-decoration:underline">${tutor.site.domain}</a>
+              <a class="pwi-link" href="https://${tutor.site.domain}" style="color:${BRAND.lavenderInk};text-decoration:underline">${tutor.site.domain}</a>${
+                unsubscribeUrl
+                  ? ` · <a class="pwi-link" href="${escapeHtml(unsubscribeUrl)}" style="color:${BRAND.lavenderInk};text-decoration:underline">Unsubscribe</a>`
+                  : ""
+              }
             </p>
           </td></tr>
         </table>
@@ -439,7 +443,7 @@ ${STYLE}
  * deleted anything a student had written between angle brackets, including part
  * of an address, from the text part while the HTML part showed it correctly.
  */
-function plainText({ heading, intro, hero, heroNote, rows = [], callout, message, steps, action, link, footer }, tutor) {
+function plainText({ heading, intro, hero, heroNote, rows = [], callout, message, steps, action, link, footer, unsubscribeUrl = "" }, tutor) {
   const clean = (value) => String(value ?? "").trim();
   const lines = [heading, "", clean(intro)];
   if (message?.body?.trim()) lines.push("", clean(message.label), clean(message.body));
@@ -462,6 +466,7 @@ function plainText({ heading, intro, hero, heroNote, rows = [], callout, message
   if (action) lines.push("", `${action.label}: ${action.url}`);
   if (link) lines.push("", `${link.label}: ${link.url}`);
   lines.push("", clean([].concat(footer ?? "").filter(Boolean).join(" ")), tutor.site.domain);
+  if (unsubscribeUrl) lines.push(`Unsubscribe: ${unsubscribeUrl}`);
   return lines.join("\n");
 }
 
@@ -477,6 +482,15 @@ export function renderEmail(content, tutor = currentTutor()) {
 // never extend the first attempt, and use the exact saved bytes on every retry.
 const EMAIL_RETRY_MS = 23 * 3600000;
 const EMAIL_LEASE_MS = 120000;
+export const EMAIL_MAX_ATTEMPTS = 8;
+const EMAIL_BASE_RETRY_MINUTES = 5;
+const EMAIL_MAX_RETRY_MINUTES = 360;
+
+/** Exponential retry delay: 5m -> 10m -> 20m -> 40m -> 80m -> 160m -> 320m -> 6h cap. */
+export function emailBackoffMs(attempts) {
+  const count = Math.max(1, Number(attempts) || 1);
+  return Math.min(EMAIL_BASE_RETRY_MINUTES * (2 ** (count - 1)), EMAIL_MAX_RETRY_MINUTES) * 60000;
+}
 
 export const LIFECYCLE_EMAIL_KINDS = [
   "student_booked", "student_rescheduled", "student_cancelled", "teacher_booked", "teacher_rescheduled", "teacher_cancelled",
@@ -509,7 +523,7 @@ export function emailLifecycleMatchesSql(alias = "email_log") {
 
 async function unconfirmedEmail(env, dedupeKey, reason) {
   await env.DB.prepare(`UPDATE email_log SET status = 'unconfirmed', error = ?, request_json = NULL, lifecycle_json = NULL,
-    send_claim_id = NULL, send_claim_until = NULL WHERE dedupe_key = ? AND status IN ('pending', 'failed')`)
+    send_claim_id = NULL, send_claim_until = NULL, next_retry_at = NULL WHERE dedupe_key = ? AND status IN ('pending', 'failed')`)
     .bind(reason, dedupeKey).run();
   console.warn("email-manual-reconciliation-required", dedupeKey);
   return { ok: false, manualReview: true, error: reason };
@@ -517,21 +531,24 @@ async function unconfirmedEmail(env, dedupeKey, reason) {
 
 /** Purge sensitive bodies even when a superseded message is no longer eligible to retry. */
 export async function purgeExpiredEmailPayloads(env) {
+  const now = new Date().toISOString();
   const cutoff = new Date(Date.now() - EMAIL_RETRY_MS).toISOString();
   const legacyLifecycle = `lifecycle_json IS NULL AND kind IN (${LIFECYCLE_EMAIL_KINDS.map(kind => `'${kind}'`).join(", ")})`;
+  const exhausted = `(attempts >= ${EMAIL_MAX_ATTEMPTS} AND (send_claim_until IS NULL OR send_claim_until <= ?2))`;
   await env.DB.prepare(`UPDATE email_log SET status = CASE WHEN status IN ('pending', 'failed') THEN 'unconfirmed' ELSE status END,
     error = CASE WHEN status IN ('pending', 'failed') THEN
       CASE WHEN request_json IS NULL THEN 'Legacy email delivery requires manual reconciliation.'
       WHEN ${legacyLifecycle} THEN 'Legacy lesson email requires manual reconciliation.'
+      WHEN ${exhausted} THEN 'Email retry limit reached; reconcile delivery manually.'
       ELSE 'Email retry window elapsed; reconcile delivery manually.' END ELSE error END,
-    request_json = NULL, lifecycle_json = NULL, send_claim_id = NULL, send_claim_until = NULL
-    WHERE (request_json IS NOT NULL AND (created_at <= ? OR status IN ('sent', 'dry-run', 'unconfirmed')))
-      OR ((request_json IS NULL OR (${legacyLifecycle})) AND status IN ('pending', 'failed'))`)
-    .bind(cutoff).run();
+    request_json = NULL, lifecycle_json = NULL, send_claim_id = NULL, send_claim_until = NULL, next_retry_at = NULL
+    WHERE (request_json IS NOT NULL AND (created_at <= ?1 OR status IN ('sent', 'dry-run', 'unconfirmed')))
+      OR ((request_json IS NULL OR (${legacyLifecycle}) OR ${exhausted}) AND status IN ('pending', 'failed'))`)
+    .bind(cutoff, now).run();
 }
 
 /** Retry one saved message only after its lifecycle owner has revalidated it. */
-export async function retryEmail(env, dedupeKey, authorization = null) {
+export async function retryEmail(env, dedupeKey, authorization = null, { respectBackoff = true, backoffNow = null } = {}) {
   await authorization?.assert();
   const row = await env.DB.prepare("SELECT * FROM email_log WHERE dedupe_key = ?").bind(dedupeKey).first();
   if (!row) return { ok: false, error: "Email delivery record not found." };
@@ -542,9 +559,20 @@ export async function retryEmail(env, dedupeKey, authorization = null) {
     return unconfirmedEmail(env, dedupeKey, "Legacy lesson email requires manual reconciliation.");
   }
   const now = new Date().toISOString();
+  const retryClock = backoffNow instanceof Date ? backoffNow.toISOString() : (typeof backoffNow === "string" && backoffNow ? backoffNow : now);
   const cutoff = new Date(Date.now() - EMAIL_RETRY_MS).toISOString();
   if (row.created_at <= cutoff || (row.first_attempt_at && row.first_attempt_at <= cutoff)) {
     return unconfirmedEmail(env, dedupeKey, "Email retry window elapsed; reconcile delivery manually.");
+  }
+  const priorAttempts = Number(row.attempts ?? 0);
+  if (priorAttempts >= EMAIL_MAX_ATTEMPTS) {
+    if (!row.send_claim_until || row.send_claim_until <= now) {
+      return unconfirmedEmail(env, dedupeKey, "Email retry limit reached; reconcile delivery manually.");
+    }
+    return { ok: false, pending: true, error: "Email delivery is in progress." };
+  }
+  if (respectBackoff && row.status === "failed" && row.next_retry_at && row.next_retry_at > retryClock) {
+    return { ok: false, pending: true, error: "Email retry is waiting for backoff." };
   }
   let request;
   try {
@@ -561,17 +589,22 @@ export async function retryEmail(env, dedupeKey, authorization = null) {
   if (dryRun && row.first_attempt_at) return { ok: false, pending: true, error: "Live email retries are paused." };
   const claimId = crypto.randomUUID();
   const claimed = await env.DB.prepare(`UPDATE email_log SET status = 'pending', error = NULL,
-    first_attempt_at = COALESCE(first_attempt_at, ?), send_claim_id = ?, send_claim_until = ?
+    first_attempt_at = COALESCE(first_attempt_at, ?), send_claim_id = ?, send_claim_until = ?,
+    attempts = attempts + 1, next_retry_at = NULL
     WHERE dedupe_key = ? AND status IN ('pending', 'failed') AND request_json IS NOT NULL
       AND created_at > ? AND (first_attempt_at IS NULL OR first_attempt_at > ?)
       AND (send_claim_until IS NULL OR send_claim_until <= ?)
+      AND attempts < ?
+      AND (? = 1 OR status = 'pending' OR next_retry_at IS NULL OR next_retry_at <= ?)
       AND (lifecycle_json IS NULL OR ${emailLifecycleMatchesSql()}) AND (${authorization?.sql ?? "1"})`)
-    .bind(now, claimId, new Date(Date.now() + EMAIL_LEASE_MS).toISOString(), dedupeKey, cutoff, cutoff, now, ...(authorization?.values ?? [])).run();
+    .bind(now, claimId, new Date(Date.now() + EMAIL_LEASE_MS).toISOString(), dedupeKey, cutoff, cutoff, now, EMAIL_MAX_ATTEMPTS, respectBackoff ? 0 : 1, retryClock, ...(authorization?.values ?? [])).run();
   await authorization?.assert();
   if (!(claimed?.meta?.changes > 0)) return { ok: false, pending: true, error: "Email delivery is in progress." };
 
+  const attemptNumber = priorAttempts + 1;
+
   if (dryRun) {
-    await env.DB.prepare(`UPDATE email_log SET status = 'dry-run', request_json = NULL, lifecycle_json = NULL, send_claim_id = NULL, send_claim_until = NULL
+    await env.DB.prepare(`UPDATE email_log SET status = 'dry-run', request_json = NULL, lifecycle_json = NULL, send_claim_id = NULL, send_claim_until = NULL, next_retry_at = NULL
       WHERE dedupe_key = ? AND send_claim_id = ?`).bind(dedupeKey, claimId).run();
     console.log(JSON.stringify({ dryRun: true, to: row.recipient, subject: request.subject, kind: row.kind,
       calendar: request.attachments?.[0]?.content_type?.match(/method=([^;]+)/)?.[1] ?? null }));
@@ -591,29 +624,40 @@ export async function retryEmail(env, dedupeKey, authorization = null) {
     if (!response.ok) throw new Error(String(payload.message ?? `HTTP ${response.status}`));
     if (typeof payload.id !== "string" || !payload.id) throw new Error("The email service returned no delivery id.");
     await env.DB.prepare(`UPDATE email_log SET status = 'sent', provider_id = ?, request_json = NULL, lifecycle_json = NULL,
-      send_claim_id = NULL, send_claim_until = NULL WHERE dedupe_key = ? AND send_claim_id = ?`)
+      send_claim_id = NULL, send_claim_until = NULL, next_retry_at = NULL WHERE dedupe_key = ? AND send_claim_id = ?`)
       .bind(payload.id, dedupeKey, claimId).run();
     return { ok: true, id: payload.id, meetingUrls };
   } catch (error) {
     const message = String(error?.message ?? error).slice(0, 400);
+    if (attemptNumber >= EMAIL_MAX_ATTEMPTS) {
+      const reason = `Email retry limit reached (${EMAIL_MAX_ATTEMPTS} attempts); reconcile delivery manually: ${message}`.slice(0, 400);
+      await env.DB.prepare(`UPDATE email_log SET status = 'unconfirmed', error = ?1, request_json = NULL, lifecycle_json = NULL,
+        send_claim_id = NULL, send_claim_until = NULL, next_retry_at = NULL WHERE dedupe_key = ?2 AND send_claim_id = ?3`)
+        .bind(reason, dedupeKey, claimId).run().catch(() => {});
+      console.warn("email-manual-reconciliation-required", dedupeKey);
+      return { ok: false, manualReview: true, error: message };
+    }
+    const nextRetryAt = new Date(Date.now() + emailBackoffMs(attemptNumber)).toISOString();
     // If this write also fails, the pending lease expires and the same exact
     // provider request is recovered. A pending row is never reported as sent.
-    await env.DB.prepare(`UPDATE email_log SET status = 'failed', error = ?, send_claim_id = NULL, send_claim_until = NULL
-      WHERE dedupe_key = ? AND send_claim_id = ?`).bind(message, dedupeKey, claimId).run().catch(() => {});
+    await env.DB.prepare(`UPDATE email_log SET status = 'failed', error = ?1, send_claim_id = NULL, send_claim_until = NULL, next_retry_at = ?4
+      WHERE dedupe_key = ?2 AND send_claim_id = ?3`).bind(message, dedupeKey, claimId, nextRetryAt).run().catch(() => {});
     return { ok: false, error: message };
   }
 }
 
-export async function deliver(env, { to, subject, content, calendar, dedupeKey, bookingId, kind, replyTo, lifecycle = null, authorization = null }) {
-  if (isNoEmailYet(to)) return { ok: true, skipped: "no-email-yet" };
+export async function deliver(env, { to, subject, content, calendar, dedupeKey, bookingId, kind, replyTo, lifecycle = null, authorization = null, headers = null, respectBackoff = false, backoffNow = null }) {
+  if (isPlaceholderEmail(to)) return { ok: true, skipped: "no-email-yet" };
   try {
     await authorization?.assert();
     replyTo = realEmail(replyTo);
     const tutor = tutorOf(env);
     const { html, text } = renderEmail(content, tutor);
+    const extraHeaders = headers && typeof headers === "object" && Object.keys(headers).length ? headers : null;
     const request = JSON.stringify({
       from: tutor.site.mailFrom, to: [to], subject, html, text,
       ...(replyTo ? { reply_to: [replyTo] } : {}),
+      ...(extraHeaders ? { headers: extraHeaders } : {}),
       ...(calendar ? { attachments: [{ filename: "lesson.ics", content: base64(calendar.body), content_type: `text/calendar; charset=utf-8; method=${calendar.method}` }] } : {}),
     });
     await env.DB.prepare(`INSERT INTO email_log (booking_id, kind, recipient, dedupe_key, status, created_at, request_json, lifecycle_json)
@@ -623,7 +667,7 @@ export async function deliver(env, { to, subject, content, calendar, dedupeKey, 
     if (row?.recipient !== to && ["pending", "failed"].includes(row?.status)) {
       return unconfirmedEmail(env, dedupeKey, "Email recipient changed; reconcile the earlier attempt manually.");
     }
-    return await retryEmail(env, dedupeKey, authorization);
+    return await retryEmail(env, dedupeKey, authorization, { respectBackoff, backoffNow });
   } catch (error) {
     const message = String(error?.message ?? error);
     console.error("email-log-write", kind, message);

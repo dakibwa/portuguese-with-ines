@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { emailLifecycle } from "./email.mjs";
-import worker, { chargeDueLessons, chargeDueSameDayFees, notifyMeetingReady, notifySeries, releaseExpiredHolds, resendFailedEmails, retryPaymentRecovery, retryRefunds, sendLessonReminders, syncMissingCheckoutContacts } from "./index.mjs";
+import worker, { acquireSweepLease, chargeDueLessons, chargeDueSameDayFees, notifyMeetingReady, notifySeries, pruneExpiredRows, releaseExpiredHolds, releaseSweepLease, resendFailedEmails, retryPaymentRecovery, retryRefunds, sendLessonReminders, syncMissingCheckoutContacts } from "./index.mjs";
+import { notifyHomeworkSubmissions } from "./homework.mjs";
 import { createSession, createResetToken, createSignInToken, hashPassword, sessionHash, sessionVersion } from "./auth.mjs";
-import { createManageToken, readManageToken } from "./tokens.mjs";
+import { createManageToken, createUnsubscribeToken, readManageToken, sign } from "./tokens.mjs";
 import { findRecurringCode, studentLessonType, priceForMove, takeRateLimit } from "./rates.mjs";
 import { bookingSelection, portoWeekOf } from "./selection.mjs";
 import { computeAvailability } from "./availability.mjs";
@@ -48,10 +49,18 @@ let duringSetupRead = null;
 const expiredSessions = [];
 const completedSessions = new Set();
 let expiryUnavailable = false;
+const stripeCharges = new Map();
+const stripeRefundObjects = new Map();
 // Only reached while a test sets RESEND_API_KEY and turns dry run off.
 const sentEmails = [];
 let emailUnavailable = false;
 globalThis.fetch = async (url, options) => {
+  if (String(url).startsWith("https://api.stripe.com/v1/charges/")) {
+    const id = String(url).split("/").at(-1);
+    const charge = stripeCharges.get(id);
+    if (!charge) return Response.json({ error: { message: "No such charge" } }, { status: 404 });
+    return Response.json(charge);
+  }
   if (String(url).startsWith("https://api.stripe.com/v1/checkout/sessions?")) {
     const query = new URL(url).searchParams;
     assert.equal(query.get("status"), "complete");
@@ -72,7 +81,9 @@ globalThis.fetch = async (url, options) => {
   }
   if (String(url).startsWith("https://api.stripe.com/v1/refunds/")) {
     refundLookups++;
-    return Response.json({ id: String(url).split("/").at(-1), status: refundStatus, ...(refundFailure ? { failure_reason: refundFailure } : {}) });
+    const id = String(url).split("/").at(-1);
+    if (stripeRefundObjects.has(id)) return Response.json(stripeRefundObjects.get(id));
+    return Response.json({ id, status: refundStatus, ...(refundFailure ? { failure_reason: refundFailure } : {}) });
   }
   if (String(url) === "https://api.stripe.com/v1/refunds") {
     refunds.push({ body: options.body, key: options.headers["Idempotency-Key"] });
@@ -1998,7 +2009,8 @@ await test("several single dates confirm together, retain individual prices and 
   assert.equal(pending.length, 2);
   assert.ok(pending.every(row => row.status === "failed" && JSON.parse(row.lifecycle_json).length === 3));
   emailUnavailable = false;
-  db.prepare("UPDATE email_log SET created_at=?").run(new Date(Date.now() - 6 * 60000).toISOString());
+  const pastRetry = new Date(Date.now() - 6 * 60000).toISOString();
+  db.prepare("UPDATE email_log SET created_at=?, next_retry_at=?").run(pastRetry, pastRetry);
   // The anchor and recipe can stay unchanged while a later member supersedes
   // the saved email. Every included booking and its terms must still match.
   for (const [field, changed] of [["sequence", 7], ["amount_cents", 0], ["payment_consent_version", "paid-by-hand"], ["student_email", "other@example.invalid"]]) {
@@ -4010,7 +4022,9 @@ await test("two addresses in one IPv6 /64 share a registration budget, which the
   for (const [n, ip] of sameNetwork.entries()) statuses.push((await register(ip, n)).status);
   assert.deepEqual(statuses, [201, 201, 201, 201, 201]);
   assert.equal((await register("2001:db8:6:4:abcd::99", 5)).status, 429, "a sixth address in the same /64 is over the budget");
-  assert.equal(db.prepare("SELECT attempts FROM request_limits WHERE key='register:2001:db8:6:4::/64'").get().attempts, 5);
+  assert.equal(db.prepare("SELECT key FROM request_limits WHERE key LIKE '%2001:db8%'").get(), undefined, "raw IP addresses are never stored in request_limits");
+  const hashedKey = `register:${await sign("ip:2001:db8:6:4::/64", env.BOOKING_TOKEN_SECRET)}`;
+  assert.equal(db.prepare("SELECT attempts FROM request_limits WHERE key=?").get(hashedKey).attempts, 5);
   assert.equal((await register("2001:db8:6:5::1", 6)).status, 201, "the neighbouring /64 has its own");
 });
 
@@ -6558,7 +6572,7 @@ await test("homework notice: Inês is emailed once per submission, with a link a
     await drain();
     assert.equal(notices().length, 1, "a retry or the sweep never sends a second notice");
 
-    // A failed send is released, and the next sweep delivers it.
+    // A failed send waits for its 5-minute backoff before the sweep retries it.
     const failing = await published("homework-notice-retry");
     resendDown = true;
     assert.equal((await call(`/me/homework/${failing}/submit`, { body: answers })).status, 200);
@@ -6568,6 +6582,13 @@ await test("homework notice: Inês is emailed once per submission, with a link a
     assert.equal(db.prepare("SELECT notified_submission_id FROM homework_progress WHERE booking_id = ?").get(failing).notified_submission_id, null);
     await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.now() }, env, ctx);
     await drain();
+    assert.equal(notices().length, 1, "failed homework notice waits for its 5-minute backoff");
+    const clockBeforeBackoff = clock;
+    clock += 5 * 60000;
+    try {
+      await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.now() }, env, ctx);
+      await drain();
+    } finally { clock = clockBeforeBackoff; }
     assert.equal(notices().length, 2);
 
     // An accepted provider request can outlive all three local writes: the
@@ -8003,6 +8024,472 @@ await test("homework routes return 404 when tutor features.homework is disabled"
     assert.equal((await call(path, { user: "teacher", method, body })).status, 404, `teacher ${method} ${path}`);
     assert.equal((await call(path, { user: null, method, body })).status, 401, `anon ${method} ${path}`);
   }
+});
+
+await test("Stripe dispute and Dashboard refund webhooks keep booking state, VAT totals and Needs you accurate", async () => {
+  const id = "stripe-dispute-refund";
+  const email = `${id}@example.invalid`;
+  student(id);
+  const year = "2027";
+  const bLesson = linkedBooking(`${id}-lesson`, { owner: id, start: `${year}-05-10T10:00:00.000Z`, end: `${year}-05-10T11:00:00.000Z` });
+  const bDash = linkedBooking(`${id}-dash`, { owner: id, start: `${year}-05-11T10:00:00.000Z`, end: `${year}-05-11T11:00:00.000Z` });
+  const bAsyncFail = linkedBooking(`${id}-async-fail`, { owner: id, start: `${year}-05-12T10:00:00.000Z`, end: `${year}-05-12T11:00:00.000Z` });
+  db.prepare("UPDATE bookings SET payment_status='paid', amount_cents=2500, charged_cents=2500, stripe_payment_intent='pi_disp_1', same_day_fee_status='paid', same_day_fee_cents=500, same_day_fee_payment_intent='pi_fee_disp_1' WHERE id=?").run(bLesson);
+  db.prepare("UPDATE bookings SET payment_status='paid', amount_cents=2500, charged_cents=2500, stripe_payment_intent='pi_dash_1' WHERE id=?").run(bDash);
+  db.prepare("UPDATE bookings SET status='cancelled', payment_status='refunded', amount_cents=2500, charged_cents=2500, refunded_cents=2500, stripe_payment_intent='pi_async_fail_1' WHERE id=?").run(bAsyncFail);
+  db.prepare("INSERT INTO booking_refunds (booking_id, request, requested_by, status, stripe_refund_id, created_at) VALUES (?, '{}', 'teacher', 'completed', 're_async_fail_1', ?)")
+    .run(bAsyncFail, new Date().toISOString());
+
+  const receipts = async () => (await (await call(`/admin/receipts?month=${year}-05`, { method: "GET", user: "teacher" })).json());
+  const needsYouPayments = async () => (await (await call(`/admin/bookings?from=${year}-05-01T00:00:00.000Z`, { method: "GET", user: "teacher" })).json()).manualPaymentReconciliation;
+  try {
+    // Baseline: bLesson (€25 + €5 fee) + bDash (€25) = €55 in Portugal.
+    const baseline = await receipts();
+    assert.equal(baseline.totals.readyCents, 5500);
+    assert.equal(baseline.year.portugalCents, 5500);
+
+    // 1. charge.dispute.created -> marks disputed, removes €25 from VAT totals, surfaces in Needs you.
+    stripeCharges.set("ch_disp_1", { id: "ch_disp_1", payment_intent: "pi_disp_1", amount: 2500, amount_refunded: 0, refunded: false, disputed: true });
+    assert.equal((await webhook({
+      id: "evt_disp_created", type: "charge.dispute.created", livemode: false, created: 1000,
+      data: { object: { id: "dp_1", charge: "ch_disp_1", payment_intent: "pi_disp_1", status: "needs_response", amount: 2500, reason: "fraudulent" } }
+    })).status, 200);
+    assert.equal(db.prepare("SELECT payment_status FROM bookings WHERE id=?").get(bLesson).payment_status, "disputed");
+    const afterOpen = await receipts();
+    assert.equal(afterOpen.totals.readyCents, 3000, "disputed lesson excluded from readyCents");
+    assert.equal(afterOpen.year.portugalCents, 3000, "disputed lesson excluded from VAT yearTotals");
+    assert.ok((await needsYouPayments()).some((row) => row.id === bLesson && row.payment_status === "disputed"), "open dispute surfaces in Needs you");
+
+    // 2. charge.dispute.updated -> stays disputed while under review.
+    assert.equal((await webhook({
+      id: "evt_disp_updated", type: "charge.dispute.updated", livemode: false, created: 1100,
+      data: { object: { id: "dp_1", charge: "ch_disp_1", payment_intent: "pi_disp_1", status: "under_review", amount: 2500, reason: "fraudulent" } }
+    })).status, 200);
+    assert.equal(db.prepare("SELECT payment_status FROM bookings WHERE id=?").get(bLesson).payment_status, "disputed");
+
+    // 3. charge.dispute.closed (won) -> restores paid, returns to VAT totals, clears from Needs you.
+    assert.equal((await webhook({
+      id: "evt_disp_won", type: "charge.dispute.closed", livemode: false, created: 1200,
+      data: { object: { id: "dp_1", charge: "ch_disp_1", payment_intent: "pi_disp_1", status: "won", amount: 2500, reason: "fraudulent" } }
+    })).status, 200);
+    assert.equal(db.prepare("SELECT payment_status FROM bookings WHERE id=?").get(bLesson).payment_status, "paid");
+    assert.equal((await receipts()).year.portugalCents, 5500);
+    assert.ok(!(await needsYouPayments()).some((row) => row.id === bLesson), "won dispute leaves Needs you");
+
+    // Out-of-order stale dispute.created with older timestamp cannot rewind closed outcome.
+    assert.equal((await webhook({
+      id: "evt_disp_stale", type: "charge.dispute.created", livemode: false, created: 900,
+      data: { object: { id: "dp_1", charge: "ch_disp_1", payment_intent: "pi_disp_1", status: "needs_response", amount: 2500, reason: "fraudulent" } }
+    })).status, 200);
+    assert.equal(db.prepare("SELECT payment_status FROM bookings WHERE id=?").get(bLesson).payment_status, "paid");
+
+    // 4. Lost dispute on late change fee -> excluded from VAT totals and cleared from active Needs you.
+    stripeCharges.set("ch_fee_disp_1", { id: "ch_fee_disp_1", payment_intent: "pi_fee_disp_1", amount: 500, amount_refunded: 0, refunded: false, disputed: true });
+    assert.equal((await webhook({
+      id: "evt_fee_disp_open", type: "charge.dispute.created", livemode: false, created: 1300,
+      data: { object: { id: "dp_fee_1", charge: "ch_fee_disp_1", payment_intent: "pi_fee_disp_1", status: "needs_response", amount: 500 } }
+    })).status, 200);
+    assert.ok((await needsYouPayments()).some((row) => row.id === bLesson && row.same_day_fee_status === "disputed"));
+    assert.equal((await webhook({
+      id: "evt_fee_disp_lost", type: "charge.dispute.closed", livemode: false, created: 1400,
+      data: { object: { id: "dp_fee_1", charge: "ch_fee_disp_1", payment_intent: "pi_fee_disp_1", status: "lost", amount: 500 } }
+    })).status, 200);
+    assert.equal(db.prepare("SELECT same_day_fee_status FROM bookings WHERE id=?").get(bLesson).same_day_fee_status, "dispute_lost");
+    assert.equal((await receipts()).year.portugalCents, 5000, "lost fee dispute excluded from VAT totals");
+    assert.ok(!(await needsYouPayments()).some((row) => row.id === bLesson), "closed lost dispute clears active Needs you");
+
+    // 5. Dashboard partial refund via charge.refunded -> nets receipt & VAT totals (€25 - €10 = €15 -> total €40).
+    stripeCharges.set("ch_dash_1", { id: "ch_dash_1", payment_intent: "pi_dash_1", amount: 2500, amount_refunded: 1000, refunded: false, disputed: false });
+    assert.equal((await webhook({
+      id: "evt_dash_partial", type: "charge.refunded", livemode: false, created: 1500,
+      data: { object: { id: "ch_dash_1", payment_intent: "pi_dash_1", amount: 2500, amount_refunded: 1000, refunded: false } }
+    })).status, 200);
+    assert.deepEqual({ ...db.prepare("SELECT payment_status, refunded_cents FROM bookings WHERE id=?").get(bDash) }, { payment_status: "paid", refunded_cents: 1000 });
+    assert.equal((await receipts()).year.portugalCents, 4000, "partial Dashboard refund nets VAT total");
+
+    // 6. Dashboard full refund via refund.created/refund.updated -> marks refunded and drops remaining €15.
+    stripeCharges.set("ch_dash_1", { id: "ch_dash_1", payment_intent: "pi_dash_1", amount: 2500, amount_refunded: 2500, refunded: true, disputed: false });
+    stripeRefundObjects.set("re_dash_2", { id: "re_dash_2", charge: "ch_dash_1", payment_intent: "pi_dash_1", status: "succeeded", amount: 1500 });
+    assert.equal((await webhook({
+      id: "evt_dash_full", type: "refund.updated", livemode: false, created: 1600,
+      data: { object: { id: "re_dash_2", charge: "ch_dash_1", payment_intent: "pi_dash_1", status: "succeeded", amount: 1500 } }
+    })).status, 200);
+    assert.deepEqual({ ...db.prepare("SELECT payment_status, refunded_cents FROM bookings WHERE id=?").get(bDash) }, { payment_status: "refunded", refunded_cents: 2500 });
+    assert.equal((await receipts()).year.portugalCents, 2500, "full Dashboard refund excluded from VAT totals");
+
+    // 7. Async refund.failed on a previously completed refund -> restores paid from live Charge & flags booking_refunds failed for Needs you.
+    stripeCharges.set("ch_async_fail_1", { id: "ch_async_fail_1", payment_intent: "pi_async_fail_1", amount: 2500, amount_refunded: 0, refunded: false, disputed: false });
+    stripeRefundObjects.set("re_async_fail_1", { id: "re_async_fail_1", charge: "ch_async_fail_1", payment_intent: "pi_async_fail_1", status: "failed", failure_reason: "expired_or_canceled_card" });
+    assert.equal((await webhook({
+      id: "evt_async_refund_failed", type: "refund.failed", livemode: false, created: 1700,
+      data: { object: { id: "re_async_fail_1", charge: "ch_async_fail_1", payment_intent: "pi_async_fail_1", status: "failed" } }
+    })).status, 200);
+    assert.deepEqual({ ...db.prepare("SELECT payment_status, refunded_cents FROM bookings WHERE id=?").get(bAsyncFail) }, { payment_status: "paid", refunded_cents: 0 });
+    assert.equal(db.prepare("SELECT status FROM booking_refunds WHERE booking_id=?").get(bAsyncFail).status, "failed");
+    assert.ok((await needsYouPayments()).some((row) => row.id === bAsyncFail), "failed async refund surfaces in Needs you");
+  } finally {
+    stripeCharges.clear();
+    stripeRefundObjects.clear();
+    db.prepare("DELETE FROM booking_disputes WHERE booking_id IN (?, ?, ?)").run(bLesson, bDash, bAsyncFail);
+    db.prepare("DELETE FROM booking_refunds WHERE booking_id IN (?, ?, ?)").run(bLesson, bDash, bAsyncFail);
+    forgetStudent(email);
+  }
+});
+
+await test("failed emails and homework notices back off exponentially and stop after 8 attempts", async () => {
+  const savedClock = clock;
+  const id = "email-backoff-student";
+  const email = `${id}@example.invalid`;
+  student(id);
+  const bId = linkedBooking(`${id}-lesson`, { owner: id, start: "2027-06-10T10:00:00.000Z", end: "2027-06-10T11:00:00.000Z" });
+  const key = `student:booked:${bId}:0`;
+  const row = db.prepare("SELECT * FROM bookings WHERE id=?").get(bId);
+  const hwBooking = linkedBooking(`${id}-hw`, { owner: id, start: "2027-06-11T10:00:00.000Z", end: "2027-06-11T11:00:00.000Z" });
+  const subId = "sub-backoff-1";
+  const beforeFetch = globalThis.fetch;
+  let resendCalls = 0;
+  let hwCalls = 0;
+  captureEmail();
+  globalThis.fetch = (url, options) => {
+    if (String(url) === "https://api.resend.com/emails") {
+      const body = JSON.parse(options.body);
+      if (body.to?.[0] === email) resendCalls++;
+      else hwCalls++;
+      return Promise.resolve(Response.json({ message: "Permanent bounce" }, { status: 503 }));
+    }
+    return beforeFetch(url, options);
+  };
+  try {
+    clock = NativeDate.parse("2026-09-05T10:00:00.000Z");
+    const createdAt = new Date(clock).toISOString();
+    db.prepare(`INSERT INTO email_log (booking_id, kind, recipient, dedupe_key, status, created_at, request_json, lifecycle_json)
+      VALUES (?, 'student_booked', ?, ?, 'pending', ?, ?, ?)`)
+      .run(bId, email, key, createdAt, JSON.stringify({ from: "a@b", to: [email], subject: "Booked", html: "<p>hi</p>", text: "hi" }), JSON.stringify(emailLifecycle([row])));
+
+    // Schedule: attempt 1 -> 5m -> 2 -> 10m -> 3 -> 20m -> 4 -> 40m -> 5 -> 80m -> 6 -> 160m -> 7 -> 320m -> 8 -> unconfirmed
+    const expectedDelaysMin = [5, 10, 20, 40, 80, 160, 320];
+    await resendFailedEmails(env);
+    assert.equal(resendCalls, 1);
+
+    for (let i = 0; i < expectedDelaysMin.length; i++) {
+      const delay = expectedDelaysMin[i];
+      const before = resendCalls;
+      // 1 minute before backoff expires: must NOT fire.
+      clock += (delay - 1) * 60000;
+      await resendFailedEmails(env);
+      assert.equal(resendCalls, before, `no retry before ${delay}m backoff elapses`);
+      // Once backoff elapses: fires once.
+      clock += 60000;
+      await resendFailedEmails(env);
+      assert.equal(resendCalls, before + 1, `attempt ${i + 2} fires at ${delay}m`);
+    }
+    assert.equal(resendCalls, 8, "stopped at exactly 8 attempts");
+    const finalLog = db.prepare("SELECT status, attempts, request_json FROM email_log WHERE dedupe_key=?").get(key);
+    assert.deepEqual({ ...finalLog }, { status: "unconfirmed", attempts: 8, request_json: null });
+    // Further sweeps even hours later never fire again.
+    clock += 4 * 3600000;
+    await resendFailedEmails(env);
+    assert.equal(resendCalls, 8, "exhausted email never retries or pins LIMIT 25");
+
+    // Homework submission notification also backs off and stops after 8 attempts.
+    clock = NativeDate.parse("2026-09-05T10:00:00.000Z");
+    const hwNow = new Date(clock).toISOString();
+    db.prepare(`INSERT INTO lesson_homework (booking_id, student_id, published_json, published_at, updated_at)
+      VALUES (?, ?, '{"title":"Sheet"}', ?, ?)`).run(hwBooking, id, hwNow, hwNow);
+    db.prepare(`INSERT INTO homework_progress (booking_id, student_id, submission_json, completed_at, updated_at)
+      VALUES (?, ?, ?, ?, ?)`).run(hwBooking, id, JSON.stringify({ id: subId, submittedAt: hwNow, returnedAt: null, state: "submitted" }), hwNow, hwNow);
+
+    const { deliver: deliverReal } = await import("./email.mjs");
+    const runHw = () => notifyHomeworkSubmissions(env, {
+      to: "ines@example.invalid",
+      send: (message) => deliverReal(env, message),
+      link: (lessonId, studentId) => `https://lesson.example/schedule/?student=${studentId}&homework=${lessonId}`
+    });
+    await runHw();
+    assert.equal(hwCalls, 1);
+    // Immediate next minute must NOT retry (fixes 1-minute infinite loop on homework notices).
+    clock += 60000;
+    await runHw();
+    assert.equal(hwCalls, 1, "homework notice obeys 5-minute backoff");
+    for (let i = 0; i < expectedDelaysMin.length; i++) {
+      clock += expectedDelaysMin[i] * 60000;
+      await runHw();
+    }
+    assert.equal(hwCalls, 8, "homework notice caps at 8 attempts");
+    const hwLog = db.prepare("SELECT status, attempts FROM email_log WHERE dedupe_key=?").get(`teacher:homework-submitted:${subId}`);
+    assert.deepEqual({ ...hwLog }, { status: "unconfirmed", attempts: 8 });
+    clock += 4 * 3600000;
+    await runHw();
+    assert.equal(hwCalls, 8, "exhausted homework notice never retries again");
+  } finally {
+    clock = savedClock;
+    globalThis.fetch = beforeFetch;
+    releaseEmail();
+    db.prepare("DELETE FROM email_log WHERE dedupe_key IN (?, ?)").run(key, `teacher:homework-submitted:${subId}`);
+    db.prepare("DELETE FROM homework_progress WHERE booking_id=?").run(hwBooking);
+    db.prepare("DELETE FROM lesson_homework WHERE booking_id=?").run(hwBooking);
+    forgetStudent(email);
+  }
+});
+
+await test("money sweeps isolate per-row failures and cron sweep lease blocks overlapping ticks", async () => {
+  const id = "sweep-isolation";
+  const email = `${id}@example.invalid`;
+  student(id);
+  db.prepare("UPDATE students SET stripe_customer_id='cus_iso', stripe_payment_method='pm_iso' WHERE id=?").run(id);
+  const feeBad = linkedBooking(`${id}-fee-bad`, { owner: id, start: "2026-09-04T10:00:00.000Z", end: "2026-09-04T11:00:00.000Z" });
+  const feeGood = linkedBooking(`${id}-fee-good`, { owner: id, start: "2026-09-04T12:00:00.000Z", end: "2026-09-04T13:00:00.000Z" });
+  const recBad = linkedBooking(`${id}-rec-bad`, { owner: id, start: "2026-09-04T14:00:00.000Z", end: "2026-09-04T15:00:00.000Z" });
+  const recGood = linkedBooking(`${id}-rec-good`, { owner: id, start: "2026-09-04T16:00:00.000Z", end: "2026-09-04T17:00:00.000Z" });
+  const refBad = linkedBooking(`${id}-ref-bad`, { owner: id, start: "2026-09-20T10:00:00.000Z", end: "2026-09-20T11:00:00.000Z" });
+  const refGood = linkedBooking(`${id}-ref-good`, { owner: id, start: "2026-09-21T10:00:00.000Z", end: "2026-09-21T11:00:00.000Z" });
+  const nowIso = new Date().toISOString();
+  const oldIso = new Date(Date.now() - 15 * 60000).toISOString();
+  try {
+    // 1. chargeDueSameDayFees: bad row throws on corrupt JSON -> good row still charges.
+    db.prepare("UPDATE bookings SET same_day_fee_status='scheduled', same_day_fee_cents=500, same_day_fee_request='{bad-json', updated_at=? WHERE id=?").run(oldIso, feeBad);
+    db.prepare("UPDATE bookings SET same_day_fee_status='scheduled', same_day_fee_cents=500, updated_at=? WHERE id=?").run(nowIso, feeGood);
+    await chargeDueSameDayFees(env);
+    assert.equal(db.prepare("SELECT same_day_fee_status FROM bookings WHERE id=?").get(feeGood).same_day_fee_status, "paid", "good fee still charged despite corrupt earlier row");
+
+    // 2. retryPaymentRecovery: bad row throws in settleZeroPayment on mismatched captured amount -> good row still gets recovery session.
+    db.prepare("UPDATE bookings SET payment_status='payment_due', amount_cents=0, charged_cents=0, charge_request='{\"amountCents\":1500,\"purpose\":\"lesson\"}', stripe_session_id=NULL, updated_at=? WHERE id=?").run(oldIso, recBad);
+    db.prepare("UPDATE bookings SET payment_status='payment_due', amount_cents=2500, charged_cents=2500, stripe_session_id=NULL, updated_at=? WHERE id=?").run(nowIso, recGood);
+    await retryPaymentRecovery(env);
+    assert.ok(db.prepare("SELECT stripe_session_id FROM bookings WHERE id=?").get(recGood).stripe_session_id, "good recovery row still repaired despite throwing earlier row");
+
+    // 3. retryRefunds: bad refund row has corrupt request JSON -> good refund row still completes.
+    db.prepare("UPDATE bookings SET payment_status='processing', stripe_payment_intent='pi_ref_bad' WHERE id=?").run(refBad);
+    db.prepare("UPDATE bookings SET payment_status='processing', stripe_payment_intent='pi_ref_good' WHERE id=?").run(refGood);
+    db.prepare("INSERT INTO booking_refunds (booking_id, request, requested_by, status, created_at) VALUES (?, '{corrupt', 'teacher', 'pending', ?)").run(refBad, oldIso);
+    db.prepare("INSERT INTO booking_refunds (booking_id, request, requested_by, status, created_at) VALUES (?, ?, 'teacher', 'pending', ?)")
+      .run(refGood, JSON.stringify({ bookingId: refGood, paymentIntent: "pi_ref_good", amountCents: 2500 }), nowIso);
+    await retryRefunds(env);
+    assert.equal(db.prepare("SELECT payment_status FROM bookings WHERE id=?").get(refGood).payment_status, "refunded", "good refund still settled despite corrupt earlier row");
+
+    // 4. Cron sweep lease prevents overlapping minute ticks and releases cleanly.
+    const owner1 = await acquireSweepLease(env, "minute", 90_000, new Date("2026-09-05T10:00:00.000Z"));
+    assert.ok(owner1);
+    assert.equal(await acquireSweepLease(env, "minute", 90_000, new Date("2026-09-05T10:00:30.000Z")), null, "overlapping minute tick is blocked");
+    // While lease is held, worker.scheduled skips charging a newly due fee.
+    const leasedFee = linkedBooking(`${id}-leased-fee`, { owner: id, start: "2026-09-04T18:00:00.000Z", end: "2026-09-04T19:00:00.000Z" });
+    db.prepare("UPDATE bookings SET same_day_fee_status='scheduled', same_day_fee_cents=500 WHERE id=?").run(leasedFee);
+    await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.now() }, env, ctx);
+    await drain();
+    assert.equal(db.prepare("SELECT same_day_fee_status FROM bookings WHERE id=?").get(leasedFee).same_day_fee_status, "scheduled", "scheduled tick skipped while lease is held");
+    // After release (or TTL expiry), the next tick acquires and processes it.
+    await releaseSweepLease(env, "minute", owner1);
+    await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.now() }, env, ctx);
+    await drain();
+    assert.equal(db.prepare("SELECT same_day_fee_status FROM bookings WHERE id=?").get(leasedFee).same_day_fee_status, "paid", "next tick runs once lease is released");
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sweep_leases WHERE name='minute'").get().n, 0, "completed tick releases lease");
+  } finally {
+    db.prepare("DELETE FROM sweep_leases").run();
+    db.prepare("DELETE FROM booking_refunds WHERE booking_id IN (?, ?)").run(refBad, refGood);
+    forgetStudent(email);
+  }
+});
+
+await test("dormant come-back emails carry RFC 8058 List-Unsubscribe headers and honour POST opt-out while GET only confirms", async () => {
+  const email = "dormant-unsub@example.invalid";
+  const created = await call("/admin/students", { user: "teacher", body: { name: "Dora Dormant", email } });
+  assert.equal(created.status, 201);
+  const s = (await created.json()).student;
+  captureEmail();
+  try {
+    assert.equal((await call(`/admin/students/${s.id}/dormant`, { user: "teacher", body: { dormant: true } })).status, 200);
+    const sent = await call(`/admin/students/${s.id}/dormant-email`, { user: "teacher", body: { subject: "Olá Dora", message: "Come back for Portuguese!" } });
+    assert.equal(sent.status, 200);
+    const [mail] = sentEmails.filter((item) => item.to?.[0] === email);
+    assert.ok(mail, "dormant email was sent");
+    assert.equal(mail.headers?.["List-Unsubscribe-Post"], "List-Unsubscribe=One-Click");
+    const listHeader = mail.headers?.["List-Unsubscribe"] ?? "";
+    const match = /^<(https:\/\/[^>]+\/unsubscribe\?token=([^>]+))>$/.exec(listHeader);
+    assert.ok(match, `List-Unsubscribe carries signed https URL: ${listHeader}`);
+    assert.ok(mail.html.includes("/unsubscribe?token=") && mail.text.includes("Unsubscribe:"), "email body includes visible unsubscribe link");
+    const tokenValue = decodeURIComponent(match[2]);
+
+    // Tampered token is rejected on GET and POST.
+    assert.equal((await worker.fetch(new Request(`https://api.example/unsubscribe?token=${encodeURIComponent(`${tokenValue}bad`)}`), env, ctx)).status, 400);
+    assert.equal((await worker.fetch(new Request(`https://api.example/unsubscribe?token=${encodeURIComponent(`${tokenValue}bad`)}`, {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "List-Unsubscribe=One-Click"
+    }), env, ctx)).status, 400);
+
+    // GET renders confirmation form and MUST NOT unsubscribe (email scanner safety).
+    const getRes = await worker.fetch(new Request(`https://api.example/unsubscribe?token=${encodeURIComponent(tokenValue)}`), env, ctx);
+    assert.equal(getRes.status, 200);
+    const getHtml = await getRes.text();
+    assert.ok(getHtml.includes('<form method="POST" action="/unsubscribe">'), "GET shows confirm form");
+    assert.equal(db.prepare("SELECT dormant_unsubscribed_at FROM students WHERE id=?").get(s.id).dormant_unsubscribed_at, null, "GET does not mutate opt-out");
+
+    // POST one-click unsubscribes (works with form-urlencoded and no Origin, as mail clients send).
+    const postRes = await worker.fetch(new Request(`https://api.example/unsubscribe?token=${encodeURIComponent(tokenValue)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", "CF-Connecting-IP": "198.51.100.88" },
+      body: "List-Unsubscribe=One-Click"
+    }), env, ctx);
+    assert.equal(postRes.status, 200);
+    assert.ok(db.prepare("SELECT dormant_unsubscribed_at FROM students WHERE id=?").get(s.id).dormant_unsubscribed_at, "POST records opt-out");
+    // Raw IP for unsubscribe rate-limit was NOT stored unhashed.
+    assert.equal(db.prepare("SELECT key FROM request_limits WHERE key LIKE '%198.51.100.88%'").get(), undefined, "unsubscribe rate-limit hashes IP");
+
+    // Admin list exposes dormantUnsubscribedAt and further come-back emails are blocked with 409.
+    const listed = (await (await call("/admin/students", { method: "GET", user: "teacher" })).json()).students.find((row) => row.id === s.id);
+    assert.ok(listed.dormantUnsubscribedAt);
+    db.prepare("UPDATE students SET dormant_emailed_at = NULL WHERE id=?").run(s.id);
+    const blocked = await call(`/admin/students/${s.id}/dormant-email`, { user: "teacher", body: { subject: "Olá again", message: "Checking in" } });
+    assert.equal(blocked.status, 409);
+    assert.equal(sentEmails.filter((item) => item.to?.[0] === email).length, 1, "no second email sent after opt-out");
+    // Ensure a direct created token matches too.
+    assert.equal(tokenValue, await createUnsubscribeToken(s.id, env.BOOKING_TOKEN_SECRET));
+  } finally {
+    releaseEmail();
+    forgetStudent(email);
+  }
+});
+
+await test("nightly cleanup prunes expired reset, email-change and OAuth state rows while preserving fresh ones", async () => {
+  const now = new Date("2026-09-05T10:00:00.000Z");
+  const expiredAt = "2026-09-05T07:00:00.000Z";
+  const freshAt = "2026-09-05T09:45:00.000Z";
+  const futureAt = "2026-09-05T10:15:00.000Z";
+  try {
+    db.prepare("INSERT INTO password_resets (nonce, student_id, created_at) VALUES ('pr-old', 'alice', ?), ('pr-new', 'alice', ?)").run(expiredAt, freshAt);
+    db.prepare("INSERT INTO email_changes (nonce, student_id, new_email, created_at) VALUES ('ec-old', 'alice', 'old@example.invalid', ?), ('ec-new', 'alice', 'new@example.invalid', ?)").run(expiredAt, freshAt);
+    db.prepare("INSERT INTO google_calendar_oauth_states (state_hash, teacher_id, session_version, session_hash, verifier_encrypted, expires_at) VALUES ('oa-old', 'teacher', 0, 'sh', 'v', ?), ('oa-new', 'teacher', 0, 'sh', 'v', ?)").run(expiredAt, futureAt);
+
+    await pruneExpiredRows(env, now);
+
+    assert.deepEqual(db.prepare("SELECT nonce FROM password_resets WHERE nonce IN ('pr-old', 'pr-new')").all().map((r) => r.nonce), ["pr-new"]);
+    assert.deepEqual(db.prepare("SELECT nonce FROM email_changes WHERE nonce IN ('ec-old', 'ec-new')").all().map((r) => r.nonce), ["ec-new"]);
+    assert.deepEqual(db.prepare("SELECT state_hash FROM google_calendar_oauth_states WHERE state_hash IN ('oa-old', 'oa-new')").all().map((r) => r.state_hash), ["oa-new"]);
+  } finally {
+    db.prepare("DELETE FROM password_resets WHERE nonce IN ('pr-old', 'pr-new')").run();
+    db.prepare("DELETE FROM email_changes WHERE nonce IN ('ec-old', 'ec-new')").run();
+    db.prepare("DELETE FROM google_calendar_oauth_states WHERE state_hash IN ('oa-old', 'oa-new')").run();
+  }
+});
+
+await test("GDPR account erasure scrubs PII, sessions and tokens while preserving statutory tax/receipt rows", async () => {
+  const email = "gdpr-erase@example.invalid";
+  const noTaxEmail = "gdpr-empty@example.invalid";
+  const reg = await call("/auth/register", { user: null, headers: { "CF-Connecting-IP": "198.51.100.91" }, body: { email, name: "Eva Erasure", password: "very-strong-password" } });
+  assert.equal(reg.status, 201);
+  const { token: studentToken, student: s } = await reg.json();
+  const regEmpty = await call("/auth/register", { user: null, headers: { "CF-Connecting-IP": "198.51.100.92" }, body: { email: noTaxEmail, name: "Empty Erasure", password: "very-strong-password" } });
+  assert.equal(regEmpty.status, 201);
+  const { student: emptyStudent } = await regEmpty.json();
+
+  // Populate PII, tokens, homework, series, paid past receipt booking, unpaid cancelled booking, and upcoming booking.
+  const nowIso = new Date().toISOString();
+  db.prepare("UPDATE students SET phone='+351900000000', nif='248899945', residence_country='GB', residence_declared_at=?, residence_set_by='student', residence_connection_country='GB', stripe_customer_id='cus_gdpr', stripe_payment_method='pm_gdpr', lesson_plan='Private notes' WHERE id=?")
+    .run(nowIso, s.id);
+  db.prepare("UPDATE students SET nif='248899945', residence_country='PT' WHERE id=?").run(emptyStudent.id);
+  db.prepare("INSERT INTO password_resets (nonce, student_id, created_at) VALUES ('gdpr-pr', ?, ?)").run(s.id, nowIso);
+  db.prepare("INSERT INTO sign_in_links (nonce, student_id, email, expires_at, created_at) VALUES ('gdpr-si', ?, ?, '2026-10-01T00:00:00.000Z', ?)").run(s.id, email, nowIso);
+  db.prepare("INSERT INTO email_changes (nonce, student_id, new_email, created_at) VALUES ('gdpr-ec', ?, 'other@example.invalid', ?)").run(s.id, nowIso);
+  db.prepare("INSERT INTO login_attempts (email, at) VALUES (?, ?)").run(email, nowIso);
+  db.prepare("INSERT INTO student_recurring_rates (student_id, duration_minutes, amount_cents, redeemed_at) VALUES (?, 60, 2000, ?)").run(s.id, nowIso);
+  const paidLesson = linkedBooking("gdpr-paid-receipt", { owner: s.id, start: "2026-08-10T10:00:00.000Z", end: "2026-08-10T11:00:00.000Z" });
+  const cancelledFree = linkedBooking("gdpr-cancelled-free", { owner: s.id, start: "2026-08-12T10:00:00.000Z", end: "2026-08-12T11:00:00.000Z" });
+  const upcomingLesson = linkedBooking("gdpr-upcoming", { owner: s.id, start: "2026-11-10T10:00:00.000Z", end: "2026-11-10T11:00:00.000Z" });
+  db.prepare("UPDATE bookings SET payment_status='paid', amount_cents=2500, charged_cents=2500, stripe_payment_intent='pi_gdpr_1', notes='Private lesson notes', student_phone='+351900000000' WHERE id=?").run(paidLesson);
+  db.prepare("UPDATE bookings SET status='cancelled', payment_status='not_required', notes='Old note' WHERE id=?").run(cancelledFree);
+  db.prepare("INSERT INTO lesson_homework (booking_id, student_id, notes, updated_at) VALUES (?, ?, 'Sensitive note', ?)").run(paidLesson, s.id, nowIso);
+  db.prepare("INSERT INTO homework_progress (booking_id, student_id, answers_json, updated_at) VALUES (?, ?, '{\"q1\":\"my secret\"}', ?)").run(paidLesson, s.id, nowIso);
+  db.prepare("INSERT INTO email_log (booking_id, kind, recipient, dedupe_key, status, created_at, request_json) VALUES (?, 'student_booked', ?, 'gdpr-mail-1', 'failed', ?, '{\"text\":\"secret body\"}')")
+    .run(paidLesson, email, nowIso);
+
+  try {
+    // Authorization checks: anon 401, student 401, teacher self-erase 409.
+    assert.equal((await call(`/admin/students/${s.id}/erase`, { user: null, body: {} })).status, 401);
+    assert.equal((await call(`/admin/students/${s.id}/erase`, { user: null, headers: { Authorization: `Bearer ${studentToken}` }, body: {} })).status, 401);
+    assert.equal((await call("/admin/students/teacher/erase", { user: "teacher", body: {} })).status, 409);
+
+    // Blocked while an upcoming confirmed lesson exists.
+    assert.equal((await call(`/admin/students/${s.id}/erase`, { user: "teacher", body: {} })).status, 409);
+    db.prepare("UPDATE bookings SET status='cancelled', payment_status='not_required' WHERE id=?").run(upcomingLesson);
+
+    // Blocked while an open dispute or payment_due exists.
+    db.prepare("UPDATE bookings SET payment_status='disputed' WHERE id=?").run(paidLesson);
+    assert.equal((await call(`/admin/students/${s.id}/erase`, { user: "teacher", body: {} })).status, 409);
+    db.prepare("UPDATE bookings SET payment_status='paid' WHERE id=?").run(paidLesson);
+
+    // Erase succeeds once obligations are clear.
+    const res = await call(`/admin/students/${s.id}/erase`, { user: "teacher", body: {} });
+    assert.equal(res.status, 200, await res.clone().text());
+    const body = await res.json();
+    assert.deepEqual(body, { ok: true, erased: true, preservedReceipts: 1 });
+
+    // Student bearer session is immediately invalidated.
+    assert.equal((await call("/me", { method: "GET", headers: { Authorization: `Bearer ${studentToken}` }, user: null })).status, 401);
+
+    // Student row scrubbed of contact PII & credentials, while statutory NIF/residence stay for the preserved tax row.
+    const scrubbed = db.prepare("SELECT * FROM students WHERE id=?").get(s.id);
+    assert.equal(scrubbed.name, "Erased student");
+    assert.equal(scrubbed.email, `erased:${s.id}`);
+    assert.equal(scrubbed.phone, "");
+    assert.equal(scrubbed.password_hash, "");
+    assert.equal(scrubbed.stripe_customer_id, null);
+    assert.equal(scrubbed.lesson_plan, "");
+    assert.ok(scrubbed.erased_at);
+    assert.equal(scrubbed.nif, "248899945", "statutory NIF preserved for financial receipt row");
+    assert.equal(scrubbed.residence_country, "GB", "statutory VAT residence preserved for financial receipt row");
+
+    // Tokens, login attempts, homework, rates and non-financial bookings are deleted; email_log body & recipient scrubbed.
+    for (const table of ["password_resets", "sign_in_links", "email_changes", "student_recurring_rates", "lesson_homework", "homework_progress"]) {
+      assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE student_id=?`).get(s.id).n, 0, `${table} cleared`);
+    }
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM login_attempts WHERE email=?").get(email).n, 0);
+    assert.equal(db.prepare("SELECT * FROM bookings WHERE id=?").get(cancelledFree), undefined, "non-financial booking deleted");
+    assert.equal(db.prepare("SELECT * FROM bookings WHERE id=?").get(upcomingLesson), undefined, "cancelled non-financial booking deleted");
+    const mailRow = db.prepare("SELECT recipient, request_json, status FROM email_log WHERE dedupe_key='gdpr-mail-1'").get();
+    assert.deepEqual({ ...mailRow }, { recipient: `erased:${s.id}`, request_json: null, status: "unconfirmed" });
+
+    // Preserved statutory receipt row has PII scrubbed while financial & VAT data remain intact.
+    const preserved = db.prepare("SELECT student_name, student_email, student_phone, notes, payment_status, charged_cents FROM bookings WHERE id=?").get(paidLesson);
+    assert.deepEqual({ ...preserved }, { student_name: "Erased student", student_email: `erased:${s.id}`, student_phone: "", notes: "", payment_status: "paid", charged_cents: 2500 });
+    const receiptRes = await (await call("/admin/receipts?month=2026-08", { method: "GET", user: "teacher" })).json();
+    const receiptLine = receiptRes.receipts.find((line) => line.bookingId === paidLesson);
+    assert.ok(receiptLine && receiptLine.ready && receiptLine.amountCents === 2500 && receiptLine.nif === "248899945" && receiptLine.livesIn === "GB");
+    assert.equal(receiptLine.studentEmail, "", "erased placeholder never leaks to receipts");
+    assert.equal(receiptLine.studentName, "Erased student");
+
+    // Erased student is hidden from Inês's student list.
+    const studentsList = (await (await call("/admin/students", { method: "GET", user: "teacher" })).json()).students;
+    assert.ok(!studentsList.some((row) => row.id === s.id));
+
+    // Idempotent repeat call.
+    const again = await call(`/admin/students/${s.id}/erase`, { user: "teacher", body: {} });
+    assert.equal(again.status, 200);
+    assert.equal((await again.json()).alreadyErased, true);
+
+    // Account with NO financial rows also scrubs NIF and residence completely (also works via admin token).
+    const emptyRes = await call(`/admin/students/${emptyStudent.id}/erase`, { user: null, headers: { Authorization: `Bearer ${env.ADMIN_TOKEN}` }, body: {} });
+    assert.equal(emptyRes.status, 200);
+    assert.equal((await emptyRes.json()).preservedReceipts, 0);
+    const scrubbedEmpty = db.prepare("SELECT nif, residence_country FROM students WHERE id=?").get(emptyStudent.id);
+    assert.deepEqual({ ...scrubbedEmpty }, { nif: "", residence_country: "" });
+  } finally {
+    for (const table of ["password_resets", "sign_in_links", "email_changes", "student_recurring_rates", "homework_progress", "lesson_homework", "bookings"]) {
+      db.prepare(`DELETE FROM ${table} WHERE student_id IN (?, ?)`).run(s.id, emptyStudent.id);
+    }
+    db.prepare("DELETE FROM login_attempts WHERE email IN (?, ?)").run(email, noTaxEmail);
+    db.prepare("DELETE FROM email_log WHERE dedupe_key='gdpr-mail-1'").run();
+    db.prepare("DELETE FROM students WHERE id IN (?, ?)").run(s.id, emptyStudent.id);
+  }
+});
+
+await test("IP-based request_limits keys store HMAC hashes instead of raw IP addresses", async () => {
+  const testIpv4 = "198.51.100.201";
+  await call("/auth/login", { user: null, headers: { "CF-Connecting-IP": testIpv4 }, body: { email: "nobody@example.invalid", password: "wrong" } });
+  await call("/admin/students", { method: "GET", user: null, headers: { "CF-Connecting-IP": testIpv4, Authorization: "Bearer wrong-admin-token" } });
+  const rawRows = db.prepare("SELECT key FROM request_limits WHERE key LIKE ?").all(`%${testIpv4}%`);
+  assert.deepEqual(rawRows, [], "raw IPv4 address never appears in request_limits");
+  const expectedHash = await sign(`ip:${testIpv4}`, env.BOOKING_TOKEN_SECRET);
+  assert.ok(db.prepare("SELECT attempts FROM request_limits WHERE key=?").get(`auth:${expectedHash}`), "auth rate limit uses HMAC-hashed IP");
+  assert.ok(db.prepare("SELECT attempts FROM request_limits WHERE key=?").get(`admin-fail:${expectedHash}`), "admin-fail rate limit uses HMAC-hashed IP");
+  db.prepare("DELETE FROM request_limits WHERE key IN (?, ?)").run(`auth:${expectedHash}`, `admin-fail:${expectedHash}`);
 });
 
 console.log(`${passed} booking integration tests passed.`);

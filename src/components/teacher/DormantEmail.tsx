@@ -67,12 +67,13 @@ export function ComeBackEmail({ token, student, defaultVersion, onBusy, onSent, 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [now] = useState(() => Date.now());
+  const unsubscribed = Boolean(student.dormantUnsubscribedAt);
   const sentRecently = Boolean(student.dormantEmailedAt && now - Date.parse(student.dormantEmailedAt) < GAP_MS);
   const email = written ?? (words ? { subject: words.subject, message: `Olá ${firstName(student)},\n\n${words.message}` } : null);
   const ready = Boolean(email?.subject.trim() && email.message.trim());
 
   async function send() {
-    if (!email || !ready || busy || sentRecently) return;
+    if (!email || !ready || busy || sentRecently || unsubscribed) return;
     setBusy(true);
     onBusy(true);
     setProblem("");
@@ -92,12 +93,13 @@ export function ComeBackEmail({ token, student, defaultVersion, onBusy, onSent, 
 
   if (!email) return <Loading problem={loadProblem} retry={retry} />;
   return <form className="teacher-form teacher-come-back" onSubmit={event => { event.preventDefault(); void send(); }}>
-    <Fields disabled={busy || sentRecently} onChange={setWritten} words={email} />
+    <Fields disabled={busy || sentRecently || unsubscribed} onChange={setWritten} words={email} />
     {problem ? <p className="teacher-inline-error" role="alert">{problem}</p> : null}
-    {sentRecently ? <p className="teacher-come-back__wait">Each student gets it at most once a day, so this can go again 24 hours after the last one.</p> : null}
+    {unsubscribed ? <p className="teacher-come-back__wait">They’ve unsubscribed from come-back emails.</p> : null}
+    {!unsubscribed && sentRecently ? <p className="teacher-come-back__wait">Each student gets it at most once a day, so this can go again 24 hours after the last one.</p> : null}
     <div className="teacher-dialog-actions">
-      {written ? <button className="button button--outline button--compact" disabled={busy} onClick={() => setWritten(null)} type="button">Start again</button> : null}
-      <button className="button button--coral button--compact" disabled={!ready || busy || sentRecently} type="submit">
+      {written && !unsubscribed ? <button className="button button--outline button--compact" disabled={busy} onClick={() => setWritten(null)} type="button">Start again</button> : null}
+      <button className="button button--coral button--compact" disabled={!ready || busy || sentRecently || unsubscribed} type="submit">
         {busy ? "Sending…" : `Send to ${firstName(student)}`}
       </button>
     </div>
