@@ -79,6 +79,7 @@ background.
 | Running the site, the checks and the release | [README.md](./README.md) |
 | Bookings, payments, accounts and the Worker | [docs-booking-system.md](./docs-booking-system.md) |
 | The look of any page or piece | [The design system](./design/system/project/README.md) |
+| The site as it draws itself, measured, offline | [design/claude-design/index.html](./design/claude-design/index.html), rebuilt with `node design/claude-design/make.mjs` |
 
 <!-- BEGIN:nextjs-agent-rules -->
 
