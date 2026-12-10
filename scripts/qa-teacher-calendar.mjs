@@ -547,10 +547,11 @@ async function showLessons(page) {
 }
 async function openStudentCard(page, name) {
   const master = page.locator(".teacher-students-master .teacher-master-row__button").filter({ hasText: name }).first();
+  const profileBtn = page.getByRole("button", { name: `Open ${name}’s profile`, exact: true });
+  await master.or(profileBtn).first().waitFor({ state: "visible" });
   if (await master.isVisible()) {
     await master.click();
   } else {
-    const profileBtn = page.getByRole("button", { name: `Open ${name}’s profile`, exact: true });
     if ((await profileBtn.getAttribute("aria-expanded")) !== "true") await profileBtn.click();
   }
   return studentRow(page, name);
