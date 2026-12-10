@@ -2,6 +2,9 @@ import { TUTOR, TUTOR_TIME_ZONE } from "@/lib/tutor";
 export const SAME_DAY_RESCHEDULE_FEE_CENTS = Number(
   process.env.NEXT_PUBLIC_SAME_DAY_RESCHEDULE_FEE_CENTS ?? TUTOR.defaults.lateChangeFeeCents
 );
+export const NO_SHOW_FEE_CENTS = Number(
+  process.env.NEXT_PUBLIC_NO_SHOW_FEE_CENTS ?? TUTOR.defaults.noShowFeeCents ?? SAME_DAY_RESCHEDULE_FEE_CENTS
+);
 /**
  * The 14-hour rule: book, move or cancel free with at least this much notice;
  * a later move or cancellation costs the fee above. The booking Worker's
@@ -104,8 +107,10 @@ export function formatMoney(cents: number, currency = TUTOR.place.currency) {
   return formatter.format(cents / 100);
 }
 
-/** The late change fee (inside the 14-hour window), which is also what a no-show costs. */
+/** The late change fee (inside the 14-hour window). */
 export const SAME_DAY_FEE_LABEL = formatMoney(SAME_DAY_RESCHEDULE_FEE_CENTS);
+/** The no-show fee, configured independently of the late change fee. */
+export const NO_SHOW_FEE_LABEL = formatMoney(NO_SHOW_FEE_CENTS);
 
 /**
  * Plain minutes, always. Rendering hours split the site against itself: the

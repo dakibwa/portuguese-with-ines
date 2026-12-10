@@ -129,7 +129,7 @@ export function MyLessons({
   section = "upcoming"
 }: {
   /** The account the booking page has just loaded, so arriving doesn't ask for it twice. */
-  initialAccount?: { student: Student; bookings: MyBooking[]; series?: LessonSeries[]; cardsAccepted?: boolean; sameDayFeeCents?: number; minimumNoticeHours?: number; outstandingLessons?: string[]; savedCardKey?: string; connectionCountry?: string } | null;
+  initialAccount?: { student: Student; bookings: MyBooking[]; series?: LessonSeries[]; cardsAccepted?: boolean; sameDayFeeCents?: number; noShowFeeCents?: number; minimumNoticeHours?: number; outstandingLessons?: string[]; savedCardKey?: string; connectionCountry?: string } | null;
   /** The calendar's minute clock keeps history current without another account read. */
   clock: number;
   /** The account's own prices, as last read or changed here, so booking prices with them. */
@@ -164,7 +164,7 @@ export function MyLessons({
     return { studentId, ids: readLeftOut(studentId) };
   });
   // The live fee and notice the card is agreed under.
-  const [cardRules, setCardRules] = useState({ feeCents: initialAccount?.sameDayFeeCents, noticeHours: initialAccount?.minimumNoticeHours });
+  const [cardRules, setCardRules] = useState({ feeCents: initialAccount?.sameDayFeeCents, noShowFeeCents: initialAccount?.noShowFeeCents, noticeHours: initialAccount?.minimumNoticeHours });
   // Back from Stripe with a card saved; the account may take a moment to say so.
   const [cardAdded, setCardAdded] = useState(false);
   const [cardAuthorised, setCardAuthorised] = useState(false);
@@ -227,7 +227,7 @@ export function MyLessons({
     setOutstanding(initialAccount.outstandingLessons ?? []);
     setSavedCardKey(initialAccount.savedCardKey ?? "");
     setConnectionCountry(initialAccount.connectionCountry ?? "");
-    setCardRules({ feeCents: initialAccount.sameDayFeeCents, noticeHours: initialAccount.minimumNoticeHours });
+    setCardRules({ feeCents: initialAccount.sameDayFeeCents, noShowFeeCents: initialAccount.noShowFeeCents, noticeHours: initialAccount.minimumNoticeHours });
     setStudent((current) => current && {
       ...current,
       hasCard: initialAccount.student.hasCard,
@@ -368,7 +368,7 @@ export function MyLessons({
       setOutstanding(data.outstandingLessons ?? []);
       setSavedCardKey(data.savedCardKey ?? "");
       setConnectionCountry(data.connectionCountry ?? "");
-      setCardRules({ feeCents: data.sameDayFeeCents, noticeHours: data.minimumNoticeHours });
+      setCardRules({ feeCents: data.sameDayFeeCents, noShowFeeCents: data.noShowFeeCents, noticeHours: data.minimumNoticeHours });
     } catch (caught) {
       if (request !== accountRequest.current || readSession() !== session) return;
       setLoadError(caught instanceof Error ? caught.message : "We couldn’t load your lessons.");
@@ -1154,6 +1154,7 @@ export function MyLessons({
       onOpenChange={setCardOpen}
       savedCardKey={savedCardKey}
       upcoming={upcomingAdded}
+      {...cardRules}
     />
   ) : null;
   return (

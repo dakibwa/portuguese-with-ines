@@ -5,7 +5,7 @@ import { AssetMark } from "@/components/BrandMarks";
 import { FaqSections } from "@/components/FaqSections";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
-import { CONTACT_WHATSAPP_URL, LESSON_CHANGE_DEADLINE, NOTICE_HOURS, SAME_DAY_RESCHEDULE_FEE_CENTS, formatMoney } from "@/lib/config";
+import { CONTACT_WHATSAPP_URL, LESSON_CHANGE_DEADLINE, NO_SHOW_FEE_CENTS, NOTICE_HOURS, SAME_DAY_RESCHEDULE_FEE_CENTS, formatMoney } from "@/lib/config";
 import { HOMEWORK } from "@/lib/tutor";
 
 export const metadata: Metadata = pageMetadata({
@@ -15,6 +15,7 @@ export const metadata: Metadata = pageMetadata({
 });
 
 const lateFee = formatMoney(SAME_DAY_RESCHEDULE_FEE_CENTS);
+const noShowFee = formatMoney(NO_SHOW_FEE_CENTS);
 const notice = `${NOTICE_HOURS} hours`;
 
 const faqSections = [
@@ -200,7 +201,7 @@ const faqSections = [
       },
       {
         question: "What if I don’t turn up?",
-        answer: `If I record your lesson as a no-show, you’ll be charged ${lateFee} instead of the lesson price. Any earlier late change fee still applies.`
+        answer: `If I record your lesson as a no-show, you’ll be charged ${noShowFee} instead of the lesson price. Any earlier late change fee still applies.`
       },
       {
         question: "What if I need to stop for a while?",

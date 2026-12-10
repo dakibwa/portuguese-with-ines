@@ -249,7 +249,8 @@ function publicBooking(row, lessonType, settings) {
     sameDayFeeCents: settings.sameDayChangeFeeCents,
     sameDayFeeAutomatic: row.payment_status === "scheduled" || row.payment_status === "processing",
     paymentStatus: row.payment_status,
-    amountCents: row.amount_cents
+    amountCents: row.amount_cents,
+    paidByHand: row.payment_consent_version === PAID_BY_HAND_MARK
   };
 }
 
@@ -392,7 +393,7 @@ function emailIncludedMeeting(result, row, allowAlreadySent = false) {
  * Every student-facing and teacher-facing message for one lifecycle event.
  * Kept in one place so a change to wording cannot drift between the two sides.
  */
-export async function notify(env, { event, row, lessonType, settings, manageUrl, previousStartsAt, previousLessonType, previousLocation, teacherChange = null, byTeacher = false, welcome = null, again = false, restored = false }) {
+export async function notify(env, { event, row, lessonType, settings, manageUrl, previousStartsAt, previousLessonType, previousLocation, teacherChange = null, byTeacher = false, welcome = null, again = false, restored = false, lateChange = null }) {
   const held = byTeacher && await awaitingWelcomeAt(env, row.student_email);
   const notifyingSequence = row.sequence;
   const notifyingStatus = row.status;
@@ -466,14 +467,32 @@ export async function notify(env, { event, row, lessonType, settings, manageUrl,
       url: showManageUrl ? manageUrl : ""
     });
 
+  const tutor = tutorOf(env);
   const automaticSameDayFee = row.payment_status === "scheduled" || row.payment_status === "processing";
   const fee = formatEuros(settings.sameDayChangeFeeCents);
+  const lateFee = settings.sameDayChangeFeeCents > 0 ? fee : "";
+  const noShowFeeCents = settings.noShowFeeCents ?? settings.sameDayChangeFeeCents;
+  const noShowFee = noShowFeeCents > 0 ? formatEuros(noShowFeeCents) : "";
   const notice = `${settings.minimumNoticeHours} hours`;
-  const sameDayNotice = row.same_day_change
+  const late = Boolean(lateChange ?? row.same_day_change);
+  const sameDayNotice = !isPaidByHand && row.same_day_change
     ? `This change was made less than ${notice} before the lesson, so the ${fee} fee ${
         automaticSameDayFee ? "is charged automatically to your saved card" : "applies"
       }.`
     : "";
+  const studentMoveLateNote = isPaidByHand
+    ? late && !byTeacher
+      ? `This change was made less than ${notice} before the lesson. Because this lesson is already paid, ${tutor.shortName} handles any adjustment directly.`
+      : ""
+    : sameDayNotice;
+  const teacherMoveLateNote = isPaidByHand
+    ? late && !byTeacher
+      ? `This was changed less than ${notice} before the lesson. It’s already marked as paid by hand, so handle any adjustment directly.`
+      : ""
+    : row.same_day_change
+      ? `This was changed less than ${notice} before the lesson, so the ${fee} fee ${automaticSameDayFee ? "is charged automatically to the student’s saved card" : "is due"}.`
+      : "";
+  const teacherLate = Boolean(!byTeacher && (isPaidByHand ? late : row.same_day_change));
 
   // Subjects carry the date, not the reference: "PT-LS29CT" tells the reader
   // nothing in an inbox list, and the date is what they are scanning for.
@@ -494,23 +513,45 @@ export async function notify(env, { event, row, lessonType, settings, manageUrl,
     lesson: lessonLine(lessonType), lessonName: lessonName(lessonType), place: placeLabel(row),
     meetingUrl: meetingUrl(row), reference: row.reference
   };
-  const policyArgs = { notice, fee, manageUrl: event === "cancelled" ? "" : manageUrl };
+  const policyArgs = { notice, fee: lateFee, noShowFee, manageUrl: event === "cancelled" ? "" : manageUrl };
+  const studentCancelNote = wasRefunded
+    ? refundNote
+    : isPaidByHand
+      ? !byTeacher && late
+        ? `This lesson was cancelled less than ${notice} before it started. Because it was already paid directly, ${tutor.shortName} handles any refund or adjustment directly.`
+        : `This lesson was already paid directly, so ${tutor.shortName} handles any refund or adjustment directly.`
+      : byTeacher
+        ? refundNote
+        : row.same_day_change
+          ? sameDayNotice
+          : isOnCard
+            ? "The lesson price will not be charged."
+            : "";
+  const teacherCancelNote = wasRefunded
+    ? `${formatEuros(row.amount_cents ?? lessonType.price_cents)} was refunded automatically — nothing to sort out.`
+    : isPaidByHand
+      ? !byTeacher && late
+        ? `This was cancelled less than ${notice} before the lesson. It was marked as paid by hand, so handle any refund or adjustment directly.`
+        : "This lesson was marked as paid by hand, so handle any refund or adjustment directly."
+      : row.same_day_change
+        ? `This was cancelled less than ${notice} before the lesson, so the ${fee} fee applies.`
+        : "";
 
   const student = event === "booked"
-    ? studentBooked({ tutor: tutorOf(env),
+    ? studentBooked({ tutor,
         ...facts, ...policyArgs, first, byTeacher, welcome, restored, when: studentWhen, shortWhen: studentShortWhen, price, paid: isPaid,
         // Older already-paid bookings lock inside the window; saved-card ones stay changeable for the fee.
-        policy: isFree ? "free" : isPaid && !byTeacher ? "paid" : isOnCard ? "card" : "unpaid"
+        policy: isFree ? "free" : isPaidByHand ? "paidByHand" : isPaid && !byTeacher ? "paid" : isOnCard ? "card" : "unpaid"
       })
     : event === "rescheduled"
-      ? studentMoved({ tutor: tutorOf(env),
+      ? studentMoved({ tutor,
           ...facts, ...policyArgs, first, byTeacher, lengthChanged: lessonTypeChanged, minutes: lessonType.duration_minutes, change,
-          when: studentWhen, shortWhen: studentShortWhen, price, lateNote: sameDayNotice,
+          when: studentWhen, shortWhen: studentShortWhen, price, lateNote: studentMoveLateNote,
           policy: row.same_day_change && isOnCard ? "late" : isPaid ? "paid" : isOnCard ? "card" : "again"
         })
-      : studentCancelled({ tutor: tutorOf(env),
+      : studentCancelled({ tutor,
           ...facts, first, byTeacher, message: cancellationMessage, when: studentWhen, shortWhen: studentShortWhen,
-          note: byTeacher ? refundNote : wasRefunded ? refundNote : row.same_day_change ? sameDayNotice : isOnCard ? "The lesson price will not be charged." : ""
+          note: studentCancelNote
         });
 
   const nif = await studentNif(env, row.student_id);
@@ -520,24 +561,20 @@ export async function notify(env, { event, row, lessonType, settings, manageUrl,
   };
   const teacherFacts = { ...facts, student: who, byTeacher, held, when: hero, heroNote: teacherHeroNote, shortWhen, notice };
   const teacher = event === "booked"
-    ? lessonBookedTeacher({ tutor: tutorOf(env),
+    ? lessonBookedTeacher({ tutor,
         ...teacherFacts, noEmailYet: isNoEmailYet(row.student_email), welcome, calendarAttached, again, restored,
         paidAmount: isPaid ? formatEuros(row.amount_cents ?? lessonType.price_cents) : ""
       })
     : event === "rescheduled"
-      ? lessonMovedTeacher({ tutor: tutorOf(env),
+      ? lessonMovedTeacher({ tutor,
           ...teacherFacts, lengthChanged: lessonTypeChanged, fromMinutes: previousLessonType?.duration_minutes,
-          minutes: lessonType.duration_minutes, late: Boolean(row.same_day_change), change,
+          minutes: lessonType.duration_minutes, late: teacherLate, change,
           previousWhen: previousStartsAt ? formatInZone(new Date(previousStartsAt), homeZone()) : "",
-          lateNote: row.same_day_change
-            ? `This was changed less than ${notice} before the lesson, so the ${fee} fee ${automaticSameDayFee ? "is charged automatically to the student’s saved card" : "is due"}.`
-            : ""
+          lateNote: teacherMoveLateNote
         })
-      : lessonCancelledTeacher({ tutor: tutorOf(env),
-          ...teacherFacts, late: Boolean(row.same_day_change), message: cancellationMessage, longWhen: formatInZone(start, homeZone()),
-          note: wasRefunded
-            ? `${formatEuros(row.amount_cents ?? lessonType.price_cents)} was refunded automatically — nothing to sort out.`
-            : row.same_day_change ? `This was cancelled less than ${notice} before the lesson, so the ${fee} fee applies.` : ""
+      : lessonCancelledTeacher({ tutor,
+          ...teacherFacts, late: teacherLate, message: cancellationMessage, longWhen: formatInZone(start, homeZone()),
+          note: teacherCancelNote
         });
 
   const sends = [
@@ -633,8 +670,8 @@ function reminderEmail({ tutor, row, lessonType, settings, manageUrl, meetingLin
     first: row.student_name.split(" ")[0], lessonName: lessonName(lessonType), lesson: lessonLine(lessonType), place: placeLabel(row),
     reference: row.reference, when: lessonWhen(start, zone), shortWhen: formatShort(start, zone), meetingUrl: meetingLink || "", meetComing, manageUrl,
     cutoff: formatShort(new Date(start.getTime() - settings.minimumNoticeHours * 3600000), zone),
-    policy: row.payment_status === FREE ? "free" : row.payment_status === "paid" ? "paid" : "card",
-    fee: formatEuros(settings.sameDayChangeFeeCents)
+    policy: row.payment_status === FREE ? "free" : row.payment_consent_version === PAID_BY_HAND_MARK ? "paidByHand" : row.payment_status === "paid" ? "paid" : "card",
+    fee: settings.sameDayChangeFeeCents > 0 ? formatEuros(settings.sameDayChangeFeeCents) : ""
   });
 }
 
@@ -853,10 +890,13 @@ export async function notifySeries(env, { rows, lessonType, settings, series, ma
     slot: teacherChange.time ? slotOn(zone) : null, minutes: teacherChange.length ? lessonType.duration_minutes : null,
     place: teacherChange.place ? first.location : null
   } : null;
+  const noShowFeeCents = settings.noShowFeeCents ?? settings.sameDayChangeFeeCents;
   const common = {
     tutor: tutorOf(env), lengthChanged, minutes: lessonType.duration_minutes,
     lesson: lessonLine(lessonType), lessonName: lessonName(lessonType), place: placeLabel(first),
-    notice: `${settings.minimumNoticeHours} hours`, fee: formatEuros(settings.sameDayChangeFeeCents)
+    notice: `${settings.minimumNoticeHours} hours`,
+    fee: settings.sameDayChangeFeeCents > 0 ? formatEuros(settings.sameDayChangeFeeCents) : "",
+    noShowFee: noShowFeeCents > 0 ? formatEuros(noShowFeeCents) : ""
   };
   const studentFacts = {
     ...common, first: first.student_name.split(" ")[0], byTeacher, welcome, price,
@@ -1074,8 +1114,20 @@ async function notifySeriesCancelled(env, { rows, kept = [], lessonType, setting
   const studentClock = lessonZone(first);
   const count = `${rows.length} ${rows.length === 1 ? "lesson" : "lessons"}`;
 
+  const hasPaidByHand = rows.some((row) => row.payment_consent_version === PAID_BY_HAND_MARK);
+  const paidByHandStudentNote = hasPaidByHand
+    ? rows.length === 1
+      ? `This lesson was already paid directly, so ${tutorOf(env).shortName} handles any refund or adjustment directly.`
+      : `Some of these lessons were already paid directly, so ${tutorOf(env).shortName} handles any refund or adjustment directly.`
+    : "";
+  const paidByHandTeacherNote = hasPaidByHand
+    ? rows.length === 1
+      ? "This lesson was marked as paid by hand, so handle any refund or adjustment directly."
+      : "At least one cancelled lesson was marked as paid by hand, so handle any refund or adjustment directly."
+    : "";
+
   const studentCopy = studentCancelled({ tutor: tutorOf(env),
-    first: first.student_name.split(" ")[0], byTeacher, message: cancellationMessage,
+    first: first.student_name.split(" ")[0], byTeacher, message: cancellationMessage, note: paidByHandStudentNote,
     run: { count, zone: zoneName(studentClock, new Date(first.starts_at)), dates: datesOn(studentClock), kept: keptLessons(kept, studentClock) }
   });
   const sends = [
@@ -1096,7 +1148,7 @@ async function notifySeriesCancelled(env, { rows, kept = [], lessonType, setting
   const herOwnCancel = byTeacher && !rows.some(row => row.payment_status === "refunded") && await calendarOwnsTeacherInvites(env);
   if (teacherNotificationsEnabled(env) && teacherEmail && !herOwnCancel) {
     const teacherCopy = lessonCancelledTeacher({ tutor: tutorOf(env),
-      byTeacher, held, message: cancellationMessage,
+      byTeacher, held, message: cancellationMessage, note: paidByHandTeacherNote,
       student: { name: first.student_name, email: shownEmail(first.student_email), nif: await studentNif(env, first.student_id) },
       run: { count, zone: zoneName(homeZone()), dates: datesOn(homeZone()), kept: keptLessons(kept, homeZone()) }
     });
@@ -1888,7 +1940,7 @@ async function handleCardBookingPreview(request, env) {
   const settings = await loadSettings(env);
   if (!cardsTaken(env, settings)) return fail("Cards can’t be added just now. Please try again later.", 503, request, env);
   return json({ booking: cardBookingSummary(rows[0]), bookings: rows.map(cardBookingSummary), savedCardKey: await savedCardKey(student),
-    sameDayFeeCents: settings.sameDayChangeFeeCents, minimumNoticeHours: settings.minimumNoticeHours }, 200, request, env);
+    sameDayFeeCents: settings.sameDayChangeFeeCents, noShowFeeCents: settings.noShowFeeCents, minimumNoticeHours: settings.minimumNoticeHours }, 200, request, env);
 }
 
 /**
@@ -2323,7 +2375,10 @@ async function answer(request, env, ctx) {
           lessonTypes: await listLessonTypes(env),
           paymentMode: settings.paymentMode,
           postpay: settings.paymentMode === "postpay" && stripeReady(env),
-          paymentReady: settings.paymentMode !== "postpay" || stripeReady(env)
+          paymentReady: settings.paymentMode !== "postpay" || stripeReady(env),
+          minimumNoticeHours: settings.minimumNoticeHours,
+          sameDayFeeCents: settings.sameDayChangeFeeCents,
+          noShowFeeCents: settings.noShowFeeCents
         },
         200,
         request,
@@ -2604,7 +2659,7 @@ export function lessonChargePlan(row, lessonType, settings) {
   const noShow = row.attendance_status === "no_show";
   return {
     noShow,
-    amountCents: noShow ? settings.sameDayChangeFeeCents : (row.amount_cents ?? lessonType.price_cents),
+    amountCents: noShow ? (settings.noShowFeeCents ?? settings.sameDayChangeFeeCents) : (row.amount_cents ?? lessonType.price_cents),
     purpose: noShow ? "no-show" : "lesson"
   };
 }
@@ -3227,6 +3282,7 @@ async function handleAvailability(request, env, url, teacher = false) {
       timeZone: homeZone(),
       minimumNoticeHours: teacher ? 0 : settings.minimumNoticeHours,
       sameDayFeeCents: settings.sameDayChangeFeeCents,
+      noShowFeeCents: settings.noShowFeeCents,
       horizonDays: settings.bookingHorizonDays,
       bufferMinutes: teacher ? 0 : settings.lessonBufferMinutes,
       lessonType: {
@@ -4733,7 +4789,8 @@ async function handleReschedule(request, env, ctx, token) {
       settings,
       manageUrl,
       previousStartsAt: row.starts_at,
-      previousLessonType
+      previousLessonType,
+      lateChange: policy.late
     })
   );
 
@@ -4936,7 +4993,7 @@ async function handleCancel(request, env, ctx, token) {
     if (!updated) return fail("Your cancellation request is recorded. The refund is being confirmed; the lesson stays reserved and locked until then. Please check back shortly.", 503, request, env);
     if (updated.refused) return fail(`This lesson’s payment couldn’t be refunded, so it hasn’t been cancelled. Please message ${tutorOf(env).shortName}.`, 409, request, env);
     const lessonType = await env.DB.prepare("SELECT * FROM lesson_types WHERE id = ?").bind(row.lesson_type_id).first();
-    ctx.waitUntil(notify(env, { event: "cancelled", row: updated, lessonType, settings, manageUrl: "" }));
+    ctx.waitUntil(notify(env, { event: "cancelled", row: updated, lessonType, settings, manageUrl: "", lateChange: policy.late }));
     return json({ booking: publicBooking(updated, lessonType, settings), sameDayFeeApplied: false }, 200, request, env);
   }
 
@@ -4989,7 +5046,7 @@ async function handleCancel(request, env, ctx, token) {
     ctx.waitUntil(chargeOneSameDayFee(env, updated.id));
   }
 
-  ctx.waitUntil(notify(env, { event: "cancelled", row: updated, lessonType, settings, manageUrl: "" }));
+  ctx.waitUntil(notify(env, { event: "cancelled", row: updated, lessonType, settings, manageUrl: "", lateChange: policy.late }));
 
   return json({ booking: publicBooking(updated, lessonType, settings), sameDayFeeApplied: Boolean(sameDay) }, 200, request, env);
 }
@@ -6271,7 +6328,7 @@ async function handleMe(request, env) {
   const current = await currentStudent(request, env);
   if (!current || current.id !== student.id || current.session_version !== student.session_version) return fail("Please sign in again.", 401, request, env);
   return json(
-    { student: publicStudent(student), bookings, series, sameDayFeeCents: settings.sameDayChangeFeeCents, minimumNoticeHours: settings.minimumNoticeHours, cardsAccepted: cardsTaken(env, settings),
+    { student: publicStudent(student), bookings, series, sameDayFeeCents: settings.sameDayChangeFeeCents, noShowFeeCents: settings.noShowFeeCents, minimumNoticeHours: settings.minimumNoticeHours, cardsAccepted: cardsTaken(env, settings),
       // Where their connection is, so asking where they live can offer it
       // first. Only a suggestion: travel and VPNs make it wrong for some.
       connectionCountry: connectionCountry(request),
@@ -7753,7 +7810,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     const [{ results }, { results: yearRows }, settings] = await Promise.all([
       lessonsBetween(from, to), lessonsBetween(zonedToUtc(month.year, 1, 1, 0), zonedToUtc(month.year + 1, 1, 1, 0)), loadSettings(env)
     ]);
-    const receipts = receiptLines(results ?? [], new Date(), settings.sameDayChangeFeeCents);
+    const receipts = receiptLines(results ?? [], new Date(), settings.noShowFeeCents);
     return json({
       month: `${month.year}-${String(month.month).padStart(2, "0")}`,
       receipts,
@@ -7763,7 +7820,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
       },
       year: {
         year: month.year,
-        ...yearTotals(receiptLines(yearRows ?? [], new Date(), settings.sameDayChangeFeeCents)),
+        ...yearTotals(receiptLines(yearRows ?? [], new Date(), settings.noShowFeeCents)),
         limitCents: DOMESTIC_VAT.limitCents
       }
     }, 200, request, env);
@@ -8603,6 +8660,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
       "slot_interval_minutes",
       "lesson_buffer_minutes",
       "same_day_change_fee_cents",
+      "no_show_fee_cents",
       "teacher_name",
       "teacher_email",
       "reply_to_email"
@@ -8616,7 +8674,8 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
       booking_horizon_days: [1, MAX_BOOKING_HORIZON_DAYS],
       slot_interval_minutes: [5, 240],
       lesson_buffer_minutes: [0, 120],
-      same_day_change_fee_cents: [0, 500]
+      same_day_change_fee_cents: [0, 500],
+      no_show_fee_cents: [0, 500]
     };
     for (const [key, value] of Object.entries(body.settings ?? {})) {
       if (ranges[key]) {
@@ -8626,8 +8685,8 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
         }
         // Positive EUR card charges must meet Stripe's €0.50 minimum. Zero
         // deliberately disables the fee and never reaches the payment API.
-        if (key === "same_day_change_fee_cents" && value > 0 && value < 50) {
-          return fail(`The change fee must be ${formatEuros(0)} or at least ${formatEuros(50)}.`, 400, request, env);
+        if ((key === "same_day_change_fee_cents" || key === "no_show_fee_cents") && value > 0 && value < 50) {
+          return fail(`The ${key === "no_show_fee_cents" ? "no-show" : "change"} fee must be ${formatEuros(0)} or at least ${formatEuros(50)}.`, 400, request, env);
         }
       }
       if ((key === "teacher_email" || key === "reply_to_email") && String(value) !== "" && !isEmail(normaliseEmail(value))) {

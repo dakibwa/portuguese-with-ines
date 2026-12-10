@@ -294,13 +294,15 @@ export type CardBooking = { id: string; reference: string; startAt: string; endA
  * cancelled are left out, so the student agrees only to what is shown.
  */
 export function previewCardBooking(token: string, bookingIds: string[]) {
-  return post<{ bookings: CardBooking[]; savedCardKey: string; sameDayFeeCents: number; minimumNoticeHours: number }>("/me/card/preview", { bookingIds }, token).then(data => {
+  return post<{ bookings: CardBooking[]; savedCardKey: string; sameDayFeeCents: number; noShowFeeCents?: number; minimumNoticeHours: number }>("/me/card/preview", { bookingIds }, token).then(data => {
     const bookings = data.bookings;
     if (typeof data.savedCardKey !== "string" || !Array.isArray(bookings) || !bookings.length ||
         !bookings.every(booking => booking && bookingIds.includes(booking.id) && typeof booking.reference === "string" &&
           Number.isFinite(Date.parse(booking.startAt)) && Number.isFinite(Date.parse(booking.endAt)) &&
           Number.isSafeInteger(booking.amountCents) && booking.amountCents > 0) ||
-        !Number.isFinite(data.sameDayFeeCents) || !Number.isFinite(data.minimumNoticeHours)) {
+        !Number.isFinite(data.sameDayFeeCents) ||
+        (data.noShowFeeCents !== undefined && (!Number.isFinite(data.noShowFeeCents) || data.noShowFeeCents < 0)) ||
+        !Number.isFinite(data.minimumNoticeHours)) {
       throw new AuthApiError(BOOKING_REPLY_ERROR, 502);
     }
     return data;
@@ -376,6 +378,8 @@ type Account = {
   bookings: MyBooking[];
   series?: LessonSeries[];
   sameDayFeeCents: number;
+  /** No-show fee; absent from an older Worker. */
+  noShowFeeCents?: number;
   /** Hours' notice for a free change; absent from an older Worker. */
   minimumNoticeHours?: number;
   /** Whether a card can be saved from the account just now. */

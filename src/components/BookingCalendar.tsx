@@ -109,6 +109,7 @@ import {
   MAX_BOOKING_HORIZON_DAYS,
   BOOKING_TIME_ZONE,
   CONTACT_WHATSAPP_URL,
+  NO_SHOW_FEE_CENTS,
   NOTICE_HOURS,
   SAME_DAY_RESCHEDULE_FEE_CENTS,
   STRIPE_PUBLISHABLE_KEY,
@@ -926,10 +927,11 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
   const [bookingKind, setBookingKind] = useState<BookingKind>("");
   const [todayKey, setTodayKey] = useState("");
   const [horizonDays, setHorizonDays] = useState(BOOKING_HORIZON_DAYS_FALLBACK);
-  // The notice and late change fee as the Worker has them: both are settings
-  // Inês may lower. The published terms stand in until availability says.
+  // The notice, late change fee and no-show fee as the Worker has them: all
+  // are settings Inês may lower. The published terms stand in until the API says.
   const [noticeHours, setNoticeHours] = useState(NOTICE_HOURS);
   const [lateFeeCents, setLateFeeCents] = useState(SAME_DAY_RESCHEDULE_FEE_CENTS);
+  const [noShowFeeCents, setNoShowFeeCents] = useState(NO_SHOW_FEE_CENTS);
   // The free time after each lesson, so two picked lessons keep it between
   // them just as the Worker will insist when they are booked.
   const [lessonGapMinutes, setLessonGapMinutes] = useState(0);
@@ -1193,6 +1195,9 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
     setStudent(data?.student ?? null);
     setMyBookings(data?.bookings ?? []);
     setLessonSeries(data?.series ?? []);
+    if (data?.minimumNoticeHours !== undefined) setNoticeHours(data.minimumNoticeHours);
+    if (data?.sameDayFeeCents !== undefined) setLateFeeCents(data.sameDayFeeCents);
+    if (data?.noShowFeeCents !== undefined) setNoShowFeeCents(data.noShowFeeCents);
     // An unfinished card-setup hold is released by the next booking, so it is
     // not a lesson yet and must not hide the trial.
     const booked = (data?.bookings ?? []).some((booking) => booking.status === "confirmed");
@@ -1245,9 +1250,12 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
     setPaymentConfigurationError("");
     setLessonTypesError("");
     listLessonTypes()
-      .then(({ lessonTypes: types, postpay: postpayOn, paymentReady, paymentMode }) => {
+      .then(({ lessonTypes: types, postpay: postpayOn, paymentReady, paymentMode, minimumNoticeHours, sameDayFeeCents, noShowFeeCents: liveNoShowFeeCents }) => {
         if (request !== lessonTypesRequest.current) return;
         setLessonTypes(types);
+        if (minimumNoticeHours !== undefined) setNoticeHours(minimumNoticeHours);
+        if (sameDayFeeCents !== undefined) setLateFeeCents(sameDayFeeCents);
+        if (liveNoShowFeeCents !== undefined) setNoShowFeeCents(liveNoShowFeeCents);
         if (paymentMode === "prepay" || paymentReady === false || (postpayOn && !STRIPE_PUBLISHABLE_READY)) {
           setPaymentConfigurationError(
             `Online payment is temporarily unavailable, so booking is paused. Please message ${TUTOR_NAME} instead.`
@@ -1745,6 +1753,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
         setHorizonDays(ready.horizonDays || BOOKING_HORIZON_DAYS_FALLBACK);
         setNoticeHours(ready.minimumNoticeHours ?? NOTICE_HOURS);
         setLateFeeCents(ready.sameDayFeeCents ?? SAME_DAY_RESCHEDULE_FEE_CENTS);
+        setNoShowFeeCents(ready.noShowFeeCents ?? NO_SHOW_FEE_CENTS);
         setLessonGapMinutes(Math.max(0, Number(ready.bufferMinutes) || 0));
         setAvailabilityError("");
         setLoadingSlots(false);
@@ -1762,6 +1771,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
           setHorizonDays(data.horizonDays || BOOKING_HORIZON_DAYS_FALLBACK);
           setNoticeHours(data.minimumNoticeHours ?? NOTICE_HOURS);
           setLateFeeCents(data.sameDayFeeCents ?? SAME_DAY_RESCHEDULE_FEE_CENTS);
+          setNoShowFeeCents(data.noShowFeeCents ?? NO_SHOW_FEE_CENTS);
           setLessonGapMinutes(Math.max(0, Number(data.bufferMinutes) || 0));
         })
         .catch((error: Error) => {
@@ -1879,6 +1889,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
       sameDayFeeAutomatic: managed.sameDayFeeAutomatic,
       changeLocked: managed.changeLocked,
       paymentStatus: managed.booking.paymentStatus,
+      paidByHand: managed.booking.paidByHand,
       seriesId: null,
       manageToken: managedToken
     });
@@ -2506,7 +2517,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
   }
 
   function lateFeeNote(applied: boolean, cents: number) {
-    if (!applied) return "";
+    if (!applied || managed?.booking.paidByHand) return "";
     return managed?.sameDayFeeAutomatic
       ? ` The ${formatMoneyCents(cents)} late change fee will be charged automatically.`
       : ` A ${formatMoneyCents(cents)} late change fee applies.`;
@@ -2561,7 +2572,9 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
       if (request !== managedRequest.current) return;
       // The mutation reply already proves the saved time. A failed reread
       // must not leave an accepted change looking like an unsaved form.
-      const saved = { ...managed, booking: updatedBooking };
+      const wasPaidByHand = Boolean(managed.booking.paidByHand || updatedBooking.paidByHand);
+      const movedLatePaidByHand = !movingSequence && wasPaidByHand && Date.parse(managed.booking.startAt) - Date.now() < noticeHours * 3_600_000;
+      const saved = { ...managed, booking: { ...updatedBooking, paidByHand: wasPaidByHand } };
       transitionBooking(() => {
         setManaged(saved);
         setManagedLessonTypeId(saved.booking.lessonType.id);
@@ -2577,8 +2590,8 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                   : ""
               }`
             : saved.booking.lessonType.id === previousLessonTypeId
-            ? `Your lesson has been changed. We’ve emailed you and updated your calendar.${lateFeeNote(sameDayFeeApplied, saved.booking.sameDayFeeCents)}`
-            : `Your lesson is now ${formatBookedLessonLabel(saved.booking.lessonType)}. We’ve emailed you and updated your calendar.${lateFeeNote(sameDayFeeApplied, saved.booking.sameDayFeeCents)}`
+            ? `Your lesson has been changed. We’ve emailed you and updated your calendar.${movedLatePaidByHand ? ` Because this lesson is already paid, ${TUTOR_NAME} handles any adjustment directly.` : lateFeeNote(sameDayFeeApplied, saved.booking.sameDayFeeCents)}`
+            : `Your lesson is now ${formatBookedLessonLabel(saved.booking.lessonType)}. We’ve emailed you and updated your calendar.${movedLatePaidByHand ? ` Because this lesson is already paid, ${TUTOR_NAME} handles any adjustment directly.` : lateFeeNote(sameDayFeeApplied, saved.booking.sameDayFeeCents)}`
         );
       });
       refreshStudentInBackground();
@@ -2604,13 +2617,16 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
       }
       const result = await cancelBooking(managedToken, managed.sameDayFeeApplies ? managed.booking.sameDayFeeCents : 0);
       if (request !== managedRequest.current) return;
+      const wasPaidByHand = Boolean(managed.booking.paidByHand || result.booking.paidByHand);
       transitionBooking(() => {
-        setManaged({ ...managed, booking: result.booking, canRebook: false });
+        setManaged({ ...managed, booking: { ...result.booking, paidByHand: wasPaidByHand }, canRebook: false });
         setManageMode("view");
         setManageOutcome(
           result.booking.paymentStatus === "refunded"
             ? "Your lesson has been cancelled. Your refund is on its way back to your card."
-            : `Your lesson has been cancelled. We’ve emailed you and updated your calendar.${lateFeeNote(result.sameDayFeeApplied, result.booking.sameDayFeeCents)}`
+            : wasPaidByHand
+              ? `Your lesson has been cancelled. We’ve emailed you and updated your calendar. Because this lesson was already paid directly, ${TUTOR_NAME} handles any refund or adjustment directly.`
+              : `Your lesson has been cancelled. We’ve emailed you and updated your calendar.${lateFeeNote(result.sameDayFeeApplied, result.booking.sameDayFeeCents)}`
         );
       });
       // Whether the time can be booked again is the lesson's own read to give.
@@ -2992,6 +3008,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
           setHorizonDays(ready.horizonDays || BOOKING_HORIZON_DAYS_FALLBACK);
           setNoticeHours(ready.minimumNoticeHours ?? NOTICE_HOURS);
           setLateFeeCents(ready.sameDayFeeCents ?? SAME_DAY_RESCHEDULE_FEE_CENTS);
+          setNoShowFeeCents(ready.noShowFeeCents ?? NO_SHOW_FEE_CENTS);
           setLessonGapMinutes(Math.max(0, Number(ready.bufferMinutes) || 0));
         } else {
           // The four weeks on show stay where they are while the new lesson's
@@ -3230,10 +3247,14 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
           <p className="lesson-calendar__notice">
             This lesson is less than {noticeHours} hours away and can&rsquo;t be changed or cancelled.
           </p>
-        ) : preview.sameDayFeeApplies && preview.status === "confirmed" ? (
+        ) : !preview.paidByHand && preview.sameDayFeeApplies && preview.status === "confirmed" ? (
           <p className="lesson-calendar__notice">
             Changing or cancelling now costs {formatMoneyCents(feeCents)}{Date.parse(preview.startAt) <= clock ? ", as the lesson has already started." : `, as it’s less than ${noticeHours} hours away.`}
             {preview.sameDayFeeAutomatic ? " Your saved card is charged when you confirm." : ""}
+          </p>
+        ) : preview.paidByHand && preview.status === "confirmed" && Date.parse(preview.startAt) - clock < noticeHours * 3_600_000 ? (
+          <p className="lesson-calendar__notice">
+            This lesson is {Date.parse(preview.startAt) <= clock ? "already underway" : `less than ${noticeHours} hours away`} and is already paid. {TUTOR_NAME} handles any adjustment directly.
           </p>
         ) : null}
         {changeable || (activeManagedSeries && preview.status === "confirmed") ? (
@@ -3618,7 +3639,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
               {lessonType?.price_cents === 0 ? (
                 <li>Please give {TUTOR_NAME} {noticeHours} hours&rsquo; notice to move or cancel</li>
               ) : (
-                <FeeFacts feeCents={lateFeeCents} noticeHours={noticeHours} noShow={postpay || !lateFeeCents} />
+                <FeeFacts feeCents={lateFeeCents} noShowFeeCents={noShowFeeCents} noticeHours={noticeHours} noShow={postpay || (!lateFeeCents && !noShowFeeCents)} />
               )}
             </ul>
           </div>
@@ -3896,7 +3917,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                         {managed.rebookPayment === "direct" ? <li>Paid to {TUTOR_NAME} directly</li>
                           : managed.rebookPayment === "card" ? <>
                             <li>Charged to your card at the end of the lesson</li>
-                            <FeeFacts feeCents={lateFeeCents} noticeHours={noticeHours} />
+                            <FeeFacts feeCents={lateFeeCents} noShowFeeCents={noShowFeeCents} noticeHours={noticeHours} />
                           </> : null}
                       </ul>
                       <div className="lesson-manage-dialog__actions">
@@ -3949,10 +3970,14 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                         <p className="lesson-calendar__notice">
                           This lesson is less than {noticeHours} hours away and can&rsquo;t be changed or cancelled.
                         </p>
-                      ) : managed.sameDayFeeApplies && managed.booking.status === "confirmed" ? (
+                      ) : !managed.booking.paidByHand && managed.sameDayFeeApplies && managed.booking.status === "confirmed" ? (
                         <p className="lesson-calendar__notice">
                           Changing or cancelling now costs {formatMoneyCents(managed.booking.sameDayFeeCents)}{Date.parse(managed.booking.startAt) <= clock ? ", as the lesson has already started." : `, as it’s less than ${noticeHours} hours away.`}
                           {managed.sameDayFeeAutomatic ? " Your saved card is charged when you confirm." : ""}
+                        </p>
+                      ) : managed.booking.paidByHand && managed.booking.status === "confirmed" && Date.parse(managed.booking.startAt) - clock < noticeHours * 3_600_000 ? (
+                        <p className="lesson-calendar__notice">
+                          This lesson is {Date.parse(managed.booking.startAt) <= clock ? "already underway" : `less than ${noticeHours} hours away`} and is already paid. {TUTOR_NAME} handles any adjustment directly.
                         </p>
                       ) : null}
 
@@ -4041,13 +4066,16 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                         <>
                           {/* "Only this date" matters where other weeks stay booked;
                               a one-off lesson needs no such reassurance. */}
-                          {resolvedManagedSeriesId || (managed.refundOnCancel && managed.booking.amountCents) || managed.sameDayFeeApplies ? (
+                          {resolvedManagedSeriesId || (managed.refundOnCancel && managed.booking.amountCents) || managed.booking.paidByHand || managed.sameDayFeeApplies ? (
                             <ul className="booking-payment-facts">
                               {resolvedManagedSeriesId ? <li>This only cancels the lesson on this date</li> : null}
                               {managed.refundOnCancel && managed.booking.amountCents
                                 ? <li>Your {formatMoneyCents(managed.booking.amountCents)} comes back to your card</li>
                                 : null}
-                              {managed.sameDayFeeApplies
+                              {managed.booking.paidByHand
+                                ? <li>This lesson is already paid, so {TUTOR_NAME} handles any refund or adjustment directly</li>
+                                : null}
+                              {!managed.booking.paidByHand && managed.sameDayFeeApplies
                                 ? managed.sameDayFeeAutomatic
                                   ? <li>Your saved card is charged the {formatMoneyCents(managed.booking.sameDayFeeCents)} late change fee, and nothing for the lesson</li>
                                   : <li>The {formatMoneyCents(managed.booking.sameDayFeeCents)} late change fee applies once per lesson</li>
@@ -4099,7 +4127,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                         {lessonCardOffer.everyWeek && cardScope === "run"
                           ? <li>{formatMoneyCents(lessonCardOffer.priceCents)} a lesson, charged {CHARGED_EACH}</li>
                           : <li>{formatMoneyCents(lessonCardOffer.priceCents)}, charged to your card at the end of the lesson</li>}
-                        <FeeFacts feeCents={lateFeeCents} noticeHours={noticeHours} />
+                        <FeeFacts feeCents={lateFeeCents} noShowFeeCents={noShowFeeCents} noticeHours={noticeHours} />
                         {lessonCardOffer.everyWeek && cardScope === "run" ? <li>Weekly lessons carry on until you stop them</li> : null}
                         {/* One card a student: lessons already on a card are then charged to this one. */}
                         {lessonCardOffer.replacesCard ? <li>This card replaces the one saved before</li> : null}
@@ -4920,16 +4948,20 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                     {managedChangeDabs.map((dab) => <li key={dab}>{dab}</li>)}
                   </ul>
                 ) : null}
-                {manageMode === "reschedule" && managed.sameDayFeeApplies ? (
+                {manageMode === "reschedule" && !managed.booking.paidByHand && managed.sameDayFeeApplies ? (
                   <p className="lesson-calendar__notice" id="managed-change-fee">
                     Changing now costs {formatMoneyCents(managed.booking.sameDayFeeCents)}
                     {managed.sameDayFeeAutomatic ? ", charged to your saved card when you confirm" : ""}. It applies once per lesson
                     {managed.sameDayFeeAutomatic ? "; the lesson itself is charged after it" : ""}.
                   </p>
+                ) : manageMode === "reschedule" && managed.booking.paidByHand && Date.parse(managed.booking.startAt) - clock < noticeHours * 3_600_000 ? (
+                  <p className="lesson-calendar__notice" id="managed-change-fee">
+                    This lesson is {Date.parse(managed.booking.startAt) <= clock ? "already underway" : `less than ${noticeHours} hours away`} and is already paid. {TUTOR_NAME} handles any adjustment directly.
+                  </p>
                 ) : null}
                 <div className="manage-booking__actions">
                   <button
-                    aria-describedby={manageMode === "reschedule" && managed.sameDayFeeApplies ? "managed-change-fee" : undefined}
+                    aria-describedby={manageMode === "reschedule" && ((!managed.booking.paidByHand && managed.sameDayFeeApplies) || (managed.booking.paidByHand && Date.parse(managed.booking.startAt) - clock < noticeHours * 3_600_000)) ? "managed-change-fee" : undefined}
                     className="button button--coral"
                     disabled={!selectedSlot || manageWorking || loadingSlots || managedChangeIsEmpty}
                     onClick={moveManagedLesson}
@@ -5240,7 +5272,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                                   (2 November 2026); when a fee is charged, and that a
                                   no-show costs it instead of the lesson, are in the
                                   terms the agreement links. */}
-                              <FeeFacts feeCents={lateFeeCents} noticeHours={noticeHours} />
+                              <FeeFacts feeCents={lateFeeCents} noShowFeeCents={noShowFeeCents} noticeHours={noticeHours} />
                             </>
                           ) : (
                             <>
