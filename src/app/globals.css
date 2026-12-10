@@ -1063,7 +1063,7 @@ html:active-view-transition-type(document)::view-transition-new(root) {
   display: inline-flex;
   flex: none;
   align-items: center;
-  min-height: 42px;
+  min-height: 44px;
   margin-left: auto;
   border-radius: var(--squiggle-pill);
   padding: 0 1.25rem;
@@ -1080,11 +1080,6 @@ html:active-view-transition-type(document)::view-transition-new(root) {
 .site-header__sign-in:focus-visible {
   background: var(--coral-action);
   color: var(--paper-light);
-}
-
-.site-header__sign-in:focus-visible {
-  outline: 2px solid var(--paper);
-  outline-offset: 3px;
 }
 
 :root[data-booking-account] .site-header__sign-in {
@@ -1117,9 +1112,12 @@ html:active-view-transition-type(document)::view-transition-new(root) {
 .is-bar .site-header__brand {
   position: relative;
   z-index: 2;
+  display: inline-flex;
+  align-items: center;
   flex: 0 1 calc(52px * 760 / 236);
   width: auto;
   min-width: 0;
+  min-height: 44px;
   border-radius: var(--squiggle-chip);
 }
 
@@ -1243,15 +1241,15 @@ html:active-view-transition-type(document)::view-transition-new(root) {
     width: 86px;
   }
 
-  /* With a menu button the splat goes, the name is a little smaller and the
-     wordmark gives way first, so all three keep a line on a narrow phone. */
+  /* With a menu button the splat goes and the wordmark gives way first, so
+     all three keep a line on a narrow phone without shrinking Beth Ellen below
+     its 1.35rem floor. */
   .is-bar:is(.nav-mobile, :has(.nav-toggle)) :is(.site-header__inner, .nav-mobile__heading) {
     gap: var(--gap-list);
   }
 
   .is-bar:is(.nav-mobile, :has(.nav-toggle)) .site-header__title {
     padding-left: var(--gap-list);
-    font-size: min(1.35rem, 5vw);
   }
 
   .is-bar:is(.nav-mobile, :has(.nav-toggle)) .site-header__mark {
@@ -1286,11 +1284,6 @@ html:active-view-transition-type(document)::view-transition-new(root) {
 
   .is-bar .site-header__title {
     padding-left: var(--gap-list);
-    font-size: 1.25rem;
-  }
-
-  .is-bar:is(.nav-mobile, :has(.nav-toggle)) .site-header__title {
-    font-size: min(1.25rem, 5vw);
   }
 
   .is-bar .site-header__mark {
@@ -1340,9 +1333,13 @@ html:active-view-transition-type(document)::view-transition-new(root) {
   color: var(--paper-light);
 }
 
-/* Lifted, the filled buttons cast a soft shadow in their own colour. */
+/* Lifted, the filled buttons cast a soft shadow in their own colour. Keep the
+   lift shadow off :focus-visible so the focus halo is never lost. */
 .button--coral:hover {
   background: var(--coral-pressed);
+}
+
+.button--coral:hover:not(:focus-visible) {
   box-shadow: var(--shadow-lift-coral);
 }
 
@@ -2167,11 +2164,19 @@ html:active-view-transition-type(document)::view-transition-new(root) {
     border-radius 640ms var(--motion-spring);
 }
 
-/* The button answers too, apart from the card's wash: it lifts and fills. */
+/* The button answers too, apart from the card's wash: it lifts and fills.
+   Keep lift shadows off :focus-visible so the focus halo stays intact. */
 .lesson-product:hover .lesson-product__link,
 .lesson-product:focus-within .lesson-product__link {
-  box-shadow: 0 6px 14px rgba(26, 49, 105, 0.16);
   transform: translateY(-2px);
+}
+
+.lesson-product:hover .lesson-product__link.button--coral:not(:focus-visible) {
+  box-shadow: var(--shadow-lift-coral);
+}
+
+.lesson-product:hover .lesson-product__link.button--outline:not(:focus-visible) {
+  box-shadow: var(--shadow-lift-blue);
 }
 
 /* Pressing anywhere on the card presses its button. */
@@ -2592,6 +2597,15 @@ html:active-view-transition-type(document)::view-transition-new(root) {
 
 .faq-index a:hover {
   color: var(--coral-action);
+}
+
+/* From 821px wide the rail sits on lavender-soft, where coral-action is 4.25:1;
+   coral-pressed clears AA at 5.58:1. */
+@media (min-width: 821px) {
+  .faq-index a[aria-current="true"],
+  .faq-index a:hover {
+    color: var(--coral-pressed);
+  }
 }
 
 /* The number keeps its width when a label wraps, so every label starts on

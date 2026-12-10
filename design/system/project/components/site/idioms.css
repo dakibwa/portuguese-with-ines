@@ -14,4 +14,5 @@
   .idioms-account > span { max-width: 7rem; }
   .idioms-toolbar { gap: 0.75rem; font-size: 0.75rem; }
   .idioms-main .student-expressions--page { padding: 0; border: 0; background: none; }
+  .idioms-main .student-expressions--page .expression-reading { border: 1px solid var(--rule-soft); }
 }
