@@ -12,8 +12,8 @@ export const COLORS = [
   ['blue', 'The same blue under a second name, still written across the stylesheets.'],
   ['green', 'An old name for the blue, kept because the stylesheets still write it. Never a green; write blue.'],
   ['green-deep', 'An old name for the blue, kept because the stylesheets still write it. Never a green; write blue-deep.'],
-  ['lavender', 'Her second colour: the script word, editorial rules, splats. On blue only as display type (4.42:1).'],
-  ['lavender-soft', 'The principles column and the trial lesson card (ink on it 9.00:1), and second lines on blue (7.33:1 on blue-deep).'],
+  ['lavender', 'Her second colour: the title bands of How I teach, Lessons and the FAQ (ink on it 5.4:1), the script word, editorial rules, splats. On blue only as display type (4.42:1).'],
+  ['lavender-soft', 'The principles column, the trial lesson card and, from 821px wide, the rails of How I teach and the FAQ index (ink on it 9.00:1); second lines on blue (7.33:1 on blue-deep).'],
   ['lavender-ink', 'Principle titles, card labels, durations: lavender deep enough for text, 6.14:1 on paper.'],
   ['paper', 'The ground of every page, always under the paper grain.'],
   ['paper-light', 'Raised paper: lesson cards, Inês’s tabs, the calendar’s free days; text on blue (9.25:1) and on coral-action (5.36:1).'],
@@ -48,12 +48,12 @@ export const LAYOUT = [
   ['page-pad', 'The side margin of every page: 4.4% of the width, at least 24px and at most 80px; 20px under 560px wide.'],
   ['pad-card', 'Inside the schedule’s cards: Meet, the month, receipts, expressions, the account.'],
   ['pad-dialog', 'Inside dialogs: a lesson, Terms & privacy, the booking prompt.'],
-  ['header-height', 'The public header at 1280, with a 1px rule under it (84px under 560px wide); the home hero is set from it.'],
+  ['header-height', 'The public header at 1280, with a hairline of ink at 10% under it (84px under 560px wide); the home hero is set from it.'],
 ];
 
 export const SQUIGGLE = [
-  ['squiggle-card', 'The sign-in panel, the Lessons closing band, the homework capture.'],
-  ['squiggle-panel', 'Dialogs, the schedule’s panels and loading states, the phone menu’s Booking card.'],
+  ['squiggle-card', 'The sign-in panel, the homework capture, and the Lessons closing band under 560px wide.'],
+  ['squiggle-panel', 'Dialogs, the schedule’s panels and loading states, the Lessons closing band from 561px wide, the phone menu’s blue card.'],
   ['squiggle-button', 'Every button, the Meet link, Inês’s Join button.'],
   ['squiggle-button-alt', 'The second drawing: outline buttons and every second choice, so two buttons side by side differ.'],
   ['squiggle-button-shift', 'A button under the pointer or the keyboard: its corners shift as it lifts.'],
@@ -102,7 +102,7 @@ export const TYPE = [
     { name: 'lead-text', at: 'home/desktop:lead', phone: 'home/phone:lead', sample: 'One to one, at your pace. Online or in person.', usage: 'The line under the home title.' },
     { name: 'dialog-title', at: 'terms/desktop:heading', sample: 'Terms & privacy', usage: 'A dialog’s heading.' },
     { name: 'intro-text', at: 'approach/desktop:intro', phone: 'approach/phone:intro', sample: 'We start from what you can already say.', usage: 'An introduction under a page title.' },
-    { name: 'item-title', at: 'approach/desktop:item-title', phone: 'approach/phone:item-title', sample: 'Talk first', usage: 'One of the six points.' },
+    { name: 'item-title', at: 'approach/desktop:item-title', phone: 'approach/phone:item-title', sample: 'Talk first', usage: 'One of the three points of How I teach.' },
     { name: 'body-text', at: 'home/desktop:body', phone: 'home/phone:body', sample: 'We spend the hour on whatever you need most.', usage: 'Body text: 18px, 17px on a phone.' },
     { name: 'answer-text', at: 'faq/desktop:answer', phone: 'faq/phone:answer', sample: 'Everyone is, at first.', usage: 'An answer.' },
     { name: 'item-text', at: 'approach/desktop:item-text', phone: 'approach/phone:item-text', sample: 'I correct you as we go.', usage: 'Under a point’s title.' },
@@ -117,7 +117,7 @@ export const TYPE = [
     { name: 'nav-label', at: 'home/desktop:nav-link', sample: 'APPROACH', usage: 'The nav and the Booking pill.' },
     { name: 'button-label', at: 'home/desktop:button-coral', phone: 'home/phone:button-coral', sample: 'BOOK A LESSON', usage: 'The main button.' },
     { name: 'eyebrow-label', at: 'lessons/desktop:card-label', sample: 'TRIAL LESSON', usage: 'An eyebrow over a heading or in a card, in lavender-ink.' },
-    { name: 'index-label', at: 'faq/desktop:index-link', phone: 'faq/phone:index-link', sample: 'FEELING NERVOUS', usage: 'The FAQ index, in coral-action.' },
+    { name: 'index-label', at: 'faq/desktop:index-link', phone: 'faq/phone:index-link', sample: 'FEELING NERVOUS', usage: 'The FAQ index, in ink; the current group, and one under the pointer, in coral-action.' },
     { name: 'footer-label', at: 'home/desktop:footer-link', sample: 'LESSONS', usage: 'Footer links.' },
     { name: 'legal-label', at: 'home/desktop:footer-legal', sample: 'Terms & privacy', usage: 'The footer’s legal link: not capitals.' },
     { name: 'duration-label', at: 'lessons/desktop:duration', sample: '60 MINS', usage: 'A duration tag on a squiggle pill.' },
@@ -129,10 +129,12 @@ export const TYPE = [
 /* Where a rule of the system and the measured site still disagree: each a fault in the site to fix or a rule to change,
    Dan's call. Where design/system/project/ only described the site wrongly, it was corrected (10 Dec 2026), so none is listed. */
 export const DRIFT = [
-  ['Shadows', 'six-shadows and flat-cards: depth comes only from the six shadow tokens; cards lie flat.', 'Six rules cast shadows of their own: the account menu (0 14px 26px), Inês’s slot menu (0 16px 34px), the expression card, a timetable lesson under the pointer (0 3px 0), a lesson card’s button while the card holds focus (0 6px 14px) and the printed homework sheet.'],
-  ['FAQ index contrast', 'contrast-aa: text clears 4.5:1 on its ground; coral-action is for words on paper (5.00:1) or a sheet.', 'From 821px wide the FAQ index rail is lavender-soft, and the current group’s label is coral-action on it: 4.25:1 at 12.48px, under AA. coral-pressed would read 5.58:1 there.'],
-  ['Targets', 'targets-44: buttons, pills, tabs and nav links are at least 44px tall.', 'The calendar’s pager arrows are 36 × 36, the account bar’s Sign in pill is 42px tall at 1280, and its wordmark link 38px tall on a phone.'],
-  ['Smallest Beth Ellen', 'her-hand: Beth Ellen never below display-principle (1.35rem, 21.6px).', 'The account bar’s title on a phone: min(1.35rem, 5vw) beside the booking bar’s menu button, 19.5px at 390; 1.25rem or less in both bars at 360px and under.'],
+  ['Shadows', 'six-shadows and flat-cards: depth comes only from the six shadow tokens; cards lie flat.', 'Six rules cast shadows of their own: the account menu (0 14px 26px), Inês’s slot menu (0 16px 34px), the expression card, a timetable lesson under the pointer (0 3px 0), a lesson card’s button while the card is under the pointer or holds focus (0 6px 14px) and the printed homework sheet.'],
+  ['Contrast', 'contrast-aa: text clears 4.5:1 on its ground; coral-action is for words on paper (5.00:1) or a sheet.', 'From 821px wide the FAQ index rail is lavender-soft, and the current group’s label, or one under the pointer, is coral-action on it: 4.25:1 at 12.48px (coral-pressed would read 5.58:1). The booking calendar’s weekday names are ink at 70% opacity, 4.45:1 on its wash; on a phone the chosen day’s name in Inês’s timetable is the same on lavender-soft, 4.23:1.'],
+  ['Targets', 'targets-44: buttons, pills, tabs and nav links are at least 44px tall.', 'The account bar’s Sign in pill is 42px tall, and its wordmark link 38px on a phone (42px on the schedule). In Inês’s schedule: the day toggles 22px, the next lesson’s name 25px, the free times 28px (36px on a phone), the Meet pill 18px (34px with its reach), Change email 30px and the quiet buttons (Edit weekly hours, Send reset link, Share your calendar) 32px, both 40px on a touch screen, and View page and Add an expression 40px. The calendar’s 36px pager arrows reach 44px, so they pass.'],
+  ['Smallest Beth Ellen', 'her-hand: Beth Ellen never below display-principle (1.35rem, 21.6px).', 'The account bar’s title on a phone: min(1.35rem, 5vw) beside the booking bar’s menu button, 19.5px at 390; 1.25rem or less in both bars at 360px and under. The Expressions tab’s “expressão idiomática” is 20.8px, 16.8px on a phone.'],
+  ['Focus ring', 'focus-ring: everything takes the site-wide ring, a 2px coral outline 5px out over a paper-light and blue-deep halo.', 'Inês’s schedule draws a 2px blue-deep outline instead, 1–6px out: with no halo on her tabs and round a student’s card for its profile button, over the halo on the tab panel, Edit weekly hours and the other quiet buttons, the days off coming up and Change email; booking’s Change date does the same. The small `my-lessons__change` buttons (Sign out, Cancel, Try again) ring in ink, and the account bar’s Sign in in paper. A lesson card’s button loses the halo to its lift shadow, so its coral outline stands alone: 2.82:1 on the card, 2.11:1 on the trial, under the 3:1 a focus ring needs.'],
+  ['White', 'no-white-no-black: never pure white on screen, but for Google’s sign-in button, Meet’s mark and the printed homework sheet.', 'White still shows in three places: the words of booking’s final button (`.booking-confirm-button`), a student’s account menu button while it is open, under the pointer or focused (#fff; its comment calls it deliberate since the hover wash sank it into its card on 9 Nov 2026), and the skipped-date chips (white at 60%). The tab strips (`.auth-tabs, .segmented`) declare a white track at 55%, but the next rule paints them `raised`, so it never shows: a dead line to delete.'],
 ];
 
 /* The site's own image files the system carries, by group. */
@@ -150,7 +152,7 @@ export const ASSETS = {
 export const ASSET_NOTES = {
   Logos: 'Her lettering is one cream artwork, `wordmark-cream.webp` (760 × 236). The site never shows it as a picture: it is a mask filled with the text colour, blue-deep on the paper header and paper on the blue footer, with the two circumflexes as their own layers so they can move. `icon.png` is the browser icon and `og.png` the card a shared link shows.',
   Splats: 'Her paint marks, one per idea: each sits beside the thing it names (a principle, a point of How I teach, a menu row, a lesson card, the FAQ title). Paint, never an icon: no outline, no fill swap, no recolouring, never cropped to a circle. The SVGs are her colours as drawn; the WebPs are the two generated splats and the booking calendar’s blob.',
-  Fields: 'The two painted fields behind the page titles (Approach and Lessons), each with a phone cut, and `paper-grain.svg`, the grain laid over every paper and blue ground (`--paper-texture`). The site serves each field as AVIF with this WebP as its fallback; the system keeps the WebP.',
+  Fields: 'The two painted fields by the page titles, each with a phone cut: the cream and blue fan behind How I teach’s title, and the open-centre lavender splat on the blue column beside the Lessons title. With them, `paper-grain.svg`, the grain laid over every paper and blue ground (`--paper-texture`). The site serves each field as AVIF with this WebP as its fallback; the system keeps the WebP.',
   Email: 'The booking emails: the banner over every message, the four paint dabs used as bullets (blue, lavender, coral, ink) and the Google Meet mark beside a lesson’s link.',
   Screens: 'portuguesewithines.com as built from main and drawn in Chromium on 10 December 2026: each page at 1280 × 800 (2x) and 390 × 844 (3x), the public pages again in full at 1280, the phone menu open, the Terms & privacy dialog, and the Book a lesson button under the pointer and with the keyboard on it. Booking and the schedule read made-up lessons and students; nothing real is shown.',
 };

@@ -66,7 +66,7 @@ Each piece in one line: what it is, then the first line of what you write. Writt
 
 - **PhoneConfirm** The confirm step on a phone: the choices as three full-width rows, the chosen lessons with Change, Add another lesson, then the confirm card.
 - **PhoneHome** The home hero on a phone: the blue panel first, Book a lesson full width with the two ways in side by side beneath it, then the three principles.
-- **PhoneMenu** The phone menu: the wordmark and a close button, the four destinations with their marks and a line each, and a blue card to book or message.
+- **PhoneMenu** The phone menu: the wordmark and a close button, the four places with their marks and a line each, then Sign in for anyone not signed in, and a blue card to book or message.
 - **PhoneStudentCard** A student's card opened on a phone: the checks, Invite and Add a lesson, then details, price and plan stacked over the lessons.
 - **PhoneTimetable** Inês's timetable on a phone: the days as a row of dates, one day's hours beneath.
 - **PhoneYourLessons** Your lessons on a phone: the account button and Book, the next lesson, then the month in seven narrow columns.
