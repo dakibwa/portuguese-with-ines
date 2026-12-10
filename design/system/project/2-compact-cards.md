@@ -12,7 +12,7 @@ Work through these in order for each card, before touching any styling.
 2. **Cut what repeats.** Say each thing once. Drop any fact that the section heading, the card above or another line on the same card already says. For example, under `Upcoming · 11` a card doesn't need to say it is upcoming, and a weekly run that says `Every Friday` doesn't also need a `Weekly` tag.
 3. **Rank what is left.** Most cards have three ranks:
    - **Identity:** the line that says which one this is, such as the date and time, or a name.
-   - **State:** the one status or action that belongs to it, such as `Already paid`, `Show weeks`, `Change email` or `No-show`.
+   - **State:** the one status or action that belongs to it, such as `Already paid`, `Show weeks`, a detail's pencil or `No-show`.
    - **Quiet facts:** length, place, payment, moves and who added it.
 4. **Lay the ranks out as rows, not a stack.**
    - The identity line carries the state at its end, on the right. Status sits beside the date, never on a row below it.
@@ -22,10 +22,10 @@ Work through these in order for each card, before touching any styling.
 6. **Pair a label, its value and its action on one row** wherever they fit:
 
    ```
-   SIGN-IN EMAIL   ana@example.com   Change email
+   SIGN-IN EMAIL   ana@example.com                    ✎
    ```
 
-   The label uses the capitals of the legend style (`legend-label`, `lavender-ink`). The action is the small outline button or a lilac pill, never a full-width button.
+   The label uses the capitals of the legend style (`legend-label`, `lavender-ink`). Where the value can be changed, the whole row is the button and a small pencil ends it (rule `details-are-rows`); any other action is the small outline button or a lilac pill, never a full-width button.
 7. **Make the card as tall as its content.**
    - Use one shared inset (`pad-card`).
    - No minimum height, and no room held back for a button that isn't there.
@@ -75,7 +75,7 @@ After: the toggle at the end of the run's own line, and the facts on one line.
 5 weeks, Fri 11 Sept to Fri 9 Oct · 90 mins · Payment arranged directly
 ```
 
-**A profile fact (#198, live).** `SIGN-IN EMAIL` with the address and `Change email` on one row replaces a label, a value and a button stacked on top of each other.
+**A profile fact (#198, live).** `SIGN-IN EMAIL` with the address and its pencil on one raised row replaces a label, a value and a button stacked on top of each other.
 
 ## Where it applies
 

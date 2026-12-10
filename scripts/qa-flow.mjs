@@ -1116,18 +1116,20 @@ await accountPage.locator("#upcoming-lessons-heading").waitFor({ state: "visible
 await chooseAccountAction("Edit details");
 await accountPanel.locator(".my-lessons__details").waitFor({ state: "visible" });
 await waitForOrientation(accountPage);
-// Your details lists the splat, the name, the email and the NIF, each its own
-// button (named Change, or Add where it is empty), with Sign out at its foot.
+// Your details lists the splat, the name, the email, the NIF and the code,
+// each its own button (named Change, or Add where it is empty), with Sign out
+// at its top right.
 const desktopDetailRows = await accountPanel.locator(".my-lessons__fact").evaluateAll((rows) =>
   rows.map((row) => ({ field: row.dataset.field, action: row.querySelector("[data-edit]")?.getAttribute("aria-label") ?? "" }))
 );
 if (
   (await accountPanel.locator(".my-lessons__details .account-card__head h2").textContent())?.trim() !== "Your details" ||
-  desktopDetailRows.map((row) => row.field).join() !== "mark,name,email,nif" ||
-  desktopDetailRows.at(-1)?.action !== "Add NIF" ||
+  desktopDetailRows.map((row) => row.field).join() !== "mark,name,email,nif,code" ||
+  desktopDetailRows.find((row) => row.field === "nif")?.action !== "Add NIF" ||
+  desktopDetailRows.at(-1)?.action !== "Add a code from Inês" ||
   !(await accountPanel.locator(".my-lessons__sign-out").isVisible())
 ) {
-  throw new Error(`Your details should list the splat, name, email and NIF, each with its action, and Sign out: ${JSON.stringify(desktopDetailRows)}.`);
+  throw new Error(`Your details should list the splat, name, email, NIF and code, each with its action, and Sign out: ${JSON.stringify(desktopDetailRows)}.`);
 }
 await chooseAccountAction("Done editing");
 await accountPanel.locator(".my-lessons__details").waitFor({ state: "detached" });

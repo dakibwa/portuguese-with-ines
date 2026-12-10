@@ -3250,22 +3250,29 @@
 .teacher-student__progress:has(> .teacher-student__next) > .teacher-student__checks li { white-space: normal; }
 /* A student's dashboard (9 November 2026, Dan: "a simple dashboard for all
    things for that student … no repeated information"): their details, price,
-   what every lesson shares and her plan as rows, each its capitals name,
-   its value and its Change on one row, as Your details and her Profile read;
-   their lessons beside, each a row with what she does at its end. Where the
-   card is wide the rows are a column beside the lessons; narrower, they pair
-   up above them. */
+   what every lesson shares and her plan as raised rows, each its capitals
+   name with its pencil at the row's end and what it is beneath; their
+   lessons beside, each a row with what she does at its end. Where the card
+   is wide the rows are a column beside the lessons; narrower, they pair up
+   above them. */
 .teacher-dashboard { display: grid; gap: 1.1rem 1.5rem; min-width: 0; }
 .teacher-dashboard__about { display: grid; align-content: start; gap: 0.5rem; min-width: 0; }
-.teacher-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); align-content: start; gap: 0.9rem 1.5rem; min-width: 0; }
-/* What she can change has one pencil, beside its name (10 November 2026,
+.teacher-facts { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--gap-row); min-width: 0; }
+/* What she can change has one pencil, on its name's line (10 November 2026,
    Dan: "can we just have it by each thing like price / details / plan?"),
    so the values beneath are plain lines with the row's whole width. A row's
-   own action, such as Try again, still ends its name's line. */
-.teacher-fact { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label action" "value value"; align-items: center; gap: 0 0.75rem; min-width: 0; padding: 0; }
+   own action, such as Try again, still ends its name's line. Each is a
+   raised row, as a lesson beside it is, its pencil at the row's end (10
+   December 2026, Dan: "the loose text doesn't feel high quality": the names
+   and values stood straight on the sheet); open, it lies flat and its fields
+   are what is raised, as a student's own details do. */
+.teacher-fact { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label action" "value value"; align-content: start; align-items: center; gap: 0.1rem 0.75rem; min-width: 0; border: 1px solid var(--rule-soft); border-radius: var(--squiggle-field); padding: 0.55rem 0.8rem 0.6rem; background-color: var(--raised); transition: background-color var(--motion-surface) var(--motion-ease), border-color var(--motion-surface) var(--motion-ease); }
+.teacher-fact:has(.teacher-details-edit, .teacher-price__row, .teacher-plan__edit) { border-color: transparent; background-color: transparent; }
+@media (prefers-reduced-motion: reduce) { .teacher-fact { transition: none; } }
 .teacher-fact__head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.3rem; grid-area: label; min-width: 0; }
-/* The pencil rides the name's line without making it taller. */
-.teacher-fact__head > .teacher-pencil { margin-block: -6px; }
+/* The pencil rides the name's line without making it taller, after whatever
+   else stands beside the name. */
+.teacher-fact__head > .teacher-pencil { order: 1; margin-block: -6px; margin-left: auto; margin-right: -0.3rem; }
 .teacher-fact__action .button { min-height: 44px; padding-block: 0.3rem; }
 .teacher-fact__line { padding-block: 0.2rem; }
 .teacher-fact--wide { grid-column: 1 / -1; }
@@ -3294,10 +3301,16 @@
 .teacher-price__row > .teacher-price-fields { flex: 1 1 auto; min-width: 0; }
 .teacher-price__row > .teacher-edit-actions { min-height: 44px; }
 .teacher-plan__edit > .teacher-edit-actions { justify-self: end; }
+/* Between a phone and the wide card the rows pair up, filling the card's
+   width: an odd one out takes the whole line, as the Plan does. */
+@container student-card (min-width: 34rem) and (max-width: 57.99rem) {
+  .teacher-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .teacher-facts > .teacher-fact:nth-child(odd):not(.teacher-fact--wide):is(:last-child, :has(+ .teacher-fact--wide)) { grid-column: 1 / -1; }
+}
 @container student-card (min-width: 58rem) {
   .teacher-dashboard { grid-template-columns: minmax(14rem, 16rem) minmax(0, 1fr); align-items: start; }
-  .teacher-facts { grid-template-columns: minmax(0, 1fr); }
-  .teacher-dashboard > .teacher-history { grid-column: 2; }
+  /* Upcoming stands level with the first row's name beside it. */
+  .teacher-dashboard > .teacher-history { grid-column: 2; padding-top: calc(0.55rem + 1px); }
 }
 /* How many are all set, above the groups, as a thin bar filling in coral. */
 .teacher-students__progress { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; margin: 0.15rem 0 0.35rem; }
@@ -3350,8 +3363,9 @@
 .teacher-history { container: lessons / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 1.1rem; min-width: 0; }
 .teacher-history > section { display: grid; gap: 0.5rem; min-width: 0; }
 /* The saved-change message's live region is always in place, so it is
-   announced when filled; empty, it takes no room. */
-.teacher-history > [aria-live]:empty { margin-bottom: -1.1rem; }
+   announced when filled; empty, it takes no room: out of the grid, since a
+   negative margin still left its row's gap above the lessons. */
+.teacher-history > [aria-live]:empty { position: absolute; }
 .teacher-history > [aria-live] > p { margin: 0; }
 /* Each list is named in the legend's capitals, with Add a lesson at the
    end of the first one's row rather than on a line of its own. */

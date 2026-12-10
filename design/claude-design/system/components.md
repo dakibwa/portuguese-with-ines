@@ -2,6 +2,10 @@
 
 One section per piece. The first sentence is the summary Claude Design shows; the rest says how the piece is used. Every piece is the site's own markup, cut out of its page with the wrappers it sits in.
 
+## Wordmark
+
+Her lettering, blue in the paper header and cream on the blue footer. One artwork masked and filled with the text colour, 231.86 × 71.98px in the header at 1280 (218px wide on a phone) and 160px wide in the footer. The two circumflexes are their own layers. Never redraw it in a font, never place it as a picture, never give it a third colour.
+
 ## SiteHeader
 
 The header on every public page: the wordmark home, three links and the one Booking pill. It is `paper` under the grain, 108px tall with a hairline of ink at 10% under it (84px on a phone, where the links fold into a menu button). Links are `nav-label` in `blue-deep` and turn `coral-action` under the pointer; Booking is the only pill, `blue-deep` with `paper-light` text on `squiggle-pill`, 44px tall.
@@ -9,10 +13,6 @@ The header on every public page: the wordmark home, three links and the one Book
 ## AccountBar
 
 The one blue bar of booking, Your lessons and Inês's schedule. 76px of `blue-deep` under the grain (64–65px on a phone) with the wordmark in `paper`, a thin divider, the page's name in Beth Ellen (`bar-title`, 30.72px) and a splat cut off at the right edge. Sign in is a `paper-light` pill on it. The public header never appears on these pages.
-
-## Wordmark
-
-Her lettering, blue in the paper header and cream on the blue footer. One artwork masked and filled with the text colour, 231.86 × 71.98px in the header at 1280 (218px wide on a phone) and 160px wide in the footer. The two circumflexes are their own layers. Never redraw it in a font, never place it as a picture, never give it a third colour.
 
 ## SiteFooter
 

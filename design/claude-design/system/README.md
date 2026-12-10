@@ -51,7 +51,7 @@ What makes a screen hers, in the order a person notices it:
 ## Space and layout
 
 - The page margin is `page-pad`, clamp(1.5rem, 4.4vw, 5rem): 56.32px at 1280; under 560px wide it is 1.25rem, 20px at 390. Content at 1280 is 1167px wide.
-- Twelve gap tokens run from 0.3rem to 2rem; the account bar and Inês's tools use six of them, the other six are declared but not yet used. Cards pad with `pad-card`, dialogs with `pad-dialog`.
+- Twelve gap tokens run from 0.3rem to 2rem; the account bar, Inês's tools and the lists of details use six of them, the other six are declared but not yet used. Cards pad with `pad-card`, dialogs with `pad-dialog`.
 - The public header is 108px with a hairline of ink at 10% under it (84px on a phone). The account bar of booking and the schedule is 76px (64–65px on a phone).
 - Buttons, pills, tabs, nav/footer links and Inês's schedule controls reach at least 44px tall: the Booking pill, Sign in, footer links, tabs, day toggles, free times, View page, Add an expression and dialog close are 44px (compact chips, pencils, pager arrows and the Meet pill reach 44px invisibly), the coral button 60px (56px on a phone), the phone menu's close 46px.
 
@@ -114,4 +114,4 @@ Paper and colour do the work. Six shadow tokens only: `shadow-dialog` under dial
 
 ## About this system
 
-This is a mirror of what the site draws, measured from the build of `main` that portuguesewithines.com serves (their stylesheets are identical) and checked against the live site. The repository's own system, `design/system/project/`, is the one agents edit; where one of its rules and the site disagree, `design/claude-design/index.html` lists it under Drift. Rebuild this mirror with `node design/claude-design/make.mjs`.
+This is a mirror of what the site draws. It is measured from a build of the repository and compared, value by value, with portuguesewithines.com as it stood that day: the top of `design/claude-design/index.html` names the build and says how many values were the same. A change is measured before it is released, so until then the build can be ahead of the live site. The repository's own system, `design/system/project/`, is the one agents edit; where one of its rules and the site disagree, `design/claude-design/index.html` lists it under Drift. Rebuild this mirror with `node design/claude-design/make.mjs`.

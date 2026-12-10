@@ -41,7 +41,7 @@ Português com a Inês is Inês's site for one-to-one Portuguese lessons in Port
 - **no-emoji**: No emoji anywhere in the site.
 - **reduced-motion**: With reduced motion, every page arrives at once and every splat and hat is still.
 - **fonts-from-the-site**: The fonts load with the site through `next/font`, never from Google at run time.
-- *+24 more rules in `design/system/project/README.md`.*
+- *+25 more rules in `design/system/project/README.md`.*
 
 ## Components
 - **Booking**: `Agreement` (Agree to terms & privacy); `BookingBar` (lesson's three choices in one bar); `BookingPage` (Book a Lesson); `BookingSuccess` (You're booked in); `ConfirmBooking` (last step); `PaymentFacts` (What payment means); `SelectionBar` (chosen time waiting to be confirmed); `SignIn` (Almost there); `Welcome` (What a sign-in link opens)

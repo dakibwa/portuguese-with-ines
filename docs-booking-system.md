@@ -2675,16 +2675,20 @@ A losing weekly claim cannot advance its bookmark or leave an empty recipe.
 If a first confirmed lesson already committed, it remains booked and gets its
 single confirmation; the response explains that the remaining run was not added.
 
-**Where a student adds a code.** Only under *Edit details*, behind a small `Have a
-code from Inês?` disclosure. Booking and lesson-length changes use the
+**Where a student adds a code.** Only under *Edit details*, as the last row of
+the list: `Code from Inês`, reading `Add a code`, with a pencil like every other
+detail (10 December 2026; until then a `Have a code from Inês?` disclosure
+under the list). Booking and lesson-length changes use the
 account's prices automatically and offer no code field; each length choice
 carries its price (`60 mins · €20`). The profile lists the student's prices
 only once there is one, so a student without a code sees
-one quiet link and no "standard price" rows. It is
-one field for every code: after a 60 minute code is added the disclosure stays
-open for the 90 minute one. A reply clears only its submitted code; a newer
-code typed while waiting stays ready to add. The note says the code sets their
-price for lessons of that length, including ones already booked.
+one quiet row and no "standard price" rows. It is
+one field for every code: adding one closes the row, with its price in the row
+above, and the row opens again for the 90 minute one. A code that is refused
+stays in its field. A reply clears only its submitted code; a newer
+code typed while waiting stays ready to add, its row still open. The note says
+the code sets their price for lessons of that length, including ones already
+booked.
 Old rates lookups cannot overwrite a saved code's prices or show a stale
 lookup error, in either the editor or the booking workspace.
 Saving there tells the booking workspace at once,

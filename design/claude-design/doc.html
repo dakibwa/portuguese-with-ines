@@ -20,9 +20,12 @@
 html { scroll-behavior: smooth; scroll-padding-top: 64px; }
 body { margin: 0; background: var(--paper); background-image: var(--grain); color: var(--ink); font: 400 16px/1.5 var(--body); overflow-wrap: anywhere; }
 a { color: var(--coral-action); }
-h1, h2, h3 { font-family: var(--display); font-weight: 400; letter-spacing: -0.035em; line-height: 1.1; margin: 0; }
-h2 { font-size: clamp(32px, 5vw, 48px); }
-h3 { font-size: 24px; letter-spacing: -0.025em; color: var(--lavender-ink); }
+/* Her hand names each section, once; what stands under it is named in the label capitals, and a piece by its
+   own name in Montserrat: Beth Ellen is never for what a reader scans (the site's rule her-hand). */
+h1, h2 { font-family: var(--display); font-weight: 400; letter-spacing: -0.035em; line-height: 1.1; margin: 0; }
+h2 { font-size: clamp(30px, 4.6vw, 42px); padding-block: 0.12em; }
+h3 { font: 700 12.5px/1.4 var(--body); letter-spacing: 0.14em; text-transform: uppercase; color: var(--lavender-ink); margin: 12px 0 0; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 code { font: 500 0.86em/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--sheet); padding: 0.05em 0.3em; border-radius: 4px; }
 .label { font: 700 11.5px/1.4 var(--body); letter-spacing: 0.12em; text-transform: uppercase; color: var(--lavender-ink); }
 .muted { color: var(--lavender-ink); }
@@ -31,9 +34,11 @@ code { font: 500 0.86em/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; back
 .cover { width: 100%; max-width: 960px; aspect-ratio: 960 / 300; border-radius: var(--squiggle-card); overflow: hidden; background: var(--paper); }
 .cover .ds-cover { transform-origin: 0 0; }
 .top p { margin: 0; max-width: 62ch; color: #dcd8f5; }
+.top .tagline { display: none; font: 600 17px/1.4 var(--body); color: var(--paper); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; font: 700 11.5px/1 var(--body); letter-spacing: 0.1em; text-transform: uppercase; padding: 9px 14px; border-radius: var(--squiggle-pill); background: rgba(245, 236, 217, 0.12); color: var(--paper); border: 1px solid rgba(245, 236, 217, 0.4); }
 .chip.ok { background: var(--paper-light); color: var(--blue-deep); border-color: var(--paper-light); }
+.chip.quiet { background: none; }
 .chip.bad { background: var(--coral-action); color: var(--paper-light); border-color: var(--coral-action); }
 .toc { position: sticky; top: 0; z-index: 5; background: var(--paper-light); border-bottom: 1px solid var(--rule-soft); overflow-x: auto; scrollbar-width: none; }
 .toc-in { display: flex; gap: 4px; padding: 10px var(--pad); max-width: 1180px; margin: 0 auto; width: max-content; min-width: 100%; }
@@ -41,10 +46,13 @@ code { font: 500 0.86em/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; back
 .toc a:hover, .toc a:focus-visible { background: var(--lavender-soft); }
 main { max-width: 1180px; margin: 0 auto; padding: 0 var(--pad) 80px; }
 section { padding-top: 56px; display: grid; gap: 18px; min-width: 0; }
-section > header { display: grid; gap: 8px; max-width: 70ch; }
+section > header { display: grid; gap: 14px; max-width: 70ch; }
 .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
 .card { background: var(--paper-light); border: 1px solid var(--rule-soft); border-radius: var(--squiggle-card); padding: 16px 18px; display: grid; gap: 8px; align-content: start; min-width: 0; }
 .swatch { height: 76px; border-radius: var(--squiggle-tabs); border: 1px solid rgba(26, 49, 105, 0.12); background-image: linear-gradient(var(--c), var(--c)), var(--grain); }
+.names { display: grid; gap: 0; margin: 0; }
+.names > div { display: grid; grid-template-columns: minmax(9ch, max-content) minmax(0, 1fr); gap: 4px 18px; padding: 9px 0; border-top: 1px solid var(--rule-soft); align-items: baseline; }
+.names dt { font-weight: 700; } .names dd { margin: 0; font-size: 14px; line-height: 1.45; }
 .name { font-weight: 700; }
 .value { font: 500 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--lavender-ink); }
 .usage { font-size: 14px; line-height: 1.45; }
@@ -55,18 +63,24 @@ section > header { display: grid; gap: 8px; max-width: 70ch; }
 .board { display: grid; gap: 10px; justify-items: start; }
 .device { overflow: hidden; border-radius: 18px; border: 1px solid rgba(26, 49, 105, 0.22); background: var(--paper); box-shadow: 0 24px 65px rgba(26, 49, 105, 0.18); max-width: 100%; }
 .device iframe, .stage iframe { display: block; border: 0; transform-origin: 0 0; background: transparent; }
-.stage { overflow: hidden; border-radius: 14px; border: 1px solid var(--rule-soft); background: var(--paper); width: 100%; }
+.stage { overflow: hidden; border-radius: 14px; border: 1px solid var(--rule-soft); background: var(--paper); width: 100%; justify-self: center; }
 .piece { background: var(--paper-light); border: 1px solid var(--rule-soft); border-radius: var(--squiggle-card); padding: 18px; display: grid; gap: 12px; min-width: 0; }
 .piece-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; align-items: baseline; }
-.piece-head h3 { font-size: 28px; color: var(--ink); }
+.piece-head h4 { font: 700 18px/1.3 var(--body); color: var(--ink); margin: 0; }
 .status { font: 700 11px/1.3 var(--body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--lavender-ink); }
 .status.ok { color: var(--blue-deep); }
 .status.bad { color: var(--coral-action); }
 .note { font-size: 15px; max-width: 75ch; }
 .note p { margin: 0 0 0.6em; }
-.type-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 260px); gap: 6px 20px; padding: 16px 0; border-top: 1px solid var(--rule-soft); align-items: baseline; }
-.type-row .sample { min-width: 0; }
-.shape { height: 110px; background: var(--lavender-soft); border: 1.5px solid var(--blue-deep); }
+/* A specimen is one line at its true size, with room for Beth Ellen's long strokes above and below it;
+   one too wide for a narrow window scrolls inside its own row. */
+.type-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 260px); gap: 6px 20px; padding: 10px 0; border-top: 1px solid var(--rule-soft); align-items: center; }
+.type-row .sample { min-width: 0; max-width: 100%; justify-self: start; white-space: nowrap; overflow-x: auto; scrollbar-width: none; padding-block: 0.5em; }
+/* A title too long for its column keeps its true size and scrolls; its edge fades to say there is more. */
+.type-row .sample.runs-on { -webkit-mask: linear-gradient(to right, #000 calc(100% - 3rem), transparent); mask: linear-gradient(to right, #000 calc(100% - 3rem), transparent); }
+.type-row .sample.on-blue { padding-inline: 0.7em; background: var(--blue-deep); background-image: var(--grain); border-radius: var(--squiggle-tabs); }
+.shape-box { display: grid; place-items: center; height: 124px; }
+.shape { max-width: 100%; background: var(--lavender-soft); border: 1.5px solid var(--blue-deep); }
 .shadow-box { height: 90px; border-radius: var(--squiggle-tabs); background: var(--paper-light); margin: 10px 6px 26px; }
 .space-bar { height: 18px; background: var(--coral); border-radius: 3px; }
 .curve { width: 100%; max-width: 220px; height: auto; background: var(--paper); border-radius: 10px; }
@@ -76,9 +90,13 @@ section > header { display: grid; gap: 8px; max-width: 70ch; }
 .mark { display: grid; gap: 6px; align-content: start; min-width: 0; }
 .mark .art { aspect-ratio: 1; display: grid; place-items: center; background: var(--paper-light); border: 1px solid var(--rule-soft); border-radius: var(--squiggle-tabs); padding: 12px; }
 .mark .art.blue { background: var(--blue-deep); }
+.mark .art.lavender { background: var(--lavender); }
 .mark img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .shots { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); align-items: start; }
+.shots.tall { grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); }
 .shots figure { margin: 0; display: grid; gap: 6px; }
+.shots figcaption, .mark figcaption { font: 600 13px/1.4 var(--body); color: var(--lavender-ink); }
+.token { font-weight: 700; } .raw { display: block; font: 500 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--lavender-ink); }
 .shots img { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--rule-soft); }
 .scroll { overflow-x: auto; max-width: 100%; }
 table { border-collapse: collapse; width: 100%; font-size: 14px; }
@@ -86,18 +104,26 @@ th, td { text-align: left; vertical-align: top; padding: 9px 10px; border-top: 1
 td.name { min-width: 9ch; }
 th { font: 700 11px/1.3 var(--body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--lavender-ink); }
 .book { background: var(--paper-light); border: 1px solid var(--rule-soft); border-radius: var(--squiggle-card); padding: clamp(18px, 3vw, 36px); max-width: 880px; }
-.book h1 { font-size: 44px; } .book h2 { font-size: 34px; margin-top: 1.2em; } .book h3 { margin-top: 1em; }
+.book > :first-child { margin-top: 0; }
+.book h2 { font-size: 30px; margin: 1.3em 0 0.45em; } .book h3 { margin-top: 1.4em; }
 .book p, .book li { max-width: 72ch; }
 .book blockquote { margin: 0.8em 0; padding: 0.2em 0 0.2em 1em; border-left: 3px solid var(--lavender); color: var(--lavender-ink); }
 .book pre { background: var(--sheet); padding: 12px; border-radius: 10px; overflow-x: auto; }
-@media (max-width: 720px) { .type-row { grid-template-columns: 1fr; } }
+@media (max-width: 720px) {
+  .type-row { grid-template-columns: 1fr; }
+  /* Too small to read inside the cover at this width, so the line is set as words under it. */
+  .cover .ds-cover p { display: none; }
+  .top .tagline { display: block; }
+}
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 </style>
 </head>
 <body>
 <header class="top">
   <div class="top-in">
+    <h1 class="hidden">Português com a Inês: the design system</h1>
     <div class="cover" id="cover"></div>
+    <p class="tagline" id="tagline"></p>
     <p id="lede"></p>
     <div class="chips" id="chips"></div>
   </div>
@@ -195,17 +221,20 @@ th { font: 700 11px/1.3 var(--body); letter-spacing: 0.1em; text-transform: uppe
   /* ---------- sections ---------- */
   const SECTIONS = [];
   const section = (id, title, lede) => {
-    const s = $('section', { id }, $('header', {}, $('span', { class: 'label' }, title), lede ? $('p', { style: 'margin:0' }, lede) : null));
+    const s = $('section', { id, 'aria-labelledby': `${id}-title` }, $('header', {}, $('h2', { id: `${id}-title` }, title), lede ? $('p', { style: 'margin:0' }, lede) : null));
     SECTIONS.push([id, title]); doc.append(s); return s;
   };
 
   const coverBox = document.getElementById('cover');
-  coverBox.innerHTML = D.cover.replace(/^<!--[^>]*-->\s*/, '').replace(/<\/?(?:html|body)[^>]*>|<!doctype html>/gi, '');
+  coverBox.innerHTML = fill(D.cover.replace(/^<!--[^>]*-->\s*/, '').replace(/<\/?(?:html|body)[^>]*>|<!doctype html>/gi, ''));
+  document.getElementById('tagline').textContent = D.tagline;
   const coverArt = coverBox.querySelector('.ds-cover');
   new ResizeObserver(() => { coverArt.style.transform = `scale(${coverBox.clientWidth / 960})`; }).observe(coverBox);
-  document.getElementById('lede').textContent = `The design system as portuguesewithines.com draws it: every value below was measured in Chromium (${D.chromium}) at 1280 × 800 and 390 × 844 from main@${D.commit} on ${new Date(D.measuredAt).toUTCString().slice(5, 22)} UTC, and every page and piece is the site's own markup and stylesheet.`;
+  document.getElementById('lede').textContent = `The design system as portuguesewithines.com draws it: every value below was measured in Chromium (${D.chromium}) at 1280 × 800 and 390 × 844 from ${D.source} on ${new Date(D.measuredAt).toUTCString().slice(5, 22)} UTC, and every page and piece is the site's own markup and stylesheet.`;
   const verdict = $('span', { class: 'chip' }, 'Checking the pieces…');
-  document.getElementById('chips').append(verdict, D.live.total ? $('span', { class: 'chip' }, `Live = build: ${D.live.equal}/${D.live.total} values`) : $('span', { class: 'chip' }, 'Pre-deploy build'), $('span', { class: 'chip' }, `${D.tokens.color.tokens.length} colours · ${D.groups.reduce((n, g) => n + g.styles.length, 0)} type styles · ${D.pieces.length} pieces`));
+  document.getElementById('chips').append(verdict,
+    D.live.total ? $('span', { class: `chip ${D.live.equal === D.live.total ? 'ok' : 'bad'}` }, `Live site: ${D.live.equal}/${D.live.total} values the same`) : $('span', { class: 'chip quiet' }, 'Not compared with the live site'),
+    $('span', { class: 'chip quiet' }, `${D.tokens.color.tokens.filter((t) => !/^\{/.test(t.value)).length} colours · ${D.groups.reduce((n, g) => n + g.styles.length, 0)} type styles · ${D.pieces.length} pieces`));
 
   /* Pages */
   {
@@ -239,23 +268,28 @@ th { font: 700 11px/1.3 var(--body); letter-spacing: 0.1em; text-transform: uppe
   /* Colour */
   {
     const s = section('colour', 'Colour', 'The site’s own custom properties, in the order it declares them. Ratios are WCAG contrast measured on the grounds named.');
-    const byName = Object.fromEntries(D.tokens.color.tokens.map((t) => [t.name, t.value]));
-    const resolve = (v) => (/^\{.+\}$/.test(v) ? resolve(byName[v.slice(1, -1)]) : v);
-    s.append($('div', { class: 'grid' }, D.tokens.color.tokens.map((t) => $('div', { class: 'card' },
-      $('div', { class: 'swatch', style: `--c:${resolve(t.value)}` }), $('span', { class: 'name' }, t.name),
-      $('span', { class: 'value' }, /^\{/.test(t.value) ? `${t.value} → ${resolve(t.value)}` : t.value), $('span', { class: 'usage' }, t.usage)))));
+    const own = D.tokens.color.tokens.filter((t) => !/^\{.+\}$/.test(t.value)), second = D.tokens.color.tokens.filter((t) => /^\{.+\}$/.test(t.value));
+    s.append($('div', { class: 'grid' }, own.map((t) => $('div', { class: 'card' },
+      $('div', { class: 'swatch', style: `--c:${t.value}` }), $('span', { class: 'name' }, t.name),
+      $('span', { class: 'value' }, t.value), $('span', { class: 'usage' }, t.usage)))));
+    /* A second name for a colour is not a second colour: it is listed, never drawn again. */
+    if (second.length) s.append($('h3', {}, 'Second names'), $('dl', { class: 'names' }, second.map((t) => $('div', {},
+      $('dt', {}, t.name, ' ', $('span', { class: 'value' }, `is ${t.value.slice(1, -1)}`)), $('dd', {}, t.usage)))));
   }
 
   /* Type */
   {
     const s = section('type', 'Type', 'Beth Ellen, her hand, for titles; Montserrat for everything read and every label. Each style was read with getComputedStyle from the element named; sizes are at 1280, with the phone where it changes.');
     const fam = { display: 'var(--display)', body: 'var(--body)', ui: 'var(--body)' };
+    const samples = [];
+    const runsOn = (el) => { const mark = () => el.classList.toggle('runs-on', el.scrollWidth - el.clientWidth - el.scrollLeft > 1); el.addEventListener('scroll', mark, { passive: true }); samples.push(mark); return el; };
+    const markAll = () => samples.forEach((mark) => mark());
+    document.fonts.ready.then(markAll); addEventListener('resize', markAll); requestAnimationFrame(markAll);
     for (const g of D.groups) {
       s.append($('h3', {}, g.name), $('p', { class: 'muted', style: 'margin:0' }, g.note));
       for (const st of g.styles) {
         const v = innerWidth < 720 && st.phone ? st.phone : st; // on a phone, each sample at its phone size
-        const sample = $('div', { class: 'sample', style: `font-family:${fam[g.family]};font-size:${v.fontSize};line-height:${v.lineHeight};font-weight:${st.fontWeight};letter-spacing:${v.letterSpacing};font-style:${st.fontStyle};text-transform:${st.textTransform};color:${st.color}` }, st.sample);
-        if (/rgb\(2(45|51)/.test(st.color)) Object.assign(sample.style, { background: 'var(--blue-deep)', padding: '8px 14px', borderRadius: '12px', justifySelf: 'start', maxWidth: '100%' });
+        const sample = runsOn($('div', { class: `sample${/rgb\(2(45|51)/.test(st.color) ? ' on-blue' : ''}`, 'data-clip': '', style: `font-family:${fam[g.family]};font-size:${v.fontSize};line-height:${v.lineHeight};font-weight:${st.fontWeight};letter-spacing:${v.letterSpacing};font-style:${st.fontStyle};text-transform:${st.textTransform};color:${st.color}` }, st.sample));
         s.append($('div', { class: 'type-row' }, sample, $('div', { style: 'display:grid;gap:4px' },
           $('span', { class: 'name' }, st.name), $('span', { class: 'value' }, `${st.fontSize} / ${st.lineHeight} · ${st.fontWeight} · ${st.letterSpacing}${st.fontStyle === 'italic' ? ' · italic' : ''}${st.textTransform === 'uppercase' ? ' · capitals' : ''}`),
           st.phone ? $('span', { class: 'value' }, `phone ${st.phone.fontSize} / ${st.phone.lineHeight} · ${st.phone.letterSpacing}`) : null,
@@ -267,17 +301,20 @@ th { font: 700 11px/1.3 var(--body); letter-spacing: 0.1em; text-transform: uppe
 
   /* Shape */
   {
-    const s = section('shape', 'Shape', D.tokens.squiggle.note);
-    s.append($('div', { class: 'grid' }, D.tokens.squiggle.tokens.map((t) => $('div', { class: 'card' },
-      $('div', { class: 'shape', style: `border-radius:${t.value}` }), $('span', { class: 'name' }, t.name), $('span', { class: 'value' }, t.value), $('span', { class: 'usage' }, t.usage)))));
+    const s = section('shape', 'Shape', `${D.tokens.squiggle.note} Each is drawn here at about the size of what it lands on, where its hand shows.`);
+    /* A radius only shows its hand at the size it was drawn for: on one shared box the twelve looked alike. */
+    const SIZE = { 'squiggle-card': [200, 120], 'squiggle-panel': [200, 104], 'squiggle-button': [168, 56], 'squiggle-button-alt': [168, 56], 'squiggle-button-shift': [168, 56],
+      'squiggle-button-alt-shift': [168, 56], 'squiggle-tile': [92, 92], 'squiggle-tabs': [200, 60], 'squiggle-field': [200, 48], 'squiggle-thumb': [116, 44], 'squiggle-pill': [104, 44], 'squiggle-chip': [72, 30] };
+    s.append($('div', { class: 'grid' }, D.tokens.squiggle.tokens.map((t) => { const [w, h] = SIZE[t.name] ?? [200, 104]; return $('div', { class: 'card' },
+      $('div', { class: 'shape-box' }, $('div', { class: 'shape', style: `width:${w}px;height:${h}px;border-radius:${t.value}` })), $('span', { class: 'name' }, t.name), $('span', { class: 'value' }, t.value), $('span', { class: 'usage' }, t.usage)); })));
   }
 
   /* Space */
   {
-    const s = section('space', 'Space', D.tokens.spacing.note);
+    const s = section('space', 'Space', `${D.tokens.spacing.note} Each bar is four times its gap.`);
     const px = (v) => { const m = /^([\d.]+)rem$/.exec(v); return m ? +m[1] * 16 : parseFloat(v); };
     s.append($('div', { class: 'grid' }, D.tokens.spacing.tokens.map((t) => $('div', { class: 'card' },
-      $('div', { class: 'space-bar', style: `width:${px(t.value) * 4}px;max-width:100%` }), $('span', { class: 'name' }, t.name), $('span', { class: 'value' }, `${t.value} · ${px(t.value)}px (bar ×4)`), $('span', { class: 'usage' }, t.usage)))));
+      $('div', { class: 'space-bar', style: `width:${px(t.value) * 4}px;max-width:100%` }), $('span', { class: 'name' }, t.name), $('span', { class: 'value' }, `${t.value} · ${px(t.value)}px`), $('span', { class: 'usage' }, t.usage)))));
     const at = (v, w) => { const m = /^clamp\(([\d.]+)rem,\s*([\d.]+)vw,\s*([\d.]+)rem\)$/.exec(v); return m ? `${+Math.min(Math.max(m[1] * 16, (m[2] * w) / 100), m[3] * 16).toFixed(2)}px` : v; };
     s.append($('h3', {}, 'Layout'), $('div', { class: 'grid' }, D.tokens.layout.tokens.map((t) => $('div', { class: 'card' },
       $('span', { class: 'name' }, t.name), $('span', { class: 'value' }, t.value), $('span', { class: 'value' }, `${at(t.value, 1280)} at 1280 · ${at(t.value, 390)} at 390`), $('span', { class: 'usage' }, t.usage)))));
@@ -301,16 +338,18 @@ th { font: 700 11px/1.3 var(--body); letter-spacing: 0.1em; text-transform: uppe
       const [a, b, c, d] = m[1].split(',').map(Number);
       return `<svg class="curve" viewBox="0 0 220 190" role="img" aria-label="${esc(v)}"><path d="M10 150H210M10 40H210" stroke="#8b82d361" stroke-dasharray="3 4"/><path d="M${X(0)} ${Y(0)}C${X(a)} ${Y(b)} ${X(c)} ${Y(d)} ${X(1)} ${Y(1)}" fill="none" stroke="#203e82" stroke-width="3" stroke-linecap="round"/><circle cx="${X(a)}" cy="${Y(b)}" r="4" fill="#ef5d3c"/><circle cx="${X(c)}" cy="${Y(d)}" r="4" fill="#ef5d3c"/></svg>`;
     };
+    /* A spring is thirty-odd numbers, and the curve above is their drawing: the card counts them and keeps them one hover away. */
+    const points = (v) => { const lin = /^linear\(([^)]+)\)$/.exec(v); return lin ? $('span', { class: 'value', title: v }, `linear(), ${lin[1].split(',').length} points`) : $('span', { class: 'value' }, v); };
     s.append($('div', { class: 'grid' }, D.tokens.easing.tokens.map((t) => {
       const dot = $('span', { class: 'dot' });
       const track = $('div', { class: 'track' }, dot);
       const play = () => dot.animate([{ left: '0px' }, { left: `${track.clientWidth - 16}px` }], { duration: 900, easing: t.value, fill: 'forwards' });
       return $('button', { type: 'button', class: 'card', style: 'text-align:left;cursor:pointer;font:inherit;color:inherit', onclick: play, 'aria-label': `Play ${t.name}` },
-        $('div', { html: curve(t.value) ?? '' }), track, $('span', { class: 'name' }, t.name), $('span', { class: 'value' }, t.value), $('span', { class: 'usage' }, t.usage));
+        $('div', { html: curve(t.value) ?? '' }), track, $('span', { class: 'name' }, t.name), points(t.value), $('span', { class: 'usage' }, t.usage));
     })));
     const ms = (v) => (/ms$/.test(v) ? parseFloat(v) : parseFloat(v) * 1000);
-    s.append($('h3', {}, 'Durations'), $('div', { class: 'grid' }, D.tokens.duration.tokens.map((t) => $('div', { class: 'card' },
-      $('div', { class: 'space-bar', style: `width:${ms(t.value) / 4}px;max-width:100%;background:var(--blue-deep)` }), $('span', { class: 'name' }, t.name), $('span', { class: 'value' }, `${t.value} · ${ms(t.value)}ms`), $('span', { class: 'usage' }, t.usage)))));
+    s.append($('h3', {}, 'Durations'), $('p', { class: 'muted', style: 'margin:0' }, 'Each bar is its share of a second.'), $('div', { class: 'grid' }, D.tokens.duration.tokens.map((t) => $('div', { class: 'card' },
+      $('div', { class: 'space-bar', style: `width:${Math.min(100, ms(t.value) / 10)}%;background:var(--blue-deep)` }), $('span', { class: 'name' }, t.name), $('span', { class: 'value' }, `${ms(t.value)}ms`), $('span', { class: 'usage' }, t.usage)))));
   }
 
   /* Pieces: each cut out of its page with the wrappers it sits in, drawn with its page's stylesheets, and measured again here. */
@@ -321,11 +360,16 @@ th { font: 700 11px/1.3 var(--body); letter-spacing: 0.1em; text-transform: uppe
     for (const p of D.pieces) {
       if (p.group !== group) { group = p.group; s.append($('h3', {}, group)); }
       const status = $('span', { class: 'status' }, 'Measuring…');
-      const stage = $('div', { class: 'stage', 'data-clip': '', style: `height:${Math.round(p.height * 0.5)}px` });
+      /* A phone's piece stands in a phone's width, centred; a wide one is scaled to the column and says by how much. */
+      const stage = $('div', { class: 'stage', 'data-clip': '', style: `height:${Math.round(p.height * 0.5)}px;max-width:${p.width}px` });
+      const from = `cut from ${D.pages.find((v) => v.id === p.page.split('/')[0])?.title ?? p.page} at ${p.size === 'phone' ? 390 : 1280}`;
+      /* A piece measured in several places says the size of each, not only the first. */
+      const sizes = p.prints.length > 1 ? p.prints.map((rows) => `${rows[0][3]} × ${rows[0][4]}px`).join(' and ') : `${p.width} × ${Math.round(p.height)}px`;
+      const shown = $('span', {});
       s.append($('article', { class: 'piece', id: `piece-${p.id}` },
-        $('div', { class: 'piece-head' }, $('h3', {}, p.id), status),
-        $('p', { class: 'muted', style: 'margin:0;font-size:14px' }, `${p.width} × ${Math.round(p.height)}px, cut from ${D.pages.find((v) => v.id === p.page.split('/')[0])?.title ?? p.page} at ${p.size === 'phone' ? 390 : 1280}`), stage, $('div', { class: 'note', html: markdown(p.note) })));
-      pieceJobs.push({ p, stage, status });
+        $('div', { class: 'piece-head' }, $('h4', {}, p.id), status),
+        $('p', { class: 'muted', style: 'margin:0;font-size:14px' }, `${sizes}, ${from}`, shown), stage, $('div', { class: 'note', html: markdown(p.note) })));
+      pieceJobs.push({ p, stage, status, shown });
     }
   }
 
@@ -335,7 +379,7 @@ th { font: 700 11px/1.3 var(--body); letter-spacing: 0.1em; text-transform: uppe
     let group = null, grid;
     for (const a of D.assets) {
       if (a.group !== group) { group = a.group; s.append($('h3', {}, group), $('p', { class: 'note', style: 'margin:0', html: markdown(a.note) }), grid = $('div', { class: 'marks' })); }
-      grid.append($('figure', { class: 'mark', style: 'margin:0' }, $('div', { class: `art${/cream|banner/.test(a.file) ? ' blue' : ''}` }, $('img', { src: D.files[a.key], alt: a.file, loading: 'lazy' })), $('figcaption', { class: 'value' }, a.file)));
+      grid.append($('figure', { class: 'mark', style: 'margin:0' }, $('div', { class: `art${a.ground && a.ground !== 'paper' ? ` ${a.ground}` : ''}` }, $('img', { src: D.files[a.key], alt: a.file, loading: 'lazy' })), $('figcaption', { class: 'value' }, a.file)));
     }
   }
 
@@ -343,23 +387,51 @@ th { font: 700 11px/1.3 var(--body); letter-spacing: 0.1em; text-transform: uppe
   {
     const s = section('states', 'States', 'Book a lesson on the home, as a person meets it: at rest, under the pointer and with the keyboard on it.');
     const st = D.states;
-    const rows = [['background-color'], ['transform'], ['box-shadow'], ['border-top-left-radius'], ['outline-style', 'outline-width', 'outline-color', 'outline-offset']];
-    const val = (m, props) => (m ? props.map((p) => m.styles[p]).join(' ') : '—');
-    s.append($('div', { class: 'scroll', 'data-clip': '' }, $('table', {}, $('thead', {}, $('tr', {}, $('th', {}, 'Value'), $('th', {}, 'Rest'), $('th', {}, 'Pointer'), $('th', {}, 'Keyboard'))),
-      $('tbody', {}, rows.map((props) => $('tr', {}, $('td', {}, props[0].replace('-top-left', '')), $('td', { class: 'value' }, val(st.rest?.['button-coral'], props)),
-        $('td', { class: 'value' }, val(st['hover-coral']?.['button-coral'], props)), $('td', { class: 'value' }, val(st['focus-coral']?.focused, props))))))));
-    const shots = D.shots.filter((n) => n.startsWith('state-'));
-    if (shots.length) s.append($('div', { class: 'shots' }, shots.map((n) => $('figure', {}, $('img', { src: D.files[`Screens/${n}`], alt: n, loading: 'lazy' }), $('figcaption', { class: 'value' }, n)))));
+    /* Each value by the name of the token that draws it, with what Chromium computed beneath: a probe wearing
+       the token's own value is read the same way the site was, so the two can be compared as written. */
+    const probe = $('i', {}); document.body.append(probe);
+    const worn = (prop, value, read = prop) => { probe.style.cssText = 'position:absolute;visibility:hidden;width:200px;height:60px'; probe.style.setProperty(prop, value); return getComputedStyle(probe).getPropertyValue(read); };
+    const names = (tokens, prop, read) => Object.fromEntries(tokens.filter((t) => !/^\{/.test(t.value)).reverse().map((t) => [worn(prop, t.value, read), t.name]));
+    const colours = names(D.tokens.color.tokens, 'color'), shadows = names(D.tokens.shadow.tokens, 'box-shadow'), corners = names(D.tokens.squiggle.tokens, 'border-radius', 'border-top-left-radius');
+    probe.remove();
+    const withNames = (v) => v.replace(/rgba?\([^)]+\)/g, (c) => colours[c] ?? c);
+    const lift = (v) => {
+      const m = /^matrix\(([^)]+)\)$/.exec(v); if (!m) return v === 'none' ? 'At rest' : v;
+      const [a, , , d, x, y] = m[1].split(',').map(Number);
+      return [y ? `${y < 0 ? 'Up' : 'Down'} ${Math.abs(y)}px` : '', x ? `${x < 0 ? 'left' : 'right'} ${Math.abs(x)}px` : '', a !== 1 || d !== 1 ? `scaled to ${Math.round(a * 100)}%` : ''].filter(Boolean).join(', ') || 'At rest';
+    };
+    const ROWS = [
+      ['Fill', (m) => [colours[m['background-color']] ?? m['background-color'], m['background-color']]],
+      ['Lift', (m) => [lift(m.transform), m.transform === 'none' ? '' : m.transform]],
+      ['Shadow', (m) => (m['box-shadow'] === 'none' ? ['None'] : [shadows[m['box-shadow']] ?? withNames(m['box-shadow']), shadows[m['box-shadow']] ? m['box-shadow'] : ''])],
+      ['Corners', (m) => [corners[m['border-top-left-radius']] ?? m['border-top-left-radius'], corners[m['border-top-left-radius']] ? `top left ${m['border-top-left-radius']}` : '']],
+      ['Outline', (m) => (m['outline-style'] === 'none' ? ['None'] : [`${m['outline-width']} ${colours[m['outline-color']] ?? m['outline-color']}, ${m['outline-offset']} out`])],
+    ];
+    const cell = (m, read) => { if (!m) return $('td', {}, '—'); const [main, raw] = read(m.styles); return $('td', {}, $('span', { class: 'token' }, main), raw && raw !== main ? $('span', { class: 'raw' }, raw) : null); };
+    s.append($('div', { class: 'scroll', 'data-clip': '' }, $('table', {}, $('thead', {}, $('tr', {}, $('th', {}, ''), $('th', {}, 'At rest'), $('th', {}, 'Under the pointer'), $('th', {}, 'With the keyboard'))),
+      $('tbody', {}, ROWS.map(([label, read]) => $('tr', {}, $('th', { scope: 'row' }, label), cell(st.rest?.['button-coral'], read),
+        cell(st['hover-coral']?.['button-coral'], read), cell(st['focus-coral']?.focused, read)))))));
+    const STATE = { 'state-hover-coral.png': 'Under the pointer', 'state-focus-coral.png': 'With the keyboard on it' };
+    const shots = [...Object.keys(STATE).filter((n) => D.shots.includes(n)), ...D.shots.filter((n) => n.startsWith('state-') && !STATE[n])]; // in the table's order
+    if (shots.length) s.append($('div', { class: 'shots' }, shots.map((n) => $('figure', {}, $('img', { src: D.files[`Screens/${n}`], alt: STATE[n] ?? n, loading: 'lazy' }), $('figcaption', {}, STATE[n] ?? n)))));
   }
 
   /* Screens */
   if (D.shots.some((n) => !n.startsWith('state-'))) {
     const s = section('screens', 'Screens', 'Screenshots taken while measuring, shown at 1x: the record of how the site looked that day.');
-    s.append($('div', { class: 'shots' }, D.shots.filter((n) => !n.startsWith('state-')).map((n) => $('figure', {}, $('img', { src: D.files[`Screens/${n}`], alt: n, loading: 'lazy' }), $('figcaption', { class: 'value' }, n)))));
+    /* In the order of the site's own pages, each named as a person would name it, and each kind of picture with its like. */
+    const order = D.pages.map((p) => p.id), title = Object.fromEntries(D.pages.map((p) => [p.id, p.title]));
+    const read = (n) => { const m = /^(.+?)-(desktop|phone)(-full)?\.\w+$/.exec(n); return m ? { n, id: m[1], kind: m[3] ? 'full' : m[2] } : { n, id: n, kind: 'desktop' }; };
+    const all = D.shots.filter((n) => !n.startsWith('state-')).map(read).sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99));
+    for (const [kind, heading, cls] of [['desktop', 'At 1280', 'shots'], ['phone', 'At 390', 'shots tall'], ['full', 'Whole pages at 1280', 'shots tall']]) {
+      const list = all.filter((x) => x.kind === kind);
+      if (list.length) s.append($('h3', {}, heading), $('div', { class: cls }, list.map((x) => $('figure', {}, $('img', { src: D.files[`Screens/${x.n}`], alt: `${title[x.id] ?? x.id}, ${heading.toLowerCase()}`, loading: 'lazy' }), $('figcaption', {}, title[x.id] ?? x.id)))));
+    }
   }
 
   /* Brand book */
-  section('book', 'Brand book', 'The README Claude Design shows: the signature, the rules and what never to do.').append($('article', { class: 'book', html: markdown(D.readme) }));
+  /* Its first heading is the name again, which this page has already said. */
+  section('book', 'Brand book', 'The README Claude Design shows: the signature, the rules and what never to do.').append($('article', { class: 'book', html: markdown(D.readme.replace(/^# .*\n+/, '')) }));
 
   /* Drift */
   {
@@ -398,10 +470,11 @@ th { font: 700 11px/1.3 var(--body); letter-spacing: 0.1em; text-transform: uppe
     return diffs;
   };
   const report = { matched: 0, total: pieceJobs.length, failed: [] };
-  const place = ({ p, stage, frame, box }) => {
+  const place = ({ p, stage, frame, box, shown }) => {
     const scale = Math.min(1, stage.clientWidth / p.width);
     stage.style.height = `${Math.ceil((box.bottom - box.top) * scale)}px`;
     frame.style.transform = `scale(${scale}) translateY(${-box.top}px)`;
+    shown.textContent = scale < 0.995 ? `, shown at ${Math.round(scale * 100)}%` : '';
   };
   const placed = [];
   (async () => {
@@ -418,7 +491,8 @@ th { font: 700 11px/1.3 var(--body); letter-spacing: 0.1em; text-transform: uppe
         if (p.dialog) w.eval(`(() => { const d = document.querySelector(${JSON.stringify(p.selector)}); d.removeAttribute('open'); d.showModal(); document.activeElement?.blur(); })()`);
         await settle(w);
         const got = w.eval(`(() => { const pick = (s) => [...document.querySelectorAll(s)].find((e) => e.getClientRects().length) ?? document.querySelector(s); return ${sel}.map(pick).map((t) => window.__dsPrint(t)); })()`);
-        const box = w.eval(`(() => { const pick = (s) => [...document.querySelectorAll(s)].find((e) => e.getClientRects().length) ?? document.querySelector(s); const r = ${sel}.map(pick).map((t) => t.getBoundingClientRect()); return { top: Math.min(...r.map((x) => x.top)), bottom: Math.max(...r.map((x) => x.bottom)) }; })()`);
+        /* What is shown may be wider than what is measured: the wordmark's two letterings on their two grounds. */
+        const box = w.eval(`(() => { const pick = (s) => [...document.querySelectorAll(s)].find((e) => e.getClientRects().length) ?? document.querySelector(s); const r = ${JSON.stringify([].concat(p.show ?? p.selector))}.map(pick).map((t) => t.getBoundingClientRect()); return { top: Math.min(...r.map((x) => x.top)), bottom: Math.max(...r.map((x) => x.bottom)) }; })()`);
         const diffs = compare(p.prints, got);
         if (diffs.length) { report.failed.push(`${p.id}: ${diffs.join('; ')}`); status.className = 'status bad'; status.textContent = `Differs: ${diffs[0]}`; }
         else { report.matched++; status.className = 'status ok'; status.textContent = `Matches the site · ${got.flat().length} elements`; }

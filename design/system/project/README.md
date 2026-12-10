@@ -48,6 +48,7 @@ Português com a Inês is Inês's site for one-to-one Portuguese lessons in Port
 - **no-box-in-a-box** A sheet holds raised rows, never more sheets; content never gets a framed region of its own (the "panel pile-up").
 - **column-not-window** A layout turns on its column's width (the `booking` and `student-card` containers), not the window's, and holds at every width between a phone and a laptop (the "intermediate-width squeeze"). Check it upright and sideways on a phone, both ways on a tablet, and on a laptop.
 - **compact-cards** Every small box follows Compact cards (`2-compact-cards.md`): status beside the date, a toggle at the end of its own line, label, value and action on one row.
+- **details-are-rows** A detail someone can change is a raised row, never loose words on the sheet: its name in capitals, what it is, and a small pencil at the row's end. The rows stand in one list, in the order they are read, every one the same shape, the rare ones too; pressed, a row lies flat and its field opens in the value's place with a tick and a cross. (Dan, 10 Dec 2026: "the loose text doesn't feel high quality"; of two stacks side by side, "the order feels weird"; of the code as a piece of its own, "why don't we have full consistency?")
 - **said-once** Each fact once on a screen: the banner names the page, so the card under it has no second title, and the full rules live only in Terms & privacy.
 - **her-voice** Inês speaks: first person, warm and plain, students are "you", short sentences, natural punctuation, no em dashes, curly apostrophes.
 - **sentence-case** Sentence case everywhere; labels and buttons are written in sentence case and set in capitals by the stylesheet.
@@ -237,6 +238,9 @@ The site's emails are one layout (`workers/booking/email.mjs`): the banner, a he
 - A solid lilac card: Dan chose the thinner wash back, with the grain showing.
 - The time-zone pill above the booking card, and `Soonest times` (9 Oct 2026).
 - Underlined words as buttons (27 Oct 2026): every rare action is the small outline button.
+- A detail as loose words on the sheet, parted by hairlines (10 Dec 2026): each is a raised row (rule `details-are-rows`).
+- Your details as two stacks side by side on a laptop (10 Dec 2026): "the order feels weird" (Dan). One list, in the order it is read.
+- The code from Inês as a piece of its own under the details, first a quiet `Have a code from Inês?` line, then a lilac chip (10 Dec 2026): "why don't we have full consistency?" (Dan). It is the last row, `Code from Inês`.
 - A plain card heading for Welcome: it read as a regression; the splat and the handwritten Welcome stay.
 - The six-step student stepper in Inês's schedule (2 Nov 2026): three checks and one button.
 - A long WhatsApp invite: "quite wordy" (Dan, 2 Nov 2026). The site does the teaching.

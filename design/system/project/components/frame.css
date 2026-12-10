@@ -3,8 +3,10 @@
    sets --paper-texture on body inline), no entrance animations, and wrappers that
    keep fixed or full-height parts of a page in the flow. Every token comes from the
    site's own stylesheets; apart from the grain, only .ds-* classes. */
+/* The address is read from wherever the grain is drawn, not from here: the site's stylesheets
+   in site/ and each card's own folder are both two folders under the system's root. */
 body {
-  --paper-texture: url("../assets/Fields/paper-grain.svg");
+  --paper-texture: url("../../assets/Fields/paper-grain.svg");
 }
 html:has(> body > .ds-preview),
 html:has(> body > .ds-preview) > body {
@@ -33,7 +35,7 @@ html:has(> body > .ds-preview) > body {
 .ds-band {
   padding: 28px;
   background-color: var(--blue-deep);
-  background-image: var(--paper-texture);
+  background-image: url("../assets/Fields/paper-grain.svg"); /* this file's own address for the grain */
 }
 .ds-note {
   margin: 0 0 8px;

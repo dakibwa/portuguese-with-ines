@@ -69,11 +69,14 @@ export const MEASURE = {
 };
 
 /* The site's own pieces: each a whole band of a page, cut out with the
-   wrappers it sits in so every rule that draws it still applies. */
+   wrappers it sits in so every rule that draws it still applies. Pieces of
+   one group stand together, so each group is headed once. `show` names what
+   the piece is framed by where its own boxes would be cut too close: the
+   wordmark is measured as its two letterings and shown on its two grounds. */
 export const PIECES = [
+  { id: 'Wordmark', page: 'home/desktop', selector: ['.site-header__brand', '.site-footer__brand'], show: ['.site-header', '.site-footer'], group: 'Brand', subtitle: 'Her lettering: blue on the paper in the header, cream on blue in the footer' },
   { id: 'SiteHeader', page: 'home/desktop', selector: '.site-header', group: 'Frame', subtitle: 'The header on every public page: the wordmark home, the nav and its one Booking pill' },
   { id: 'AccountBar', page: 'book/desktop', selector: '.site-header.is-bar', group: 'Frame', subtitle: 'The one blue bar of booking, Your lessons and the schedule' },
-  { id: 'Wordmark', page: 'home/desktop', selector: ['.site-header__brand', '.site-footer__brand'], group: 'Brand', subtitle: 'Her lettering: blue on the paper in the header, cream on blue in the footer' },
   { id: 'SiteFooter', page: 'home/desktop', selector: '.site-footer', group: 'Frame', subtitle: 'The footer on blue, under every page' },
   { id: 'PhoneMenu', page: 'menu/phone', selector: '.nav-mobile', group: 'Frame', subtitle: 'The menu on a phone, open' },
   { id: 'HomeHero', page: 'home/desktop', selector: '.home-hero', group: 'Home', subtitle: 'The home: her title, Book a lesson, and three principles on lilac' },
