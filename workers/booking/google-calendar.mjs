@@ -102,7 +102,8 @@ async function providerJson(response) {
 export async function calendarAccessToken(env, connection) {
   if (!calendarConfigured(env)) throw problem("calendar_not_configured");
   if (!connection?.refresh_token_encrypted) throw problem("calendar_reconnect_required", 401);
-  const cacheKey = `${env.GOOGLE_CALENDAR_CLIENT_ID}:${env.GOOGLE_CALENDAR_TOKEN_KEY}:${connection.refresh_token_encrypted}`;
+  const keyDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(env.GOOGLE_CALENDAR_TOKEN_KEY));
+  const cacheKey = `${env.GOOGLE_CALENDAR_CLIENT_ID}:${encode(keyDigest)}:${connection.refresh_token_encrypted}`;
   const cached = accessTokens.get(cacheKey);
   if (cached && cached.until > Date.now()) return cached.token;
   const refreshToken = await decryptCalendarToken(env, connection.refresh_token_encrypted);
@@ -132,23 +133,32 @@ export async function calendarAccessToken(env, connection) {
   return body.access_token;
 }
 
-async function calendarRequest(accessToken, url, method = "GET", body, allowMissing = false) {
-  const response = await providerFetch(url, {
-    method,
-    headers: { Authorization: `Bearer ${accessToken}`, ...(body ? { "Content-Type": "application/json" } : {}) },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  }, method === "POST" && url === CALENDARS_ROOT ? 30000 : 10000);
-  if (allowMissing && (response.status === 404 || response.status === 410)) return null;
-  if (!response.ok) {
-    if (response.status === 401) {
-      for (const [key, value] of accessTokens) if (value.token === accessToken) accessTokens.delete(key);
-      throw problem("calendar_reconnect_required", 401);
+async function calendarSession(env, connection) {
+  let token = await calendarAccessToken(env, connection);
+  return async (url, method = "GET", body, allowMissing = false) => {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const response = await providerFetch(url, {
+        method,
+        headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      }, method === "POST" && url === CALENDARS_ROOT ? 30000 : 10000);
+      if (allowMissing && (response.status === 404 || response.status === 410)) return null;
+      if (response.ok) return providerJson(response);
+      if (response.status === 401) {
+        for (const [key, value] of accessTokens) if (value.token === token) accessTokens.delete(key);
+        // A stale or early-expired access token recovers with one refresh; only
+        // invalid_grant or a second 401 means the connection needs reconnecting.
+        if (attempt === 0) {
+          token = await calendarAccessToken(env, connection);
+          continue;
+        }
+        throw problem("calendar_reconnect_required", 401);
+      }
+      console.warn("google-calendar-http", method, response.status);
+      if (response.status === 409) throw problem("calendar_event_conflict", 409);
+      throw problem("calendar_unavailable");
     }
-    console.warn("google-calendar-http", method, response.status);
-    if (response.status === 409) throw problem("calendar_event_conflict", 409);
-    throw problem("calendar_unavailable");
-  }
-  return providerJson(response);
+  };
 }
 
 function verifyEvent(event, input) {
@@ -173,9 +183,9 @@ function meetingResult(event) {
   return { eventId: event.id, meetingUrl: null, status: "pending", conference };
 }
 
-async function findEvent(accessToken, root, input) {
+async function findEvent(request, root, input) {
   const query = new URLSearchParams({ iCalUID: input.iCalUID, maxResults: "2", showDeleted: "true" });
-  const result = await calendarRequest(accessToken, `${root}?${query}`);
+  const result = await request(`${root}?${query}`);
   if (!Array.isArray(result.items)) throw problem("calendar_unavailable");
   // Even a single untagged UID match is not authority to edit somebody's event.
   if (result.nextPageToken || result.items.length > 1) throw problem("calendar_event_conflict", 409);
@@ -205,12 +215,12 @@ export async function ensureAppCalendar(env, connection) {
   }
   if (connection?.calendar_creation_attempted_at) throw problem("calendar_setup_uncertain", 409);
   if (typeof connection?.google_sub !== "string" || !/^[\w-]{1,255}$/.test(connection.google_sub)) throw problem("calendar_invalid_input", 400);
-  let token;
-  try { token = await calendarAccessToken(env, connection); }
+  let request;
+  try { request = await calendarSession(env, connection); }
   catch (error) { error.calendarCreationNotStarted = true; throw error; }
   let created;
   try {
-    created = await calendarRequest(token, CALENDARS_ROOT, "POST", {
+    created = await request(CALENDARS_ROOT, "POST", {
       summary: `${tutorOf(env).brand} — lessons`,
       description: `Lessons managed by ${tutorOf(env).brand}. app=${APP};google_sub=${connection.google_sub}`,
       timeZone: tutorOf(env).place.timeZone,
@@ -221,7 +231,7 @@ export async function ensureAppCalendar(env, connection) {
     throw problem("calendar_setup_uncertain", 409);
   }
   try {
-    await calendarRequest(token, `https://www.googleapis.com/calendar/v3/users/me/calendarList/${encodeURIComponent(created.id)}`, "PATCH", { selected: true, hidden: false });
+    await request(`https://www.googleapis.com/calendar/v3/users/me/calendarList/${encodeURIComponent(created.id)}`, "PATCH", { selected: true, hidden: false });
   } catch {
     // Never discard a successfully created calendar ID because display setup failed.
   }
@@ -257,84 +267,106 @@ export async function ensureCalendarMeeting(env, connection, input) {
       Date.parse(input.endAt) <= Date.parse(input.startAt)) throw problem("calendar_invalid_input", 400);
   const root = calendarEventsRoot(connection);
   const online = input.online !== false;
-  const accessToken = await calendarAccessToken(env, connection);
-  let event = input.eventId ? await calendarRequest(accessToken, eventUrl(root, input.eventId), "GET", undefined, true) : null;
-  if (event) verifyEvent(event, input);
-  else event = await findEvent(accessToken, root, input);
-  const details = {
-    summary: input.summary,
-    description: input.description,
-    location: online ? "Online" : tutorOf(env).place.city,
-    // The calendar remains private unless Inês shares it. Inherit those read permissions.
-    visibility: "default",
-    start: { dateTime: input.startAt },
-    end: { dateTime: input.endAt },
-  };
-  if (!event) {
-    try {
-      event = await calendarRequest(accessToken, `${root}/import?conferenceDataVersion=1`, "POST", {
-        ...details,
-        iCalUID: input.iCalUID,
-        reminders: { useDefault: false },
-        extendedProperties: { private: { app: APP, bookingId: input.bookingId } },
-        ...(online ? { conferenceData: { createRequest: { requestId: input.requestId, conferenceSolutionKey: { type: "hangoutsMeet" } } } } : {}),
-      });
-    } catch (error) {
-      if (error.causeCode !== "calendar_unavailable" && error.causeCode !== "calendar_event_conflict") throw error;
-      // A lost response can still mean the import succeeded. Never blindly import twice.
-      event = await findEvent(accessToken, root, input);
-      if (!event) throw error;
-    }
-    verifyEvent(event, input);
-  } else {
-    const request = event.conferenceData?.createRequest;
-    const failed = online && request?.status?.statusCode === "failure";
-    const stale = online && !event.hangoutLink && request?.status?.statusCode === "pending" &&
-      request.requestId !== input.requestId && Date.now() - conferenceRequestedAt(request.requestId) > STALE_CONFERENCE_MS;
-    const hasConference = Boolean(event.hangoutLink || (event.conferenceData && Object.keys(event.conferenceData).length));
-    const createConference = online && (!hasConference || failed || stale);
-    const clearConference = !online && hasConference;
-    if (failed && event.conferenceData.createRequest.requestId === input.requestId) throw problem("calendar_conference_failed", 502);
-    if (createConference || clearConference || event.status === "cancelled" || Date.parse(event.start?.dateTime) !== Date.parse(input.startAt) ||
-        Date.parse(event.end?.dateTime) !== Date.parse(input.endAt) ||
-        event.summary !== input.summary || event.description !== input.description ||
-        event.location !== details.location || (event.visibility && event.visibility !== "default")) {
-      // Reschedules retain the room. Format changes add/remove it on the same event.
-      event = await calendarRequest(accessToken, `${eventUrl(root, event.id)}?conferenceDataVersion=1&sendUpdates=none`, "PATCH", {
-        ...details,
-        ...(event.status === "cancelled" ? { status: "confirmed" } : {}),
-        ...(createConference ? { conferenceData: { createRequest: { requestId: input.requestId, conferenceSolutionKey: { type: "hangoutsMeet" } } } } : {}),
-        ...(clearConference ? { conferenceData: null } : {}),
-      });
+  const request = await calendarSession(env, connection);
+  let knownEventId = null;
+  try {
+    let event = input.eventId ? await request(eventUrl(root, input.eventId), "GET", undefined, true) : null;
+    if (event) verifyEvent(event, input);
+    else event = await findEvent(request, root, input);
+    if (event) knownEventId = event.id;
+    const details = {
+      summary: input.summary,
+      description: input.description,
+      location: online ? "Online" : tutorOf(env).place.city,
+      // The calendar remains private unless Inês shares it. Inherit those read permissions.
+      visibility: "default",
+      start: { dateTime: input.startAt },
+      end: { dateTime: input.endAt },
+    };
+    if (!event) {
+      try {
+        event = await request(`${root}/import?conferenceDataVersion=1`, "POST", {
+          ...details,
+          iCalUID: input.iCalUID,
+          reminders: { useDefault: false },
+          extendedProperties: { private: { app: APP, bookingId: input.bookingId } },
+          ...(online ? { conferenceData: { createRequest: { requestId: input.requestId, conferenceSolutionKey: { type: "hangoutsMeet" } } } } : {}),
+        });
+      } catch (error) {
+        if (error.causeCode !== "calendar_unavailable" && error.causeCode !== "calendar_event_conflict") throw error;
+        // A lost response can still mean the import succeeded. Never blindly import twice.
+        event = await findEvent(request, root, input);
+        if (!event) throw error;
+      }
       verifyEvent(event, input);
+      knownEventId = event.id;
+    } else {
+      const conference = event.conferenceData?.createRequest;
+      const failed = online && conference?.status?.statusCode === "failure";
+      const stale = online && !event.hangoutLink && conference?.status?.statusCode === "pending" &&
+        conference.requestId !== input.requestId && Date.now() - conferenceRequestedAt(conference.requestId) > STALE_CONFERENCE_MS;
+      const hasConference = Boolean(event.hangoutLink || (event.conferenceData && Object.keys(event.conferenceData).length));
+      const createConference = online && (!hasConference || failed || stale);
+      const clearConference = !online && hasConference;
+      if (failed && event.conferenceData.createRequest.requestId === input.requestId) throw problem("calendar_conference_failed", 502);
+      if (createConference || clearConference || event.status === "cancelled" || Date.parse(event.start?.dateTime) !== Date.parse(input.startAt) ||
+          Date.parse(event.end?.dateTime) !== Date.parse(input.endAt) ||
+          event.summary !== input.summary || event.description !== input.description ||
+          event.location !== details.location || (event.visibility && event.visibility !== "default")) {
+        // Reschedules retain the room. Format changes add/remove it on the same event.
+        event = await request(`${eventUrl(root, event.id)}?conferenceDataVersion=1&sendUpdates=none`, "PATCH", {
+          ...details,
+          ...(event.status === "cancelled" ? { status: "confirmed" } : {}),
+          ...(createConference ? { conferenceData: { createRequest: { requestId: input.requestId, conferenceSolutionKey: { type: "hangoutsMeet" } } } } : {}),
+          ...(clearConference ? { conferenceData: null } : {}),
+        });
+        verifyEvent(event, input);
+        knownEventId = event.id;
+      }
     }
-  }
-  if (event.status === "cancelled") throw problem("calendar_event_conflict", 409);
-  if (!online) {
-    if (event.hangoutLink || (event.conferenceData && Object.keys(event.conferenceData).length)) throw problem("calendar_unavailable");
-    return { eventId: event.id, meetingUrl: null, status: "ready" };
-  }
-  let result = meetingResult(event);
-  // Most links appear immediately. Bound polling; the caller schedules later retries.
-  for (let attempt = 0; result.status === "pending" && attempt < 2; attempt += 1) {
-    event = await calendarRequest(accessToken, eventUrl(root, event.id));
-    verifyEvent(event, input);
     if (event.status === "cancelled") throw problem("calendar_event_conflict", 409);
-    result = meetingResult(event);
+    if (!online) {
+      if (event.hangoutLink || (event.conferenceData && Object.keys(event.conferenceData).length)) throw problem("calendar_unavailable");
+      return { eventId: event.id, meetingUrl: null, status: "ready" };
+    }
+    let result = meetingResult(event);
+    // Most links appear immediately. Bound polling; the caller schedules later retries.
+    for (let attempt = 0; result.status === "pending" && attempt < 2; attempt += 1) {
+      event = await request(eventUrl(root, event.id));
+      verifyEvent(event, input);
+      if (event.status === "cancelled") throw problem("calendar_event_conflict", 409);
+      result = meetingResult(event);
+    }
+    return result;
+  } catch (error) {
+    // Carry the verified provider event ID on failures after creation so the
+    // caller can persist it and reconcile a later cancellation without ghosts.
+    if (knownEventId && error && typeof error === "object" && !error.eventId) error.eventId = knownEventId;
+    throw error;
   }
-  return result;
 }
 
 /** Soft-cancel only the app's tagged event; never deletes a calendar or unrelated event. */
-export async function cancelCalendarMeeting(env, connection, { bookingId, eventId }) {
-  if (!bookingId || !eventId) throw problem("calendar_invalid_input", 400);
+export async function cancelCalendarMeeting(env, connection, { bookingId, eventId = null, iCalUID = null }) {
+  if (!bookingId || (!eventId && !iCalUID)) throw problem("calendar_invalid_input", 400);
   const root = calendarEventsRoot(connection);
-  const token = await calendarAccessToken(env, connection);
-  const event = await calendarRequest(token, eventUrl(root, eventId), "GET", undefined, true);
-  if (!event) return;
-  if (event.id !== eventId || event.extendedProperties?.private?.app !== APP ||
-      event.extendedProperties?.private?.bookingId !== bookingId) throw problem("calendar_event_conflict", 409);
-  if (event.status === "cancelled") return;
-  const cancelled = await calendarRequest(token, `${eventUrl(root, eventId)}?conferenceDataVersion=1&sendUpdates=none`, "PATCH", { status: "cancelled" });
-  if (cancelled.id !== eventId || cancelled.status !== "cancelled") throw problem("calendar_unavailable");
+  const request = await calendarSession(env, connection);
+  let event = eventId ? await request(eventUrl(root, eventId), "GET", undefined, true) : null;
+  if (event) {
+    if (event.id !== eventId || (iCalUID && event.iCalUID !== iCalUID) ||
+        event.extendedProperties?.private?.app !== APP ||
+        event.extendedProperties?.private?.bookingId !== bookingId) throw problem("calendar_event_conflict", 409);
+  } else if (iCalUID) {
+    event = await findEvent(request, root, { bookingId, iCalUID });
+  }
+  if (!event) return null;
+  if (event.status === "cancelled") return { eventId: event.id };
+  try {
+    const cancelled = await request(`${eventUrl(root, event.id)}?conferenceDataVersion=1&sendUpdates=none`, "PATCH", { status: "cancelled" });
+    if (cancelled.id !== event.id || cancelled.status !== "cancelled") throw problem("calendar_unavailable");
+    return { eventId: event.id };
+  } catch (error) {
+    if (error && typeof error === "object" && !error.eventId) error.eventId = event.id;
+    throw error;
+  }
 }

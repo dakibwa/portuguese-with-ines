@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { calendarConnectionStatus, calendarOwnsTeacherInvites, startCalendarConnection, finishCalendarConnection, prepareMeeting, meetingUrl, syncPendingMeetings, markMeetingNotified } from "./meeting-service.mjs";
-import worker from "./index.mjs";
+import worker, { sendLessonReminders } from "./index.mjs";
+import { calendarUid } from "./ics.mjs";
 import { createSession, sessionHash } from "./auth.mjs";
 import { CALENDAR_SCOPE, encryptCalendarToken, decryptCalendarToken } from "./google-calendar.mjs";
 
@@ -45,7 +46,7 @@ const link = "https://meet.google.com/abc-defg-hij";
 // Google treats a repeated conference requestId as the request it already
 // has: one that never produced a room stays roomless however often it is sent.
 const stuckRequests = new Set();
-let requests = [], events = new Map(), mode = "ready", duringImport = null, tokenError = false, oauthProfile = {}, oauthScope = CALENDAR_SCOPE, calendarCreationFailure = false, duringCodeExchange = null;
+let requests = [], events = new Map(), sentEmails = [], mode = "ready", duringImport = null, tokenError = false, oauthProfile = {}, oauthScope = CALENDAR_SCOPE, calendarCreationFailure = false, duringCodeExchange = null, authFailCount = 0, accessTokenCounter = 0, failPoll = false;
 const warnings = [];
 console.warn = (...args) => warnings.push(args);
 const keys = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
@@ -60,6 +61,10 @@ globalThis.fetch = async (input, options = {}) => {
   const url = new URL(String(input));
   const method = options.method ?? "GET";
   requests.push({ url: url.href, method, body: options.body });
+  if (url.href === "https://api.resend.com/emails") {
+    sentEmails.push(JSON.parse(options.body));
+    return Response.json({ id: `re_${sentEmails.length}` });
+  }
   if (url.href === "https://www.googleapis.com/oauth2/v3/certs") return Response.json({ keys: [jwk] });
   if (url.href === "https://oauth2.googleapis.com/token") {
     assert.equal(options.redirect, "manual", "OAuth credentials stay at the configured token endpoint");
@@ -67,9 +72,14 @@ globalThis.fetch = async (input, options = {}) => {
     if (tokenError) return Response.json({ error: "invalid_grant" }, { status: tokenError === true ? 400 : tokenError });
     if (body.get("grant_type") === "authorization_code") { await duringCodeExchange?.(); return Response.json({ refresh_token: "isolated-refresh-only", id_token: await idToken(), scope: oauthScope }); }
     assert.equal(body.get("grant_type"), "refresh_token");
-    return Response.json({ access_token: "isolated-access-only", expires_in: 0 });
+    accessTokenCounter += 1;
+    return Response.json({ access_token: `isolated-access-${accessTokenCounter}`, expires_in: 3600 });
   }
   assert.equal(url.origin, "https://www.googleapis.com", "No external network is permitted");
+  if (authFailCount > 0) {
+    authFailCount -= 1;
+    return Response.json({ error: { code: 401, message: "Invalid Credentials" } }, { status: 401 });
+  }
   if (url.pathname === "/calendar/v3/calendars" && method === "POST") {
     if (calendarCreationFailure) throw new Error("Isolated lost calendar create response");
     return Response.json({ id: "app-calendar@group.calendar.google.com" });
@@ -92,6 +102,7 @@ globalThis.fetch = async (input, options = {}) => {
     return Response.json(event);
   }
   const id = decodeURIComponent(suffix.slice(1));
+  if (failPoll && method === "GET") return Response.json({ error: "isolated poll outage" }, { status: 503 });
   const event = events.get(id);
   if (!event) return Response.json({}, { status: 404 });
   if (method === "PATCH") {
@@ -120,10 +131,10 @@ function addBooking(id, overrides = {}) {
 }
 async function reset() {
   beforeRun = null;
-  db.exec("DELETE FROM bookings; DELETE FROM google_calendar_connections; DELETE FROM google_calendar_oauth_states; DELETE FROM revoked_sessions; DELETE FROM students;");
+  db.exec("DELETE FROM email_log; DELETE FROM bookings; DELETE FROM booking_series; DELETE FROM google_calendar_connections; DELETE FROM google_calendar_oauth_states; DELETE FROM revoked_sessions; DELETE FROM students;");
   for (const id of ["teacher", "student", "other-teacher"]) db.prepare("INSERT INTO students (id, email, name, password_hash, role, google_sub, created_at) VALUES (?, ?, ?, '', ?, ?, ?)")
     .run(id, id === "teacher" ? "ines@example.invalid" : `${id}@example.invalid`, id, id === "student" ? "student" : "teacher", id === "teacher" ? "ines-google" : null, iso(0));
-  requests = []; events = new Map(); mode = "ready"; duringImport = null; tokenError = false; oauthProfile = {}; oauthScope = CALENDAR_SCOPE; calendarCreationFailure = false; duringCodeExchange = null; warnings.length = 0;
+  requests = []; events = new Map(); sentEmails = []; mode = "ready"; duringImport = null; tokenError = false; oauthProfile = {}; oauthScope = CALENDAR_SCOPE; calendarCreationFailure = false; duringCodeExchange = null; authFailCount = 0; failPoll = false; warnings.length = 0;
   await connectFixture();
 }
 async function connectFixture() {
@@ -595,6 +606,194 @@ try {
     assert.equal(meetingUrl(online), link);
     assert.equal(events.get(eventId).location, "Online");
     assert.equal(events.size, 1);
+  });
+  await test("single Calendar 401 recovers cleanly; repeated 401 or invalid_grant flips to reconnect, emails teacher once, and stops promising Meet links in reminders", async () => {
+    const mailEnv = {
+      ...env,
+      BOOKING_TOKEN_SECRET: "isolated-signing-only",
+      SITE_URL: "https://site.example.invalid",
+      RESEND_API_KEY: "re_isolated",
+      EMAIL_DRY_RUN: "0",
+      TEACHER_EMAIL: "ines@example.invalid",
+      TEACHER_NOTIFICATIONS_ENABLED: "1",
+    };
+    // Single 401 evicts cached access token, refreshes once, succeeds, keeps active, and sends no reconnect email.
+    authFailCount = 1;
+    const recovered = await prepareMeeting(mailEnv, addBooking("single-401"));
+    assert.equal(meetingUrl(recovered), link);
+    assert.equal((await calendarConnectionStatus(mailEnv)).connected, true);
+    assert.equal(sentEmails.length, 0);
+
+    // While connected, a day-before reminder without a link yet promises one when ready.
+    addBooking("rem-connected", { starts_at: iso(20 * 3600000), ends_at: iso(21 * 3600000), created_at: iso(-48 * 3600000) });
+    await sendLessonReminders(mailEnv, new Date(clock));
+    const connectedReminder = sentEmails.find(mail => mail.text.includes("Reference: rem-connected"));
+    assert.ok(connectedReminder);
+    assert.ok(connectedReminder.text.includes("We’ll email you its Google Meet link as soon as it’s ready"));
+
+    // Double 401 transitions status -> reconnect and emails Inês once.
+    authFailCount = 2;
+    await prepareMeeting(mailEnv, addBooking("double-401"));
+    const disconnected = await calendarConnectionStatus(mailEnv);
+    assert.equal(disconnected.needsReconnect, true);
+    assert.equal(disconnected.connected, false);
+    const reconnectMails = () => sentEmails.filter(mail => mail.to.includes("ines@example.invalid") && mail.subject.includes("Reconnect Google Calendar"));
+    assert.equal(reconnectMails().length, 1);
+    assert.match(reconnectMails()[0].text, /won’t get Google Meet links/);
+    assert.match(reconnectMails()[0].text, /https:\/\/site\.example\.invalid\/schedule\//);
+
+    // A second failure for the same broken connection does not email Inês again.
+    db.prepare("UPDATE google_calendar_connections SET status = 'active' WHERE id = 1").run();
+    tokenError = true;
+    await prepareMeeting(mailEnv, addBooking("same-grant-again"));
+    assert.equal(reconnectMails().length, 1, "dedupeKey suppresses duplicate emails for the same broken grant");
+
+    // While status = reconnect, reminders must not promise a Google Meet link is coming.
+    addBooking("rem-reconnect", { starts_at: iso(20 * 3600000), ends_at: iso(21 * 3600000), created_at: iso(-48 * 3600000) });
+    await sendLessonReminders(mailEnv, new Date(clock));
+    const reconnectReminder = sentEmails.find(mail => mail.text.includes("Reference: rem-reconnect"));
+    assert.ok(reconnectReminder);
+    assert.ok(!reconnectReminder.text.includes("Google Meet"), "disconnected calendar must not promise a Meet link");
+
+    // After reconnecting with a fresh grant, a future breakage emails Inês once again.
+    tokenError = false;
+    db.prepare("UPDATE google_calendar_connections SET refresh_token_encrypted = ?, status = 'active' WHERE id = 1")
+      .run(await encryptCalendarToken(env, "reconnected-refresh"));
+    tokenError = true;
+    await prepareMeeting(mailEnv, addBooking("new-grant-broken"));
+    assert.equal(reconnectMails().length, 2);
+  });
+  await test("ghost Google events are prevented when creation fails mid-poll or a booking cancels before event ID is stored", async () => {
+    // 1. Event is imported as pending, then bounded poll throws 503: error handler persists meeting_event_id.
+    mode = "pending";
+    failPoll = true;
+    const pollFailed = await prepareMeeting(env, addBooking("poll-fail-cancel"));
+    assert.ok(pollFailed.meeting_event_id, "verified event ID is persisted even when post-import polling throws");
+    assert.equal(pollFailed.meeting_attempts, 1);
+    assert.equal(events.get(pollFailed.meeting_event_id).status, "confirmed");
+    failPoll = false;
+    mode = "ready";
+    db.prepare("UPDATE bookings SET status = 'cancelled', sequence = 1, meeting_retry_at = NULL WHERE id = ?").run(pollFailed.id);
+    await syncPendingMeetings(env, async () => { throw new Error("Cancelled lesson must not be emailed"); });
+    assert.equal(events.get(pollFailed.meeting_event_id).status, "cancelled");
+    assert.equal(row(pollFailed.id).meeting_sequence, 1);
+
+    // 2. Worker died after Google created the event without saving meeting_event_id (stale claim OR attempts > 0).
+    for (const [id, extra] of [
+      ["ghost-claim", { meeting_claim_id: "crashed-claim", meeting_retry_at: iso(-1000) }],
+      ["ghost-attempts", { meeting_attempts: 1, meeting_retry_at: iso(-1000) }],
+    ]) {
+      addBooking(id, { status: "cancelled", sequence: 1, ...extra });
+      const ghostEventId = `ghost-${id}`;
+      events.set(ghostEventId, {
+        id: ghostEventId,
+        iCalUID: calendarUid(id),
+        status: "confirmed",
+        extendedProperties: { private: { app: "portuguese-with-ines", bookingId: id } },
+      });
+      await syncPendingMeetings(env, async () => { throw new Error("Cancelled lesson must not be emailed"); });
+      assert.equal(events.get(ghostEventId).status, "cancelled", `${id} ghost event is soft-cancelled via iCalUID`);
+      assert.equal(row(id).meeting_event_id, ghostEventId);
+      assert.equal(row(id).meeting_sequence, 1);
+      assert.equal(row(id).meeting_claim_id, null);
+      assert.equal(row(id).meeting_attempts, 0);
+    }
+
+    // 3. Cancelled row with prior attempt where Google never created an event reconciles cleanly and stops retrying.
+    addBooking("cancelled-never-created", { status: "cancelled", sequence: 1, meeting_attempts: 1, meeting_retry_at: iso(-1000) });
+    await syncPendingMeetings(env, async () => { throw new Error("Cancelled lesson must not be emailed"); });
+    assert.equal(row("cancelled-never-created").meeting_event_id, null);
+    assert.equal(row("cancelled-never-created").meeting_sequence, 1);
+    assert.equal(row("cancelled-never-created").meeting_attempts, 0);
+    const afterReconcile = requests.length;
+    await syncPendingMeetings(env, async () => true);
+    assert.equal(requests.length, afterReconcile, "reconciled empty cancellation is not queried again");
+  });
+  await test("pending Meet rooms back off up to 15m (keeping 1m within 24h), save meeting_sequence, and never starve real changes", async () => {
+    mode = "pending";
+    // Far-off lesson (> 24h away): saves meeting_sequence and backs off 1m, 2m, 4m, 8m, 15m, 15m.
+    const farStart = iso(7 * 86400000);
+    const farEnd = iso(7 * 86400000 + 3600000);
+    addBooking("far-pending", { starts_at: farStart, ends_at: farEnd });
+    const expectedDelaysMin = [1, 2, 4, 8, 15, 15];
+    for (const [index, minutes] of expectedDelaysMin.entries()) {
+      const result = await prepareMeeting(env, row("far-pending"));
+      assert.equal(result.meeting_sequence, 0, "meeting_sequence is saved while pending");
+      assert.equal(result.meeting_attempts, index + 1);
+      assert.equal(Date.parse(result.meeting_retry_at) - clock, minutes * 60000, `attempt ${index + 1} backs off ${minutes}m`);
+      clock += minutes * 60000 + 1000;
+    }
+
+    // Near lesson (within 24h): stays at 1m even after several pending attempts.
+    addBooking("near-pending", { starts_at: iso(12 * 3600000), ends_at: iso(13 * 3600000), meeting_attempts: 4 });
+    const near = await prepareMeeting(env, row("near-pending"));
+    assert.equal(near.meeting_sequence, 0);
+    assert.equal(Date.parse(near.meeting_retry_at) - clock, 60000, "within 24h stays at 1m");
+
+    // 6 earlier due pending rooms cannot starve a 7th later lesson that is a real change (new, rescheduled, or cancelled).
+    db.exec("DELETE FROM bookings");
+    for (let i = 1; i <= 6; i += 1) {
+      const start = iso((2 + i) * 86400000);
+      addBooking(`pending-${i}`, {
+        starts_at: start, ends_at: iso((2 + i) * 86400000 + 3600000),
+        meeting_event_id: `pending-event-${i}`, meeting_sequence: 0, meeting_url: null, meeting_retry_at: iso(-1000),
+      });
+      events.set(`pending-event-${i}`, {
+        id: `pending-event-${i}`, iCalUID: calendarUid(`pending-${i}`), status: "confirmed",
+        summary: "Portuguese lesson · Ana", description: "Online", location: "Online", visibility: "default",
+        start: { dateTime: start }, end: { dateTime: iso((2 + i) * 86400000 + 3600000) },
+        extendedProperties: { private: { app: "portuguese-with-ines", bookingId: `pending-${i}` } },
+        conferenceData: { createRequest: { requestId: `pwi-pending-${i}-0-0-${clock.toString(36)}`, status: { statusCode: "pending" } } },
+      });
+    }
+    mode = "ready";
+    const laterStart = iso(20 * 86400000);
+    const laterEnd = iso(20 * 86400000 + 3600000);
+    addBooking("later-new", { starts_at: laterStart, ends_at: laterEnd });
+    addBooking("later-moved", { starts_at: iso(21 * 86400000), ends_at: iso(21 * 86400000 + 3600000), meeting_event_id: "moved-ev", meeting_sequence: 0, sequence: 1 });
+    events.set("moved-ev", {
+      id: "moved-ev", iCalUID: calendarUid("later-moved"), status: "confirmed",
+      extendedProperties: { private: { app: "portuguese-with-ines", bookingId: "later-moved" } },
+      start: { dateTime: iso(19 * 86400000) }, end: { dateTime: iso(19 * 86400000 + 3600000) },
+    });
+    addBooking("later-cancelled", { starts_at: iso(22 * 86400000), ends_at: iso(22 * 86400000 + 3600000), status: "cancelled", meeting_event_id: "cancel-ev", meeting_sequence: 0, sequence: 1 });
+    events.set("cancel-ev", {
+      id: "cancel-ev", iCalUID: calendarUid("later-cancelled"), status: "confirmed",
+      extendedProperties: { private: { app: "portuguese-with-ines", bookingId: "later-cancelled" } },
+    });
+    await syncPendingMeetings(env, async () => true);
+    assert.equal(meetingUrl(row("later-new")), link, "new booking runs ahead of earlier pending rooms");
+    assert.equal(row("later-moved").meeting_sequence, 1, "rescheduled booking runs ahead of earlier pending rooms");
+    assert.equal(events.get("cancel-ev").status, "cancelled", "cancelled booking runs ahead of earlier pending rooms");
+  });
+  await test("nightly top-up weeks do not send Meet link emails 12 weeks early because of an earlier series confirmation", async () => {
+    db.prepare("INSERT INTO booking_series (id, student_id, lesson_type_id, weekday, minute_of_day, created_at, updated_at) VALUES ('topup-series', 'student', 'single', 1, 600, ?, ?)")
+      .run(iso(-14 * 86400000), iso(-14 * 86400000));
+    // Original booking email went out 14 days ago.
+    db.prepare("INSERT INTO email_log (booking_id, kind, recipient, dedupe_key, status, created_at) VALUES ('week-1', 'student_series_booked', 'ana@example.invalid', 'student:series:topup-series:week-1', 'sent', ?)")
+      .run(iso(-14 * 86400000));
+    // Week 1 existed when the original booking email went out; week 13 was added silently by a nightly top-up 7 days later.
+    await prepareMeeting(env, addBooking("week-1", {
+      series_id: "topup-series",
+      starts_at: iso(7 * 86400000), ends_at: iso(7 * 86400000 + 3600000),
+      created_at: iso(-14 * 86400000 - 1000),
+    }));
+    await prepareMeeting(env, addBooking("week-13", {
+      series_id: "topup-series",
+      starts_at: iso(84 * 86400000), ends_at: iso(84 * 86400000 + 3600000),
+      created_at: iso(-7 * 86400000),
+    }));
+    const sent = [];
+    await syncPendingMeetings(env, async booking => { sent.push(booking.id); return true; }, { leadHours: 24, quietHours: 36 });
+    assert.deepEqual(sent, ["week-1"], "top-up week waits for its day-before reminder instead of emailing 12 weeks early");
+    assert.equal(row("week-13").meeting_notified_at, null);
+
+    // A later series move email AFTER week-13 existed does authorize its link email.
+    db.prepare("INSERT INTO email_log (booking_id, kind, recipient, dedupe_key, status, created_at) VALUES ('week-1', 'student_series_moved', 'ana@example.invalid', 'student:series-moved:topup-series:week-1:1', 'sent', ?)")
+      .run(iso(-1 * 86400000));
+    await syncPendingMeetings(env, async booking => { sent.push(booking.id); return true; }, { leadHours: 24, quietHours: 36 });
+    assert.deepEqual(sent, ["week-1", "week-13"]);
+    assert.ok(row("week-13").meeting_notified_at);
   });
   console.log(`${passed} meeting service integration tests passed (SQLite, isolated Google/notifications).`);
 } finally {

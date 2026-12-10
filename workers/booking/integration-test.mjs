@@ -1752,7 +1752,16 @@ await test("series cancellation locks paid occurrences before refunding and repo
   assert.equal((await response.json()).refunded, 1);
   assert.equal(db.prepare("SELECT status FROM bookings WHERE id='refund-series'").get().status, "cancelled");
   duringRefund = null;
-  assert.equal((await call(`/series/${seriesId}/stop`)).status, 200, "stopping an ended series remains idempotent");
+  const originalEndedAt = db.prepare("SELECT ended_at FROM booking_series WHERE id=?").get(seriesId).ended_at;
+  assert.ok(originalEndedAt);
+  const stopClock = clock;
+  clock += 60000;
+  try {
+    assert.equal((await call(`/series/${seriesId}/stop`)).status, 200, "stopping an ended series remains idempotent");
+    assert.equal(db.prepare("SELECT ended_at FROM booking_series WHERE id=?").get(seriesId).ended_at, originalEndedAt, "re-stopping an ended series does not overwrite ended_at");
+  } finally {
+    clock = stopClock;
+  }
 
   const run = "series-money-race";
   db.prepare("INSERT INTO booking_series (id,student_id,lesson_type_id,weekday,minute_of_day,created_at,updated_at) VALUES (?,'alice','single',4,720,?,?)")
@@ -3635,6 +3644,10 @@ await test("the day-before reminder goes once per lesson version, on its own clo
     assert.ok(!off.text.includes("Google Meet") && !off.text.includes("ready yet"));
 
     Object.assign(env, google);
+    db.prepare(`INSERT OR REPLACE INTO google_calendar_connections
+      (id, teacher_id, google_sub, email, refresh_token_encrypted, calendar_id, status, updated_at)
+      VALUES (1, 'teacher', 'ines-google', 'ines@example.invalid', 'v1.fake.fake', 'app-calendar@group.calendar.google.com', 'active', ?)`)
+      .run(N.toISOString());
     lesson("rem-meet", "2026-11-03T17:00:00.000Z", { student_timezone: "America/Los_Angeles", meeting_url: "https://meet.google.com/abc-defg-hij" });
     lesson("rem-nolink", "2026-11-03T16:30:00.000Z");
     lesson("rem-cancelled", "2026-11-03T12:00:00.000Z", { status: "cancelled" });
@@ -3736,6 +3749,7 @@ await test("the day-before reminder goes once per lesson version, on its own clo
     DB.prepare = realPrepare;
     beforeRun = null;
     for (const key of Object.keys(google)) delete env[key];
+    db.prepare("DELETE FROM google_calendar_connections").run();
     Object.assign(env, { TEACHER_NOTIFICATIONS_ENABLED: "0" });
     delete env.TEACHER_EMAIL;
     releaseEmail();
@@ -5341,10 +5355,16 @@ await test("a lesson Inês records after it happened: no one is told, it carries
     const receipts = (await (await call("/admin/receipts?month=2026-08", { method: "GET", user: "teacher" })).json()).receipts;
     assert.ok(!receipts.some((line) => line.bookingId === lesson.id), "not put forward as paid or owed");
 
-    // It is theirs: in their past lessons, and homework can be set on it.
+    // It is theirs: in their past lessons, and homework can be set on it once homework is enabled.
     const me = await (await call("/me", { method: "GET", token: await createSession("recorded", env.BOOKING_TOKEN_SECRET) })).json();
     assert.ok(me.bookings.some((entry) => entry.startAt === "2026-08-03T09:00:00.000Z" && entry.isPast));
-    assert.equal((await call(`/admin/lessons/${lesson.id}/homework`, { method: "GET", user: "teacher" })).status, 200);
+    assert.equal((await call(`/admin/lessons/${lesson.id}/homework`, { method: "GET", user: "teacher" })).status, 404);
+    env.TUTOR = { ...tutorOf(env), features: { ...tutorOf(env).features, homework: true } };
+    try {
+      assert.equal((await call(`/admin/lessons/${lesson.id}/homework`, { method: "GET", user: "teacher" })).status, 200);
+    } finally {
+      delete env.TUTOR;
+    }
 
     // Corrected within the past, or cancelled, as quietly; never moved into the future.
     assert.equal((await call(`/admin/bookings/${lesson.id}/reschedule`, { user: "teacher", body: { startAt: "2026-10-27T09:00:00.000Z" } })).status, 409);
@@ -5988,7 +6008,14 @@ await testWithTeachingWeek("her student list says who is in and who has a card, 
     db.prepare("DELETE FROM sign_in_links WHERE student_id='alice'").run();
   }
 });
-await test("homework: private drafts, teacher review, lesson ownership and saved answers", async () => {
+async function withHomework(fn) {
+  const previous = env.TUTOR;
+  env.TUTOR = { ...tutorOf(env), features: { ...tutorOf(env).features, homework: true } };
+  try { return await fn(); }
+  finally { if (previous === undefined) delete env.TUTOR; else env.TUTOR = previous; }
+}
+
+await test("homework: private drafts, teacher review, lesson ownership and saved answers", () => withHomework(async () => {
   db.prepare("DELETE FROM request_limits WHERE key LIKE 'admin-fail:%'").run();
   // Earlier auth tests deliberately revoke these accounts' original sessions.
   for (const id of ["alice", "bob"]) {
@@ -6080,12 +6107,13 @@ await test("homework: private drafts, teacher review, lesson ownership and saved
   // Her page lists homework waiting for her only while it shows homework.
   const homeworkWaiting = async () => (await (await call("/admin/students", { user: "teacher", method: "GET" })).json())
     .students.find(student => student.id === "alice").homeworkToReview;
-  assert.deepEqual(await homeworkWaiting(), [], "nothing is read while homework is hidden");
-  env.TUTOR = { ...tutorOf(env), features: { ...tutorOf(env).features, homework: true } };
+  assert.ok((await homeworkWaiting()).some(item => item.bookingId === id));
+  const savedTutor = env.TUTOR;
+  delete env.TUTOR;
   try {
-    assert.ok((await homeworkWaiting()).some(item => item.bookingId === id));
+    assert.deepEqual(await homeworkWaiting(), [], "nothing is read while homework is hidden");
   } finally {
-    delete env.TUTOR;
+    env.TUTOR = savedTutor;
   }
   // Her Notes & homework page: the lesson's private notes and that its homework
   // waits for her, and a plan only she can read or change, never over a newer save.
@@ -6162,9 +6190,9 @@ await test("homework: private drafts, teacher review, lesson ownership and saved
   assert.equal((await call(`/me/homework/${id}`, { method: "GET" })).status, 404);
   assert.equal((await call(`/me/homework/${id}`, { user: "bob", method: "GET" })).status, 404);
   assert.equal((await call(route, { user: "teacher", method: "GET" })).status, 409);
-});
+}));
 
-await test("homework accepts valid large sheets and answers and refuses writes after concurrent cancellation", async () => {
+await test("homework accepts valid large sheets and answers and refuses writes after concurrent cancellation", () => withHomework(async () => {
   const id = linkedBooking("homework-large");
   const route = `/admin/lessons/${id}/homework`;
   const sheet = { title: "Ficha grande", objective: "Praticar", reminder: "Recorda amanhã",
@@ -6205,8 +6233,8 @@ await test("homework accepts valid large sheets and answers and refuses writes a
       assert.equal(db.prepare("SELECT notes FROM lesson_homework WHERE booking_id=?").get(changed)?.notes, existing ? body.notes : undefined);
     } finally { beforeRun = null; }
   }
-});
-await test("homework defaults: a new sheet starts at the student's latest earlier level and 15 minutes", async () => {
+}));
+await test("homework defaults: a new sheet starts at the student's latest earlier level and 15 minutes", () => withHomework(async () => {
   const at = day => ({ start: `2026-${day}T09:00:00.000Z`, end: `2026-${day}T10:00:00.000Z` });
   const earlier = linkedBooking("homework-level-earlier", at("09-20"));
   const current = linkedBooking("homework-level-current", at("09-27"));
@@ -6220,9 +6248,9 @@ await test("homework defaults: a new sheet starts at the student's latest earlie
   assert.deepEqual([saved.level, saved.minutes], ["A2", 10], "Inês's own choice for this lesson outlives the default");
   const firstSheet = linkedBooking("homework-level-first", { ...at("09-27"), owner: "bob" });
   assert.equal((await (await call(`/admin/lessons/${firstSheet}/homework`, { user: "teacher", method: "GET" })).json()).level, "A1", "a student's first sheet starts at A1");
-});
+}));
 
-await test("homework AI: bounded photo upload, reviewed notes, provider failure and shared usage ceiling", async () => {
+await test("homework AI: bounded photo upload, reviewed notes, provider failure and shared usage ceiling", () => withHomework(async () => {
   const id = linkedBooking("homework-ai");
   const route = `/admin/lessons/${id}/homework`;
   const beforeFetch = globalThis.fetch;
@@ -6346,9 +6374,9 @@ await test("homework AI: bounded photo upload, reviewed notes, provider failure 
     globalThis.fetch = beforeFetch;
     delete env.HOMEWORK_AI_ENABLED; delete env.ANTHROPIC_API_KEY; delete env.HOMEWORK_AI_MONTHLY_LIMIT;
   }
-});
+}));
 
-await test("homework AI: a refusal, redirect or reply without the tool call never becomes a draft", async () => {
+await test("homework AI: a refusal, redirect or reply without the tool call never becomes a draft", () => withHomework(async () => {
   const id = linkedBooking("homework-ai-refusal");
   const route = `/admin/lessons/${id}/homework`;
   const beforeFetch = globalThis.fetch;
@@ -6376,9 +6404,9 @@ await test("homework AI: a refusal, redirect or reply without the tool call neve
     globalThis.fetch = beforeFetch;
     delete env.HOMEWORK_AI_ENABLED; delete env.ANTHROPIC_API_KEY;
   }
-});
+}));
 
-await test("homework notice: Inês is emailed once per submission, with a link and no answers or marks", async () => {
+await test("homework notice: Inês is emailed once per submission, with a link and no answers or marks", () => withHomework(async () => {
   const sheet = { title: "No café", objective: "Pedir uma bebida.", reminder: "Recorda amanhã.",
     sections: [{ title: "Pratica", instruction: "Faz um pedido.", example: "", questions: [
       { prompt: "Completa: Queria um ____.", answer: "café", explanation: "", marking: "exact", acceptedAnswers: ["café"] },
@@ -6558,7 +6586,7 @@ await test("homework notice: Inês is emailed once per submission, with a link a
     Object.assign(env, { EMAIL_DRY_RUN: "1", TEACHER_NOTIFICATIONS_ENABLED: "0" });
     delete env.TEACHER_EMAIL; delete env.RESEND_API_KEY;
   }
-});
+}));
 
 await test("a teacher Inês adds as a student stays a teacher, is sent nothing, and gets the student side too", async () => {
   const email = "dual-teacher@example.invalid";
@@ -6571,7 +6599,7 @@ await test("a teacher Inês adds as a student stays a teacher, is sent nothing, 
     // Plain teachers have no student side until she adds them.
     for (const user of ["teacher", "dual"]) {
       assert.equal((await call("/me/card", { user, body: {} })).status, 403);
-      assert.equal((await call("/me/homework", { user, method: "GET" })).status, 403);
+      assert.equal((await withHomework(() => call("/me/homework", { user, method: "GET" }))).status, 403);
       assert.equal((await call("/me/expressions", { user, method: "GET" })).status, 403);
     }
     const added = await call("/admin/students", { user: "teacher", body: { email: "DUAL-teacher@example.invalid", name: "Not His Name", prices: { 60: 1800 } } });
@@ -6591,7 +6619,7 @@ await test("a teacher Inês adds as a student stays a teacher, is sent nothing, 
     assert.equal((await (await call("/me", { user: "teacher", method: "GET" })).json()).student.alsoStudent, false);
     assert.equal((await call("/me/card", { user: "dual", body: {} })).status, 400, "past the gate: only the terms are missing");
     assert.equal((await call("/me/card", { user: "teacher", body: {} })).status, 403);
-    assert.equal((await call("/me/homework", { user: "dual", method: "GET" })).status, 200);
+    assert.equal((await withHomework(() => call("/me/homework", { user: "dual", method: "GET" }))).status, 200);
     assert.equal((await call("/me/expressions", { user: "dual", method: "GET" })).status, 200);
 
     // Her Students tools work for them; the welcome is not theirs to receive.
@@ -7749,6 +7777,134 @@ await testWithTeachingWeek("a hand-set-up student's account lists exactly their 
   } finally {
     db.prepare("INSERT OR REPLACE INTO settings VALUES ('payment_mode','postpay')").run();
     forgetStudent(`${id}@example.invalid`);
+  }
+});
+
+await testWithTeachingWeek("repeat cancel-following after restoring lessons sends a second series-cancelled email", async () => {
+  const id = "repeat-cancel";
+  const email = `${id}@example.invalid`;
+  student(id);
+  captureEmail();
+  Object.assign(env, { TEACHER_EMAIL: "ines@example.invalid", TEACHER_NOTIFICATIONS_ENABLED: "1" });
+  try {
+    const added = await call("/admin/bookings", { user: "teacher", body: {
+      studentId: id, lessonType: "single", startAt: "2026-10-06T10:00:00.000Z", location: "online", repeat: 4
+    } });
+    assert.equal(added.status, 201, await added.clone().text());
+    await drain();
+    const rows = db.prepare("SELECT * FROM bookings WHERE student_id=? ORDER BY starts_at").all(id);
+    assert.equal(rows.length, 4);
+
+    // 1st cancel following
+    const firstCancel = await call(`/admin/bookings/${rows[0].id}/cancel`, { user: "teacher", body: { following: true } });
+    assert.equal(firstCancel.status, 200, await firstCancel.clone().text());
+    await drain();
+    const studentCancelLogs = () => db.prepare("SELECT * FROM email_log WHERE recipient=? AND kind='student_series_cancelled' ORDER BY id").all(email);
+    const teacherCancelLogs = () => db.prepare("SELECT * FROM email_log WHERE booking_id=? AND kind='teacher_series_cancelled' ORDER BY id").all(rows[0].id);
+    assert.equal(studentCancelLogs().length, 1);
+    assert.equal(studentCancelLogs()[0].status, "sent");
+    assert.equal(teacherCancelLogs().length, 1);
+    assert.equal(teacherCancelLogs()[0].status, "sent");
+
+    // Put both lessons back
+    for (const lesson of rows) {
+      const restored = await call(`/admin/bookings/${lesson.id}/restore`, { user: "teacher", body: {} });
+      assert.equal(restored.status, 200, await restored.clone().text());
+    }
+    await drain();
+
+    // 2nd cancel following on the same lessons (now at higher sequence) must send a 2nd student_series_cancelled email.
+    const secondCancel = await call(`/admin/bookings/${rows[0].id}/cancel`, { user: "teacher", body: { following: true } });
+    assert.equal(secondCancel.status, 200, await secondCancel.clone().text());
+    await drain();
+    assert.equal(studentCancelLogs().length, 2, "second cancel-following sends a fresh student_series_cancelled email");
+    assert.equal(studentCancelLogs()[1].status, "sent");
+    assert.notEqual(studentCancelLogs()[0].dedupe_key, studentCancelLogs()[1].dedupe_key);
+    assert.equal(teacherCancelLogs().length, 2, "second cancel-following sends a fresh teacher_series_cancelled email");
+    assert.equal(teacherCancelLogs()[1].status, "sent");
+  } finally {
+    releaseEmail();
+    Object.assign(env, { TEACHER_NOTIFICATIONS_ENABLED: "0" });
+    delete env.TEACHER_EMAIL;
+    forgetStudent(email);
+  }
+});
+
+await testWithTeachingWeek("failed cancel-following reactivates a weekly run it just ended, without reopening an already-ended run", async () => {
+  const id = "cancel-fail-series";
+  const email = `${id}@example.invalid`;
+  student(id);
+  try {
+    const added = await call("/admin/bookings", { user: "teacher", body: {
+      studentId: id, lessonType: "single", startAt: "2026-10-13T10:00:00.000Z", location: "online", repeat: 4
+    } });
+    assert.equal(added.status, 201, await added.clone().text());
+    const { series } = await added.json();
+    const lessons = db.prepare("SELECT * FROM bookings WHERE series_id=? ORDER BY starts_at").all(series.id);
+    assert.equal(lessons.length, 4);
+
+    // Every target lesson is mid-payment -> 0 cancelled, 409, series reactivated.
+    db.prepare("UPDATE bookings SET payment_status='processing' WHERE series_id=?").run(series.id);
+    const failedProcessing = await call(`/admin/bookings/${lessons[0].id}/cancel`, { user: "teacher", body: { following: true } });
+    assert.equal(failedProcessing.status, 409);
+    const afterProcessing = db.prepare("SELECT status, ended_at FROM booking_series WHERE id=?").get(series.id);
+    assert.deepEqual({ ...afterProcessing }, { status: "active", ended_at: null });
+
+    // An already-ended series stays ended with its original ended_at on 409.
+    const priorEndedAt = "2026-09-01T00:00:00.000Z";
+    db.prepare("UPDATE booking_series SET status='ended', ended_at=? WHERE id=?").run(priorEndedAt, series.id);
+    const failedAlreadyEnded = await call(`/admin/bookings/${lessons[0].id}/cancel`, { user: "teacher", body: { following: true } });
+    assert.equal(failedAlreadyEnded.status, 409);
+    const afterAlreadyEnded = db.prepare("SELECT status, ended_at FROM booking_series WHERE id=?").get(series.id);
+    assert.deepEqual({ ...afterAlreadyEnded }, { status: "ended", ended_at: priorEndedAt });
+  } finally {
+    forgetStudent(email);
+  }
+});
+
+await testWithTeachingWeek("legacy admin reschedule rejects moving a future lesson into the past, and length change refuses processing fees", async () => {
+  const id = "legacy-move";
+  const email = `${id}@example.invalid`;
+  student(id);
+  try {
+    const futureId = linkedBooking("future-legacy-reschedule", { owner: id, start: "2026-10-20T10:00:00.000Z", end: "2026-10-20T11:00:00.000Z" });
+    const intoPast = await call(`/admin/bookings/${futureId}/reschedule`, { user: "teacher", body: { startAt: "2026-09-01T10:00:00.000Z" } });
+    assert.equal(intoPast.status, 409);
+    assert.equal((await intoPast.json()).error, "Choose a time still to come.");
+    assert.equal(db.prepare("SELECT starts_at FROM bookings WHERE id=?").get(futureId).starts_at, "2026-10-20T10:00:00.000Z");
+
+    // Nit: teacherChangeLength refuses when same_day_fee_status or payment_status is processing.
+    db.prepare("UPDATE bookings SET same_day_fee_status='processing' WHERE id=?").run(futureId);
+    const feeProcessing = await call(`/admin/bookings/${futureId}/change`, { user: "teacher", body: { lessonType: "long", expectedPriceCents: 3500, following: false } });
+    assert.equal(feeProcessing.status, 409);
+    assert.equal(db.prepare("SELECT lesson_type_id FROM bookings WHERE id=?").get(futureId).lesson_type_id, "single");
+  } finally {
+    forgetStudent(email);
+  }
+});
+
+await test("homework routes return 404 when tutor features.homework is disabled", async () => {
+  assert.equal(tutorOf(env).features?.homework, false);
+  const id = linkedBooking("homework-flag-off");
+  for (const [path, method, body] of [
+    ["/me/homework", "GET", undefined],
+    [`/me/homework/${id}`, "GET", undefined],
+    [`/me/homework/${id}`, "POST", { answers: {}, updatedAt: null }],
+    [`/me/homework/${id}/submit`, "POST", { answers: {}, updatedAt: null }],
+  ]) {
+    assert.equal((await call(path, { method, body })).status, 404, `student ${method} ${path}`);
+    assert.equal((await call(path, { user: null, method, body })).status, 404, `anon ${method} ${path}`);
+  }
+  for (const [path, method, body] of [
+    [`/admin/lessons/${id}/homework`, "GET", undefined],
+    [`/admin/lessons/${id}/homework`, "POST", { notes: "test", level: "A1", minutes: 10, sheet: null, updatedAt: null }],
+    [`/admin/lessons/${id}/homework/transcribe`, "POST", { images: [], updatedAt: null }],
+    [`/admin/lessons/${id}/homework/generate`, "POST", { notes: "test", level: "A1", minutes: 10, updatedAt: null }],
+    [`/admin/lessons/${id}/homework/publish`, "POST", { notes: "test", level: "A1", minutes: 10, sheet: null, updatedAt: null, reviewed: true }],
+    [`/admin/lessons/${id}/homework/return`, "POST", { submissionId: "s", updatedAt: null, marks: {}, approved: true }],
+  ]) {
+    assert.equal((await call(path, { user: "teacher", method, body })).status, 404, `teacher ${method} ${path}`);
+    assert.equal((await call(path, { user: null, method, body })).status, 401, `anon ${method} ${path}`);
   }
 });
 

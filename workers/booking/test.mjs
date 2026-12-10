@@ -1877,7 +1877,8 @@ await test("sixteen templates cover every email, each in both colour schemes and
     templates.passwordReset({ first: "Ana", url: "https://x.invalid/r" }),
     templates.emailChangeConfirm({ first: "Ana", email: "new@example.invalid", url: "https://x.invalid/c" }),
     templates.emailChangeNotice({ first: "Ana", email: "new@example.invalid" }),
-    templates.homeworkSubmitted({ name: "Ana Silva", url: "https://x.invalid/h" })
+    templates.homeworkSubmitted({ name: "Ana Silva", url: "https://x.invalid/h" }),
+    templates.calendarReconnectRequired({ url: "https://x.invalid/schedule/" })
   ];
   for (const { subject, content } of each) {
     const { html, text } = renderEmail(content);

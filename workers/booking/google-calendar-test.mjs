@@ -193,11 +193,104 @@ await test("a tagged cancelled event is restored without replacing its Meet room
   });
   assert.equal((await ensureCalendarMeeting(env, connection, { ...input, eventId: "event-1" })).meetingUrl, meetingUrl);
 });
-await test("Google auth rejection evicts cached access and reports reconnect", async () => {
+await test("Google auth rejection evicts cached access, refreshes once, and reports reconnect on a second 401", async () => {
   const { connection, calls } = await fixture(() => response({}, 401));
   await assert.rejects(ensureCalendarMeeting(env, connection, { ...input, eventId: "event-1" }), rejects("calendar_reconnect_required", 401));
+  assert.equal(calls.filter((c) => c.url.hostname === "www.googleapis.com").length, 2);
   await calendarAccessToken(env, connection);
-  assert.equal(calls.filter((c) => c.url.hostname === "oauth2.googleapis.com").length, 2);
+  assert.equal(calls.filter((c) => c.url.hostname === "oauth2.googleapis.com").length, 3);
+});
+await test("single Calendar 401 evicts cached access, refreshes once, and retries with the new token", async () => {
+  const connection = { refresh_token_encrypted: await encryptCalendarToken(env, "test-refresh"), calendar_id: calendarId, google_sub: "teacher-google-123" };
+  let tokenCalls = 0;
+  let calendarCalls = 0;
+  const authHeaders = [];
+  globalThis.fetch = async (raw, options) => {
+    const url = new URL(raw);
+    if (url.hostname === "oauth2.googleapis.com") {
+      tokenCalls += 1;
+      return response({ access_token: `access-${tokenCalls}`, expires_in: 3600 });
+    }
+    calendarCalls += 1;
+    authHeaders.push(options.headers.Authorization);
+    if (calendarCalls === 1) return response({}, 401);
+    return response(event());
+  };
+  const result = await ensureCalendarMeeting(env, connection, { ...input, eventId: "event-1" });
+  assert.equal(result.meetingUrl, meetingUrl);
+  assert.equal(tokenCalls, 2);
+  assert.equal(calendarCalls, 2);
+  assert.deepEqual(authHeaders, ["Bearer access-1", "Bearer access-2"]);
+});
+await test("Calendar 401 refresh failures distinguish invalid_grant from transient outages", async () => {
+  for (const [refreshResponse, expectedCode, expectedStatus] of [
+    [response({ error: "invalid_grant" }, 400), "calendar_reconnect_required", 401],
+    [response({ error: "temporarily_unavailable" }, 503), "calendar_unavailable", 503],
+  ]) {
+    const connection = { refresh_token_encrypted: await encryptCalendarToken(env, "test-refresh"), calendar_id: calendarId, google_sub: "teacher-google-123" };
+    let tokenCalls = 0;
+    let calendarCalls = 0;
+    globalThis.fetch = async (raw) => {
+      const url = new URL(raw);
+      if (url.hostname === "oauth2.googleapis.com") {
+        return ++tokenCalls === 1 ? response({ access_token: "stale-access", expires_in: 3600 }) : refreshResponse;
+      }
+      calendarCalls += 1;
+      return response({}, 401);
+    };
+    await assert.rejects(ensureCalendarMeeting(env, connection, { ...input, eventId: "event-1" }), rejects(expectedCode, expectedStatus));
+    assert.equal(tokenCalls, 2);
+    assert.equal(calendarCalls, 1, "must not retry Calendar API when refresh failed");
+  }
+});
+await test("errors thrown after event creation attach the verified event ID", async () => {
+  let step = 0;
+  const { connection } = await fixture((url, options) => {
+    step += 1;
+    if (step === 1) return response({ items: [] });
+    if (step === 2) {
+      assert.equal(options.method, "POST");
+      return response(event({ conferenceData: { createRequest: { requestId: input.requestId, status: { statusCode: "pending" } } } }));
+    }
+    return response({}, 503);
+  });
+  await assert.rejects(
+    ensureCalendarMeeting(env, connection, input),
+    (error) => rejects("calendar_unavailable", 503)(error) && error.eventId === "event-1"
+  );
+  // An unverified/conflicting imported event never attaches its ID.
+  let conflictStep = 0;
+  const conflict = await fixture(() => ++conflictStep === 1 ? response({ items: [] }) : response(event({ extendedProperties: {} })));
+  await assert.rejects(
+    ensureCalendarMeeting(env, conflict.connection, input),
+    (error) => rejects("calendar_event_conflict", 409)(error) && error.eventId === undefined
+  );
+});
+await test("cancel falls back to iCalUID lookup when no event ID is stored", async () => {
+  let patched = false;
+  const { connection } = await fixture((url, options) => {
+    if (options.method === "GET") {
+      assert.equal(url.searchParams.get("iCalUID"), input.iCalUID);
+      return response({ items: [event()] });
+    }
+    patched = true;
+    assert.equal(options.method, "PATCH");
+    assert.ok(url.pathname.endsWith("/events/event-1"));
+    return response(event({ status: "cancelled" }));
+  });
+  assert.deepEqual(await cancelCalendarMeeting(env, connection, { bookingId: input.bookingId, iCalUID: input.iCalUID }), { eventId: "event-1" });
+  assert.equal(patched, true);
+
+  // Returns null cleanly when Google never saved an event for this UID.
+  const empty = await fixture(() => response({ items: [] }));
+  assert.equal(await cancelCalendarMeeting(env, empty.connection, { bookingId: input.bookingId, iCalUID: input.iCalUID }), null);
+
+  // Attaches verified eventId if the cancel PATCH fails.
+  const patchFail = await fixture((url, options) => options.method === "GET" ? response({ items: [event()] }) : response({}, 503));
+  await assert.rejects(
+    cancelCalendarMeeting(env, patchFail.connection, { bookingId: input.bookingId, iCalUID: input.iCalUID }),
+    (error) => rejects("calendar_unavailable", 503)(error) && error.eventId === "event-1"
+  );
 });
 
 await test("saved secondary calendar is reused without any provider request", async () => {
