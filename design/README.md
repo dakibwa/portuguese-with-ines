@@ -634,12 +634,13 @@ free times and removes selected times that cannot be booked in the new place.
     no dashed outline and no separator above its toolbar. At the end of the
     row, a small soft `Already paid` toggle (same words and state: organic
     capsule, small checkbox, strong blue once checked) on a past lesson she
-    added, and a small pencil named `Change lesson`, which opens that lesson
-    in place on its change form, as every pencil on her pages edits the thing
-    beside it; a narrow row folds in two, the day and pencil, then the facts
-    and `Already paid`. While a lesson's details are open the date
-    row is its disclosure and the pencil steps aside, as `Change` is among
-    those details.
+    added. Pressing anywhere on a lesson row opens its details in place with
+    `Change` and `Cancel` side by side (10 December 2026: the earlier shortcut
+    pencil jumped straight into `Change` and hid `Cancel` behind `Back to
+    lesson`). A weekly run's row also carries `Cancel` beside `Show weeks` so
+    she can cancel the whole run directly, and mid-run weekly toggles name
+    their start date (`From 29 Dec`) and offer `All upcoming` beside it so
+    earlier weeks are never left behind unnoticed.
     Homework and lesson notes are hidden for now, on her pages and
     students': no `Homework`
     button in an opened lesson, no homework chip or `Homework to review`, and
