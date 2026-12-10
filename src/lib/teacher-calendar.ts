@@ -919,3 +919,39 @@ export function needsYou({ now, meet, payments, students, lessons, cancellations
   return [...first, ...timed.sort((a, b) => b.changed - a.changed || a.time - b.time || name(a.item).localeCompare(name(b.item))).map((entry) => entry.item)]
     .filter((item) => !("dismiss" in item && dismissed?.has(item.dismiss)));
 }
+
+/** Direct mailto link for a real student email; empty when none or placeholder. */
+export function studentEmailHref(email?: string | null) {
+  const clean = String(email ?? "").trim();
+  if (!clean || clean.startsWith("no-email:") || !clean.includes("@")) return "";
+  return `mailto:${clean}`;
+}
+
+/** Direct tel link for a student's phone number; empty when absent or too short. */
+export function studentTelHref(phone?: string | null) {
+  const raw = String(phone ?? "").trim();
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length < 6) return "";
+  const cleaned = raw.startsWith("+") ? `+${digits}` : digits;
+  return `tel:${cleaned}`;
+}
+
+/** Direct WhatsApp chat link for a student's own number (never falls back to Inês's). */
+export function studentWhatsAppHref(phone?: string | null) {
+  let digits = String(phone ?? "").replace(/\D/g, "");
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  if (digits.length < 7) return "";
+  return `https://wa.me/${digits}`;
+}
+
+/** Compact taught-history glance line ("4 lessons · 4.5h taught"), empty before first completed lesson. */
+export function taughtGlanceLabel(lessons?: number, minutes?: number) {
+  const count = Math.max(0, Math.floor(lessons ?? 0));
+  if (!count) return "";
+  const mins = Math.max(0, Math.round(minutes ?? 0));
+  const lessonPart = count === 1 ? "1 lesson" : `${count} lessons`;
+  if (!mins) return `${lessonPart} taught`;
+  if (mins < 60) return `${lessonPart} · ${mins}m taught`;
+  const hours = Math.round((mins / 60) * 10) / 10;
+  return `${lessonPart} · ${hours}h taught`;
+}

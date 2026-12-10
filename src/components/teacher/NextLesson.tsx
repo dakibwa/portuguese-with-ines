@@ -18,10 +18,12 @@ export function NextLesson({
   bookings,
   now,
   onOpen,
+  onOpenStudent,
 }: {
   bookings: AdminBooking[];
   now: Date;
   onOpen: (booking: AdminBooking) => void;
+  onOpenStudent?: (studentId: string) => void;
 }) {
   const ahead = bookings
     .filter((booking) => booking.status === "confirmed" && Date.parse(booking.ends_at) > now.getTime())
@@ -48,22 +50,34 @@ export function NextLesson({
           {live ? "Happening now" : "Next lesson"}
           {laterToday ? <span className="teacher-next__more"> · {laterToday} more today</span> : null}
         </p>
-        <button className="teacher-next__lesson" type="button" onClick={() => onOpen(next)}>
-          <strong>{next.student_name}</strong>
-          {/* Happening now says when already; its times are enough. */}
-          <span>
-            {live ? null : `${when}, `}{formatSlotTime(next.starts_at)}–{formatSlotTime(next.ends_at)}
-          </span>
-          <span className="teacher-next__place">
-            {porto ? (
-              <UserRound size={14} strokeWidth={2.4} aria-hidden="true" />
-            ) : (
-              <Globe size={14} strokeWidth={2.4} aria-hidden="true" />
-            )}
-            {porto ? IN_PERSON : "Online"}
-          </span>
-          {shownAsAdded(next) ? <span className="teacher-next__added">Added by you</span> : null}
-        </button>
+        <div className="teacher-next__row">
+          {onOpenStudent && next.student_id ? (
+            <button
+              className="teacher-next__student"
+              onClick={() => onOpenStudent(next.student_id!)}
+              title={`Open ${next.student_name} in Students`}
+              type="button"
+            >
+              <strong>{next.student_name}</strong>
+            </button>
+          ) : null}
+          <button className="teacher-next__lesson" type="button" onClick={() => onOpen(next)}>
+            {!(onOpenStudent && next.student_id) ? <strong>{next.student_name}</strong> : null}
+            {/* Happening now says when already; its times are enough. */}
+            <span>
+              {live ? null : `${when}, `}{formatSlotTime(next.starts_at)}–{formatSlotTime(next.ends_at)}
+            </span>
+            <span className="teacher-next__place">
+              {porto ? (
+                <UserRound size={14} strokeWidth={2.4} aria-hidden="true" />
+              ) : (
+                <Globe size={14} strokeWidth={2.4} aria-hidden="true" />
+              )}
+              {porto ? IN_PERSON : "Online"}
+            </span>
+            {shownAsAdded(next) ? <span className="teacher-next__added">Added by you</span> : null}
+          </button>
+        </div>
       </div>
       {meet ? (
         <a

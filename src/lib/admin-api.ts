@@ -22,6 +22,10 @@ export type AdminStudent = {
   hasCard?: boolean;
   /** Has at least one confirmed lesson, including lessons already had. */
   hasLessons?: boolean;
+  /** Completed past lessons taught (excluding no-shows and cancellations). */
+  lessonsTaught?: number;
+  /** Total taught minutes across completed past lessons. */
+  minutesTaught?: number;
   /** A card saved from their account, which pays for the lessons she adds. */
   cardForAllLessons?: boolean;
   nextLessonAt?: string | null;
@@ -507,7 +511,7 @@ function validStudent(value: unknown): value is AdminStudent {
   if (!isApiRecord(value) || !["id", "name", "email", "phone"].every(key => typeof value[key] === "string") || !value.id) return false;
   if (!["nif", "mark"].every(key => value[key] === undefined || typeof value[key] === "string") ||
     !["signedIn", "awaitingWelcome", "hasCard", "hasLessons", "cardForAllLessons", "dormant"].every(key => value[key] === undefined || typeof value[key] === "boolean") ||
-    !["upcoming", "unpaidUpcoming", "weekly"].every(key => value[key] === undefined || (Number.isInteger(value[key]) && Number(value[key]) >= 0)) ||
+    !["upcoming", "unpaidUpcoming", "weekly", "pausedWeekly", "lessonsTaught", "minutesTaught"].every(key => value[key] === undefined || (Number.isInteger(value[key]) && Number(value[key]) >= 0)) ||
     !(value.nextLessonAt == null || isApiInstant(value.nextLessonAt)) || !(value.dormantEmailedAt == null || isApiInstant(value.dormantEmailedAt))) return false;
   for (const key of ["prices", "ownPrices"]) {
     const prices = value[key];
@@ -1333,6 +1337,65 @@ export function fetchAdminStudentStatement(token: string, studentId: string, mon
     if (typeof data.month !== "string" || !Array.isArray(data.lines) || !isApiRecord(data.totals)) {
       throw new Error(BOOKING_REPLY_ERROR);
     }
+    return data;
+  });
+}
+
+export type AdminSeries = {
+  id: string;
+  studentId: string;
+  lessonTypeId: string;
+  location: "online" | "porto";
+  weekday: number;
+  minuteOfDay: number;
+  occurrences: number | null;
+  status: string;
+  paused: boolean;
+  pausedAt: string | null;
+  pausedUntil: string | null;
+  filledTo: string | null;
+  createdAt: string;
+  updatedAt: string;
+  endedAt: string | null;
+};
+
+/** Recurring weekly series for one student (or all active/paused runs). */
+export function fetchAdminSeries(token: string, studentId?: string) {
+  const query = studentId ? `?student=${encodeURIComponent(studentId)}` : "";
+  return adminRequest<{ series: AdminSeries[] }>(token, `/admin/series${query}`).then((data) => {
+    if (!Array.isArray(data.series)) throw new Error(BOOKING_REPLY_ERROR);
+    return data.series;
+  });
+}
+
+/** Pause a weekly run, optionally until a date and/or cancelling unpaid upcoming lessons. */
+export function pauseAdminSeries(
+  token: string,
+  seriesId: string,
+  input: { until?: string; cancel_upcoming?: boolean; message?: string } = {},
+) {
+  return adminRequest<{ ok: true; series: AdminSeries; cancelled: number; kept: number }>(
+    token,
+    `/admin/series/${encodeURIComponent(seriesId)}/pause`,
+    { method: "POST", body: JSON.stringify(input) },
+  ).then((data) => {
+    if (data.ok !== true || !isApiRecord(data.series)) throw new Error(BOOKING_REPLY_ERROR);
+    return data;
+  });
+}
+
+/** Resume a paused weekly run and top up its upcoming weeks. */
+export function resumeAdminSeries(
+  token: string,
+  seriesId: string,
+  input: { from_date?: string; fill_now?: boolean } = { fill_now: true },
+) {
+  return adminRequest<{ ok: true; series: AdminSeries; filled: number; skipped: number }>(
+    token,
+    `/admin/series/${encodeURIComponent(seriesId)}/resume`,
+    { method: "POST", body: JSON.stringify(input) },
+  ).then((data) => {
+    if (data.ok !== true || !isApiRecord(data.series)) throw new Error(BOOKING_REPLY_ERROR);
     return data;
   });
 }

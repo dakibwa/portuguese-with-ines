@@ -1,12 +1,13 @@
 # BookingSuccess
 
-You're booked in: the lessons, where the confirmation went, Join Google Meet, the way to Your lessons, and the reference.
+You're booked in: the lessons, where the confirmation went, Join Google Meet, the way to Your lessons, the reference, and — when Inês has published expressions open to students — a quiet Expression of the week card beneath.
 
-**Markup:** `.booking-success` card: the heading in Beth Ellen, the lessons (`Wed 16 Sept, 10:00`), the clock, one line on the email, the Meet pill, coral `Back to your lessons`, then `Your reference` and the two fee facts.
+**Markup:** `.booking-success` card: the heading in Beth Ellen, the lessons (`Wed 16 Sept, 10:00`), the clock, one line on the email, the Meet pill, coral `Back to your lessons`, then `Your reference` and the two fee facts. Directly below it as a flat sibling on the cream page, `<aside class="booking-success__expression">` shows the `Expression of the week` eyebrow, the Portuguese phrase in Beth Ellen (`>= 1.35rem`, `lang="pt-PT"`), and its English gloss (omitted when none published or expressions are closed to students).
 
 - The confirmed lesson's own mark lands once in the card's corner, cropped at its edge, a little larger and slower than the small marks: the one celebration on the site.
 - `Join Google Meet` is the raised cream pill with Meet's mark, never an underlined line.
 - The fee facts repeat the confirm step's words exactly.
+- `.booking-success__expression` sits flat on `sheet` with `1px solid var(--rule)` and `squiggle-panel` — never nested inside `.booking-success` (rule `no-box-in-a-box`).
 
 ## Write
 

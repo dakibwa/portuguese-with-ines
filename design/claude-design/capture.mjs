@@ -171,10 +171,10 @@ async function fixtures(page, kind) {
     lesson('wed', 'Alex Moreau', '2026-12-16T10:00:00Z', 'online', 60, { series_id: 'weekly-alex' }),
   ];
   const students = [
-    { id: 'sam', name: 'Sam Known', email: 'sam@example.invalid', phone: '+351 912 345 678', nif: '123456789', signedIn: false, hasCard: false, cardForAllLessons: false, nextLessonAt: '2026-12-10T15:00:00.000Z', upcoming: 2, unpaidUpcoming: 1, weekly: 0, hasLessons: true, unpaidPast: 2, unpaidPastCents: 5000 },
-    { id: 'alex', name: 'Alex Moreau', email: 'alex@example.invalid', phone: '', signedIn: true, hasCard: true, cardForAllLessons: true, nextLessonAt: '2026-12-16T10:00:00.000Z', upcoming: 1, unpaidUpcoming: 0, weekly: 1, hasLessons: true },
-    { id: 'ana', name: 'Ana Martins', email: 'ana@example.invalid', phone: '', signedIn: true, hasCard: true, cardForAllLessons: true, nextLessonAt: '2026-12-11T09:00:00.000Z', upcoming: 1, unpaidUpcoming: 0, weekly: 0, hasLessons: true },
-    { id: 'nora', name: 'Nora Lima', email: '', phone: '', nif: '', signedIn: false, awaitingWelcome: true, hasCard: false, cardForAllLessons: false, nextLessonAt: null, upcoming: 0, unpaidUpcoming: 0, weekly: 0, hasLessons: false, prices: { 60: 2200, 90: 3300 }, ownPrices: { 60: 2200 } },
+    { id: 'sam', name: 'Sam Known', email: 'sam@example.invalid', phone: '+351 912 345 678', nif: '123456789', signedIn: false, hasCard: false, cardForAllLessons: false, nextLessonAt: '2026-12-10T15:00:00.000Z', upcoming: 2, unpaidUpcoming: 1, weekly: 0, hasLessons: true, lessonsTaught: 4, minutesTaught: 270, unpaidPast: 2, unpaidPastCents: 5000 },
+    { id: 'alex', name: 'Alex Moreau', email: 'alex@example.invalid', phone: '', signedIn: true, hasCard: true, cardForAllLessons: true, nextLessonAt: '2026-12-16T10:00:00.000Z', upcoming: 1, unpaidUpcoming: 0, weekly: 1, hasLessons: true, lessonsTaught: 12, minutesTaught: 720 },
+    { id: 'ana', name: 'Ana Martins', email: 'ana@example.invalid', phone: '', signedIn: true, hasCard: true, cardForAllLessons: true, nextLessonAt: '2026-12-11T09:00:00.000Z', upcoming: 1, unpaidUpcoming: 0, weekly: 0, hasLessons: true, lessonsTaught: 3, minutesTaught: 180 },
+    { id: 'nora', name: 'Nora Lima', email: '', phone: '', nif: '', signedIn: false, awaitingWelcome: true, hasCard: false, cardForAllLessons: false, nextLessonAt: null, upcoming: 0, unpaidUpcoming: 0, weekly: 0, hasLessons: false, lessonsTaught: 0, minutesTaught: 0, prices: { 60: 2200, 90: 3300 }, ownPrices: { 60: 2200 } },
   ];
   await page.route('**/me/expressions', (r) => json(r, { expression: null, canPick: false, hasPublished: false, shuffleLabels: [] }));
   await page.route('**/me/homework', (r) => json(r, { homework: [] }));
@@ -198,6 +198,7 @@ async function fixtures(page, kind) {
     if (path === '/admin/settings') return json(route, { settings: {} });
     if (path === '/admin/lesson-types') return json(route, { lessonTypes: [] });
     if (path === '/admin/snippets') return json(route, { snippets: [], limit: 30 });
+    if (path === '/admin/series') return json(route, { series: [] });
     return json(route, {});
   });
 }

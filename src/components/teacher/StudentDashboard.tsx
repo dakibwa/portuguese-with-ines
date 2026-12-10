@@ -1,10 +1,23 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Check } from "lucide-react";
 import { LessonDetails } from "@/components/teacher/LessonDetails";
 import { StudentLessons, sharedFacts } from "@/components/teacher/StudentLessons";
-import { EditActions, EditPencil } from "@/components/teacher/EditControls";
-import { fetchBookings, fetchStudentNotes, isStudentsBooking, onBookingsReloaded, saveStudentPlan, type AdminBooking, type AdminStudent, type StudentNotes } from "@/lib/admin-api";
+import {
+  fetchAdminSeries,
+  fetchBookings,
+  fetchStudentNotes,
+  isStudentsBooking,
+  onBookingsReloaded,
+  pauseAdminSeries,
+  resumeAdminSeries,
+  saveStudentPlan,
+  type AdminBooking,
+  type AdminSeries,
+  type AdminStudent,
+  type StudentNotes,
+} from "@/lib/admin-api";
 import { readSession } from "@/lib/auth-api";
 
 /**
@@ -47,7 +60,7 @@ type Notes = { token: string; studentId: string; notes: StudentNotes | null; err
  * thing is said once. What she does with the student (add a lesson, a sign-in
  * link) is in their card's top row, not here.
  */
-export function StudentDashboard({ student, token, facts, homeworkId, homeworkRequestKey, onBusy, onPaidChanged, onBookingCount }: {
+export function StudentDashboard({ student, token, facts, homeworkId, homeworkRequestKey, onBusy, onPaidChanged, onBookingCount, onTaughtStats }: {
   student: AdminStudent;
   token: string;
   /** Their details and price, as rows. */
@@ -60,8 +73,11 @@ export function StudentDashboard({ student, token, facts, homeworkId, homeworkRe
   onPaidChanged?: () => void;
   /** Reports loaded booking count (including cancelled) so Delete student only shows when truly empty. */
   onBookingCount?: (count: number) => void;
+  /** Fallback taught-lessons stats computed from loaded bookings when student summary omits them. */
+  onTaughtStats?: (stats: { lessons: number; minutes: number }) => void;
 }) {
   const [history, setHistory] = useState<History | null>(null);
+  const [series, setSeries] = useState<AdminSeries[]>([]);
   const [notes, setNotes] = useState<Notes | null>(null);
   const [attempt, setAttempt] = useState(0);
   // Bumped each time her lessons are read afresh, after every change she
@@ -69,16 +85,26 @@ export function StudentDashboard({ student, token, facts, homeworkId, homeworkRe
   const [lessonsRead, setLessonsRead] = useState(0);
   const [notesAttempt, setNotesAttempt] = useState(0);
   const onBookingCountRef = useRef(onBookingCount);
+  const onTaughtStatsRef = useRef(onTaughtStats);
   useEffect(() => {
     onBookingCountRef.current = onBookingCount;
-  }, [onBookingCount]);
+    onTaughtStatsRef.current = onTaughtStats;
+  }, [onBookingCount, onTaughtStats]);
   // The lesson open in place, one at a time. Only its id is kept, so what is
   // shown follows the lessons as they reload.
-  const [selected, setSelected] = useState<{ id: string; action: "view" | "refund" | "cancel"; following?: boolean } | null>(null);
+  const [selected, setSelected] = useState<{ id: string; action: "view" | "change" | "refund" | "cancel"; following?: boolean } | null>(null);
   const [notice, setNotice] = useState("");
   const [openNotes, setOpenNotes] = useState<string | null>(homeworkId ?? null);
-  const [plan, setPlan] = useState<string | null>(null);
+  // Click-straight-in Plan textarea with debounced autosave + blur flush.
+  const [planDraft, setPlanDraft] = useState("");
+  const [planState, setPlanState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [planError, setPlanError] = useState("");
+  const planSavedRef = useRef("");
+  const planUpdatedAtRef = useRef<string | null>(null);
+  const planTimerRef = useRef<number | null>(null);
+  const planSavedClearRef = useRef<number | null>(null);
+  const planSavingRef = useRef(false);
+  const planQueuedRef = useRef<string | null>(null);
   const [busy, setBusyState] = useState(false);
   const setBusy = (value: boolean) => { setBusyState(value); onBusy?.(value); };
   const root = useRef<HTMLDivElement>(null);
@@ -110,10 +136,21 @@ export function StudentDashboard({ student, token, facts, homeworkId, homeworkRe
         isStudentsBooking(booking, { id: studentId, email }));
       setHistory({ token, studentId, email, bookings, error: "" });
       onBookingCountRef.current?.(bookings.length);
+      const completed = bookings.filter(
+        (b) => b.status === "confirmed" && b.attendance_status === "expected" && Date.parse(b.ends_at) <= Date.now(),
+      );
+      const taughtMinutes = completed.reduce(
+        (sum, b) => sum + Math.max(0, Math.round((Date.parse(b.ends_at) - Date.parse(b.starts_at)) / 60_000)),
+        0,
+      );
+      onTaughtStatsRef.current?.({ lessons: completed.length, minutes: taughtMinutes });
     }).catch(caught => {
       if (!active || readSession() !== token) return;
       setHistory({ token, studentId, email, bookings: null, error: caught instanceof Error ? caught.message : "Lesson history couldn’t be loaded." });
     });
+    void fetchAdminSeries(token, studentId)
+      .then((list) => { if (active && readSession() === token) setSeries(list); })
+      .catch(() => { if (active && readSession() === token) setSeries([]); });
     return () => { active = false; };
     // Read again whenever her lessons are: the card stays open behind the
     // Timetable, and went on listing a lesson she had just cancelled or moved
@@ -124,12 +161,24 @@ export function StudentDashboard({ student, token, facts, homeworkId, homeworkRe
   useEffect(() => {
     let active = true;
     void fetchStudentNotes(token, studentId).then(result => {
-      if (active && readSession() === token) setNotes({ token, studentId, notes: result, error: "" });
+      if (active && readSession() === token) {
+        setNotes({ token, studentId, notes: result, error: "" });
+        planSavedRef.current = result.plan;
+        planUpdatedAtRef.current = result.planUpdatedAt;
+        if (!planSavingRef.current && planQueuedRef.current === null) {
+          setPlanDraft(result.plan);
+        }
+      }
     }).catch(caught => {
       if (active && readSession() === token) setNotes({ token, studentId, notes: null, error: caught instanceof Error ? caught.message : "Their notes couldn’t be loaded." });
     });
     return () => { active = false; };
   }, [token, studentId, notesAttempt]);
+
+  useEffect(() => () => {
+    if (planTimerRef.current != null) window.clearTimeout(planTimerRef.current);
+    if (planSavedClearRef.current != null) window.clearTimeout(planSavedClearRef.current);
+  }, []);
 
   // Hide an old student's result during the render before the next effect.
   const current = history?.token === token && history.studentId === studentId && history.email === email ? history : null;
@@ -142,46 +191,95 @@ export function StudentDashboard({ student, token, facts, homeworkId, homeworkRe
   const level = written.find(lesson => lesson.level)?.level ?? null;
   const reload = () => { setAttempt(value => value + 1); setNotesAttempt(value => value + 1); };
 
-  // Editing her plan puts the cursor in it; saved or cancelled, focus goes back to its pencil.
-  const planField = useRef<HTMLTextAreaElement>(null);
-  const planBack = useRef(false);
-  const planOpen = plan !== null;
-  useEffect(() => {
-    const field = planField.current;
-    if (planOpen && field) { field.focus(); field.setSelectionRange(field.value.length, field.value.length); }
-  }, [planOpen]);
-  useEffect(() => {
-    if (planOpen || busy || !planBack.current) return;
-    planBack.current = false;
-    root.current?.querySelector<HTMLElement>('[data-edit="plan"]')?.focus();
-  }, [planOpen, busy]);
-  const closePlan = () => { planBack.current = true; setPlan(null); setPlanError(""); };
-
-  async function savePlan() {
-    const saved = currentNotes?.notes;
-    if (plan === null || !saved) return;
-    setBusy(true); setPlanError("");
+  async function drainPlanSaves() {
+    if (planSavingRef.current) return;
+    planSavingRef.current = true;
+    setPlanState("saving");
+    setPlanError("");
     try {
-      const updated = await saveStudentPlan(token, studentId, plan.trim(), saved.planUpdatedAt);
-      setNotes({ token, studentId, notes: updated, error: "" });
-      planBack.current = true;
-      setPlan(null);
-    } catch (caught) { setPlanError(caught instanceof Error ? caught.message : "The plan couldn’t be saved."); }
-    finally { setBusy(false); }
+      while (planQueuedRef.current !== null) {
+        const nextText = planQueuedRef.current;
+        planQueuedRef.current = null;
+        if (nextText.trim() === planSavedRef.current.trim()) continue;
+        const updated = await saveStudentPlan(token, studentId, nextText.trim(), planUpdatedAtRef.current);
+        if (readSession() !== token) return;
+        planSavedRef.current = updated.plan;
+        planUpdatedAtRef.current = updated.planUpdatedAt;
+        setNotes({ token, studentId, notes: updated, error: "" });
+      }
+      setPlanState("saved");
+      if (planSavedClearRef.current != null) window.clearTimeout(planSavedClearRef.current);
+      planSavedClearRef.current = window.setTimeout(() => {
+        setPlanState((cur) => (cur === "saved" ? "idle" : cur));
+      }, 3_000);
+    } catch (caught) {
+      planQueuedRef.current = null;
+      setPlanState("error");
+      setPlanError(caught instanceof Error ? caught.message : "The plan couldn’t be saved.");
+    } finally {
+      planSavingRef.current = false;
+    }
   }
 
+  function queuePlanSave(value: string) {
+    if (!currentNotes?.notes) return;
+    if (value.trim() === planSavedRef.current.trim()) {
+      setPlanState((cur) => (cur === "error" ? "idle" : cur));
+      setPlanError("");
+      return;
+    }
+    planQueuedRef.current = value;
+    void drainPlanSaves();
+  }
+
+  function handlePlanChange(value: string) {
+    setPlanDraft(value);
+    setPlanError("");
+    if (planState === "saved" || planState === "error") setPlanState("idle");
+    if (planTimerRef.current != null) window.clearTimeout(planTimerRef.current);
+    planTimerRef.current = window.setTimeout(() => {
+      planTimerRef.current = null;
+      queuePlanSave(value);
+    }, 800);
+  }
+
+  function flushPlanSave() {
+    if (planTimerRef.current != null) {
+      window.clearTimeout(planTimerRef.current);
+      planTimerRef.current = null;
+    }
+    queuePlanSave(planDraft);
+  }
+
+  const planStatusNode = planState === "saving" ? (
+    <span className="teacher-plan__status" role="status">Saving…</span>
+  ) : planState === "saved" ? (
+    <span className="teacher-plan__status is-saved" role="status"><Check size={12} aria-hidden="true" />Saved</span>
+  ) : planState === "error" ? (
+    <button className="teacher-quiet" onClick={() => queuePlanSave(planDraft)} type="button">Retry save</button>
+  ) : null;
+
   const planRow = currentNotes?.notes ? <FactRow label="Plan" wide
-    edit={plan === null ? <EditPencil field="plan" label={`${currentNotes.notes.plan ? "Change" : "Write"} ${student.name}’s plan`} disabled={busy} onEdit={() => setPlan(currentNotes.notes!.plan)} /> : null}
+    action={planStatusNode}
     extra={level ? <span className="teacher-notes__level">{level}</span> : null}>
-    {plan !== null ? <form className="teacher-plan__edit" onSubmit={event => { event.preventDefault(); void savePlan(); }}
-      onKeyDown={event => { if (event.key === "Escape" && !busy) { event.preventDefault(); event.stopPropagation(); closePlan(); } }}>
-      <textarea ref={planField} className="homework-notes__field" aria-label={`${student.name}’s plan`} rows={5} maxLength={4000} value={plan} disabled={busy}
-        placeholder="What they’re working towards, what you’ve covered, what comes next" onChange={event => setPlan(event.target.value)} />
-      <EditActions busy={busy} onCancel={closePlan} saveLabel="Save plan" />
-      {planError ? <p className="teacher-inline-error" role="alert">{planError}</p> : null}
-    </form> : currentNotes.notes.plan
-      ? <p className="teacher-plan__text">{currentNotes.notes.plan}</p>
-      : <span className="teacher-fact__line teacher-fact__empty">What they’re working towards</span>}
+    <textarea
+      aria-label={`${student.name}’s plan`}
+      className="teacher-plan__field"
+      disabled={busy}
+      maxLength={4000}
+      onBlur={flushPlanSave}
+      onChange={(event) => handlePlanChange(event.target.value)}
+      onKeyDown={(event) => {
+        if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+          event.preventDefault();
+          flushPlanSave();
+        }
+      }}
+      placeholder="What they’re working towards, what you’ve covered, what comes next"
+      rows={3}
+      value={planDraft}
+    />
+    {planError ? <p className="teacher-inline-error" role="alert">{planError}</p> : null}
   </FactRow> : currentNotes?.error ? <FactRow label="Plan" wide action={<button className="button button--outline button--small" type="button" onClick={() => setNotesAttempt(value => value + 1)}>Try again</button>}>
     <span className="teacher-fact__empty" role="alert">{currentNotes.error}</span>
   </FactRow> : null;
@@ -202,6 +300,7 @@ export function StudentDashboard({ student, token, facts, homeworkId, homeworkRe
       <StudentLessons
         token={token}
         bookings={bookings}
+        series={series}
         notes={currentNotes?.notes?.lessons ?? null}
         level={level}
         error={current?.error ?? ""}
@@ -236,6 +335,31 @@ export function StudentDashboard({ student, token, facts, homeworkId, homeworkRe
           }}
         /> : null}
         openNotes={openNotes}
+        onChangeRun={booking => { setNotice(""); setOpenNotes(current => current === booking.id ? null : current); setSelected({ id: booking.id, action: "change", following: true }); }}
+        onPauseRun={async (seriesId, input) => {
+          const result = await pauseAdminSeries(token, seriesId, input);
+          if (readSession() !== token) return;
+          setSeries((cur) => cur.map((entry) => (entry.id === seriesId ? result.series : entry)));
+          setNotice(
+            result.cancelled > 0
+              ? `Weekly run paused · ${result.cancelled === 1 ? "1 upcoming lesson cancelled" : `${result.cancelled} upcoming lessons cancelled`}.`
+              : "Weekly run paused.",
+          );
+          reload();
+          onPaidChanged?.();
+        }}
+        onResumeRun={async (seriesId) => {
+          const result = await resumeAdminSeries(token, seriesId, { fill_now: true });
+          if (readSession() !== token) return;
+          setSeries((cur) => cur.map((entry) => (entry.id === seriesId ? result.series : entry)));
+          setNotice(
+            result.filled > 0
+              ? `Weekly run resumed · ${result.filled === 1 ? "1 lesson added" : `${result.filled} lessons added`}.`
+              : "Weekly run resumed.",
+          );
+          reload();
+          onPaidChanged?.();
+        }}
         onCancelRun={booking => { setNotice(""); setOpenNotes(current => current === booking.id ? null : current); setSelected({ id: booking.id, action: "cancel", following: true }); }}
         onCloseNotes={() => { setOpenNotes(null); setNotesAttempt(value => value + 1); }}
         onBusy={setBusy}

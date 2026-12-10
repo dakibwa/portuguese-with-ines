@@ -5149,6 +5149,56 @@ p.lesson-when > span {
   overflow-wrap: anywhere;
 }
 
+/* Quiet Expression of the week card underneath "You're booked in." — sits flat
+   on the cream page rather than nested inside the confirmation sheet. */
+.booking-success__expression {
+  display: grid;
+  max-width: 46rem;
+  margin: 1rem auto 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--squiggle-panel);
+  padding: clamp(1.1rem, 2.4vw, 1.45rem) clamp(1.25rem, 3vw, 2.2rem);
+  background: var(--sheet);
+  gap: 0.35rem;
+}
+
+.booking-success__expression-label {
+  margin: 0;
+  color: var(--lavender-ink);
+  font-family: var(--ui);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.booking-success__expression-phrase {
+  margin: 0.1rem 0 0;
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: clamp(1.35rem, 2.2vw, 1.55rem);
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+.booking-success__expression-meaning {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--ui);
+  font-size: 0.94rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.booking-success__expression-literal {
+  margin: 0;
+  color: var(--lavender-ink);
+  font-family: var(--ui);
+  font-size: 0.84rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
 .booking-success__note {
   max-width: 40rem;
   margin: 0;

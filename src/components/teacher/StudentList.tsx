@@ -1,35 +1,67 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Check, Mail, UserPlus } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, Mail, Pause, Repeat, UserPlus } from "lucide-react";
+import { AccountAvatar } from "@/components/AccountMenu";
 import { DefaultComeBackEmail } from "@/components/teacher/DormantEmail";
 import { NeedsYou } from "@/components/teacher/NeedsYou";
 import { StudentSetupRow, type StudentRowSelection } from "@/components/teacher/StudentSetupRow";
 import type { AdminStudent } from "@/lib/admin-api";
-import type { StudentSection, StudentWorkspaceRow, studentWorkspace } from "@/lib/teacher-calendar";
+import { defaultStudentMark } from "@/lib/student-marks";
+import { taughtGlanceLabel, type StudentWorkspaceRow, type studentWorkspace } from "@/lib/teacher-calendar";
 
 export type StudentOpenRequest = StudentRowSelection & { key: number };
 
-type Group = StudentSection | "dormant";
+type StudentFilter = "all" | "active" | "weekly" | "attention" | "dormant";
 
-/** Each group's heading and its one line of what it means. */
-const GROUPS: { key: Exclude<Group, "dormant">; title: string; hint?: string }[] = [
-  { key: "needs", title: "Needs you" },
-  { key: "todo", title: "To do", hint: "Send each their link." },
-  { key: "waiting", title: "Waiting on them", hint: "Link sent. They haven’t finished yet." },
-  { key: "set", title: "All set", hint: "Fully set up and paying for their own lessons." },
-];
+function needsAttention(row: StudentWorkspaceRow) {
+  return (
+    row.items.length > 0 ||
+    Boolean(row.student.homeworkToReview?.length) ||
+    row.progress.stage === "todo" ||
+    row.progress.openLessons > 0
+  );
+}
+
+function rowStageHint(row: StudentWorkspaceRow) {
+  if (row.student.dormant) return "Dormant";
+  if (row.items.length > 0 || row.student.homeworkToReview?.length) return "Needs attention";
+  if (row.progress.stage === "todo") {
+    return row.progress.next === "pay"
+      ? "Ask to pay"
+      : row.progress.next === "card"
+        ? "Ask for card"
+        : "Invite to send";
+  }
+  if (row.progress.stage === "waiting") return "Link sent";
+  return "All set";
+}
 
 /**
- * Her students as lanes of cards, left to right, and the dormant (2 November
- * 2026, Dan: get everyone signed in, paying what is open and booking their
- * own): what needs her, her next move, theirs, and the students already all
- * set, with how many are all set above them. A lane reads how far its
- * students have got, so cards are never dragged between them. One student,
- * one card, in one lane; the one she opens is that card taken out of its lane
- * and shown once, across the whole width, above the board.
+ * Teaches-style Master-Detail Students workspace:
+ * - Quick filter chips (All / Active / Weekly / Needs attention, plus Dormant when present)
+ * - Side-by-side master list + open student detail card on desktop (>= 960px)
+ * - Clean stacked card list + full-width open student card on phone (< 960px)
  */
-export function StudentList({ token, students, workspace, error, sending, request, onAddStudent, onStudentsChanged, onStudentDeleted, onWelcome, onMeet, onDismiss, onWaive, waivingId = "", onRetry }: {
+export function StudentList({
+  active = true,
+  token,
+  students,
+  workspace,
+  error,
+  sending,
+  request,
+  onAddStudent,
+  onStudentsChanged,
+  onStudentDeleted,
+  onWelcome,
+  onMeet,
+  onDismiss,
+  onWaive,
+  waivingId = "",
+  onRetry,
+}: {
+  active?: boolean;
   token: string;
   students: AdminStudent[] | null;
   workspace: ReturnType<typeof studentWorkspace>;
@@ -48,145 +80,396 @@ export function StudentList({ token, students, workspace, error, sending, reques
   onRetry: () => void;
 }) {
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<StudentFilter>("all");
   const [expanded, setExpanded] = useState<StudentRowSelection | null>(null);
+  const [isDesktopSplit, setIsDesktopSplit] = useState(false);
+  const explicitlyClosed = useRef(false);
   const [busyStudent, setBusyStudent] = useState("");
   const [editingDefault, setEditingDefault] = useState(false);
   const [defaultSaved, setDefaultSaved] = useState(false);
   // Any come-back email open and untouched follows a default she saves.
   const [defaultVersion, setDefaultVersion] = useState(0);
-  // What was just done to each student, kept here because a card that closes
-  // goes back to its lane as a new one.
+  // What was just done to each student, kept here across selections.
   const [notices, setNotices] = useState<Record<string, string>>({});
-  // Whose name takes focus once their card is back in its lane.
+  // Whose row takes focus once their card closes on phone.
   const focusBack = useRef("");
   const search = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 960px)");
+    const sync = () => setIsDesktopSplit(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+
   useEffect(() => {
     if (!request) return;
+    explicitlyClosed.current = false;
     setQuery("");
+    setFilter("all");
     setExpanded(request);
   }, [request]);
+
+  const allRows = useMemo<StudentWorkspaceRow[]>(
+    () => [
+      ...workspace.sections.needs,
+      ...workspace.sections.todo,
+      ...workspace.sections.waiting,
+      ...workspace.sections.set,
+      ...workspace.dormant,
+    ],
+    [workspace],
+  );
+
+  const counts = useMemo(
+    () => ({
+      all: allRows.length,
+      active: allRows.filter((row) => !row.student.dormant).length,
+      weekly: allRows.filter((row) => !row.student.dormant && (Boolean(row.student.weekly) || Boolean(row.student.pausedWeekly))).length,
+      attention: allRows.filter((row) => !row.student.dormant && needsAttention(row)).length,
+      dormant: workspace.dormant.length,
+    }),
+    [allRows, workspace.dormant.length],
+  );
+
   const term = query.trim().toLowerCase();
-  const matches = ({ student }: StudentWorkspaceRow) => !term || student.name.toLowerCase().includes(term) || student.email.toLowerCase().includes(term);
-  const grouped: Record<Group, StudentWorkspaceRow[]> = { ...workspace.sections, dormant: workspace.dormant };
-  const groupOf = (studentId: string) => (Object.keys(grouped) as Group[]).find(group => grouped[group].some(row => row.student.id === studentId));
+  const filteredRows = useMemo(
+    () =>
+      allRows.filter((row) => {
+        if (filter === "active" && row.student.dormant) return false;
+        if (filter === "weekly" && (row.student.dormant || (!row.student.weekly && !row.student.pausedWeekly))) return false;
+        if (filter === "attention" && (row.student.dormant || !needsAttention(row))) return false;
+        if (filter === "dormant" && !row.student.dormant) return false;
+        if (!term) return true;
+        return (
+          row.student.name.toLowerCase().includes(term) ||
+          row.student.email.toLowerCase().includes(term) ||
+          row.student.phone.toLowerCase().includes(term)
+        );
+      }),
+    [allRows, filter, term],
+  );
+
+  // On desktop master-detail, auto-open the first visible student once the
+  // Students tab is actually visible, unless Inês explicitly closed the card.
+  // silentFocus keeps keyboard focus on the tab strip / search bar.
+  useEffect(() => {
+    if (!active || !isDesktopSplit || explicitlyClosed.current || expanded || !filteredRows.length) return;
+    setExpanded({ studentId: filteredRows[0].student.id, panel: "history", silentFocus: true });
+  }, [active, isDesktopSplit, expanded, filteredRows]);
+
   const openId = expanded?.studentId ?? "";
-  // The open card is shown once, above the board, wherever search is; its
-  // lane still counts it, in whichever lane the student is in now.
-  const openGroup = openId ? groupOf(openId) : undefined;
-  const openRow = openGroup ? grouped[openGroup].find(row => row.student.id === openId) : undefined;
-  const shown = Object.fromEntries((Object.keys(grouped) as Group[]).map(group =>
-    [group, grouped[group].filter(row => row !== openRow && matches(row))])) as Record<Group, StudentWorkspaceRow[]>;
-  const countOf = (group: Group) => shown[group].length + (openRow && openGroup === group ? 1 : 0);
-  const anyShown = Boolean(openRow) || Object.values(shown).some(rows => rows.length);
-  // Everyone dormant counts, even one whose card is up top for now.
-  const dormantCount = (students ?? []).filter(student => student.dormant).length;
-  const lanes = GROUPS.filter(({ key }) => countOf(key)).length + (dormantCount ? 1 : 0);
-  // Closed, a card returns to its lane; its name is where focus lands.
+  const openRow = openId ? allRows.find((row) => row.student.id === openId) : undefined;
+  const dormantCount = counts.dormant;
+
+  // Closed on phone, return focus to that student's card.
   useEffect(() => {
     if (expanded || busyStudent || !focusBack.current) return;
     const id = focusBack.current;
     focusBack.current = "";
-    const name = Array.from(document.querySelectorAll<HTMLElement>("[data-student-id]")).find(card => card.dataset.studentId === id)
-      ?.querySelector<HTMLElement>(".teacher-setup__profile");
-    // A renamed student the search no longer matches leaves focus on the search.
-    (name ?? search.current)?.focus({ preventScroll: true });
+    const target = Array.from(document.querySelectorAll<HTMLElement>("[data-student-id]"))
+      .find((card) => card.dataset.studentId === id)
+      ?.querySelector<HTMLElement>(".teacher-setup__profile, .teacher-master-row__button");
+    (target ?? search.current)?.focus({ preventScroll: true });
   }, [expanded, busyStudent]);
+
   const noticeProps = {
-    onMeet, onDismiss, onWaive, waivingId,
+    onMeet,
+    onDismiss,
+    onWaive,
+    waivingId,
     onStudent: (student: AdminStudent, panel: "lessons" | "history" = "lessons") => {
-      if (!busyStudent) setExpanded({ studentId: student.id, panel });
+      if (!busyStudent) {
+        explicitlyClosed.current = false;
+        setExpanded({ studentId: student.id, panel });
+      }
     },
   };
 
-  const row = ({ student, progress, items }: StudentWorkspaceRow) => {
+  const renderFullCard = ({ student, progress, items }: StudentWorkspaceRow) => {
     const selected = expanded?.studentId === student.id ? expanded : null;
-    return <StudentSetupRow
-      key={student.id}
-      attention={items.length ? <NeedsYou {...noticeProps} embedded items={items} /> : null}
-      locked={Boolean(busyStudent)}
-      onBusy={busy => setBusyStudent(busy ? student.id : "")}
-      onChanged={onStudentsChanged}
-      onDeleted={(id, name) => {
-        setExpanded(null);
-        onStudentDeleted?.(id, name);
-      }}
-      notice={notices[student.id] ?? ""}
-      onNotice={message => setNotices(current => current[student.id] === message || (!message && !current[student.id]) ? current : { ...current, [student.id]: message })}
-      onSelect={panel => {
-        if (!panel) focusBack.current = student.id;
-        setExpanded(panel ? { ...selected, studentId: student.id, panel, homeworkId: undefined, openDetails: false } : null);
-      }}
-      onHomework={homeworkId => setExpanded(current => ({ studentId: student.id, panel: "history", homeworkId, homeworkRequestKey: (current?.homeworkRequestKey ?? 0) + 1 }))}
-      onWelcome={onWelcome}
-      sending={sending}
-      student={student}
-      progress={progress}
-      step={selected?.panel ?? null}
-      date={selected?.date}
-      time={selected?.time}
-      homeworkId={selected?.homeworkId}
-      homeworkRequestKey={selected?.homeworkRequestKey}
-      openDetails={selected?.openDetails}
-      comeBackDefaultVersion={defaultVersion}
-      token={token}
-    />;
+    return (
+      <StudentSetupRow
+        key={student.id}
+        attention={items.length ? <NeedsYou {...noticeProps} embedded items={items} /> : null}
+        locked={Boolean(busyStudent)}
+        onBusy={(busy) => setBusyStudent(busy ? student.id : "")}
+        onChanged={onStudentsChanged}
+        onDeleted={(id, name) => {
+          explicitlyClosed.current = false;
+          setExpanded(null);
+          onStudentDeleted?.(id, name);
+        }}
+        notice={notices[student.id] ?? ""}
+        onNotice={(message) =>
+          setNotices((current) =>
+            current[student.id] === message || (!message && !current[student.id])
+              ? current
+              : { ...current, [student.id]: message },
+          )
+        }
+        onSelect={(panel) => {
+          if (!panel) {
+            focusBack.current = student.id;
+            // On desktop master-detail, closing a sub-panel (Add lesson / Invite / Come-back)
+            // returns smoothly to the student's profile card; closing from profile closes the pane.
+            if (isDesktopSplit && selected?.panel && selected.panel !== "history") {
+              setExpanded({ studentId: student.id, panel: "history" });
+              return;
+            }
+            explicitlyClosed.current = true;
+            setExpanded(null);
+            return;
+          }
+          explicitlyClosed.current = false;
+          setExpanded({ ...selected, studentId: student.id, panel, homeworkId: undefined, openDetails: false, silentFocus: false });
+        }}
+        onHomework={(homeworkId) => {
+          explicitlyClosed.current = false;
+          setExpanded((current) => ({
+            studentId: student.id,
+            panel: "history",
+            homeworkId,
+            homeworkRequestKey: (current?.homeworkRequestKey ?? 0) + 1,
+          }));
+        }}
+        onWelcome={onWelcome}
+        sending={sending}
+        student={student}
+        progress={progress}
+        step={selected?.panel ?? null}
+        date={selected?.date}
+        time={selected?.time}
+        homeworkId={selected?.homeworkId}
+        homeworkRequestKey={selected?.homeworkRequestKey}
+        openDetails={selected?.openDetails}
+        silentFocus={Boolean(selected?.silentFocus) || !active}
+        comeBackDefaultVersion={defaultVersion}
+        token={token}
+      />
+    );
   };
-  const { done, total } = workspace.allSet;
 
-  return <section className="teacher-students" aria-labelledby="teacher-students-title">
-    <h2 className="visually-hidden" id="teacher-students-title">Students</h2>
-    {/* Open, one student is the whole screen: the board and its toolbar wait
-        (search is kept) and the card's Close brings them back. All students
-        said the same on a row of its own, so it went (10 November 2026). */}
-    {openRow ? null : <>
-      <div className="teacher-students__bar">
-        <label className="teacher-students__search">
-          <span className="visually-hidden">Find a student</span>
-          <input data-homework-exit disabled={Boolean(busyStudent)} onChange={event => setQuery(event.target.value)} placeholder="Find a student" ref={search} type="search" value={query} />
-        </label>
-        <button className="button button--coral" aria-label="Add a student" disabled={Boolean(busyStudent)} onClick={onAddStudent} type="button">
-          <UserPlus size={16} aria-hidden="true" />
-          <span className="teacher-students__add-full" aria-hidden="true">Add a student</span>
-          <span className="teacher-students__add-short" aria-hidden="true">Add</span>
-        </button>
-      </div>
-      {students?.length && total ? <div className="teacher-students__progress">
-        <p><strong>{done} of {total}</strong> {total === 1 ? "student is" : "students are"} all set</p>
-        <span className="teacher-students__meter" aria-hidden="true"><i style={{ width: `${Math.round(done / total * 100)}%` }} /></span>
-      </div> : null}
-      <NeedsYou {...noticeProps} heading="Check first" items={workspace.general} />
-    </>}
-    {error ? <div className="teacher-inline-error" role="alert"><p>{error}</p><button className="button button--outline button--small" onClick={onRetry} type="button">Try again</button></div> : null}
-    {!students && !error ? <p role="status">Loading your students…</p> : null}
-    {students && !students.length ? <p>No students yet. Press Add a student to set up your first.</p> : students && !anyShown ? <p role="status">No students match “{query.trim()}”.</p> : null}
-    {/* The open student, once, across the whole width: never squeezed into a lane. */}
-    {openRow ? <>
-      <ul className="teacher-students__open" aria-label="Open student">{row(openRow)}</ul>
-    </> : null}
-    {/* Keep the hidden board mounted so a default come-back email draft survives. */}
-    {lanes ? <div className="teacher-board" hidden={Boolean(openRow)} style={{ "--lanes": lanes } as CSSProperties}>
-      {GROUPS.map(({ key, title, hint }) => countOf(key) ? <section className="teacher-lane" aria-labelledby={`teacher-group-${key}`} key={key}>
-        <div className="teacher-lane__bar">
-          <h3 className="teacher-eyebrow" id={`teacher-group-${key}`}>{title} · {countOf(key)}</h3>
-          {hint ? <p>{hint}</p> : null}
+  const { done, total } = workspace.allSet;
+  const filterChips: { key: StudentFilter; label: string; count: number }[] = [
+    { key: "all", label: "All", count: counts.all },
+    { key: "active", label: "Active", count: counts.active },
+    { key: "weekly", label: "Weekly", count: counts.weekly },
+    { key: "attention", label: "Needs attention", count: counts.attention },
+    ...(dormantCount ? [{ key: "dormant" as const, label: "Dormant", count: dormantCount }] : []),
+  ];
+
+  // On phone (< 960px), opening a student hides the list chrome to keep the screen calm.
+  const hideChromeOnMobile = !isDesktopSplit && Boolean(openRow);
+
+  return (
+    <section className="teacher-students" aria-labelledby="teacher-students-title">
+      <h2 className="visually-hidden" id="teacher-students-title">Students</h2>
+
+      {hideChromeOnMobile ? null : (
+        <>
+          <div className="teacher-students__bar">
+            <label className="teacher-students__search">
+              <span className="visually-hidden">Find a student</span>
+              <input
+                data-homework-exit
+                disabled={Boolean(busyStudent)}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Find a student"
+                ref={search}
+                type="search"
+                value={query}
+              />
+            </label>
+            <button
+              className="button button--coral"
+              aria-label="Add a student"
+              disabled={Boolean(busyStudent)}
+              onClick={onAddStudent}
+              type="button"
+            >
+              <UserPlus size={16} aria-hidden="true" />
+              <span className="teacher-students__add-full" aria-hidden="true">Add a student</span>
+              <span className="teacher-students__add-short" aria-hidden="true">Add</span>
+            </button>
+          </div>
+
+          {students?.length ? (
+            <div className="teacher-students__controls">
+              <div className="teacher-filter-chips" role="group" aria-label="Filter students">
+                {filterChips.map((chip) => (
+                  <button
+                    aria-pressed={filter === chip.key}
+                    className={`teacher-filter-chip${filter === chip.key ? " is-active" : ""}`}
+                    disabled={Boolean(busyStudent)}
+                    key={chip.key}
+                    onClick={() => setFilter(chip.key)}
+                    type="button"
+                  >
+                    <span>{chip.label}</span>
+                    <span className="teacher-filter-chip__count">{chip.count}</span>
+                  </button>
+                ))}
+              </div>
+              {dormantCount && !editingDefault ? (
+                <button
+                  className="teacher-quiet teacher-dormant-default-btn"
+                  disabled={Boolean(busyStudent)}
+                  onClick={() => {
+                    setDefaultSaved(false);
+                    setEditingDefault(true);
+                  }}
+                  type="button"
+                >
+                  <Mail size={14} aria-hidden="true" />
+                  Default come-back email
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {editingDefault ? (
+            <DefaultComeBackEmail
+              token={token}
+              onSaved={() => {
+                setEditingDefault(false);
+                setDefaultSaved(true);
+                setDefaultVersion((value) => value + 1);
+              }}
+              onClose={() => setEditingDefault(false)}
+            />
+          ) : null}
+          {defaultSaved ? (
+            <p className="teacher-inline-success" role="status">
+              <Check size={15} aria-hidden="true" />
+              Saved. Each come-back email now starts from it.
+            </p>
+          ) : null}
+
+          {students?.length && total ? (
+            <div className="teacher-students__progress">
+              <p>
+                <strong>{done} of {total}</strong> {total === 1 ? "student is" : "students are"} all set
+              </p>
+              <span className="teacher-students__meter" aria-hidden="true">
+                <i style={{ width: `${Math.round((done / total) * 100)}%` }} />
+              </span>
+            </div>
+          ) : null}
+
+          <NeedsYou {...noticeProps} heading="Check first" items={workspace.general} />
+        </>
+      )}
+
+      {error ? (
+        <div className="teacher-inline-error" role="alert">
+          <p>{error}</p>
+          <button className="button button--outline button--small" onClick={onRetry} type="button">
+            Try again
+          </button>
         </div>
-        <ul className="teacher-lane__cards">
-          {shown[key].map(row)}
-        </ul>
-      </section> : null)}
-      {dormantCount ? <section className="teacher-lane teacher-dormant" aria-labelledby="teacher-dormant-title">
-        <div className="teacher-lane__bar teacher-dormant__bar">
-          <h3 className="teacher-eyebrow" id="teacher-dormant-title">Dormant · {dormantCount}</h3>
-          {!editingDefault ? <button className="button button--lilac button--compact" disabled={Boolean(busyStudent)} onClick={() => { setDefaultSaved(false); setEditingDefault(true); }} type="button">
-            <Mail size={15} aria-hidden="true" />Default come-back email
-          </button> : null}
-        </div>
-        {editingDefault ? <DefaultComeBackEmail token={token} onSaved={() => { setEditingDefault(false); setDefaultSaved(true); setDefaultVersion(value => value + 1); }} onClose={() => setEditingDefault(false)} /> : null}
-        {defaultSaved ? <p className="teacher-inline-success" role="status"><Check size={15} aria-hidden="true" />Saved. Each come-back email now starts from it.</p> : null}
-        {countOf("dormant") ? <ul className="teacher-lane__cards">
-          {shown.dormant.map(row)}
-        </ul> : null}
-      </section> : null}
-    </div> : null}
-  </section>;
+      ) : null}
+
+      {!students && !error ? <p role="status">Loading your students…</p> : null}
+      {students && !students.length ? (
+        <p>No students yet. Press Add a student to set up your first.</p>
+      ) : students && !filteredRows.length && !openRow ? (
+        <p role="status">
+          {query.trim() ? `No students match “${query.trim()}”.` : "No students in this filter."}
+        </p>
+      ) : null}
+
+      {isDesktopSplit ? (
+        students?.length ? (
+          <div className="teacher-students-split">
+            <div className="teacher-students-master" aria-label="Student list">
+              {filteredRows.length ? (
+                <ul className="teacher-students-master__list">
+                  {filteredRows.map((entry) => {
+                    const { student } = entry;
+                    const isSelected = openRow?.student.id === student.id;
+                    const taught = taughtGlanceLabel(student.lessonsTaught, student.minutesTaught);
+                    const hasFlag = !student.dormant && needsAttention(entry);
+                    const stageLabel = rowStageHint(entry);
+                    return (
+                      <li
+                        className={`teacher-master-row${isSelected ? " is-selected" : ""}${student.dormant ? " is-dormant" : ""}`}
+                        data-student-id={student.id}
+                        key={student.id}
+                      >
+                        <button
+                          aria-current={isSelected ? "true" : undefined}
+                          className="teacher-master-row__button"
+                          disabled={Boolean(busyStudent)}
+                          onClick={() => {
+                            explicitlyClosed.current = false;
+                            setExpanded({ studentId: student.id, panel: "history" });
+                          }}
+                          type="button"
+                        >
+                          <AccountAvatar mark={student.mark || defaultStudentMark(student.id)} name={student.name} />
+                          <span className="teacher-master-row__text">
+                            <span className="teacher-master-row__top">
+                              <strong>{student.name}</strong>
+                              {hasFlag ? <span className="teacher-master-row__dot" aria-label="Needs attention" /> : null}
+                            </span>
+                            <span className="teacher-master-row__meta">
+                              {taught ? <span>{taught}</span> : <span>{stageLabel}</span>}
+                              {student.weekly ? (
+                                <span className="teacher-master-row__tag">
+                                  <Repeat size={11} strokeWidth={2.4} aria-hidden="true" />
+                                  Weekly
+                                </span>
+                              ) : student.pausedWeekly ? (
+                                <span className="teacher-master-row__tag">
+                                  <Pause size={11} strokeWidth={2.4} aria-hidden="true" />
+                                  Paused
+                                </span>
+                              ) : student.dormant ? (
+                                <span className="teacher-master-row__tag">Dormant</span>
+                              ) : null}
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="teacher-students-master__empty" role="status">
+                  {query.trim() ? `No students match “${query.trim()}”.` : "No students in this filter."}
+                </p>
+              )}
+            </div>
+            <div className="teacher-students-detail" aria-label="Student details">
+              {openRow ? (
+                <ul className="teacher-students__open" aria-label="Open student">
+                  {renderFullCard(openRow)}
+                </ul>
+              ) : (
+                <div className="teacher-students-detail__empty">
+                  <p className="teacher-eyebrow">Student profile</p>
+                  <p>Choose a student on the left to view their details, plan, lessons and receipts.</p>
+                </div>
+              )}
+            </div>
+          </div>
+        ) : null
+      ) : (
+        <>
+          {openRow ? (
+            <ul className="teacher-students__open" aria-label="Open student">
+              {renderFullCard(openRow)}
+            </ul>
+          ) : null}
+          {!openRow && filteredRows.length ? (
+            <ul className="teacher-students__stacked" aria-label="Students">
+              {filteredRows.map(renderFullCard)}
+            </ul>
+          ) : null}
+        </>
+      )}
+    </section>
+  );
 }

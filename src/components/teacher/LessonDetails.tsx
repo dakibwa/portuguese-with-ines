@@ -2,7 +2,7 @@
 
 import { HOMEWORK, IN_PERSON, TUTOR_CITY } from "@/lib/tutor";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { X, ArrowLeft, Check, CheckCircle2, CircleX, Lock, Plus, Trash2, UserX } from "lucide-react";
+import { X, ArrowLeft, ArrowUpRight, Check, CheckCircle2, CircleX, Lock, Mail, MessageCircle, Phone, Plus, Trash2, UserX } from "lucide-react";
 import {
   addedByTeacher,
   canPutBack,
@@ -35,7 +35,7 @@ import { useLiveSiteConfig } from "@/lib/live-config";
 // When a card is charged, in the words the student reads (CardOnFile): at the
 // lesson's end while the no-show window is nothing, after it once there is one.
 const CHARGED = NO_SHOW_WINDOW_HOURS_AFTER ? "after the lesson" : "at the end of the lesson";
-import { dateKey, dateLabel, shownAsAdded } from "@/lib/teacher-calendar";
+import { dateKey, dateLabel, shownAsAdded, studentEmailHref, studentTelHref, studentWhatsAppHref } from "@/lib/teacher-calendar";
 import { AssetMark } from "@/components/BrandMarks";
 import { studentMark } from "@/lib/student-marks";
 import { MeetingLink } from "@/components/MeetingLink";
@@ -61,16 +61,18 @@ type Props = {
   onClose: () => void;
   /** `putBack`: the lesson she has just cancelled, which can still go back as it was. */
   onChanged: (message: string, putBack?: string) => void;
-  /** What it opens on: the lesson, its refund, or (from a weekly run's Cancel) its cancel step. */
-  initialAction?: "view" | "refund" | "cancel";
-  /** Start Cancel on the whole weekly run (when opened from the run's own Cancel button). */
+  /** What it opens on: the lesson, its change form, its refund, or (from a weekly run's Cancel) its cancel step. */
+  initialAction?: "view" | "change" | "refund" | "cancel";
+  /** Start Change or Cancel on the whole weekly run (when opened from the run's own button). */
   initialFollowing?: boolean;
   /**
-   * A modal dialog over the page, as her timetable opens a lesson, or the same
-   * details laid out in place within a student's dashboard: no scrim, no page
-   * scroll lock, no focus trap, and nothing else on the page closed.
+   * A modal dialog over the page (phone / editing clashes), a non-modal sticky
+   * inspector panel beside the desktop timetable, or inline within a student's
+   * dashboard: no scrim, no page scroll lock, and nothing else closed.
    */
-  presentation?: "dialog" | "inline";
+  presentation?: "dialog" | "inline" | "panel";
+  /** Jump directly to this student's card in Students. */
+  onOpenStudent?: (student: AdminStudent) => void;
   /** Inline, whether a change is being saved, so the page around it waits. */
   onBusy?: (busy: boolean) => void;
   /** Inline, the lesson's own date, status and level summary, shown first in the header so the date and controls flow together. */
@@ -214,6 +216,7 @@ export function LessonDetails({
   initialAction = "view",
   initialFollowing = false,
   presentation = "dialog",
+  onOpenStudent,
   onBusy,
   inlineHeading,
   onNoteSaved,
@@ -223,11 +226,13 @@ export function LessonDetails({
   const sameDayFeeLabel = formatPriceCents(liveConfig.sameDayFeeCents);
   const noShowFeeLabel = formatPriceCents(liveConfig.noShowFeeCents);
   const inline = presentation === "inline";
+  const panel = presentation === "panel";
+  const nonModal = inline || panel;
   const dialogRef = useRef<HTMLDialogElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const ids = useId();
-  // Inline, ids carry the instance; the timetable's dialog keeps the ones it
-  // has always had.
+  // Inline, ids carry the instance; the timetable's dialog/panel keeps the ones
+  // it has always had.
   const noShowHintId = inline ? `teacher-no-show-hint-${ids}` : "teacher-no-show-hint";
   const cancelMessageId = inline ? `teacher-cancel-message-${ids}` : "teacher-cancel-message";
   const changed = useRef(false);
@@ -531,6 +536,11 @@ export function LessonDetails({
         ? document.activeElement
         : null;
     const returnContainer = afterChangeFocusRef.current;
+    if (panel) {
+      // Non-modal right-hand desktop inspector: never lock page scroll or jump
+      // the viewport; keep keyboard escape handling clean.
+      return;
+    }
     if (inline) {
       // In place: focus moves to the named details, and back to the lesson
       // that opened them (or, once something changed and the lessons
@@ -538,12 +548,12 @@ export function LessonDetails({
       // already gone elsewhere on the page, such as to another lesson that was
       // pressed to replace these, it stays there. The opener is hidden while
       // these are open, so focus returns once React has shown it again.
-      const panel = panelRef.current;
-      panel?.focus();
+      const host = panelRef.current;
+      host?.focus();
       return () => {
         queueMicrotask(() => {
           const active = document.activeElement;
-          if (active && active !== document.body && !panel?.contains(active)) return;
+          if (active && active !== document.body && !host?.contains(active)) return;
           // Hiding the original opener can blur it before this effect mounts.
           // Find that same lesson after React reveals its compact row again.
           const opener = changed.current ? null : Array.from(returnContainer?.querySelectorAll<HTMLElement>("[data-lesson-id]") ?? [])
@@ -563,7 +573,19 @@ export function LessonDetails({
       // keyboard position at the stable week heading throughout that reload.
       restoreDialogFocus(changed.current ? returnContainer : previous);
     };
-  }, [afterChangeFocusRef, booking.id, inline]);
+  }, [afterChangeFocusRef, booking.id, inline, panel]);
+
+  // Escape closes the desktop right-hand inspector panel when idle on view.
+  useEffect(() => {
+    if (!panel) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && action === "view" && !busy && !savingNote && !editingNote) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [panel, action, busy, savingNote, editingNote, onClose]);
 
   // Inline, the dashboard waits while a change is being saved, and is released
   // if these details leave mid-way (a saved change closes them at once).
@@ -741,6 +763,11 @@ export function LessonDetails({
       {inline ? <X size={15} strokeWidth={2.4} aria-hidden="true" /> : <X size={20} aria-hidden="true" />}
     </button>
   );
+  const contactEmail = studentEmailHref(student?.email || booking.student_email);
+  const contactTel = studentTelHref(student?.phone || booking.student_phone);
+  const contactWhatsApp = studentWhatsAppHref(student?.phone || booking.student_phone);
+  const hasContactLinks = Boolean(contactEmail || contactTel || contactWhatsApp);
+
   // Set as a student's own lesson is (10 October 2026, at Dan's request): the
   // status, who, then when in bold with its length and place beneath, and the
   // actions side by side. Inline, the lesson's own row above already says who,
@@ -755,7 +782,22 @@ export function LessonDetails({
           asset={studentMark(booking.student_mark)?.src ?? "/visuals/v2-splats/one-to-one-splat-v2.svg"}
           className="teacher-lesson-mark"
         />
-        <h2 id="teacher-lesson-title">{booking.student_name}</h2>
+        <h2 id="teacher-lesson-title">
+          {student && onOpenStudent ? (
+            <button
+              aria-label={`Open ${booking.student_name}’s profile`}
+              className="teacher-student-jump"
+              onClick={() => onOpenStudent(student)}
+              title={`Open ${booking.student_name} in Students`}
+              type="button"
+            >
+              <span>{booking.student_name}</span>
+              <ArrowUpRight size={16} aria-hidden="true" />
+            </button>
+          ) : (
+            booking.student_name
+          )}
+        </h2>
         {/* Its status beside the name rather than a row of its own
             (27 October 2026, Dan: it felt disjointed). */}
         {status}
@@ -772,6 +814,28 @@ export function LessonDetails({
           <MeetingLink meetingUrl={booking.meeting_url} location={booking.location} status={booking.status} />
         ) : null}
       </div>
+      {action === "view" && hasContactLinks ? (
+        <div className="teacher-contact-links" aria-label={`Contact ${firstName}`}>
+          {contactWhatsApp ? (
+            <a className="teacher-contact-chip" href={contactWhatsApp} rel="noopener noreferrer" target="_blank">
+              <MessageCircle size={13} aria-hidden="true" />
+              WhatsApp
+            </a>
+          ) : null}
+          {contactTel ? (
+            <a className="teacher-contact-chip" href={contactTel}>
+              <Phone size={13} aria-hidden="true" />
+              Call
+            </a>
+          ) : null}
+          {contactEmail ? (
+            <a className="teacher-contact-chip" href={contactEmail}>
+              <Mail size={13} aria-hidden="true" />
+              Email
+            </a>
+          ) : null}
+        </div>
+      ) : null}
     </>
   );
   // What happened, recorded side by side: paid by hand, and a no-show
@@ -939,7 +1003,7 @@ export function LessonDetails({
         </>
       ) : null}
       {action === "view" && booking.notes ? (
-        <p className="teacher-history-lesson__note teacher-lesson-note"><span>Their note</span>{booking.notes}</p>
+        <p className="teacher-history-lesson__note teacher-lesson-note"><span>Their note</span> {booking.notes}</p>
       ) : null}
       {action === "view" && booking.status === "confirmed" ? (
         <div className="teacher-private-note my-lessons__facts">
@@ -1451,7 +1515,20 @@ export function LessonDetails({
     </>
   );
 
-  if (inline) {
+  if (panel) {
+    return (
+      <aside
+        aria-labelledby="teacher-lesson-title"
+        className={`teacher-lesson-dialog teacher-lesson-dialog--lesson teacher-lesson-dialog--panel${action === "homework" ? " teacher-lesson-dialog--homework" : ""}`}
+        ref={panelRef}
+        tabIndex={-1}
+      >
+        {dialogHead}
+        {main}
+      </aside>
+    );
+  }
+  if (nonModal) {
     return (
       <section
         aria-label={`${booking.student_name}’s lesson, ${shortDay(booking.starts_at)}, ${formatSlotTime(booking.starts_at)}–${formatSlotTime(booking.ends_at)}`}

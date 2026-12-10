@@ -1,13 +1,13 @@
 "use client";
 
 import { Fragment, useState, type ReactNode } from "react";
-import { ChevronDown, Repeat, X } from "lucide-react";
+import { ChevronDown, Pause, Play, Repeat, X } from "lucide-react";
 import { TeacherHomework } from "@/components/homework/lazy";
 import { PaidTick } from "@/components/teacher/PaidTick";
 import { PutBackButton } from "@/components/teacher/PutBack";
-import { addedByTeacher, canPutBack, paidByHand, setLessonPaid, type AdminBooking, type NoteHomework, type StudentNoteLesson } from "@/lib/admin-api";
+import { addedByTeacher, canPutBack, paidByHand, setLessonPaid, type AdminBooking, type AdminSeries, type NoteHomework, type StudentNoteLesson } from "@/lib/admin-api";
 import { formatBookedLessonLabel, formatMoneyCents, formatSlotTime } from "@/lib/booking-api";
-import { dateKey, dateLabel, shownAsAdded } from "@/lib/teacher-calendar";
+import { WEEKDAYS, dateKey, dateLabel, minuteLabel, shownAsAdded } from "@/lib/teacher-calendar";
 import { IN_PERSON } from "@/lib/tutor";
 
 function paymentLabel(booking: AdminBooking) {
@@ -147,13 +147,15 @@ const PAST_SHOWN = 8;
  * past and cancelled, newest first, with her notes beneath (Dan: "a homework
  * page for each student … it can build up over time").
  */
-export function StudentLessons({ bookings, notes, level, error, now, token, busy, selectedId, details, openNotes, onCancelRun, onCloseNotes, onBusy, onRetry, onOpenLesson, onCloseLesson, onRecordRefund, onPaid, onPutBack }: {
+export function StudentLessons({ bookings, series = [], notes, level, error, now, token, busy, selectedId, details, openNotes, onChangeRun, onPauseRun, onResumeRun, onCancelRun, onCloseNotes, onBusy, onRetry, onOpenLesson, onCloseLesson, onRecordRefund, onPaid, onPutBack }: {
   token: string;
   /** The lesson whose details are open in place, and those details. */
   selectedId: string | null;
   details: ((heading: ReactNode) => ReactNode) | null;
   /** Null until they have been read. */
   bookings: AdminBooking[] | null;
+  /** Recurring series metadata for this student (active & paused runs). */
+  series?: AdminSeries[];
   /** Her notes and their homework per lesson had; null while they load or if they couldn't. */
   notes: StudentNoteLesson[] | null;
   /** Their level now, so a lesson shows its own only where it differs. */
@@ -163,6 +165,12 @@ export function StudentLessons({ bookings, notes, level, error, now, token, busy
   busy: boolean;
   /** The lesson whose notes and homework are open in its row, from Homework to review. */
   openNotes: string | null;
+  /** A weekly run's Change: open its first upcoming lesson straight on changing every week. */
+  onChangeRun?: (firstLesson: AdminBooking) => void;
+  /** Pause an active weekly run (Pass 1A /admin/series/:id/pause). */
+  onPauseRun?: (seriesId: string, input: { until?: string; cancel_upcoming?: boolean; message?: string }) => Promise<void>;
+  /** Resume a paused weekly run (Pass 1A /admin/series/:id/resume). */
+  onResumeRun?: (seriesId: string) => Promise<void>;
   /** A weekly run's Cancel: open its first upcoming lesson straight on cancelling the run. */
   onCancelRun: (firstLesson: AdminBooking) => void;
   onCloseNotes: () => void;
@@ -179,10 +187,22 @@ export function StudentLessons({ bookings, notes, level, error, now, token, busy
   const [paying, setPaying] = useState("");
   const [paidError, setPaidError] = useState<{ id: string; message: string } | null>(null);
   const [openRuns, setOpenRuns] = useState<string[]>([]);
+  const [pausingRunId, setPausingRunId] = useState<string | null>(null);
+  const [pauseUntil, setPauseUntil] = useState("");
+  const [pauseCancelUpcoming, setPauseCancelUpcoming] = useState(false);
+  const [pauseMessage, setPauseMessage] = useState("");
+  const [runBusyId, setRunBusyId] = useState("");
+  const [runError, setRunError] = useState<{ id: string; message: string } | null>(null);
   const [showEarlier, setShowEarlier] = useState(false);
   const listed = bookings ?? [];
   const upcoming = upcomingLessons(listed, now);
   const entries = upcomingEntries(upcoming, now);
+  const seriesById = new Map(series.map((item) => [item.id, item]));
+  const renderedRunIds = new Set(entries.flatMap((entry) => ("run" in entry ? [entry.run.id] : [])));
+  // Active paused series with fewer than 2 upcoming lessons still appear here so Inês can resume them.
+  const standalonePausedRuns = series.filter(
+    (item) => item.status === "active" && item.paused && !renderedRunIds.has(item.id),
+  );
   const past = listed.filter(booking => booking.status === "cancelled" || Date.parse(booking.ends_at) <= now)
     .sort((a, b) => Date.parse(b.starts_at) - Date.parse(a.starts_at));
   const shared = sharedFacts(listed, now);
@@ -316,11 +336,86 @@ export function StudentLessons({ bookings, notes, level, error, now, token, busy
     );
   }
 
+  async function confirmPauseRun(seriesId: string) {
+    if (!onPauseRun || runBusyId) return;
+    setRunBusyId(seriesId);
+    setRunError(null);
+    try {
+      await onPauseRun(seriesId, {
+        ...(pauseUntil ? { until: pauseUntil } : {}),
+        ...(pauseCancelUpcoming ? { cancel_upcoming: true } : {}),
+        ...(pauseCancelUpcoming && pauseMessage.trim() ? { message: pauseMessage.trim() } : {}),
+      });
+      setPausingRunId(null);
+      setPauseUntil("");
+      setPauseCancelUpcoming(false);
+      setPauseMessage("");
+    } catch (caught) {
+      setRunError({ id: seriesId, message: caught instanceof Error ? caught.message : "That weekly run couldn’t be paused." });
+    } finally {
+      setRunBusyId("");
+    }
+  }
+
+  async function triggerResumeRun(seriesId: string) {
+    if (!onResumeRun || runBusyId) return;
+    setRunBusyId(seriesId);
+    setRunError(null);
+    try {
+      await onResumeRun(seriesId);
+    } catch (caught) {
+      setRunError({ id: seriesId, message: caught instanceof Error ? caught.message : "That weekly run couldn’t be resumed." });
+    } finally {
+      setRunBusyId("");
+    }
+  }
+
+  function pausedSeriesRow(item: AdminSeries) {
+    const weekday = WEEKDAYS.find((entry) => entry.value === item.weekday)?.name ?? "Week";
+    const timeText = minuteLabel(item.minuteOfDay);
+    const placeText = item.location === "porto" ? IN_PERSON : "Online";
+    const untilText = item.pausedUntil ? `Paused until ${dateLabel(item.pausedUntil, { day: "numeric", month: "short" })}` : "Paused";
+    const isWorking = runBusyId === item.id;
+    return (
+      <li className="teacher-history-lesson teacher-history-run teacher-history-run--paused teacher-lesson-row" key={`paused-${item.id}`}>
+        <div className="teacher-lesson-row__line">
+          <strong className="teacher-lesson-row__what teacher-history-run__when">
+            <Repeat className="teacher-history-run__mark" size={14} strokeWidth={2.4} aria-hidden="true" />
+            Every {weekday}
+            {" "}<span className="teacher-history-lesson__time"><i aria-hidden="true">· </i><span className="visually-hidden">, </span>{timeText}</span>
+            <span className="teacher-history-status is-muted">{untilText}</span>
+          </strong>
+          <div className="teacher-lesson-row__side">
+            {onResumeRun ? (
+              <button
+                className="teacher-quiet"
+                disabled={busy || Boolean(runBusyId)}
+                onClick={() => void triggerResumeRun(item.id)}
+                type="button"
+              >
+                <Play size={13} aria-hidden="true" />
+                {isWorking ? "Resuming…" : "Resume"}
+              </button>
+            ) : null}
+          </div>
+        </div>
+        <div className="teacher-lesson-row__foot">
+          <div className="teacher-lesson-row__facts">
+            <ul className="booking-payment-facts teacher-history-lesson__facts">
+              <li>{placeText}</li>
+              <li>No new weeks added while paused</li>
+            </ul>
+          </div>
+        </div>
+        {runError?.id === item.id ? <p className="teacher-inline-error" role="alert">{runError.message}</p> : null}
+      </li>
+    );
+  }
+
   /**
    * A weekly run as one row: the usual day and time, how many weeks and until
-   * when, the facts its weeks share, and Show weeks at its end (9 November
-   * 2026, Dan: it "could be reworked to save space"). Opening it lists each
-   * week beneath as a tile of the same kind.
+   * when, the facts its weeks share, inline Change + Pause/Resume + Cancel,
+   * and Show weeks at its end. Opening it lists each week beneath as a tile.
    */
   function runRow(run: WeeklyRun) {
     const open = openRuns.includes(run.id);
@@ -328,6 +423,8 @@ export function StudentLessons({ bookings, notes, level, error, now, token, busy
     const first = run.lessons[0];
     const last = run.lessons[run.lessons.length - 1];
     const payments = new Set(run.lessons.map(paymentLabel));
+    const seriesMeta = seriesById.get(run.id);
+    const isPaused = Boolean(seriesMeta?.paused);
     const facts = [
       place(pattern),
       lessonLength(pattern),
@@ -339,18 +436,56 @@ export function StudentLessons({ bookings, notes, level, error, now, token, busy
     const weekday = dateLabel(dateKey(new Date(pattern.starts_at)), { weekday: "long" });
     const runSelected = run.lessons.some(lesson => lesson.id === selectedId);
     const runLocked = first.payment_status === "processing" || first.same_day_fee_status === "processing";
+    const pausingHere = pausingRunId === run.id;
+    const isWorking = runBusyId === run.id;
+    const pauseUntilLabel = seriesMeta?.pausedUntil
+      ? `Paused until ${dateLabel(seriesMeta.pausedUntil, { day: "numeric", month: "short" })}`
+      : "Paused";
     return (
-      <li className={`teacher-history-lesson teacher-history-run teacher-lesson-row${open ? " is-open" : ""}`} key={`run-${run.id}`}>
+      <li className={`teacher-history-lesson teacher-history-run teacher-lesson-row${open ? " is-open" : ""}${isPaused ? " teacher-history-run--paused" : ""}`} key={`run-${run.id}`}>
         <div className="teacher-lesson-row__line">
           <strong className="teacher-lesson-row__what teacher-history-run__when">
             <Repeat className="teacher-history-run__mark" size={14} strokeWidth={2.4} aria-hidden="true" />
             Every {weekday}
             {" "}<span className="teacher-history-lesson__time"><i aria-hidden="true">· </i><span className="visually-hidden">, </span>{formatSlotTime(pattern.starts_at)}–{formatSlotTime(pattern.ends_at)}</span>
+            {isPaused ? <span className="teacher-history-status is-muted">{pauseUntilLabel}</span> : null}
           </strong>
           <div className="teacher-lesson-row__side">
-            {!runSelected ? <button type="button" className="teacher-quiet" data-homework-exit disabled={busy || runLocked}
+            {!runSelected && onChangeRun ? <button type="button" className="teacher-quiet" data-homework-exit disabled={busy || runLocked || Boolean(runBusyId)}
+              aria-label={`Change weekly lessons · Every ${weekday}`}
+              onClick={() => {
+                setPausingRunId(null);
+                if (!open) setOpenRuns(current => [...current, run.id]);
+                onChangeRun(first);
+              }}>
+              Change
+            </button> : null}
+            {!runSelected && isPaused && onResumeRun ? (
+              <button type="button" className="teacher-quiet" data-homework-exit disabled={busy || Boolean(runBusyId)}
+                aria-label={`Resume weekly lessons · Every ${weekday}`}
+                onClick={() => void triggerResumeRun(run.id)}>
+                <Play size={13} aria-hidden="true" />
+                {isWorking ? "Resuming…" : "Resume"}
+              </button>
+            ) : !runSelected && !isPaused && onPauseRun ? (
+              <button type="button" className="teacher-quiet" data-homework-exit disabled={busy || runLocked || Boolean(runBusyId)}
+                aria-expanded={pausingHere}
+                aria-label={`Pause weekly lessons · Every ${weekday}`}
+                onClick={() => {
+                  setRunError(null);
+                  setPauseUntil("");
+                  setPauseCancelUpcoming(false);
+                  setPauseMessage("");
+                  setPausingRunId(pausingHere ? null : run.id);
+                }}>
+                <Pause size={13} aria-hidden="true" />
+                Pause
+              </button>
+            ) : null}
+            {!runSelected ? <button type="button" className="teacher-quiet" data-homework-exit disabled={busy || runLocked || Boolean(runBusyId)}
               aria-label={`Cancel weekly lessons · Every ${weekday}`}
               onClick={() => {
+                setPausingRunId(null);
                 if (!open) setOpenRuns(current => [...current, run.id]);
                 onCancelRun(first);
               }}>
@@ -370,6 +505,59 @@ export function StudentLessons({ bookings, notes, level, error, now, token, busy
           <span className="teacher-history-run__span">{run.lessons.length} weeks, <span>{day(first)} to {day(last)}</span></span>
           {factList(facts)}
         </div></div>
+        {pausingHere ? (
+          <form
+            className="teacher-form teacher-run-pause"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void confirmPauseRun(run.id);
+            }}
+          >
+            <div className="teacher-run-pause__fields">
+              <label>
+                <span>Pause until <span className="teacher-field-optional">(optional)</span></span>
+                <input
+                  disabled={isWorking}
+                  min={dateKey(new Date(now))}
+                  onChange={(event) => setPauseUntil(event.target.value)}
+                  type="date"
+                  value={pauseUntil}
+                />
+              </label>
+              <label className="teacher-run-pause__check">
+                <input
+                  checked={pauseCancelUpcoming}
+                  disabled={isWorking}
+                  onChange={(event) => setPauseCancelUpcoming(event.target.checked)}
+                  type="checkbox"
+                />
+                <span>Also cancel unpaid upcoming lessons in this run</span>
+              </label>
+              {pauseCancelUpcoming ? (
+                <label>
+                  <span>Message for student <span className="teacher-field-optional">(optional)</span></span>
+                  <input
+                    disabled={isWorking}
+                    maxLength={400}
+                    onChange={(event) => setPauseMessage(event.target.value)}
+                    placeholder="Taking a short break, we’ll pick back up soon."
+                    type="text"
+                    value={pauseMessage}
+                  />
+                </label>
+              ) : null}
+            </div>
+            <div className="teacher-dialog-actions">
+              <button className="button button--lilac button--small" disabled={isWorking} type="submit">
+                {isWorking ? "Pausing…" : "Pause weekly run"}
+              </button>
+              <button className="button button--outline button--small" disabled={isWorking} onClick={() => setPausingRunId(null)} type="button">
+                Keep active
+              </button>
+            </div>
+          </form>
+        ) : null}
+        {runError?.id === run.id ? <p className="teacher-inline-error" role="alert">{runError.message}</p> : null}
         {open ? <ul className="teacher-history-list teacher-history-run__weeks" id={weeksId}>{run.lessons.map(lesson => <Fragment key={lesson.id}>{lessonRow(lesson, facts)}</Fragment>)}</ul> : null}
       </li>
     );
@@ -383,13 +571,16 @@ export function StudentLessons({ bookings, notes, level, error, now, token, busy
     return <div className="teacher-inline-error" role="alert"><p>{error}</p><button className="teacher-quiet" onClick={onRetry} type="button">Try again</button></div>;
   }
   if (bookings === null) return <p role="status">Loading lesson history…</p>;
-  if (bookings.length === 0) return <p className="teacher-history-empty">No lessons recorded yet.</p>;
+  if (bookings.length === 0 && standalonePausedRuns.length === 0) return <p className="teacher-history-empty">No lessons recorded yet.</p>;
   const hidden = past.length - shownPast.length;
   return (
     <>
-      {upcoming.length ? <section aria-labelledby="teacher-history-upcoming">
-        {head("teacher-history-upcoming", <>Upcoming <span>· {upcoming.length}</span></>)}
-        <ul className="teacher-history-list">{entries.map(entry => "run" in entry ? runRow(entry.run) : lessonRow(entry.booking))}</ul>
+      {upcoming.length || standalonePausedRuns.length ? <section aria-labelledby="teacher-history-upcoming">
+        {head("teacher-history-upcoming", <>Upcoming{upcoming.length ? <span> · {upcoming.length}</span> : null}</>)}
+        <ul className="teacher-history-list">
+          {entries.map(entry => "run" in entry ? runRow(entry.run) : lessonRow(entry.booking))}
+          {standalonePausedRuns.map(pausedSeriesRow)}
+        </ul>
       </section> : null}
       {past.length ? <section aria-labelledby="teacher-history-past">
         {head("teacher-history-past", <>Past &amp; cancelled <span>· {past.length}</span></>)}

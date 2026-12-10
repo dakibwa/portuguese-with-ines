@@ -19,7 +19,7 @@ import { createPortal } from "react-dom";
 import { CalendarCheck, CalendarMinus, CalendarPlus, ChevronDown, Plus, Trash2, Video, Globe, UserRound } from "lucide-react";
 import { type AdminBooking, type AvailabilityException, type OnlineOnlyPeriod } from "@/lib/admin-api";
 import { meetingHref } from "@/components/MeetingLink";
-import { formatSlotTime } from "@/lib/booking-api";
+import { formatSlotTime, portoTimeToUtc } from "@/lib/booking-api";
 import { timetableBounds } from "@/lib/timetable-bounds";
 import {
   WEEKDAYS,
@@ -52,19 +52,23 @@ import {
   type WeekHours,
 } from "@/lib/teacher-calendar";
 
+export type HoursMode = null | "week" | "weekly";
+
 type Props = {
   weekStart: string;
   hours: WeekHours;
   bookings: AdminBooking[];
   exceptions: AvailabilityException[];
   onlineOnly: OnlineOnlyPeriod[];
-  editing: boolean;
+  hoursMode: HoursMode;
+  selectedBookingId?: string | null;
+  now?: Date;
   interval: number;
   disabled: boolean;
   mobileDay: number;
   dayControlHost?: HTMLElement | null;
   status?: ReactNode;
-  /** Where Set exact hours waits, beside Save and View lessons at the top. */
+  /** Where Set exact hours waits, beside Done at the top of Every week mode. */
   exactHost?: HTMLElement | null;
   onSelectDay: (index: number) => void;
   onChange: (day: number, windows: TeachingWindow[]) => void;
@@ -77,15 +81,18 @@ type Props = {
    * which they replace.
    */
   onChooseHours: (date: string, original: HoursBlock | null, kind: HoursChoice, span: Span) => void;
-  /** A free time chosen for a lesson arranged elsewhere: its date and minute in Porto. */
+  /** A free time chosen for a lesson: its date and minute in Porto. */
   onAddLesson?: (date: string, minute: number) => void;
   onSelectBooking: (booking: AdminBooking) => void;
+  /** Drag-to-move a lesson to a new date and start minute in Porto. */
+  onMoveBooking?: (booking: AdminBooking, targetDate: string, targetMinute: number) => void;
+  /** Feedback when a drag-to-move drop is refused (overlap or past/future boundary). */
+  onMoveBlocked?: (reason: string) => void;
 };
 
 /**
- * The choice at the times she pressed or dragged over (11 November 2026,
- * Dan: "allow ines to drag over times to make it online only too"): add a
- * lesson there, or what those hours are, their times set exactly first.
+ * The choice at the times she pressed or dragged over in This week hours mode:
+ * time off, online only, extra hours, or add a lesson there.
  */
 type SlotMenu = {
   day: number;
@@ -99,8 +106,23 @@ type SlotMenu = {
   original: HoursBlock | null;
 };
 
-/** While editing her hours a drag marks lesson starts (`paint`); on dates it chooses times. */
+/** While editing her hours a drag marks lesson starts (`paint`); in This week mode it chooses times. */
 type Drag = { day: number; from: number; to: number; paint: boolean };
+
+/** Desktop drag-to-move state for a confirmed lesson card on the Timetable. */
+type LessonDrag = {
+  booking: AdminBooking;
+  origDate: string;
+  origMinute: number;
+  duration: number;
+  startX: number;
+  startY: number;
+  active: boolean;
+  targetDate: string;
+  targetMinute: number;
+  valid: boolean;
+  reason: string;
+};
 
 export function WeeklyTimetable({
   weekStart,
@@ -108,7 +130,9 @@ export function WeeklyTimetable({
   bookings,
   exceptions,
   onlineOnly,
-  editing,
+  hoursMode,
+  selectedBookingId = null,
+  now,
   interval,
   disabled,
   mobileDay,
@@ -122,14 +146,22 @@ export function WeeklyTimetable({
   onChooseHours,
   onAddLesson,
   onSelectBooking,
+  onMoveBooking,
+  onMoveBlocked,
 }: Props) {
-  const today = dateKey(new Date());
+  const editing = hoursMode === "weekly";
+  const editingWeek = hoursMode === "week";
+  const currentNow = now ?? new Date();
+  const today = dateKey(currentNow);
   const [focus, setFocus] = useState({
     day: WEEKDAYS[mobileDay].value,
     minute: 600,
   });
   const [exactDay, setExactDay] = useState(1);
   const [drag, setDrag] = useState<Drag | null>(null);
+  const [lessonDrag, setLessonDrag] = useState<LessonDrag | null>(null);
+  const lessonDragRef = useRef<LessonDrag | null>(null);
+  const lessonDragHandled = useRef(false);
   const [slotMenu, setSlotMenu] = useState<SlotMenu | null>(null);
   // The choice's two times as she types them, from and until.
   const [times, setTimes] = useState({ from: "", until: "" });
@@ -330,10 +362,16 @@ export function WeeklyTimetable({
 
   function toggle(day: number, minute: number) {
     if (disabled) return;
-    if (!editing) {
+    if (hoursMode === null) {
       setFocus({ day, minute });
-      // A time gone can only have a lesson recorded in it (15 October 2026,
-      // Dan); the server checks working hours for every future lesson.
+      // In normal Timetable view, clicking any slot opens the in-place quick-add dialog.
+      if (onAddLesson) onAddLesson(dateOf(day), minute);
+      return;
+    }
+    if (editingWeek) {
+      setFocus({ day, minute });
+      // A time gone can only have a lesson recorded in it; future dates open
+      // the hours popover (Time off / Online only / Extra hours).
       if (locked(day, minute)) {
         if (onAddLesson) openSlotMenu({ day, minute, single: true, span: null, original: null });
         return;
@@ -364,7 +402,7 @@ export function WeeklyTimetable({
   ) {
     pointerType.current = event.pointerType;
     dragHandled.current = false;
-    if (event.pointerType !== "mouse" || event.button !== 0 || disabled) return;
+    if (hoursMode === null || event.pointerType !== "mouse" || event.button !== 0 || disabled) return;
     if (
       editing ? !canPaintHours(hours[day] ?? [], interval) : locked(day, minute)
     )
@@ -536,7 +574,151 @@ export function WeeklyTimetable({
       window.removeEventListener("resize", follow);
     };
   });
-  useEffect(() => setSlotMenu(null), [weekStart, editing]);
+  useEffect(() => setSlotMenu(null), [weekStart, hoursMode]);
+
+  /** Validate whether a dragged lesson can land at (targetDate, targetMinute). */
+  function validateLessonDrop(booking: AdminBooking, duration: number, targetDate: string, targetMinute: number) {
+    if (targetMinute < 0 || targetMinute + duration > 1440) {
+      return { valid: false, reason: "Fits past midnight." };
+    }
+    if (offDays.has(targetDate)) {
+      return { valid: false, reason: `${dateLabel(targetDate, { weekday: "short", day: "numeric", month: "short" })} is a day off.` };
+    }
+    let startIso = "";
+    try {
+      startIso = portoTimeToUtc(targetDate, minuteLabel(targetMinute), booking.starts_at);
+    } catch {
+      return { valid: false, reason: "That time is unavailable." };
+    }
+    const targetStartMs = Date.parse(startIso);
+    const targetEndMs = targetStartMs + duration * 60_000;
+    const nowMs = currentNow.getTime();
+    const origWasPast = Date.parse(booking.starts_at) <= nowMs;
+    if (!origWasPast && targetStartMs <= nowMs) {
+      return { valid: false, reason: "Upcoming lessons can’t be dragged into the past." };
+    }
+    if (origWasPast && targetStartMs > nowMs) {
+      return { valid: false, reason: "Past lessons can’t be dragged into the future." };
+    }
+    const clash = bookings.find(
+      (other) =>
+        other.id !== booking.id &&
+        other.status === "confirmed" &&
+        Date.parse(other.starts_at) < targetEndMs &&
+        targetStartMs < Date.parse(other.ends_at),
+    );
+    if (clash) {
+      return { valid: false, reason: `Overlaps ${clash.student_name}’s lesson.` };
+    }
+    return { valid: true, reason: "" };
+  }
+
+  /** Begin desktop mouse drag-to-move on a confirmed lesson card. */
+  function beginLessonDrag(
+    event: PointerEvent<HTMLButtonElement>,
+    booking: AdminBooking,
+    origDate: string,
+    origMinute: number,
+  ) {
+    lessonDragHandled.current = false;
+    if (hoursMode !== null || !onMoveBooking || disabled || event.pointerType !== "mouse" || event.button !== 0) return;
+    if (booking.payment_status === "processing" || booking.same_day_fee_status === "processing" || booking.charge_started_at) return;
+    const duration = Math.max(step, Math.round((Date.parse(booking.ends_at) - Date.parse(booking.starts_at)) / 60_000));
+    const initial: LessonDrag = {
+      booking,
+      origDate,
+      origMinute,
+      duration,
+      startX: event.clientX,
+      startY: event.clientY,
+      active: false,
+      targetDate: origDate,
+      targetMinute: origMinute,
+      valid: true,
+      reason: "",
+    };
+    lessonDragRef.current = initial;
+
+    const onMove = (moveEvent: globalThis.PointerEvent) => {
+      const current = lessonDragRef.current;
+      if (!current) return;
+      const dist = Math.hypot(moveEvent.clientX - current.startX, moveEvent.clientY - current.startY);
+      if (!current.active && dist < 6) return;
+      lessonDragHandled.current = true;
+      const under = document.elementsFromPoint(moveEvent.clientX, moveEvent.clientY);
+      const cell = under.find((el): el is HTMLElement => el instanceof HTMLElement && el.hasAttribute("data-slot-minute"));
+      if (!cell) {
+        if (!current.active) {
+          const next = { ...current, active: true };
+          lessonDragRef.current = next;
+          setLessonDrag(next);
+        }
+        return;
+      }
+      const targetDay = Number(cell.dataset.slotDay);
+      const rawMinute = Number(cell.dataset.slotMinute);
+      const targetDate = dateOf(targetDay);
+      const targetMinute = Math.min(1440 - current.duration, Math.max(0, rawMinute));
+      const sameSpot = targetDate === current.origDate && targetMinute === current.origMinute;
+      const check = sameSpot ? { valid: true, reason: "" } : validateLessonDrop(current.booking, current.duration, targetDate, targetMinute);
+      if (
+        current.active &&
+        current.targetDate === targetDate &&
+        current.targetMinute === targetMinute &&
+        current.valid === check.valid &&
+        current.reason === check.reason
+      ) {
+        return;
+      }
+      const next: LessonDrag = {
+        ...current,
+        active: true,
+        targetDate,
+        targetMinute,
+        valid: check.valid,
+        reason: check.reason,
+      };
+      lessonDragRef.current = next;
+      setLessonDrag(next);
+    };
+
+    const cleanup = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+      window.removeEventListener("keydown", onKey);
+    };
+
+    const onCancel = () => {
+      cleanup();
+      lessonDragRef.current = null;
+      setLessonDrag(null);
+    };
+
+    const onKey = (keyEvent: globalThis.KeyboardEvent) => {
+      if (keyEvent.key === "Escape") onCancel();
+    };
+
+    const onUp = () => {
+      const finished = lessonDragRef.current;
+      cleanup();
+      lessonDragRef.current = null;
+      setLessonDrag(null);
+      if (!finished?.active) return;
+      const sameSpot = finished.targetDate === finished.origDate && finished.targetMinute === finished.origMinute;
+      if (sameSpot) return;
+      if (!finished.valid) {
+        if (finished.reason) onMoveBlocked?.(finished.reason);
+        return;
+      }
+      onMoveBooking(finished.booking, finished.targetDate, finished.targetMinute);
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
+    window.addEventListener("keydown", onKey);
+  }
 
   function moveFocus(
     event: KeyboardEvent<HTMLButtonElement>,
@@ -602,17 +784,18 @@ export function WeeklyTimetable({
 
   function dayLabel(index: number) {
     const date = shiftDate(weekStart, index);
+    const collapsed = isCollapsedWeekend(index);
     return <>
       <span>{WEEKDAYS[index].short}</span>
       {!editing ? <strong className={date === today ? "teacher-day-today" : undefined}>
         {date === today ? <span className="visually-hidden">Today, </span> : null}{Number(date.slice(-2))}
-      </strong> : <span className="teacher-day-full-name">{WEEKDAYS[index].name.slice(3)}</span>}
+      </strong> : collapsed ? null : <span className="teacher-day-full-name">{WEEKDAYS[index].name.slice(3)}</span>}
     </>;
   }
 
   return (
     <>
-      {!editing && dayControlHost ? createPortal(daySwitches(activeDay), dayControlHost) : null}
+      {editingWeek && dayControlHost ? createPortal(daySwitches(activeDay), dayControlHost) : null}
       {editing && exactHost ? createPortal(
         <button
           aria-controls={exactOpen ? exactId : undefined}
@@ -717,7 +900,7 @@ export function WeeklyTimetable({
         </div>
       ) : null}
       <div
-        className={`teacher-timetable ${editing ? "teacher-timetable--editing" : ""}`}
+        className={`teacher-timetable ${editing ? "teacher-timetable--editing" : editingWeek ? "teacher-timetable--week-edit" : ""}${lessonDrag?.active ? " is-moving-lesson" : ""}`}
         ref={gridRef}
         style={{ "--teacher-days": shown.length, "--teacher-day-cols": dayCols, "--slot-count": minutes.length, "--slot-step": step } as CSSProperties}
       >
@@ -737,7 +920,7 @@ export function WeeklyTimetable({
                     onSelectDay(index);
                     setFocus(current => ({ ...current, day: day.value }));
                   }}>{dayLabel(index)}</button>
-                {!editing && !collapsed ? daySwitches(index) : null}
+                {editingWeek && !collapsed ? daySwitches(index) : null}
               </div>
             </div>;
           })}
@@ -923,25 +1106,28 @@ export function WeeklyTimetable({
                         : `${weekly.find((span) => span.start < cellEnd && minute < span.end)?.note || "blocked"} every week`;
                     const kinds = offersExtraHours([...windows, ...extraWindows], { start: minute, end: cellEnd }, interval)
                       ? "time off, online only or extra hours" : "time off or online only";
+                    const slotActionLabel = hoursMode === null
+                      ? onAddLesson
+                        ? `${minuteLabel(minute)}–${minuteLabel(cellEnd)}, ${dateLabel(date)}${usual ? ", in your weekly hours" : ""}${off ? ", day off" : blockedHere ? ", off" : onlineHere ? ", online only" : ""}: add a lesson`
+                        : `${minuteLabel(minute)}, ${dateLabel(date)}`
+                      : fixed
+                        ? `${minuteLabel(minute)}, ${dateLabel(date)}, ${reason}${past && onAddLesson ? ": add a past lesson" : ""}`
+                        : blockedHere
+                          ? `${minuteLabel(minute)}–${minuteLabel(cellEnd)}, ${dateLabel(date)}, off: change`
+                          : extraHere
+                            ? `${minuteLabel(minute)}–${minuteLabel(cellEnd)}, ${dateLabel(date)}, extra hours${onlineHere ? ", online only" : ""}: change`
+                            : onlineHere
+                              ? `${minuteLabel(minute)}–${minuteLabel(cellEnd)}, ${dateLabel(date)}, online only: change`
+                              : `${minuteLabel(minute)}–${minuteLabel(cellEnd)}, ${dateLabel(date)}${usual ? ", in your weekly hours" : ""}: add a lesson, ${kinds}`;
                     return (
                       <button
                         key={minute}
                         type="button"
                         className={`teacher-time-slot ${bookable ? "is-available" : ""} ${onlineHere ? "is-online-only" : ""} ${blocked && !off ? "is-blocked" : ""} ${chosen ? "is-chosen" : ""} ${labelled ? "is-labelled" : ""} ${weeklyClass} ${hourClass}`}
-                        aria-pressed={fixed ? undefined : blocked}
-                        aria-disabled={(past && !onAddLesson) || undefined}
-                        aria-expanded={fixed && !onAddLesson ? undefined : expanded}
-                        aria-label={
-                          fixed
-                            ? `${minuteLabel(minute)}, ${dateLabel(date)}, ${reason}${past && onAddLesson ? ": add a past lesson" : ""}`
-                            : blockedHere
-                              ? `${minuteLabel(minute)}–${minuteLabel(cellEnd)}, ${dateLabel(date)}, off: change`
-                              : extraHere
-                                ? `${minuteLabel(minute)}–${minuteLabel(cellEnd)}, ${dateLabel(date)}, extra hours${onlineHere ? ", online only" : ""}: change`
-                                : onlineHere
-                                  ? `${minuteLabel(minute)}–${minuteLabel(cellEnd)}, ${dateLabel(date)}, online only: change`
-                                  : `${minuteLabel(minute)}–${minuteLabel(cellEnd)}, ${dateLabel(date)}${usual ? ", in your weekly hours" : ""}: add a lesson, ${kinds}`
-                        }
+                        aria-pressed={hoursMode === null || fixed ? undefined : blocked}
+                        aria-disabled={(hoursMode === "week" && past && !onAddLesson) || undefined}
+                        aria-expanded={hoursMode === null || (fixed && !onAddLesson) ? undefined : expanded}
+                        aria-label={slotActionLabel}
                         {...pointer}
                         onClick={() => {
                           if (dragHandled.current) {
@@ -982,17 +1168,30 @@ export function WeeklyTimetable({
                             location: booking.location,
                             status: booking.status,
                           });
+                          const isSelected = selectedBookingId === booking.id;
+                          const isDragging = lessonDrag?.active && lessonDrag.booking.id === booking.id;
+                          const canDrag = hoursMode === null && Boolean(onMoveBooking) && !disabled &&
+                            booking.payment_status !== "processing" && booking.same_day_fee_status !== "processing" && !booking.charge_started_at;
                           return (
                           <Fragment key={`${booking.id}-${position}`}>
                           <button
                             type="button"
-                            className={`teacher-calendar-lesson ${booking.location === "porto" ? "teacher-calendar-lesson--porto" : ""}${short ? " teacher-calendar-lesson--short" : ""}${booking.attendance_status === "no_show" ? " teacher-calendar-lesson--no-show" : ""}${shownAsAdded(booking) ? " teacher-calendar-lesson--added" : ""}`}
+                            data-booking-id={booking.id}
+                            className={`teacher-calendar-lesson ${booking.location === "porto" ? "teacher-calendar-lesson--porto" : ""}${short ? " teacher-calendar-lesson--short" : ""}${booking.attendance_status === "no_show" ? " teacher-calendar-lesson--no-show" : ""}${shownAsAdded(booking) ? " teacher-calendar-lesson--added" : ""}${isSelected ? " is-selected" : ""}${isDragging ? " is-dragging" : ""}${canDrag ? " is-draggable" : ""}`}
                             style={{
                               top,
                               height,
                             }}
+                            aria-current={isSelected ? "true" : undefined}
                             aria-label={`${booking.student_name}, ${dateLabel(date)}, ${formatSlotTime(booking.starts_at)} to ${formatSlotTime(booking.ends_at)}, ${booking.location === "porto" ? "in Porto" : "online"}${booking.attendance_status === "no_show" ? ", marked as a no-show" : ""}${shownAsAdded(booking) ? ", added by you" : ""}. View lesson`}
-                            onClick={() => onSelectBooking(booking)}
+                            onPointerDown={(event) => beginLessonDrag(event, booking, date, bookingStart)}
+                            onClick={() => {
+                              if (lessonDragHandled.current) {
+                                lessonDragHandled.current = false;
+                                return;
+                              }
+                              onSelectBooking(booking);
+                            }}
                           >
                             <span className="teacher-lesson-time">
                               {formatSlotTime(booking.starts_at)}–
@@ -1049,6 +1248,19 @@ export function WeeklyTimetable({
                         },
                       )
                     : null}
+                  {lessonDrag?.active && lessonDrag.targetDate === date ? (
+                    <div
+                      aria-hidden="true"
+                      className={`teacher-drop-ghost ${lessonDrag.valid ? "is-valid" : "is-conflict"}`}
+                      style={{
+                        top: `calc(${(lessonDrag.targetMinute - start) / step} * var(--teacher-slot-height) + 2px)`,
+                        height: `max(var(--teacher-lesson-min-height, 38px), calc(${lessonDrag.duration / step} * var(--teacher-slot-height) - 4px))`,
+                      }}
+                    >
+                      <span>{minuteLabel(lessonDrag.targetMinute)}–{minuteLabel(lessonDrag.targetMinute + lessonDrag.duration)}</span>
+                      <strong>{lessonDrag.valid ? lessonDrag.booking.student_name : lessonDrag.reason}</strong>
+                    </div>
+                  ) : null}
                 </div>
               );
             })}
@@ -1056,8 +1268,7 @@ export function WeeklyTimetable({
         </div>
       </div>
 
-      {/* The key reads the week; while she edits her hours, the marked
-          starts and their two dabs above say it all. */}
+      {/* The key reads the week; while she edits weekly hours, show status only. */}
       {!editing ? (
         <div className="teacher-grid-footnote">
           <div className="teacher-calendar-key" role="group" aria-label="Timetable key">
@@ -1099,6 +1310,10 @@ export function WeeklyTimetable({
               {IN_PERSON}
             </span>
           </div>
+          {status}
+        </div>
+      ) : status ? (
+        <div className="teacher-grid-footnote teacher-grid-footnote--editing">
           {status}
         </div>
       ) : null}

@@ -101,6 +101,7 @@ import {
   shortMonth,
   stopSeries,
   type BookingWeek,
+  type ExpressionOfTheWeek,
   type ManagedBooking,
   type LessonType,
   type RepeatChoice,
@@ -913,6 +914,8 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
   const [noticeHours, setNoticeHours] = useState(NOTICE_HOURS);
   const [lateFeeCents, setLateFeeCents] = useState(SAME_DAY_RESCHEDULE_FEE_CENTS);
   const [noShowFeeCents, setNoShowFeeCents] = useState(NO_SHOW_FEE_CENTS);
+  const [expressionsOpenToStudents, setExpressionsOpenToStudents] = useState(false);
+  const [expressionOfTheWeek, setExpressionOfTheWeek] = useState<ExpressionOfTheWeek | null>(null);
   // The free time after each lesson, so two picked lessons keep it between
   // them just as the Worker will insist when they are booked.
   const [lessonGapMinutes, setLessonGapMinutes] = useState(0);
@@ -1231,12 +1234,14 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
     setPaymentConfigurationError("");
     setLessonTypesError("");
     listLessonTypes()
-      .then(({ lessonTypes: types, postpay: postpayOn, paymentReady, paymentMode, minimumNoticeHours, sameDayFeeCents, noShowFeeCents: liveNoShowFeeCents }) => {
+      .then(({ lessonTypes: types, postpay: postpayOn, paymentReady, paymentMode, minimumNoticeHours, sameDayFeeCents, noShowFeeCents: liveNoShowFeeCents, expressionsOpenToStudents: openExpressions, expressionOfTheWeek: weeklyExpression }) => {
         if (request !== lessonTypesRequest.current) return;
         setLessonTypes(types);
         if (minimumNoticeHours !== undefined) setNoticeHours(minimumNoticeHours);
         if (sameDayFeeCents !== undefined) setLateFeeCents(sameDayFeeCents);
         if (liveNoShowFeeCents !== undefined) setNoShowFeeCents(liveNoShowFeeCents);
+        setExpressionsOpenToStudents(Boolean(openExpressions));
+        setExpressionOfTheWeek(openExpressions ? weeklyExpression ?? null : null);
         if (paymentMode === "prepay" || paymentReady === false || (postpayOn && !STRIPE_PUBLISHABLE_READY)) {
           setPaymentConfigurationError(
             `Online payment is temporarily unavailable, so booking is paused. Please message ${TUTOR_NAME} instead.`
@@ -3712,6 +3717,20 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
             </ul>
           </div>
         </section>
+        {expressionsOpenToStudents && expressionOfTheWeek ? (
+          <aside className="booking-success__expression" aria-label="Expression of the week">
+            <p className="booking-success__expression-label">Expression of the week</p>
+            <p className="booking-success__expression-phrase" lang="pt-PT">
+              {expressionOfTheWeek.expression}
+            </p>
+            {expressionOfTheWeek.meaningEn ? (
+              <p className="booking-success__expression-meaning">{expressionOfTheWeek.meaningEn}</p>
+            ) : null}
+            {expressionOfTheWeek.literalEn ? (
+              <p className="booking-success__expression-literal">Literally: {expressionOfTheWeek.literalEn}</p>
+            ) : null}
+          </aside>
+        ) : null}
       </section>
     );
   }

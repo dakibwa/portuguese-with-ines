@@ -82,10 +82,12 @@ async function fixture(width, options = {}) {
     // Her students; Sam has two past lessons not marked paid, and Nora was set
     // up from a name alone and has no email yet.
     students: [
-      { id: "sam", name: "Sam Known", email: "sam@example.invalid", phone: "+351 912 345 678", nif: "123456789", signedIn: false, hasCard: false, cardForAllLessons: false, nextLessonAt: "2026-09-10T16:00:00.000Z", upcoming: 1, unpaidUpcoming: 1, weekly: 0, hasLessons: true, unpaidPast: 2, unpaidPastCents: 5000 },
-      { id: "alex", name: "Alex", email: "alex@example.invalid", phone: "", signedIn: true, hasCard: true, cardForAllLessons: true, nextLessonAt: null, upcoming: 0, unpaidUpcoming: 0, weekly: 1, hasLessons: true },
-      { id: "nora", name: "Nora Lima", email: "", phone: "", nif: "", signedIn: false, awaitingWelcome: true, hasCard: false, cardForAllLessons: false, nextLessonAt: null, upcoming: 0, unpaidUpcoming: 0, weekly: 0, hasLessons: false, prices: { 60: 2200, 90: 3300 }, ownPrices: { 60: 2200 } },
+      { id: "sam", name: "Sam Known", email: "sam@example.invalid", phone: "+351 912 345 678", nif: "123456789", signedIn: false, hasCard: false, cardForAllLessons: false, nextLessonAt: "2026-09-10T16:00:00.000Z", upcoming: 1, unpaidUpcoming: 1, weekly: 0, hasLessons: true, lessonsTaught: 4, minutesTaught: 270, unpaidPast: 2, unpaidPastCents: 5000 },
+      { id: "alex", name: "Alex", email: "alex@example.invalid", phone: "", signedIn: true, hasCard: true, cardForAllLessons: true, nextLessonAt: null, upcoming: 0, unpaidUpcoming: 0, weekly: 1, hasLessons: true, lessonsTaught: 6, minutesTaught: 360 },
+      { id: "nora", name: "Nora Lima", email: "", phone: "", nif: "", signedIn: false, awaitingWelcome: true, hasCard: false, cardForAllLessons: false, nextLessonAt: null, upcoming: 0, unpaidUpcoming: 0, weekly: 0, hasLessons: false, lessonsTaught: 0, minutesTaught: 0, prices: { 60: 2200, 90: 3300 }, ownPrices: { 60: 2200 } },
     ],
+    series: [],
+    plans: {},
     writes: [],
     accountWrites: [],
     availabilityReads: [],
@@ -185,6 +187,42 @@ async function fixture(width, options = {}) {
     if (path === "/admin/settings" && request.method() === "GET") return route.fulfill({ json: { settings: {} } });
     if (path === "/admin/lesson-types" && request.method() === "GET") return route.fulfill({ json: { lessonTypes: [] } });
     if (path === "/admin/snippets" && request.method() === "GET") return route.fulfill({ json: { snippets: [], limit: 30 } });
+    if (path === "/admin/series" && request.method() === "GET") {
+      const studentFilter = new URL(request.url()).searchParams.get("student");
+      const list = studentFilter ? state.series.filter((entry) => entry.studentId === studentFilter) : state.series;
+      return route.fulfill({ json: { series: list } });
+    }
+    const seriesAction = path.match(/^\/admin\/series\/([^/]+)\/(pause|resume)$/);
+    if (seriesAction && request.method() === "POST") {
+      const target = state.series.find((entry) => entry.id === seriesAction[1]) ?? {
+        id: seriesAction[1], studentId: "sam", lessonTypeId: "single", location: "porto",
+        weekday: 2, minuteOfDay: 570, occurrences: null, status: "active", paused: false,
+        pausedAt: null, pausedUntil: null, filledTo: null, createdAt: "2026-09-01T00:00:00.000Z",
+        updatedAt: "2026-09-07T10:15:00.000Z", endedAt: null,
+      };
+      if (!state.series.includes(target)) state.series.push(target);
+      if (seriesAction[2] === "pause") {
+        target.paused = true;
+        target.pausedAt = "2026-09-07T10:15:00.000Z";
+        target.pausedUntil = data?.until ?? null;
+        let cancelled = 0;
+        if (data?.cancel_upcoming) {
+          const pool = state.history ?? state.bookings;
+          for (const b of pool) {
+            if (b.series_id === target.id && b.status === "confirmed") {
+              b.status = "cancelled";
+              b.cancelled_by = "teacher";
+              cancelled += 1;
+            }
+          }
+        }
+        return route.fulfill({ json: { ok: true, series: target, cancelled, kept: 0 } });
+      }
+      target.paused = false;
+      target.pausedAt = null;
+      target.pausedUntil = null;
+      return route.fulfill({ json: { ok: true, series: target, filled: 2, skipped: 0 } });
+    }
     if (path === "/admin/expressions" && request.method() === "GET") return route.fulfill({ json: { expressions: [{
       id: "original-1", expression: "Partir o coco a rir", meaningPt: "Rir muito.", meaningEn: "To split your sides laughing",
       literalEn: "To crack the coconut laughing", examples: ["Com aquela história, partimos o coco a rir."],
@@ -458,7 +496,18 @@ async function fixture(width, options = {}) {
       return route.fulfill({ json: { booking } });
     }
     // Their plan and notes, on the dashboard beside their lessons.
-    if (/^\/admin\/students\/[^/]+\/notes$/.test(path)) return route.fulfill({ json: { plan: "", planUpdatedAt: null, lessons: [] } });
+    const planMatch = path.match(/^\/admin\/students\/([^/]+)\/plan$/);
+    if (planMatch && request.method() === "POST") {
+      const id = planMatch[1];
+      const planUpdatedAt = `2026-09-07T10:16:${String(++state.nextId % 60).padStart(2, "0")}.000Z`;
+      state.plans[id] = { plan: data.plan ?? "", planUpdatedAt };
+      return route.fulfill({ json: { plan: state.plans[id].plan, planUpdatedAt, lessons: [] } });
+    }
+    const notesMatch = path.match(/^\/admin\/students\/([^/]+)\/notes$/);
+    if (notesMatch) {
+      const savedPlan = state.plans[notesMatch[1]] ?? { plan: "", planUpdatedAt: null };
+      return route.fulfill({ json: { plan: savedPlan.plan, planUpdatedAt: savedPlan.planUpdatedAt, lessons: [] } });
+    }
     state.errors.push(
       `Unexpected fixture request: ${request.method()} ${path}`,
     );
@@ -472,18 +521,39 @@ async function fixture(width, options = {}) {
 
 const slot = (page, day, minute) =>
   page.locator(`[data-slot-day="${day}"][data-slot-minute="${minute}"]`);
+const inspector = (page) => page.locator(".teacher-lesson-dialog--lesson");
+async function showWeekEdit(page) {
+  await page.getByRole("tab", { name: /^Timetable/ }).click();
+  const edit = page.getByRole("button", { name: "Edit hours", exact: true });
+  const done = page.getByRole("button", { name: "Done", exact: true });
+  await edit.or(done).first().waitFor();
+  if (await edit.isVisible()) await edit.click();
+  const thisWeek = page.getByRole("radio", { name: "This week", exact: true });
+  if (!(await thisWeek.isChecked())) await thisWeek.locator("..").click();
+}
 async function showHours(page) {
   await page.getByRole("tab", { name: /^Timetable/ }).click();
-  const edit = page.getByRole("button", { name: /^Edit weekly hours/ });
-  // Just after a reload neither is there yet, and a missing button must not
-  // read as "already editing".
-  await edit.or(page.getByRole("heading", { name: "Your weekly hours", exact: true })).first().waitFor();
+  const edit = page.getByRole("button", { name: "Edit hours", exact: true });
+  const done = page.getByRole("button", { name: "Done", exact: true });
+  await edit.or(done).first().waitFor();
   if (await edit.isVisible()) await edit.click();
+  const everyWeek = page.getByRole("radio", { name: "Every week", exact: true });
+  if (!(await everyWeek.isChecked())) await everyWeek.locator("..").click();
 }
 async function showLessons(page) {
   await page.getByRole("tab", { name: /^Timetable/ }).click();
-  const lessons = page.getByRole("button", { name: "View lessons", exact: true });
-  if (await lessons.isVisible()) await lessons.click();
+  const done = page.getByRole("button", { name: "Done", exact: true });
+  if (await done.isVisible()) await done.click();
+}
+async function openStudentCard(page, name) {
+  const master = page.locator(".teacher-students-master .teacher-master-row__button").filter({ hasText: name }).first();
+  if (await master.isVisible()) {
+    await master.click();
+  } else {
+    const profileBtn = page.getByRole("button", { name: `Open ${name}’s profile`, exact: true });
+    if ((await profileBtn.getAttribute("aria-expanded")) !== "true") await profileBtn.click();
+  }
+  return studentRow(page, name);
 }
 // What she changed on a date. Each save also names that date's rows as her
 // page last read them (`expectedIds`), which one check below follows.
@@ -552,11 +622,14 @@ async function lessonLocation(page, name, location) {
 }
 
 try {
-  // Online only from the Timetable (11 November 2026): a day's switch beside
-  // Day off, a day being one or the other, and some hours by exact times;
-  // then extra hours on one date, at the same choice.
+  // Online only & time off from unified Edit hours -> This week (preserving
+  // online-only overrides while keeping normal Timetable day headers clean),
+  // with auto-save + 5-second Undo.
   for (const width of [1280, 390]) {
     const { page, state } = await fixture(width);
+    // Normal Timetable view has zero noisy Day off / Online only switches in headers.
+    await expect(page.getByRole("switch", { name: /Day off|Online only/ })).toHaveCount(0);
+    await showWeekEdit(page);
     const note = page.locator(".teacher-week .teacher-save-state");
     if (width === 390) await page.getByRole("button", { name: /^Wednesday 9 September/ }).click();
     const online = page.getByRole("switch", { name: "Online only, Wednesday 9 September", exact: true });
@@ -565,6 +638,13 @@ try {
     await online.click();
     await expect(page.locator(".teacher-week").getByRole("alert")).toContainText("Wed 9 Sept was not changed.");
     await expect(online).toHaveAttribute("aria-checked", "false");
+    await online.click();
+    await expect(online).toHaveAttribute("aria-checked", "true");
+    await expect(note).toHaveText("Wed 9 Sept is online only.");
+    // 5-second Undo restores prior online-only state in one click.
+    await page.locator(".teacher-hours-undo").click();
+    await expect(online).toHaveAttribute("aria-checked", "false");
+    await expect.poll(() => state.onlineOnlyPeriods).toEqual([]);
     await online.click();
     await expect(online).toHaveAttribute("aria-checked", "true");
     await expect(note).toHaveText("Wed 9 Sept is online only.");
@@ -647,13 +727,27 @@ try {
     state.studentsReply = undefined;
     await students.getByRole("button", { name: "Try again", exact: true }).click();
     await expect(students.getByRole("alert")).toHaveCount(0);
-    await expect(studentRow(page, "Alex")).toBeVisible();
-    // Stages are lanes side by side on a wide screen, each student one card in
-    // one of them, and stack on a phone without sideways scrolling.
-    await expect(students.locator(".teacher-student")).toHaveCount(3);
-    const laneTops = await students.locator(".teacher-lane").evaluateAll(lanes => lanes.map(lane => Math.round(lane.getBoundingClientRect().top)));
-    assert.ok(laneTops.length >= 2, "Her students fall into more than one stage");
-    assert.equal(new Set(laneTops).size === 1, width === 1280, `Lanes ${width === 1280 ? "sit side by side" : "stack"} at ${width}px`);
+    // Desktop shows side-by-side master-detail split; phone shows clean stacked cards.
+    if (width === 1280) {
+      await expect(students.locator(".teacher-students-master .teacher-master-row")).toHaveCount(3);
+      await expect(students.locator(".teacher-students-detail .teacher-student")).toHaveCount(1);
+      const [masterBox, detailBox] = await Promise.all([
+        students.locator(".teacher-students-master").boundingBox(),
+        students.locator(".teacher-students-detail").boundingBox(),
+      ]);
+      assert.ok(detailBox.x >= masterBox.x + masterBox.width - 1, "Master list and detail card sit side by side on desktop");
+      // Quick filter chips filter cleanly on desktop.
+      await students.locator(".teacher-filter-chip").filter({ hasText: "Weekly" }).click();
+      await expect(students.locator(".teacher-students-master .teacher-master-row")).toHaveCount(1);
+      await expect(students.locator(".teacher-students-master")).toContainText("Alex");
+      await expect(students.locator(".teacher-students-master")).toContainText("6 lessons · 6h taught");
+      await students.locator(".teacher-filter-chip").filter({ hasText: "All" }).click();
+      await expect(students.locator(".teacher-students-master .teacher-master-row")).toHaveCount(3);
+    } else {
+      await expect(students.locator(".teacher-students__stacked .teacher-student")).toHaveCount(3);
+      await expect(studentRow(page, "Alex")).toBeVisible();
+      await expect(studentRow(page, "Sam Known")).toContainText("4 lessons · 4.5h taught");
+    }
     await noOverflow(page);
     await page.getByRole("tab", { name: "Receipts", exact: true }).click();
     const receipts = page.locator(".teacher-receipts");
@@ -738,22 +832,10 @@ try {
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Space");
   await expect(slot(page, 1, 570)).toHaveAttribute("aria-pressed", "true");
-  assert.equal(state.writes.length, 0, "Selection alone must not save hours");
-  state.failHours = 1;
+  // Every week mode auto-saves after a short pause and offers 5-second Undo.
   await page
-    .getByRole("button", { name: "Save weekly hours", exact: true })
-    .click();
-  await page
-    .getByRole("alert")
-    .filter({ hasText: "Hours could not be saved" })
-    .waitFor();
-  await expect(slot(page, 1, 570)).toHaveAttribute("aria-pressed", "true");
-  await page
-    .getByRole("button", { name: "Save weekly hours", exact: true })
-    .click();
-  await page
-    .getByRole("status")
-    .filter({ hasText: "Weekly hours saved" })
+    .locator(".teacher-week .teacher-save-state")
+    .filter({ hasText: "Weekly hours saved." })
     .waitFor();
   assert.deepEqual(
     state.rules
@@ -772,56 +854,101 @@ try {
     { id: 2, weekday: 3, start_minute: 615, last_start_minute: 705 },
     "Another day's precise hours must survive painting",
   );
+  // A failed auto-save keeps the edit on screen and retries via Try again; Undo puts it back.
+  state.failHours = 1;
+  await slot(page, 1, 510).click();
+  await page
+    .getByRole("alert")
+    .filter({ hasText: "Hours could not be saved" })
+    .waitFor();
+  await expect(slot(page, 1, 510)).toHaveAttribute("aria-pressed", "true");
+  await page.locator(".teacher-save-strip").getByRole("button", { name: "Try again", exact: true }).click();
+  await page
+    .locator(".teacher-week .teacher-save-state")
+    .filter({ hasText: "Weekly hours saved." })
+    .waitFor();
+  await page.locator(".teacher-hours-undo").click();
+  await expect(slot(page, 1, 510)).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator(".teacher-week .teacher-save-state")).toContainText("Weekly hours put back.");
+  // Invalid exact hours surface an alert and never save until fixed.
+  const writesBeforeInvalid = state.writes.length;
   await slot(page, 3, 600).click();
   await expect(page.getByLabel("Wednesday window 1, start time")).toHaveValue(
     "10:15",
   );
   await page.getByLabel("Wednesday window 1, finish time").fill("09:00");
-  await expect(
-    page.getByRole("button", { name: "Save weekly hours", exact: true }),
-  ).toBeDisabled();
-  await page.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(page.locator(".teacher-hours-invalid")).toBeVisible();
+  await page.waitForTimeout(550);
+  assert.equal(state.writes.length, writesBeforeInvalid, "Invalid hours must not auto-save");
+  await page.getByLabel("Wednesday window 1, finish time").fill("11:45");
+  await expect(page.locator(".teacher-hours-invalid")).toHaveCount(0);
 
-  // Draft hours survive a lesson mutation and its subsequent booking reload.
-  await slot(page, 1, 510).click();
+  // Desktop lesson inspector sits non-modally beside Timetable without jumping the grid.
   await showLessons(page);
+  const gridBeforeInspect = await page.locator(".teacher-timetable").boundingBox();
   await page.getByRole("button", { name: /^Alex,.*View lesson$/ }).click();
-  await expect(page.getByRole("dialog").getByRole("link", { name: "Join Google Meet", exact: true })).toHaveAttribute("href", "https://meet.google.com/abc-defg-hij");
-  await page.getByRole("button", { name: "Mark no-show", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Mark as a no-show?" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Confirm no-show" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  const alexPanel = inspector(page);
+  await expect(alexPanel).toBeVisible();
+  const gridAfterInspect = await page.locator(".teacher-timetable").boundingBox();
+  assert.ok(
+    Math.abs(gridAfterInspect.x - gridBeforeInspect.x) <= 1 &&
+      Math.abs(gridAfterInspect.width - gridBeforeInspect.width) <= 1,
+    "Opening the desktop lesson inspector must not jump or resize the Timetable grid",
+  );
+  // 1-tap Email contact chip and Meet link sit right in the inspector.
+  await expect(alexPanel.getByRole("link", { name: "Email", exact: true })).toHaveAttribute("href", "mailto:now@example.invalid");
+  await expect(alexPanel.getByRole("link", { name: "Join Google Meet", exact: true })).toHaveAttribute("href", "https://meet.google.com/abc-defg-hij");
+  await alexPanel.getByRole("button", { name: "Mark no-show", exact: true }).click();
+  await expect(
+    alexPanel.getByRole("heading", { name: "Mark as a no-show?" }),
+  ).toBeVisible();
+  await alexPanel.getByRole("button", { name: "Confirm no-show" }).click();
+  await expect(alexPanel).toHaveCount(0);
   assert.equal(state.bookings[0].attendance_status, "no_show");
-  await showHours(page);
-  await expect(slot(page, 1, 510)).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Discard", exact: true }).click();
-  await showLessons(page);
+
+  // Drag-to-move a desktop lesson on Timetable shows a clean drop ghost and offers Undo.
+  const samBtn = page.getByRole("button", { name: /^Sam,.*View lesson$/ });
+  await slot(page, 3, 900).scrollIntoViewIfNeeded();
+  const samBox = await samBtn.boundingBox();
+  const targetBox = await slot(page, 3, 900).boundingBox();
+  await page.mouse.move(samBox.x + samBox.width / 2, samBox.y + samBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 10 });
+  await expect(page.locator(".teacher-drop-ghost.is-valid")).toBeVisible();
+  await page.mouse.up();
+  const movedBanner = page.locator(".teacher-workspace > .teacher-inline-success");
+  await expect(movedBanner).toContainText("Moved Sam to Wed 9 Sept, 15:00");
+  await expect.poll(() => state.bookings[1].starts_at).toBe("2026-09-09T14:00:00.000Z");
+  await movedBanner.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(movedBanner).toContainText("Moved Sam back to Tue 8 Sept, 14:00");
+  await expect.poll(() => state.bookings[1].starts_at).toBe("2026-09-08T13:00:00.000Z");
+
   const sam = page.getByRole("button", { name: /^Sam,.*View lesson$/ });
   await sam.click();
-  await expect(page.getByRole("dialog").getByRole("link", { name: "Join Google Meet", exact: true })).toHaveCount(0);
+  const samPanel = inspector(page);
+  await expect(samPanel.getByRole("link", { name: "Join Google Meet", exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await expect(sam).toBeFocused();
+  await expect(samPanel).toHaveCount(0);
   await sam.click();
   // Before the lesson starts the control is there, closed, with when it opens.
   await expect(
-    page.getByRole("button", { name: "Mark no-show", exact: true }),
+    samPanel.getByRole("button", { name: "Mark no-show", exact: true }),
   ).toBeDisabled();
   // Open from the start until the end, when the lesson is charged.
-  await expect(page.getByRole("dialog")).toContainText(/Available \d\d:\d\d–\d\d:\d\d/);
-  await page.getByRole("button", { name: "Change lesson", exact: true }).click();
-  await page.getByRole("dialog").getByLabel("Date", { exact: true }).fill("2026-09-10");
-  await page.getByRole("dialog").getByLabel("Time in Porto").fill("00:30");
+  await expect(samPanel).toContainText(/Available \d\d:\d\d–\d\d:\d\d/);
+  await samPanel.getByRole("button", { name: "Change lesson", exact: true }).click();
+  await samPanel.getByLabel("Date", { exact: true }).fill("2026-09-10");
+  await samPanel.getByLabel("Time in Porto").fill("00:30");
   state.failMove = 1;
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await page
+  await samPanel.getByRole("button", { name: "Save changes" }).click();
+  await samPanel
     .getByRole("alert")
     .filter({ hasText: "That time is unavailable" })
     .waitFor();
-  await expect(page.getByRole("dialog").getByLabel("Date", { exact: true })).toHaveValue("2026-09-10");
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(samPanel.getByLabel("Date", { exact: true })).toHaveValue("2026-09-10");
+  await samPanel.getByRole("button", { name: "Save changes" }).click();
+  await expect(samPanel).toHaveCount(0);
   assert.equal(
     state.bookings[1].starts_at,
     "2026-09-09T23:30:00.000Z",
@@ -830,8 +957,9 @@ try {
   assert.deepEqual(state.writes.at(-1), { path: "/admin/bookings/next/change", data: { startAt: "2026-09-09T23:30:00.000Z", following: false } },
     "only what differs is sent: her length and place stay as they are");
 
-  // A free time offers a choice rather than taking itself off: Escape puts
-  // the choice away and keeps her place.
+  // Edit hours -> This week: free times offer a choice (Time off, Online only, Extra hours)
+  // rather than taking themselves off immediately; Escape puts the choice away.
+  await showWeekEdit(page);
   const note = page.locator(".teacher-week .teacher-save-state");
   const writesBeforeChoice = state.writes.length;
   await slot(page, 2, 960).click();
@@ -1004,51 +1132,58 @@ try {
   );
   await page.getByRole("button", { name: "This week" }).click();
 
-  // No loose lessons: a free time asks whose lesson it is, and the lesson
-  // form belongs to that student.
+  // Clicking an open slot on Timetable opens the in-place New lesson dialog
+  // right on Timetable so Inês never loses context.
+  await showLessons(page);
   await expect(page.locator(".teacher-manual")).toHaveCount(0);
   await slot(page, 5, 1020).click();
-  await page.getByRole("button", { name: "Add a lesson here", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Sam Known", exact: true }).click();
-  const forSam = studentRow(page, "Sam Known");
-  const forSamForm = forSam.getByRole("region", { name: "Sam Known’s profile", exact: true });
-  await forSamForm.getByRole("radio", { name: "In Porto", exact: true }).check();
-  await forSamForm.getByRole("button", { name: "Add lesson and email student", exact: true }).click();
-  // The lesson is added in the student's row, keeping the chosen time.
-  await expect(forSam.getByRole("status")).toContainText("emailed");
-  await expect(forSamForm).toBeHidden();
+  const quickAdd = page.getByRole("dialog", { name: "New lesson" });
+  await expect(quickAdd).toBeVisible();
+  await quickAdd.getByRole("button", { name: /Sam Known/ }).click();
+  await quickAdd.getByRole("radio", { name: "In Porto", exact: true }).check();
+  await quickAdd.getByRole("button", { name: "Add lesson and email student", exact: true }).click();
+  // Stays right on Timetable after adding, keeping the chosen Porto time.
+  await expect(quickAdd).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: /^Timetable/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".teacher-workspace > .teacher-inline-success")).toContainText("emailed");
   assert.equal(state.writes.find((entry) => entry.path === "/admin/bookings").data.location, "porto");
   assert.equal(state.writes.find((entry) => entry.path === "/admin/bookings").data.studentId, "sam");
   assert.equal(state.writes.find((entry) => entry.path === "/admin/bookings").data.expectedPriceCents, 2500, "Her displayed lesson price is part of confirmation");
   assert.equal(state.writes.find((entry) => entry.path === "/admin/bookings").data.startAt, "2026-09-11T16:00:00.000Z", "The free time keeps its Porto date and time");
+  await page.getByRole("button", { name: /^Sam Known, .*11 September.*View lesson$/ }).click();
+  const manualPanel = inspector(page);
+  // 1-tap WhatsApp / Call / Email chips and clickable student jump sit right in the lesson inspector.
+  await expect(manualPanel.getByRole("link", { name: "WhatsApp", exact: true })).toHaveAttribute("href", "https://wa.me/351912345678");
+  await expect(manualPanel.getByRole("link", { name: "Call", exact: true })).toHaveAttribute("href", "tel:+351912345678");
+  await expect(manualPanel.getByRole("link", { name: "Email", exact: true })).toHaveAttribute("href", "mailto:sam@example.invalid");
+  await manualPanel.getByRole("button", { name: "Open Sam Known’s profile", exact: true }).click();
+  await expect(page.getByRole("tab", { name: /^Students/ })).toHaveAttribute("aria-selected", "true");
+  await expect(studentRow(page, "Sam Known")).toBeVisible();
   await showLessons(page);
   await page.getByRole("button", { name: /^Sam Known, .*11 September.*View lesson$/ }).click();
-  await page
+  await manualPanel
     .getByRole("button", { name: "Cancel lesson", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "Cancel this lesson?" }),
+    manualPanel.getByRole("heading", { name: "Cancel this lesson?" }),
   ).toBeVisible();
   assert.equal(
     state.bookings.find((entry) => entry.id.startsWith("manual")).status,
     "confirmed",
   );
   const cancellationMessage = "Olá Sam, I’m sorry, I’m unwell today.\nPlease reply and we can find another time.";
-  const messageField = page.getByLabel(/^Add a message to the email \(optional\)/);
+  const messageField = manualPanel.getByLabel(/^Add a message to the email \(optional\)/);
   await expect(messageField).toHaveAttribute("maxlength", "1000");
   await messageField.fill(cancellationMessage);
-  await page.getByRole("button", { name: "Back to lesson" }).click();
-  await page.getByRole("button", { name: "Cancel lesson", exact: true }).click();
+  await manualPanel.getByRole("button", { name: "Back to lesson" }).click();
+  await manualPanel.getByRole("button", { name: "Cancel lesson", exact: true }).click();
   await expect(messageField).toHaveValue(cancellationMessage);
-  const dialogBounds = await page.getByRole("dialog").boundingBox();
-  assert.ok(dialogBounds.y >= 0 && dialogBounds.y + dialogBounds.height <= page.viewportSize().height + 1,
-    "the cancellation stays inside the viewport after the calendar has scrolled");
   state.failCancel = 1;
-  await page.getByRole("button", { name: "Yes, cancel lesson" }).click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Please try again");
+  await manualPanel.getByRole("button", { name: "Yes, cancel lesson" }).click();
+  await expect(manualPanel.getByRole("alert")).toContainText("Please try again");
   await expect(messageField).toHaveValue(cancellationMessage);
-  await page.getByRole("button", { name: "Yes, cancel lesson" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await manualPanel.getByRole("button", { name: "Yes, cancel lesson" }).click();
+  await expect(manualPanel).toHaveCount(0);
   assert.equal(
     state.bookings.find((entry) => entry.id.startsWith("manual")).status,
     "cancelled",
@@ -1062,60 +1197,72 @@ try {
   assert.equal(state.bookings.find((entry) => entry.id.startsWith("manual")).status, "confirmed");
   assert.ok(state.writes.some(entry => /^\/admin\/bookings\/manual[^/]*\/restore$/.test(entry.path)));
 
-  // Her next lesson leads the page with its call: Alex's is happening now.
+  // Her next lesson sits in the right rail with its call: Alex's is happening now.
   const nextLesson = page.locator(".teacher-next");
   await expect(nextLesson).toContainText("Happening now");
   await expect(nextLesson).toContainText("Alex");
   await expect(
     nextLesson.getByRole("link", { name: "Join Google Meet with Alex", exact: true }),
   ).toHaveAttribute("href", "https://meet.google.com/abc-defg-hij");
-  await nextLesson.getByRole("button", { name: /Alex/ }).click();
-  await expect(page.getByRole("dialog")).toContainText("Alex");
+  await nextLesson.locator(".teacher-next__lesson").click();
+  await expect(inspector(page)).toContainText("Alex");
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(inspector(page)).toHaveCount(0);
 
-  // A free time adds a lesson there, its date and time already in place, and
-  // the lesson reads as hers rather than a student's booking.
+  // Someone new can be set up right inside QuickAddLesson and booked on Timetable.
   await slot(page, 4, 1080).click();
-  await page.getByRole("button", { name: "Add a lesson here", exact: true }).click();
   const addDialog = page.getByRole("dialog");
-  // Someone new is set up first, then the lesson keeps the time she chose.
-  await addDialog.getByRole("button", { name: "Add a new student", exact: true }).click();
+  await addDialog.getByRole("button", { name: "New student", exact: true }).click();
   await addDialog.getByLabel("Full name").fill("Kai");
   await addDialog.getByLabel("Email").fill("kai@example.invalid");
   await addDialog.getByRole("button", { name: "Next: their lessons", exact: true }).click();
-  const kai = studentRow(page, "Kai");
-  await kai.getByRole("region", { name: "Kai’s profile", exact: true }).getByRole("button", { name: "Add lesson", exact: true }).click();
-  await expect(kai.getByRole("status")).toContainText("18:00");
-  await expect(kai.getByRole("status")).not.toContainText("emailed");
+  await addDialog.getByRole("button", { name: "Add lesson", exact: true }).click();
+  await expect(addDialog).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: /^Timetable/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".teacher-workspace > .teacher-inline-success")).toContainText("18:00");
+  await expect(page.locator(".teacher-workspace > .teacher-inline-success")).not.toContainText("emailed");
   assert.equal(
     state.writes.filter((entry) => entry.path === "/admin/bookings").at(-1).data.startAt,
     "2026-09-10T17:00:00.000Z",
     "A lesson added from a time keeps that Porto time",
   );
-  await showLessons(page);
   await expect(
     page.getByRole("button", { name: /^Kai,.*added by you\. View lesson$/ }),
   ).toHaveClass(/teacher-calendar-lesson--added/);
 
-  // A student she already has: the lesson belongs to their account. A weekly
-  // slot says what was booked and which week was left out.
+  // A weekly run added right from Timetable keeps her on Timetable and says which week was left out.
   await slot(page, 2, 1080).click();
-  await page.getByRole("button", { name: "Add a lesson here", exact: true }).click();
-  const weeklyDialog = page.getByRole("dialog");
-  await weeklyDialog.getByRole("button", { name: "Sam Known", exact: true }).click();
-  await forSamForm.getByRole("radio", { name: "Weekly", exact: true }).check();
-  await expect(forSamForm.getByRole("radio", { name: "Until stopped", exact: true })).toBeChecked();
-  await forSamForm.getByRole("radio", { name: "4 weeks", exact: true }).check();
-  await forSamForm.getByRole("button", { name: "Add weekly lessons and email student", exact: true }).click();
-  await expect(forSam.getByRole("status")).toContainText("1 Oct left out");
+  const weeklyDialog = page.getByRole("dialog", { name: "New lesson" });
+  await weeklyDialog.getByRole("button", { name: /Sam Known/ }).click();
+  await weeklyDialog.getByRole("radio", { name: "Weekly", exact: true }).check();
+  await expect(weeklyDialog.getByRole("radio", { name: "Until stopped", exact: true })).toBeChecked();
+  await weeklyDialog.getByRole("radio", { name: "4 weeks", exact: true }).check();
+  await weeklyDialog.getByRole("button", { name: "Add weekly lessons and email student", exact: true }).click();
+  await expect(weeklyDialog).toHaveCount(0);
+  await expect(page.locator(".teacher-workspace > .teacher-inline-success")).toContainText("1 Oct left out");
   const weekly = state.writes.filter((entry) => entry.path === "/admin/bookings").at(-1).data;
   assert.deepEqual([weekly.studentId, weekly.repeat], ["sam", 4]);
-  // Students: one card each, with its checks and the one thing to press next
-  // (2 November 2026, Dan). Sam isn't signed in and two past lessons are open.
+  // Students: master-detail split on desktop with taught glance line, 1-tap
+  // contact links, click-straight-in Plan textarea, and checks + next action.
   const students = page.locator(".teacher-students");
   await page.getByRole("tab", { name: /^Students/ }).click();
+  const forSam = await openStudentCard(page, "Sam Known");
+  const forSamForm = forSam.getByRole("region", { name: "Sam Known’s profile", exact: true });
   await expect(forSam.locator(".teacher-student__checks")).toHaveText(/Not signed in.*No card yet.*€50 open/);
+  await expect(forSam).toContainText("4 lessons · 4.5h taught");
+  // 1-tap WhatsApp / Call / Email links sit right inside Details.
+  await expect(forSamForm.getByRole("link", { name: "WhatsApp", exact: true })).toHaveAttribute("href", "https://wa.me/351912345678");
+  await expect(forSamForm.getByRole("link", { name: "Call", exact: true })).toHaveAttribute("href", "tel:+351912345678");
+  await expect(forSamForm.getByRole("link", { name: "Email", exact: true })).toHaveAttribute("href", "mailto:sam@example.invalid");
+  // Click-straight-in Plan textarea autosaves cleanly on blur with Saved feedback.
+  const planField = forSamForm.getByLabel("Sam Known’s plan", { exact: true });
+  await planField.fill("Work on prepositions and everyday Porto phrases.");
+  await planField.blur();
+  await expect(forSamForm.locator(".teacher-plan__status.is-saved")).toContainText("Saved");
+  assert.deepEqual(
+    state.writes.filter((entry) => entry.path === "/admin/students/sam/plan").at(-1)?.data,
+    { plan: "Work on prepositions and everyday Porto phrases.", updatedAt: null },
+  );
   // Her invite asks what they owe with nothing ticked, since many past
   // lessons were paid in cash and never marked. Making the link sends nothing.
   // What agreeing also puts on their card is read from her lessons for Sam,
@@ -1213,25 +1360,21 @@ try {
   await ritaLink.getByRole("button", { name: "Email instead", exact: true }).click();
   await expect.poll(() => state.writes.filter(entry => entry.path === `/admin/students/${state.added.id}/welcome`).length).toBe(1);
   await expect(rita.locator(".teacher-setup__notice")).toHaveText("Email sent to Rita.");
-  await expect(ritaLink).toBeHidden();
+  await expect(ritaLink.getByRole("heading", { name: "Send Rita their link", exact: true })).toHaveCount(0);
 
   // Alex is all set, so there is nothing to press; their profile holds the
   // rest, including a fresh sign-in link made only when she asks.
-  const alex = studentRow(page, "Alex");
+  const alex = await openStudentCard(page, "Alex");
   await expect(alex.locator(".teacher-student__next")).toHaveCount(0);
-  await alex.getByRole("button", { name: "Open Alex’s profile", exact: true }).click();
   const profile = alex.getByRole("region", { name: "Alex’s profile", exact: true });
   await expect(profile).toContainText("No lessons recorded yet.");
   // Her actions sit in the card's top row beside their name, each once.
   for (const action of ["Sign-in link for Alex", "Add a lesson for Alex", "Mark as dormant"])
     await expect(alex.getByRole("button", { name: action, exact: true })).toHaveCount(1);
   await expect(profile.getByRole("button", { name: /^(Sign-in link|Add a lesson|Mark as)/ })).toHaveCount(0);
-  // One pencil by each heading (10 November 2026, Dan: "can we just have it
-  // by each thing like price / details / plan?"), and none beside the name.
-  // Details opens their name, phone and NIF as fields where they read; a
-  // signed-in student's email is theirs to change, so it is only read.
-  const alexCard = page.locator('.teacher-students [data-student-id="alex"]');
-  await expect(alexCard.locator("[data-edit]")).toHaveCount(3);
+  // Two pencils: Details and Price (Plan is now a click-straight-in textarea).
+  const alexCard = page.locator('.teacher-students .teacher-student[data-student-id="alex"]');
+  await expect(alexCard.locator("[data-edit]")).toHaveCount(2);
   await alex.getByRole("button", { name: "Change details for Alex", exact: true }).click();
   await expect(alexCard.getByLabel("Name", { exact: true })).toBeFocused();
   await expect(alexCard.getByLabel("Email", { exact: true })).toHaveCount(0);
@@ -1250,28 +1393,24 @@ try {
   assert.equal(state.writes.filter(entry => entry.path === "/admin/students/alex/welcome").length, 0);
   await alex.getByRole("button", { name: "Close", exact: true }).click();
   // Dormant (22 October 2026, Dan): marked from the profile, sending nothing;
-  // each one's come-back email is written for them from her default.
-  await alex.getByRole("button", { name: "Open Alex’s profile", exact: true }).click();
+  // Dormant filter chip appears and each one's come-back email starts from her default.
   await alex.getByRole("button", { name: "Mark as dormant", exact: true }).click();
-  const dormant = students.locator(".teacher-dormant");
+  const dormantChip = students.locator(".teacher-filter-chip").filter({ hasText: "Dormant" });
+  await expect(dormantChip).toContainText("1");
   await expect(alex.locator(".teacher-student__label")).toHaveText("Dormant");
-  await alex.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(dormant.getByRole("heading", { name: "Dormant · 1", exact: true })).toBeVisible();
   await alex.getByRole("button", { name: "Come-back email for Alex", exact: true }).click();
   await expect(profile.getByLabel("Message")).toHaveValue("Olá Alex,\n\nBook a lesson on my new website.\n\nInês");
   await profile.getByLabel("Subject").fill("Saudades!");
   await profile.getByRole("button", { name: "Send to Alex", exact: true }).click();
-  await expect(alex.getByRole("status")).toHaveText("Sent to Alex.");
+  await expect(alex.locator(".teacher-setup__notice")).toHaveText("Sent to Alex.");
   assert.deepEqual(state.writes.filter(entry => entry.path.startsWith("/admin/students/alex/dormant-email")).map(entry => entry.data),
     [{ subject: "Saudades!", message: "Olá Alex,\n\nBook a lesson on my new website.\n\nInês" }]);
-  await alex.getByRole("button", { name: "Open Alex’s profile", exact: true }).click();
   await alex.getByRole("button", { name: "Mark as active", exact: true }).click();
-  await expect(dormant).toHaveCount(0);
-  await alex.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(dormantChip).toHaveCount(0);
 
   // Nora has no email (2 November 2026, Dan: most of her students never gave
   // one): her invite is a WhatsApp link Inês sends herself, emailing nothing.
-  const nora = studentRow(page, "Nora Lima");
+  const nora = await openStudentCard(page, "Nora Lima");
   const noraProfile = nora.getByRole("region", { name: "Nora Lima’s profile", exact: true });
   await nora.getByRole("button", { name: "Invite for Nora Lima", exact: true }).click();
   await expect(noraProfile.getByRole("link", { name: /^Send on WhatsApp/ })).toHaveAttribute("href",
@@ -1282,7 +1421,7 @@ try {
   await nora.getByRole("button", { name: "Close", exact: true }).click();
 
   const openNora = async (tool) => {
-    await nora.getByRole("button", { name: "Open Nora Lima’s profile", exact: true }).click();
+    await openStudentCard(page, "Nora Lima");
     await nora.getByRole("button", { name: `${tool} for Nora Lima`, exact: true }).click();
   };
   // Both prices open from the one pencil by Price, on the first field.
@@ -1313,7 +1452,7 @@ try {
   await pastTick.click();
   await expect(pastTick).toHaveAttribute("aria-checked", "true");
   await noraProfile.getByRole("button", { name: "Add past lesson", exact: true }).click();
-  await expect(nora.getByRole("status")).toContainText("27 Aug, 09:30 · recorded · paid");
+  await expect(nora.locator(".teacher-setup__notice")).toContainText("27 Aug, 09:30 · recorded · paid");
   assert.deepEqual(state.writes.filter(entry => entry.path === "/admin/bookings").at(-1).data, {
     studentId: "nora", lessonType: "single", startAt: "2026-08-27T08:30:00.000Z", location: "porto", notes: "", expectedPriceCents: 2400, paid: true,
   });
@@ -1334,17 +1473,17 @@ try {
   await picker.getByRole("button", { name: "18:30 Porto time", exact: true }).click();
   assert.equal(state.writes.filter(entry => entry.path === "/admin/bookings").length, beforeConflict + 1, "A conflict does not automatically create another lesson");
   await noraProfile.getByRole("button", { name: "Add lesson", exact: true }).click();
-  await expect(nora.getByRole("status")).toContainText("30 Sept, 18:30");
+  await expect(nora.locator(".teacher-setup__notice")).toContainText("30 Sept, 18:30");
   assert.deepEqual(state.writes.filter(entry => entry.path === "/admin/bookings").at(-1).data, {
     studentId: "nora", lessonType: "long", startAt: "2026-09-30T17:30:00.000Z", location: "online", notes: "", expectedPriceCents: 3600,
   });
   assert.ok(state.availabilityReads.some(read => read.lessonType === "long" && read.path === "/admin/lesson-availability"), "Her 90-minute choices use authenticated teacher availability");
-  await expect(nora.getByRole("status")).not.toContainText("emailed");
+  await expect(nora.locator(".teacher-setup__notice")).not.toContainText("emailed");
   assert.equal(state.writes.filter(entry => entry.path === "/admin/students/nora/welcome").length, 0, "A lesson for a student with no email emails nobody");
 
   // Once she has an email, her link can go by email too.
   // With no email yet, Details says so, and its pencil opens the fields.
-  await nora.getByRole("button", { name: "Open Nora Lima’s profile", exact: true }).click();
+  await openStudentCard(page, "Nora Lima");
   await expect(noraProfile).toContainText("No email yet");
   await nora.getByRole("button", { name: "Change details for Nora Lima", exact: true }).click();
   await expect(noraProfile.getByLabel("Name", { exact: true })).toBeFocused();
@@ -1386,9 +1525,9 @@ try {
   Object.assign(state.students.find(student => student.id === "nora"), { signedIn: true, hasCard: true, cardForAllLessons: true });
   await page.reload();
   await page.getByRole("tab", { name: /^Students/ }).click();
+  await openStudentCard(page, "Nora Lima");
   await expect(nora.locator(".teacher-student__checks")).toHaveText(/Signed in.*Card saved.*Paid up/);
   await expect(nora.locator(".teacher-student__next")).toHaveCount(0);
-  await nora.getByRole("button", { name: "Open Nora Lima’s profile", exact: true }).click();
   await expect(noraProfile.locator(".teacher-history-lesson")).toHaveCount(2);
   const recorded = noraProfile.getByRole("region", { name: /^Past/ }).locator(".teacher-history-lesson");
   await expect(recorded).toContainText("In Porto");
@@ -1470,6 +1609,10 @@ try {
     .getByRole("button", { name: "Tuesday 8 September, show lessons" })
     .tap();
   assert.equal(await opensAt(840), true, "Tuesday should open at Sam's lesson");
+  await showWeekEdit(mobile.page);
+  await mobile.page
+    .getByRole("button", { name: "Tuesday 8 September, show lessons" })
+    .tap();
   const tuesdayOff = mobile.page.getByRole("switch", {
     name: "Day off, Tuesday 8 September",
   });
@@ -1499,7 +1642,7 @@ try {
     .waitFor();
   await showHours(mobile.page);
   // Weekends are left out of her week until they have hours of their own, so
-  // Saturday is added through Set exact hours, and then appears.
+  // Saturday is added through Set exact hours, and auto-saves.
   await expect(
     mobile.page.getByRole("button", { name: "Saturday, show weekly hours" }),
   ).toHaveCount(0);
@@ -1518,11 +1661,8 @@ try {
     "true",
   );
   await mobile.page
-    .getByRole("button", { name: "Save weekly hours", exact: true })
-    .click();
-  await mobile.page
-    .getByRole("status")
-    .filter({ hasText: "Weekly hours saved" })
+    .locator(".teacher-week .teacher-save-state")
+    .filter({ hasText: "Weekly hours saved." })
     .waitFor();
   await noOverflow(mobile.page);
   await mobile.page.setViewportSize({ width: 390, height: 844 });
@@ -1555,9 +1695,8 @@ try {
     // A lesson she added, still to be paid to her directly.
     Object.assign(state.bookings.find(entry => entry.id === "next"), { student_id: "sam", added_by_teacher: 1, payment_status: "not_required", amount_cents: 2500 });
     await page.getByRole("tab", { name: /^Students/ }).click();
-    const alex = studentRow(page, "Alex");
+    const alex = await openStudentCard(page, "Alex");
     const pane = alex.getByRole("region", { name: "Alex’s profile", exact: true });
-    await alex.getByRole("button", { name: "Open Alex’s profile", exact: true }).click();
     // The pencil by Price opens both fields; Cancel puts focus back on it.
     await pane.getByRole("button", { name: "Change price for Alex", exact: true }).click();
     await expect(pane.getByLabel("Price for 60 minutes, in euros", { exact: true })).toBeFocused();
@@ -1571,8 +1710,6 @@ try {
     await expect.poll(() => state.writes.at(-1)?.data).toEqual({ prices: { 60: 0, 90: null } });
     await expect(pane).toContainText("60 mins · Free");
     await expect(pane).toContainText("90 mins · Free · as their 60");
-    await alex.getByRole("button", { name: "Close", exact: true }).click();
-    await alex.getByRole("button", { name: "Open Alex’s profile", exact: true }).click();
     await alex.getByRole("button", { name: "Add a lesson for Alex", exact: true }).click();
     await expect(pane.getByRole("radio", { name: "60 mins, Free", exact: true })).toBeVisible();
     await expect(pane.getByRole("radio", { name: "90 mins, Free", exact: true })).toBeVisible();
@@ -1581,10 +1718,10 @@ try {
     await alex.getByRole("button", { name: "Close", exact: true }).click();
 
     // A past lesson keeps its place, In Porto here, and can be ticked paid.
-    const samRow = studentRow(page, "Sam Known");
+    const samRow = await openStudentCard(page, "Sam Known");
     const samPane = samRow.getByRole("region", { name: "Sam Known’s profile", exact: true });
     const addForSam = async () => {
-      await samRow.getByRole("button", { name: "Open Sam Known’s profile", exact: true }).click();
+      await openStudentCard(page, "Sam Known");
       await samRow.getByRole("button", { name: "Add a lesson for Sam Known", exact: true }).click();
     };
     await addForSam();
@@ -1615,7 +1752,7 @@ try {
     await showLessons(page);
     const openSam = () => page.getByRole("button", { name: /^Sam,.*View lesson$/ }).click();
     await openSam();
-    const details = page.getByRole("dialog");
+    const details = inspector(page);
     // Its payment approval link (2 November 2026): the lesson opened starts
     // ticked, and another unpaid lesson joins only when she ticks it.
     await details.getByRole("button", { name: "Create payment link", exact: true }).click();
@@ -1649,7 +1786,7 @@ try {
     const paidReceipt = page.locator('[data-receipt-id="next:lesson"]');
     await expect(paidReceipt).toHaveAttribute("data-ready", "true");
     await page.getByRole("tab", { name: /^Students/ }).click();
-    await samRow.getByRole("button", { name: "Open Sam Known’s profile", exact: true }).click();
+    await openStudentCard(page, "Sam Known");
     const cancelledLesson = samRow.locator(".teacher-history-lesson").filter({ hasText: "Tue 8 Sept" });
     await expect(cancelledLesson).toContainText("Paid by hand");
     const beforeRefund = state.writes.length;
@@ -1691,24 +1828,30 @@ try {
       ...["2026-09-15T08:30:00Z", "2026-09-22T08:30:00Z", "2026-09-29T08:30:00Z"].map((start, week) =>
         ({ ...lesson(`weekly-${week}`, "Sam Known", start, "porto"), student_id: "sam", series_id: "sam-weekly", added_by_teacher: 1, payment_status: "not_required" })),
     ];
+    state.series.push({
+      id: "sam-weekly",
+      studentId: "sam",
+      lessonTypeId: "single",
+      weekday: 2,
+      minuteOfDay: 570,
+      location: "porto",
+      status: "active",
+      paused: false,
+      pausedUntil: null,
+      occurrences: 3,
+      upcomingCount: 3,
+      nextStartAt: "2026-09-15T08:30:00Z",
+    });
     await page.getByRole("tab", { name: /^Students/ }).click();
-    const open = page.getByRole("button", { name: "Open Sam Known’s profile", exact: true });
-    const nameSize = () => open.locator("strong").evaluate(name => getComputedStyle(name).fontSize);
-    const closedNameSize = await nameSize();
-    await open.focus();
-    await page.keyboard.press("Enter");
-    assert.equal(await nameSize(), closedNameSize, "Their name is the same size closed and open");
-    const samRow = studentRow(page, "Sam Known");
-    // Opened, the student is taken out of their lane and shown once across the
-    // whole width, never squeezed into a lane; their lane still counts them.
-    await expect(open).toHaveCount(1);
-    const [openBox, boardBox] = await Promise.all([samRow.boundingBox(), page.locator(".teacher-students").boundingBox()]);
-    assert.ok(openBox.width >= boardBox.width - 2, "An open student has the whole width");
+    const samRow = await openStudentCard(page, "Sam Known");
+    const open = samRow.getByRole("button", { name: "Open Sam Known’s profile", exact: true });
+    // On desktop, the student list stays beside the open student card (master-detail split).
+    const [masterBox, detailBox] = await Promise.all([
+      page.locator(".teacher-students-master").boundingBox(),
+      page.locator(".teacher-students-detail").boundingBox(),
+    ]);
+    assert.ok(detailBox.x >= masterBox.x + masterBox.width - 1, "Master list and detail card stay side by side on desktop");
     const history = samRow.getByRole("region", { name: "Sam Known’s profile", exact: true });
-    await expect(page.locator(".teacher-board")).toBeHidden();
-    await expect(page.getByRole("searchbox", { name: "Find a student", exact: true })).toHaveCount(0);
-    // The card's own Close is the one way back (10 November 2026).
-    await expect(page.getByRole("button", { name: "All students", exact: true })).toHaveCount(0);
     await expect(history.getByRole("heading", { name: "Upcoming · 5" })).toBeVisible();
     await expect(history.getByRole("heading", { name: "Past & cancelled · 4" })).toBeVisible();
     await expect(history.locator(".teacher-history-lesson")).toHaveCount(7);
@@ -1721,6 +1864,24 @@ try {
     await expect(run).toContainText("09:30–10:30");
     await expect(run).toContainText("3 weeks, Tue 15 Sept to Tue 29 Sept");
     await expect(run).toContainText("In Porto");
+    // Inline Change on the collapsed weekly run opens straight onto Change lesson for every week.
+    const writesBeforeRunChange = state.writes.length;
+    await run.getByRole("button", { name: "Change weekly lessons · Every Tuesday", exact: true }).click();
+    const runChangeDetails = history.getByRole("region", { name: /^Sam Known’s lesson, Tue,? 15 Sept/ });
+    await expect(runChangeDetails.getByRole("radio", { name: "Every week", exact: true })).toBeChecked();
+    await expect(runChangeDetails.getByLabel("Date", { exact: true })).toBeVisible();
+    assert.equal(state.writes.length, writesBeforeRunChange, "Opening weekly run Change must not write anything yet");
+    await runChangeDetails.getByRole("button", { name: "Close lesson details", exact: true }).click();
+    await run.getByRole("button", { name: "Hide weeks", exact: true }).click();
+    // Inline Pause & Resume on the collapsed weekly run wire directly to Pass 1A series endpoints.
+    await run.getByRole("button", { name: "Pause weekly lessons · Every Tuesday", exact: true }).click();
+    await run.getByLabel(/^Pause until/).fill("2026-10-06");
+    await run.getByRole("button", { name: "Pause weekly run", exact: true }).click();
+    await expect.poll(() => state.writes.filter((entry) => entry.path === "/admin/series/sam-weekly/pause").at(-1)?.data).toEqual({ until: "2026-10-06" });
+    await expect(run).toContainText("Paused until 6 Oct");
+    await run.getByRole("button", { name: "Resume weekly lessons · Every Tuesday", exact: true }).click();
+    await expect.poll(() => state.writes.filter((entry) => entry.path === "/admin/series/sam-weekly/resume").at(-1)?.data).toEqual({ fill_now: true });
+    await expect(run.getByRole("button", { name: "Pause weekly lessons · Every Tuesday", exact: true })).toBeVisible();
     // Cancel on the weekly run card opens straight onto cancelling every week
     // of the run without making her hunt inside Show weeks first.
     const writesBeforeRunCancel = state.writes.length;
@@ -1808,16 +1969,17 @@ try {
     await expect.poll(() => state.writes.at(-1)?.path).toBe("/admin/students/sam/details");
     assert.deepEqual(state.writes.at(-1).data, { phone: "+351 922 222 222" });
     assert.equal(state.students.find(student => student.id === "sam").mark, "bloom");
-    // Saved, the lines read again with focus on the pencil; closing returns her to their name.
+    // Saved, the lines read again with focus on the pencil; closing returns her to their name in the list.
     await expect(samRow.locator(".teacher-setup__notice")).toHaveText("Their details are saved.");
     await expect(history).toContainText("+351 922 222 222");
     await expect(detailsPencil).toBeFocused();
+    const samMaster = page.locator('.teacher-students-master [data-student-id="sam"] .teacher-master-row__button');
     await samRow.getByRole("button", { name: "Close", exact: true }).click();
-    await expect(history).toBeHidden();
-    await expect(open).toBeFocused();
+    await expect(history).toHaveCount(0);
+    await expect(samMaster).toBeFocused();
     // A failed read stays an error, never an empty history, and can be retried.
     state.failHistory = true;
-    await open.click();
+    await samMaster.click();
     await expect(history.getByRole("alert")).toContainText("could not be loaded");
     await expect(history).not.toContainText("No lessons recorded");
     state.failHistory = false;
@@ -1827,11 +1989,11 @@ try {
     // Closing a slow request and opening another account cannot cross the histories.
     let release;
     state.historyGate = new Promise(resolve => { release = resolve; });
-    await open.click();
+    await samMaster.click();
     await expect(history.getByRole("status")).toHaveText("Loading lesson history…");
     await samRow.getByRole("button", { name: "Close", exact: true }).click();
     state.historyGate = null;
-    await page.getByRole("button", { name: "Open Alex’s profile", exact: true }).click();
+    await openStudentCard(page, "Alex");
     const other = studentRow(page, "Alex").getByRole("region", { name: "Alex’s profile", exact: true });
     await expect(other).toContainText("No lessons recorded yet.");
     const lateHistory = page.waitForResponse((response) => new URL(response.url()).searchParams.get("from") === "1970-01-01T00:00:00.000Z");
@@ -1842,7 +2004,11 @@ try {
     await page.evaluate(() => { localStorage.removeItem("ines-student-session"); window.dispatchEvent(new Event("ines:student-session-change")); });
     await expect(other).toHaveCount(0);
     await expect(page.locator(".teacher-workspace")).toHaveCount(0);
-    assert.deepEqual(state.writes.filter(write => write.path !== "/admin/students/sam/details"), [], "Reading history never updates a booking or sends an email");
+    assert.deepEqual(
+      state.writes.filter(write => !["/admin/students/sam/details", "/admin/series/sam-weekly/pause", "/admin/series/sam-weekly/resume"].includes(write.path)),
+      [],
+      "Reading history never updates a booking or sends an email",
+    );
     assert.deepEqual(state.errors, []);
     await page.close();
   }
@@ -1860,6 +2026,7 @@ try {
     // What is set beyond the week on screen is listed, and turns to its week.
     const holiday = page.locator(".teacher-ahead__upcoming").getByRole("button", { name: /^Mon 21 Sept, Day off/ });
     await holiday.click();
+    await showWeekEdit(page);
     await expect(page.getByRole("switch", { name: "Day off, Monday 21 September", exact: true })).toHaveAttribute("aria-checked", "true");
     await expect(page.locator(".teacher-ahead__upcoming")).toHaveCount(0);
     await page.getByRole("button", { name: "This week", exact: true }).click();
@@ -1884,7 +2051,7 @@ try {
     await expect(clashes.getByRole("button", { name: /^Change lesson for Sam/ })).toBeFocused();
     assert.deepEqual(state.bookings, originalBookings);
     assert.deepEqual(state.rules, originalRules);
-    // Weekly edits that cross a booked time warn before saving, and on success.
+    // Weekly edits that cross a booked time warn and auto-save with the stay-booked notice.
     await showHours(page);
     await page.getByRole("button", { name: "Monday, show weekly hours", exact: true }).click();
     await slot(page, 1, 660).click();
@@ -1893,15 +2060,12 @@ try {
     await expect(clash).toContainText("Alex");
     await expect(page.locator(".teacher-hours-warning")).toContainText("This lesson is outside your new hours. It stays booked.");
     const changeLesson = clash.getByRole("button", { name: /^Change lesson for Alex/ });
-    const writesBeforeOpen = state.writes.length;
     await changeLesson.click();
     await expect(page.getByRole("dialog", { name: "Alex", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Close lesson details", exact: true }).click();
     await expect(changeLesson).toBeFocused();
     await expect(slot(page, 1, 660)).toHaveAttribute("aria-pressed", "false");
-    assert.equal(state.writes.length, writesBeforeOpen, "Opening a clash leaves the lesson and weekly-hours draft unchanged");
-    await page.getByRole("button", { name: "Save weekly hours", exact: true }).click();
-    await expect(page.locator(".teacher-workspace > .teacher-inline-success")).toContainText("The lesson already booked stays in place.");
+    await expect(page.locator(".teacher-week .teacher-save-state")).toContainText("The lesson already booked stays in place.");
     assert.deepEqual(state.bookings, originalBookings);
     await noOverflow(page);
     assert.deepEqual(state.errors, []);
@@ -1988,7 +2152,6 @@ try {
     await expect(page.locator(".teacher-hours-warning .teacher-lesson-card:visible")).toHaveCount(6);
     await page.getByRole("button", { name: /^Change lesson for Repeat 5/ }).click();
     await expect(page.getByRole("dialog", { name: "Repeat 5", exact: true })).toBeVisible();
-    assert.deepEqual(state.writes, []);
     await page.getByRole("button", { name: "Change lesson", exact: true }).click();
     await page.getByRole("dialog").getByLabel("Date", { exact: true }).fill("2026-10-13");
     await page.getByRole("dialog").getByLabel("Time in Porto").fill("11:00");
@@ -1998,9 +2161,8 @@ try {
     await expect(page.locator(".teacher-hours-warning")).not.toContainText("Repeat 5");
     await expect(page.getByRole("tab", { name: /^Timetable/ })).toHaveAttribute("aria-selected", "true");
     await expect(slot(page, 1, 660)).toHaveAttribute("aria-pressed", "false");
-    await expect(page.getByRole("button", { name: "Save weekly hours", exact: true })).toBeEnabled();
     await expect(page.getByRole("heading", { name: "Your weekly hours", exact: true })).toBeFocused();
-    assert.deepEqual(state.writes.map(({ path }) => path), ["/admin/bookings/repeat-5/change"]);
+    assert.ok(state.writes.some(({ path }) => path === "/admin/bookings/repeat-5/change"));
     assert.ok(state.bookings.every(booking => booking.status === "confirmed"));
     await noOverflow(page);
     assert.deepEqual(state.errors, []);
@@ -2022,11 +2184,12 @@ try {
     await expect(page.getByRole("tab", { name: "Receipts", exact: true })).toBeFocused();
     await showHours(page);
     await slot(page, 1, 600).click();
+    // Switching away flushes the auto-save cleanly instead of leaving stale drafts.
     await page.getByRole("tab", { name: /^Students/ }).click();
-    await expect(page.getByRole("tab", { name: /^Timetable/ }).locator(".teacher-tab-dot")).toHaveAttribute("aria-label", "unsaved changes");
+    await expect.poll(() => tabs.state.writes.some((entry) => entry.path === "/admin/availability")).toBe(true);
     await showHours(page);
     await expect(slot(page, 1, 600)).toHaveAttribute("aria-pressed", "false");
-    await page.getByRole("button", { name: "Discard", exact: true }).click();
+    await showLessons(page);
     await page.getByRole("tab", { name: /^Students/ }).click();
     await page.getByRole("tab", { name: /^Students/ }).focus();
     await page.keyboard.press("End");
@@ -2134,7 +2297,8 @@ try {
     await expect(first.locator(".teacher-notice__note")).toHaveText("Their note Beginner, keen on speaking");
     assert.deepEqual(await first.getByRole("button").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label"))), ["Dismiss: Lia’s first lesson"]);
     await page.getByRole("tab", { name: /^Students/ }).click();
-    const notice = studentRow(page, "Roman").locator(".teacher-notice");
+    const roman = await openStudentCard(page, "Roman");
+    const notice = roman.locator(".teacher-notice");
     await expect(notice.locator(".teacher-notice__title")).toHaveText("Changed their lesson");
     const cross = notice.getByRole("button", { name: "Dismiss: Roman changed their lesson", exact: true });
     // No View: the notice already says it all.
@@ -2143,7 +2307,7 @@ try {
     await expect(notice).toHaveCount(0);
     assert.deepEqual(state.writes.filter((entry) => entry.path === "/admin/needs-you/dismiss").map((entry) => entry.data),
       [{ key: `changed:roman-moved:${Date.parse("2026-09-06T20:00:00Z")}` }]);
-    await expect(page.getByRole("button", { name: "Open Roman’s profile", exact: true })).toBeFocused();
+    await expect(roman.getByRole("button", { name: "Open Roman’s profile", exact: true })).toBeFocused();
     await noOverflow(page);
     assert.deepEqual(state.errors, []);
     await page.close();

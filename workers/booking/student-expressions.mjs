@@ -1,4 +1,54 @@
 import { ExpressionProblem, publishedExpression } from "./expressions.mjs";
+import { dateKey, homeZone, parseDateKey } from "./time.mjs";
+
+const DAY_MS = 86400000;
+
+/**
+ * Monday-anchored week index in `timeZone` (Porto by default).
+ * 1970-01-01 was a Thursday, so shifting by +3 days starts week 1 on Monday
+ * 1970-01-05 and rolls forward every Monday at 00:00 local time.
+ */
+export function expressionWeekIndex(now = new Date(), timeZone = homeZone()) {
+  const parsed = parseDateKey(dateKey(now, timeZone));
+  const dayNumber = Math.floor(Date.UTC(parsed.year, parsed.month - 1, parsed.day) / DAY_MS);
+  return Math.floor((dayNumber + 3) / 7);
+}
+
+/** Deterministically pick one published expression for the week in `timeZone`. */
+export function pickExpressionOfTheWeek(published, now = new Date(), timeZone = homeZone()) {
+  if (!Array.isArray(published) || !published.length) return null;
+  const week = expressionWeekIndex(now, timeZone);
+  const index = ((week % published.length) + published.length) % published.length;
+  return published[index] ?? null;
+}
+
+/**
+ * Quiet weekly Portuguese expression for booking confirmation and lesson
+ * reminders. Only published expressions are eligible, ordered stably by
+ * `sort_order, id`; returns `null` when none are published.
+ */
+export async function expressionOfTheWeek(db, now = new Date(), timeZone = homeZone()) {
+  let rows;
+  try {
+    const result = await db.prepare(
+      `SELECT id, expression, meaning_pt AS meaningPt, meaning_en AS meaningEn, literal_en AS literalEn
+         FROM expressions WHERE published = 1 ORDER BY sort_order, id`
+    ).all();
+    rows = result?.results ?? [];
+  } catch (error) {
+    if (/no such table/i.test(String(error?.message ?? error))) return null;
+    throw error;
+  }
+  const picked = pickExpressionOfTheWeek(rows, now, timeZone);
+  if (!picked) return null;
+  return {
+    id: picked.id,
+    expression: picked.expression,
+    meaningPt: picked.meaningPt ?? "",
+    meaningEn: picked.meaningEn ?? "",
+    literalEn: picked.literalEn ?? ""
+  };
+}
 
 /**
  * Expressions are Inês's alone until opened to students. D1 `settings.expressions_for_students`
