@@ -60,6 +60,11 @@ async function fixture(width, reply = async () => null, signed = true) {
       if (/^\/admin\/students\/[^/]+\/notes$/.test(path)) return route.fulfill({ headers: cors, json: { plan: "", planUpdatedAt: null, lessons: [] } });
       if (path === "/admin/bookings") return route.fulfill({ headers: cors, json: { bookings: [] } });
       if (path === "/admin/google-calendar") return route.fulfill({ headers: cors, json: { configured: false, connected: false, needsReconnect: false, pending: 0 } });
+      if (path === "/admin/exceptions/stretch") return route.fulfill({ headers: cors, json: { stretches: [] } });
+      if (path === "/admin/waitlist") return route.fulfill({ headers: cors, json: { entries: [] } });
+      if (path === "/admin/settings") return route.fulfill({ headers: cors, json: { settings: {} } });
+      if (path === "/admin/lesson-types") return route.fulfill({ headers: cors, json: { lessonTypes: [] } });
+      if (path === "/admin/snippets") return route.fulfill({ headers: cors, json: { snippets: [], limit: 30 } });
     }
     errors.push(`Unexpected ${request.method()} ${path}`);
     return route.abort();

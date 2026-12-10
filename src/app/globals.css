@@ -2,8 +2,9 @@
   /* One brand blue, shared by the footer, wordmark and interface. */
   --blue: var(--blue-deep);
   --blue-deep: #203e82;
-  --green: var(--blue);
-  --green-deep: var(--blue-deep);
+  /* Layout sets --paper-texture on body and BrandWordmark sets --wordmark-image inline. */
+  --paper-texture: none;
+  --wordmark-image: none;
   --lavender: #aaa4e6;
   /* Light enough to clear 4.5:1 against the blue booking panel. */
   --lavender-soft: #dcd8f5;
@@ -190,7 +191,7 @@ body {
 
 body::selection {
   background: var(--lavender);
-  color: var(--green-deep);
+  color: var(--blue-deep);
 }
 
 a {
@@ -828,7 +829,7 @@ html:active-view-transition-type(document)::view-transition-new(root) {
 }
 
 .brand-wordmark--green {
-  color: var(--green);
+  color: var(--blue);
 }
 
 .brand-wordmark--cream {
@@ -986,7 +987,7 @@ html:active-view-transition-type(document)::view-transition-new(root) {
   display: flex;
   align-items: center;
   min-height: 44px;
-  color: var(--green-deep);
+  color: var(--blue-deep);
   font-family: var(--ui);
   font-size: 0.82rem;
   font-weight: 700;
@@ -1427,7 +1428,7 @@ html:active-view-transition-type(document)::view-transition-new(root) {
 }
 
 .editorial-rule--green {
-  background: var(--green);
+  background: var(--blue);
 }
 
 .short-rule {
@@ -1604,7 +1605,7 @@ html:active-view-transition-type(document)::view-transition-new(root) {
   justify-content: center;
   overflow: hidden;
   padding: clamp(3.25rem, 7vw, 7rem) var(--page-pad);
-  background-color: var(--green);
+  background-color: var(--blue);
   background-image: var(--paper-texture);
   color: var(--paper);
 }
@@ -1849,10 +1850,10 @@ html:active-view-transition-type(document)::view-transition-new(root) {
 
 .approach-intro__splat {
   position: absolute;
-  right: -22%;
-  bottom: -8%;
+  right: 0.75rem;
+  bottom: 0.75rem;
   z-index: 1;
-  width: min(78%, 440px);
+  width: min(48%, 295px);
   aspect-ratio: 1;
   background-size: contain;
 }
@@ -1932,7 +1933,7 @@ html:active-view-transition-type(document)::view-transition-new(root) {
   align-items: center;
   min-height: 136px;
   padding: 1.5rem var(--page-pad);
-  background-color: var(--green);
+  background-color: var(--blue);
   background-image: var(--paper-texture);
   color: var(--paper);
 }
@@ -2559,9 +2560,16 @@ html:active-view-transition-type(document)::view-transition-new(root) {
 
 .faq-index {
   position: relative;
-  overflow: hidden;
+  overflow: clip;
   border-right: 1px solid var(--rule);
   padding: 3rem var(--page-pad);
+}
+
+@media (min-width: 821px) {
+  .faq-index__sticky {
+    position: sticky;
+    top: 2rem;
+  }
 }
 
 .faq-index ol {
@@ -2675,7 +2683,7 @@ html:active-view-transition-type(document)::view-transition-new(root) {
   bottom: 0;
   left: 0;
   height: 2px;
-  background: var(--green);
+  background: var(--blue);
   content: "";
 }
 
@@ -2944,7 +2952,7 @@ textarea,
   display: block;
   height: 2px;
   border-radius: 2px;
-  background: var(--green-deep);
+  background: var(--blue-deep);
   transition: transform 180ms ease, opacity 140ms ease;
 }
 
@@ -3140,7 +3148,7 @@ textarea,
   align-items: center;
   min-height: 78px;
   border-bottom: 1px solid var(--rule-soft);
-  color: var(--green-deep);
+  color: var(--blue-deep);
   gap: 1rem;
   transition: color var(--motion-surface) var(--motion-ease);
 }
@@ -3818,7 +3826,7 @@ dialog[open]::backdrop {
     padding-bottom: 0.4rem;
   }
 
-  .faq-index > .eyebrow {
+  .faq-index .eyebrow {
     display: none;
   }
 

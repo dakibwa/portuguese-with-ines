@@ -1215,7 +1215,7 @@ const laterWeeks = accountPage.getByRole("button", { name: /^Later weeks/ });
 const calendarRangeLabel = accountPage.locator("#lesson-calendar .unified-calendar__month");
 const qaLaterDay = accountPage.locator(`#lesson-calendar button[data-date-key="${qaLaterDate}"]`);
 if (
-  !(await earlierWeeks.isDisabled()) ||
+  (await earlierWeeks.count()) !== 0 ||
   (await laterWeeks.getAttribute("aria-label")) !== "Later weeks, 10 more lessons" ||
   ((await laterWeeks.textContent()) ?? "").trim() !== "10" ||
   (await accountPage.locator("#lesson-calendar .calendar-week").count()) !== 4 ||
@@ -1226,7 +1226,7 @@ if (
 const firstCalendarRange = await calendarRangeLabel.textContent();
 let laterPageTurns = 0;
 while (!(await qaLaterDay.count())) {
-  if (++laterPageTurns > 5 || (await laterWeeks.isDisabled())) {
+  if (++laterPageTurns > 5 || !(await laterWeeks.count())) {
     throw new Error(`Later weeks should reach every booked lesson; ${qaLaterDate} never appeared.`);
   }
   await laterWeeks.click();
@@ -1288,7 +1288,7 @@ try {
 if (await accountPage.locator(".booking-workflow-context, #lesson-calendar .unified-calendar__panel").count()) {
   throw new Error("The lesson overview should not add a context or selected-day panel once a lesson closes.");
 }
-while (!(await earlierWeeks.isDisabled())) {
+while (await earlierWeeks.count()) {
   await earlierWeeks.click();
   await waitForOrientation(accountPage);
 }

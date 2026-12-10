@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { CalendarPlus, Check, Euro, KeyRound, Repeat, X } from "lucide-react";
+import { CalendarPlus, Check, Euro, FileText, KeyRound, Repeat, Trash2, X } from "lucide-react";
 import { AccountAvatar } from "@/components/AccountMenu";
+import { MonthlyReceiptModal } from "@/components/MonthlyReceiptModal";
 import { ComeBackEmail, firstName } from "@/components/teacher/DormantEmail";
 import { EditActions, EditPencil } from "@/components/teacher/EditControls";
 import { LessonForm } from "@/components/teacher/LessonForm";
@@ -11,7 +12,7 @@ import { StudentPrice } from "@/components/teacher/StudentPrice";
 import { WhatsAppInvite } from "@/components/teacher/WhatsAppInvite";
 import { ResidenceSelect } from "@/components/ResidenceSelect";
 import { countryName } from "@/lib/countries";
-import { setStudentDormant, updateStudentDetails, type AdminStudent } from "@/lib/admin-api";
+import { deleteStudent, setStudentDormant, updateStudentDetails, type AdminStudent } from "@/lib/admin-api";
 import { dateKey, dateLabel, hasLessons, type StudentProgress } from "@/lib/teacher-calendar";
 import { formatMoneyCents } from "@/lib/booking-api";
 import { defaultStudentMark } from "@/lib/student-marks";
@@ -19,7 +20,7 @@ import { HOMEWORK } from "@/lib/tutor";
 
 /** Their profile, or one piece of it open in its place. */
 export type StudentPanel = "history" | "lessons" | "invite" | "come-back";
-export type StudentRowSelection = { studentId: string; panel: StudentPanel; date?: string; time?: string; homeworkId?: string; homeworkRequestKey?: number };
+export type StudentRowSelection = { studentId: string; panel: StudentPanel; date?: string; time?: string; homeworkId?: string; homeworkRequestKey?: number; openDetails?: boolean };
 
 const shortDate = (at: string) => dateLabel(dateKey(new Date(at)), { day: "numeric", month: "short" });
 
@@ -99,7 +100,7 @@ function DetailsEdit({ student, onSave, onClose, onBusy }: { student: AdminStude
  * management stuff more simple for Ines"). Their name opens their profile in
  * the same card: details, price and lessons, and from there the rest.
  */
-export function StudentSetupRow({ student, progress, token, step: requestedStep, date, time, homeworkId, homeworkRequestKey, comeBackDefaultVersion, sending, locked, attention, notice, onNotice, onSelect, onHomework, onChanged, onWelcome, onBusy }: {
+export function StudentSetupRow({ student, progress, token, step: requestedStep, date, time, homeworkId, homeworkRequestKey, openDetails = false, comeBackDefaultVersion, sending, locked, attention, notice, onNotice, onSelect, onHomework, onChanged, onDeleted, onWelcome, onBusy }: {
   student: AdminStudent;
   progress: StudentProgress;
   token: string;
@@ -108,6 +109,8 @@ export function StudentSetupRow({ student, progress, token, step: requestedStep,
   time?: string;
   homeworkId?: string;
   homeworkRequestKey?: number;
+  /** Open straight into Details editing (e.g. jumped from Receipts to fix missing NIF/country). */
+  openDetails?: boolean;
   /** Changes when she saves a new default come-back email. */
   comeBackDefaultVersion?: number;
   sending: string;
@@ -124,6 +127,8 @@ export function StudentSetupRow({ student, progress, token, step: requestedStep,
   onSelect: (step: StudentPanel | null) => void;
   onHomework?: (bookingId: string) => void;
   onChanged?: (student?: AdminStudent) => void;
+  /** Called after deleting a mistyped student who had zero history. */
+  onDeleted?: (studentId: string, studentName: string) => void;
   /** Resolves true once their email has gone. */
   onWelcome: (student: AdminStudent, again?: boolean) => Promise<boolean> | void;
   onBusy?: (busy: boolean) => void;
@@ -134,6 +139,10 @@ export function StudentSetupRow({ student, progress, token, step: requestedStep,
   const [busy, setBusyState] = useState(false);
   const setBusy = (value: boolean) => { setBusyState(value); onBusy?.(value); };
   const [marking, setMarking] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [loadedBookingCount, setLoadedBookingCount] = useState<number | null>(null);
+  const [receiptOpen, setReceiptOpen] = useState(false);
   const setNotice = onNotice;
   const [problem, setProblem] = useState("");
   const row = useRef<HTMLLIElement>(null);
@@ -145,9 +154,12 @@ export function StudentSetupRow({ student, progress, token, step: requestedStep,
   const returnFocus = useRef<HTMLButtonElement | null>(null);
   const paneId = `teacher-setup-${student.id}`;
   const disabled = busy || locked || sending === student.id;
-  const open = (panel: StudentPanel | null) => { setNotice(""); setProblem(""); onSelect(panel); };
+  const open = (panel: StudentPanel | null) => { setNotice(""); setProblem(""); setConfirmingDelete(false); onSelect(panel); };
   // Details and Price each open where they read, from the one pencil by their name.
-  const [editing, setEditing] = useState<{ details: boolean; price: boolean }>({ details: false, price: false });
+  const [editing, setEditing] = useState<{ details: boolean; price: boolean }>({ details: openDetails, price: false });
+  useEffect(() => {
+    if (openDetails && step === "history") setEditing((cur) => ({ ...cur, details: true }));
+  }, [openDetails, step]);
   const close = () => {
     returnFocus.current = row.current?.querySelector<HTMLButtonElement>('[aria-expanded="true"]') ?? nameControl.current;
     onSelect(null);
@@ -263,10 +275,11 @@ export function StudentSetupRow({ student, progress, token, step: requestedStep,
     : progress.next === "invite" ? { panel: "invite", label: "Invite", tone: "coral" }
     : progress.next === "pay" ? { panel: "invite", label: "Ask to pay", tone: "coral" }
     : progress.next === "card" ? { panel: "invite", label: "Ask for card", tone: "coral" } : null;
+  const nextTone = confirmingDelete && next?.tone === "coral" ? "outline" : next?.tone;
   const nextButton = next && (!step || step === "history") ? <button
     aria-controls={paneId}
     aria-expanded={false}
-    className={`button button--${next.tone} button--compact teacher-student__next`}
+    className={`button button--${nextTone} button--compact teacher-student__next`}
     disabled={disabled}
     onClick={() => open(next.panel)}
     type="button"
@@ -296,18 +309,65 @@ export function StudentSetupRow({ student, progress, token, step: requestedStep,
     type="button"
   ><Icon size={14} aria-hidden="true" />{label}<span className="visually-hidden"> for {student.name}</span></button>;
 
+  async function removeMistypedStudent() {
+    if (deleting) return;
+    setDeleting(true);
+    setBusy(true);
+    setProblem("");
+    try {
+      await deleteStudent(token, student.id);
+      setConfirmingDelete(false);
+      onDeleted?.(student.id, student.name);
+    } catch (caught) {
+      setProblem(caught instanceof Error ? caught.message : "That student couldn’t be deleted.");
+      setConfirmingDelete(false);
+    } finally {
+      setDeleting(false);
+      setBusy(false);
+    }
+  }
+
+  const canDeleteStudent =
+    !student.hasLessons &&
+    !student.hasCard &&
+    !student.weekly &&
+    !student.pausedWeekly &&
+    (loadedBookingCount === null || loadedBookingCount === 0);
+
   // What she does with an open student sits in the card's top row, beside
   // their name and how far they have got (9 November 2026, Dan), and wraps on
   // a phone: the one next step, Add a lesson, then the rarer ones.
   const actions = <div className="teacher-student__actions">
     {nextButton}
     {tool("lessons", "Add a lesson", CalendarPlus)}
+    {student.hasLessons ? (
+      <button
+        className="button button--outline button--small"
+        disabled={disabled}
+        onClick={() => setReceiptOpen(true)}
+        type="button"
+      >
+        <FileText size={14} aria-hidden="true" />
+        Monthly receipt<span className="visually-hidden"> for {student.name}</span>
+      </button>
+    ) : null}
     {/* Someone all set has no next step; a fresh way in for a lost link. */}
     {!next ? tool("invite", "Sign-in link", KeyRound) : null}
     {student.dormant || !student.nextLessonAt
       ? <button className="button button--outline button--small" disabled={disabled} onClick={() => void markDormant(!student.dormant)} type="button">
         {marking ? "Saving…" : student.dormant ? "Mark as active" : "Mark as dormant"}
       </button> : null}
+    {canDeleteStudent && !confirmingDelete ? (
+      <button
+        className="button button--outline button--small"
+        disabled={disabled}
+        onClick={() => { setProblem(""); setConfirmingDelete(true); }}
+        type="button"
+      >
+        <Trash2 size={14} aria-hidden="true" />
+        Delete student
+      </button>
+    ) : null}
   </div>;
 
   return <li ref={row} data-student-id={student.id} className={`teacher-setup teacher-setup--inline teacher-student teacher-student--inline${step ? " is-open" : ""}`}>
@@ -364,6 +424,33 @@ export function StudentSetupRow({ student, progress, token, step: requestedStep,
         {/* Everything about them, each thing once (9 November 2026, Dan: "a
             simple dashboard for all things for that student"). */}
         {problem ? <p className="teacher-inline-error" role="alert">{problem}</p> : null}
+        {confirmingDelete ? (
+          <div className="teacher-delete-confirm" role="region" aria-label={`Delete ${student.name}`}>
+            <p><strong>Delete {student.name}?</strong></p>
+            <ul className="booking-payment-facts">
+              <li>Removes this student account permanently</li>
+              <li>Only available because they have no lessons, payments or saved card</li>
+            </ul>
+            <div className="teacher-dialog-actions">
+              <button
+                className="button button--coral button--small"
+                disabled={deleting}
+                onClick={() => void removeMistypedStudent()}
+                type="button"
+              >
+                {deleting ? "Deleting…" : "Yes, delete student"}
+              </button>
+              <button
+                className="button button--outline button--small"
+                disabled={deleting}
+                onClick={() => setConfirmingDelete(false)}
+                type="button"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : null}
         <StudentDashboard
           key={`${student.id}-${token}`}
           student={student}
@@ -371,6 +458,7 @@ export function StudentSetupRow({ student, progress, token, step: requestedStep,
           homeworkId={homeworkId}
           homeworkRequestKey={homeworkRequestKey}
           onBusy={setBusy}
+          onBookingCount={setLoadedBookingCount}
           onPaidChanged={() => onChanged?.()}
           facts={<>
             {/* One pencil by each name (10 November 2026, Dan); what is not
@@ -440,6 +528,15 @@ export function StudentSetupRow({ student, progress, token, step: requestedStep,
       />}
     </div> : null}
     {notice ? <p className="teacher-inline-success teacher-setup__notice" role="status">{notice}</p> : null}
+    {receiptOpen ? (
+      <MonthlyReceiptModal
+        mode="admin"
+        onClose={() => setReceiptOpen(false)}
+        studentId={student.id}
+        studentName={student.name}
+        token={token}
+      />
+    ) : null}
   </li>;
 }
 

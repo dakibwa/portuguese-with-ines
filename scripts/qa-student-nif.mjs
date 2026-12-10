@@ -37,6 +37,11 @@ async function open(width, path, { session = "", me = student, reply = () => nul
     if (endpoint === "/admin/google-calendar") return route.fulfill({ json: { configured: false, connected: false, email: null, needsReconnect: false, pending: 0 } });
     if (endpoint === "/admin/availability") return route.fulfill({ json: { rules: [], exceptions: [], settings: { slotIntervalMinutes: 30 } } });
     if (endpoint === "/admin/students") return route.fulfill({ json: { students: [], cardsAccepted: false } });
+    if (endpoint === "/admin/exceptions/stretch") return route.fulfill({ json: { stretches: [] } });
+    if (endpoint === "/admin/waitlist") return route.fulfill({ json: { entries: [] } });
+    if (endpoint === "/admin/settings") return route.fulfill({ json: { settings: {} } });
+    if (endpoint === "/admin/lesson-types") return route.fulfill({ json: { lessonTypes: [] } });
+    if (endpoint === "/admin/snippets") return route.fulfill({ json: { snippets: [], limit: 30 } });
     errors.push(`Unexpected fixture request: ${request.method()} ${endpoint}`);
     return route.abort();
   });

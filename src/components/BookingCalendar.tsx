@@ -9,6 +9,7 @@ import { flushSync } from "react-dom";
 import {
   AlertCircle,
   ArrowLeft,
+  Bell,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -80,6 +81,8 @@ import {
   formatMoneyCents,
   formatPriceCents,
   formatSlotTime,
+  joinWaitlist,
+  leaveWaitlist,
   listLessonTypes,
   clockDiffersFromPorto,
   dateKeyIn,
@@ -2312,6 +2315,93 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
     return { kind: "once", typeId: regular.find((type) => type.id === preferredLessonTypeId)?.id ?? regular[0]?.id ?? "" };
   }
 
+  // Quiet waitlist state for the booking calendar when no free times show.
+  const [waitlistOpen, setWaitlistOpen] = useState(false);
+  const [waitlistEmail, setWaitlistEmail] = useState("");
+  const [waitlistName, setWaitlistName] = useState("");
+  const [waitlistWindow, setWaitlistWindow] = useState<"any" | "morning" | "afternoon" | "evening">("any");
+  const [waitlistBusy, setWaitlistBusy] = useState(false);
+  const [waitlistError, setWaitlistError] = useState("");
+  const [waitlistJoined, setWaitlistJoined] = useState<{ id: string; token: string; lessonTypeId: string } | null>(null);
+
+  /** One-tap "Book again · usual time" straight into the confirmation step. */
+  function startUsualSlotBooking() {
+    const usual = loadedAccount?.usualSlot;
+    if (!usual || !usual.bookable || !usual.nextStartAt) return;
+    const type = lessonTypes.find((entry) => entry.id === usual.lessonTypeId);
+    const chosenTypeId = type?.id ?? usual.lessonTypeId;
+    const kind: BookingKind = chosenTypeId === "trial" ? "trial" : "once";
+    const slotZone = usual.location === "porto" ? BOOKING_TIME_ZONE : studentZone;
+    const slotDate = dateKeyIn(new Date(usual.nextStartAt), slotZone);
+    transitionBooking(() => {
+      setIntent("book");
+      setOfferTrial(false);
+      setShowAccountSignIn(false);
+      setManaged(null);
+      setManagedToken("");
+      setManagedLessonTypeId("");
+      setManageMode("view");
+      setBookingKind(kind);
+      setLessonTypeId(chosenTypeId);
+      setForm({ ...emptyForm, location: usual.location });
+      setSelectedDate(slotDate);
+      setSelectedSlot(usual.nextStartAt!);
+      setSavedChoices([]);
+      setChangingChoice(null);
+      setSlotNotice("");
+      setCalendarWeekCount(CALENDAR_PAGE_WEEKS);
+      setCalendarPageStart("");
+      setStep("details");
+      setSubmitError("");
+      setResidenceDraft(null);
+    });
+    orientTo("booking-confirmation-stage", true);
+  }
+
+  async function submitWaitlist(event: FormEvent) {
+    event.preventDefault();
+    if (waitlistBusy || !lessonType) return;
+    const session = readSession();
+    if (!session && !waitlistEmail.trim()) {
+      setWaitlistError("Enter your email address.");
+      return;
+    }
+    setWaitlistBusy(true);
+    setWaitlistError("");
+    try {
+      const result = await joinWaitlist(
+        {
+          lessonTypeId: lessonType.id,
+          preferredWindow: waitlistWindow,
+          mode: form.location,
+          timezone: studentZone,
+          ...(!session ? { email: waitlistEmail.trim(), name: waitlistName.trim() || undefined } : {}),
+        },
+        session || undefined,
+      );
+      setWaitlistJoined({ id: result.entry.id, token: result.unsubscribeToken, lessonTypeId: result.entry.lessonTypeId });
+      setWaitlistOpen(false);
+    } catch (caught) {
+      setWaitlistError(caught instanceof Error ? caught.message : "We couldn’t add you to the waitlist. Please try again.");
+    } finally {
+      setWaitlistBusy(false);
+    }
+  }
+
+  async function removeFromWaitlist() {
+    if (waitlistBusy || !waitlistJoined) return;
+    setWaitlistBusy(true);
+    setWaitlistError("");
+    try {
+      await leaveWaitlist(waitlistJoined.id, { session: readSession() || undefined, token: waitlistJoined.token });
+      setWaitlistJoined(null);
+    } catch (caught) {
+      setWaitlistError(caught instanceof Error ? caught.message : "We couldn’t remove you from the waitlist. Please try again.");
+    } finally {
+      setWaitlistBusy(false);
+    }
+  }
+
   function startBookingJourney(date = "") {
     const trialOffered = !student && !isReturningDevice();
     const choice = lessonTypes.length ? defaultLessonChoice(trialOffered) : null;
@@ -4484,7 +4574,18 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                     <MeetingLink meetingUrl={nextLesson.meetingUrl} location={nextLesson.location} status={nextLesson.status} />
                   </div>
                 ) : (
-                  <p className="lesson-overview__empty">Nothing booked yet.</p>
+                  <div className="lesson-overview__empty-row">
+                    <p className="lesson-overview__empty">Nothing booked yet.</p>
+                    {loadedAccount?.usualSlot?.bookable && loadedAccount.usualSlot.nextStartAt ? (
+                      <button
+                        className="teacher-quiet lesson-overview__usual"
+                        onClick={startUsualSlotBooking}
+                        type="button"
+                      >
+                        Book again · {formatShortDay(loadedAccount.usualSlot.nextStartAt, zoneOf(loadedAccount.usualSlot))}, {formatSlotTime(loadedAccount.usualSlot.nextStartAt, zoneOf(loadedAccount.usualSlot))}
+                      </button>
+                    ) : null}
+                  </div>
                 )}
               </div>
             ) : null}
@@ -4542,27 +4643,31 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
               <div className="unified-calendar__range-actions">
                 {!restrictedWeeks && visibleCalendarWeekCount !== 1 && calendarPages.length > 1 ? (
                   <div className="calendar-pager">
-                    <button
-                      aria-controls="booking-calendar-weeks"
-                      aria-label="Earlier weeks"
-                      className="calendar-pager__step"
-                      disabled={manageWorking || calendarPageIndex === 0}
-                      onClick={() => turnCalendarPage(-1)}
-                      type="button"
-                    >
-                      <ChevronLeft size={18} aria-hidden="true" />
-                    </button>
-                    <button
-                      aria-controls="booking-calendar-weeks"
-                      aria-label={laterLessonCount ? `Later weeks, ${laterLessonCount} more ${laterLessonCount === 1 ? "lesson" : "lessons"}` : "Later weeks"}
-                      className="calendar-pager__step"
-                      disabled={manageWorking || calendarPageIndex >= calendarPages.length - 1}
-                      onClick={() => turnCalendarPage(1)}
-                      type="button"
-                    >
-                      <ChevronRight size={18} aria-hidden="true" />
-                      {laterLessonCount ? <span className="calendar-pager__count" aria-hidden="true">{laterLessonCount}</span> : null}
-                    </button>
+                    {calendarPageIndex > 0 ? (
+                      <button
+                        aria-controls="booking-calendar-weeks"
+                        aria-label="Earlier weeks"
+                        className="calendar-pager__step"
+                        disabled={manageWorking}
+                        onClick={() => turnCalendarPage(-1)}
+                        type="button"
+                      >
+                        <ChevronLeft size={18} aria-hidden="true" />
+                      </button>
+                    ) : null}
+                    {calendarPageIndex < calendarPages.length - 1 ? (
+                      <button
+                        aria-controls="booking-calendar-weeks"
+                        aria-label={laterLessonCount ? `Later weeks, ${laterLessonCount} more ${laterLessonCount === 1 ? "lesson" : "lessons"}` : "Later weeks"}
+                        className="calendar-pager__step"
+                        disabled={manageWorking}
+                        onClick={() => turnCalendarPage(1)}
+                        type="button"
+                      >
+                        <ChevronRight size={18} aria-hidden="true" />
+                        {laterLessonCount ? <span className="calendar-pager__count" aria-hidden="true">{laterLessonCount}</span> : null}
+                      </button>
+                    ) : null}
                   </div>
                 ) : null}
                 {returnCalendarWeekCount && !restrictedWeeks ? (
@@ -4734,37 +4839,134 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                 </div>
               ))}
             </div>
-            <div className="unified-calendar__legend" role="group" aria-label="Calendar key">
-              {/* Only once there is a booked lesson to point to: a first visit
-                  has nothing booked, so the key would explain nothing. */}
-              {calendarBookings.length ? (
-                <span>
-                  <i className="is-booked" aria-hidden="true" />{" "}
-                  {isLessonsCalendarOverview && calendarBookings.some(isWeeklyLesson) ? "One-off lesson" : "Booked lesson"}
-                </span>
-              ) : null}
-              {isLessonsCalendarOverview && calendarBookings.some(isWeeklyLesson) ? (
-                <span><i className="is-weekly" aria-hidden="true" /> Weekly lesson</span>
-              ) : null}
-              {/* What the marks on each booked day mean, for the kinds booked. */}
-              {isLessonsCalendarOverview && calendarBookings.some((booking) => booking.location !== "porto") ? (
-                <span><Globe aria-hidden="true" size={12} strokeWidth={2.4} /> Online</span>
-              ) : null}
-              {isLessonsCalendarOverview && calendarBookings.some((booking) => booking.location === "porto") ? (
-                <span><UserRound aria-hidden="true" size={12} strokeWidth={2.4} /> {IN_PERSON}</span>
-              ) : null}
-              {/* Only while there are free days to explain. */}
-              {(intent === "book" || isManagedReschedule) && !noFreeTimes && !availabilityError && !loadingSlots ? (
-                <span><i className="is-free" aria-hidden="true" /> Free to book</span>
-              ) : null}
-              {/* The colour and these words say it; the globe is kept for a
-                  lesson that is online (10 November 2026, Dan). */}
-              {onlineOnlyOnScreen ? (
-                <span><i className="is-online-only" aria-hidden="true" /> Online only</span>
-              ) : null}
-            </div>
+            {(() => {
+              const legendItems: ReactNode[] = [];
+              if (calendarBookings.length) {
+                legendItems.push(
+                  <span key="booked">
+                    <i className="is-booked" aria-hidden="true" />{" "}
+                    {isLessonsCalendarOverview && calendarBookings.some(isWeeklyLesson) ? "One-off lesson" : "Booked lesson"}
+                  </span>
+                );
+              }
+              if (isLessonsCalendarOverview && calendarBookings.some(isWeeklyLesson)) {
+                legendItems.push(<span key="weekly"><i className="is-weekly" aria-hidden="true" /> Weekly lesson</span>);
+              }
+              if (isLessonsCalendarOverview && calendarBookings.some((booking) => booking.location !== "porto")) {
+                legendItems.push(<span key="online"><Globe aria-hidden="true" size={12} strokeWidth={2.4} /> Online</span>);
+              }
+              if (isLessonsCalendarOverview && calendarBookings.some((booking) => booking.location === "porto")) {
+                legendItems.push(<span key="porto"><UserRound aria-hidden="true" size={12} strokeWidth={2.4} /> {IN_PERSON}</span>);
+              }
+              if ((intent === "book" || isManagedReschedule) && !noFreeTimes && !availabilityError && !loadingSlots) {
+                legendItems.push(<span key="free"><i className="is-free" aria-hidden="true" /> Free to book</span>);
+              }
+              if (onlineOnlyOnScreen) {
+                legendItems.push(<span key="online-only"><i className="is-online-only" aria-hidden="true" /> Online only</span>);
+              }
+              // Drop a redundant one-item legend (e.g. "Free to book" alone): a key earns its space when contrasting two or more states.
+              if (legendItems.length < 2) return null;
+              return (
+                <div className="unified-calendar__legend" role="group" aria-label="Calendar key">
+                  {legendItems}
+                </div>
+              );
+            })()}
             {loadingSlots ? <p className="booking-state-note">Checking what&rsquo;s free…</p> : null}
-            {noFreeTimes ? <p className="booking-state-note">No free times in these weeks.</p> : null}
+            {noFreeTimes ? (
+              <div className="booking-waitlist">
+                <div className="booking-waitlist__row">
+                  <p className="booking-state-note">No free times in these weeks.</p>
+                  {waitlistJoined && waitlistJoined.lessonTypeId === lessonType?.id ? (
+                    <span className="booking-waitlist__joined" role="status">
+                      <CheckCircle2 size={15} aria-hidden="true" />
+                      We&rsquo;ll email you if a time opens.
+                      <button
+                        className="teacher-quiet"
+                        disabled={waitlistBusy}
+                        onClick={() => void removeFromWaitlist()}
+                        type="button"
+                      >
+                        {waitlistBusy ? "Removing…" : "Remove me"}
+                      </button>
+                    </span>
+                  ) : !waitlistOpen ? (
+                    <button
+                      className="teacher-quiet"
+                      onClick={() => {
+                        setWaitlistError("");
+                        setWaitlistOpen(true);
+                      }}
+                      type="button"
+                    >
+                      <Bell size={14} aria-hidden="true" />
+                      Notify me when a time opens
+                    </button>
+                  ) : null}
+                </div>
+                {waitlistOpen && !(waitlistJoined && waitlistJoined.lessonTypeId === lessonType?.id) ? (
+                  <form className="booking-waitlist__form" onSubmit={(event) => void submitWaitlist(event)}>
+                    {!student ? (
+                      <div className="booking-waitlist__fields">
+                        <label>
+                          <span>Email</span>
+                          <input
+                            autoComplete="email"
+                            disabled={waitlistBusy}
+                            onChange={(event) => setWaitlistEmail(event.target.value)}
+                            placeholder="you@example.com"
+                            required
+                            type="email"
+                            value={waitlistEmail}
+                          />
+                        </label>
+                        <label>
+                          <span>Your name <small>(optional)</small></span>
+                          <input
+                            autoComplete="name"
+                            disabled={waitlistBusy}
+                            maxLength={120}
+                            onChange={(event) => setWaitlistName(event.target.value)}
+                            type="text"
+                            value={waitlistName}
+                          />
+                        </label>
+                      </div>
+                    ) : null}
+                    <div className="booking-waitlist__controls">
+                      <label className="booking-waitlist__window">
+                        <span>Preferred time</span>
+                        <select
+                          disabled={waitlistBusy}
+                          onChange={(event) => setWaitlistWindow(event.target.value as "any" | "morning" | "afternoon" | "evening")}
+                          value={waitlistWindow}
+                        >
+                          <option value="any">Any time of day</option>
+                          <option value="morning">Mornings</option>
+                          <option value="afternoon">Afternoons</option>
+                          <option value="evening">Evenings</option>
+                        </select>
+                      </label>
+                      <button className="button button--blue button--small" disabled={waitlistBusy} type="submit">
+                        {waitlistBusy ? "Saving…" : "Notify me"}
+                      </button>
+                      <button
+                        className="button button--outline button--small"
+                        disabled={waitlistBusy}
+                        onClick={() => {
+                          setWaitlistOpen(false);
+                          setWaitlistError("");
+                        }}
+                        type="button"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                ) : null}
+                {waitlistError ? <p className="booking-waitlist__error" role="alert">{waitlistError}</p> : null}
+              </div>
+            ) : null}
             {/* One schedule: what is to come on the calendar, what has been
                 beneath it, each with its homework at the end of its row. */}
             {isLessonsCalendarOverview && student ? (

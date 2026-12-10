@@ -2,7 +2,7 @@
 
 import { CancelEdit, EditActions, EditValue } from "@/components/teacher/EditControls";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, Mail, MapPin } from "lucide-react";
+import { AlertCircle, Check, CheckCircle2, Copy, Mail, MapPin, RefreshCw } from "lucide-react";
 import { AccountAvatar, AccountMenu, type AccountSection } from "@/components/AccountMenu";
 import { CardPrompt, CardTerms, type CardUpcoming } from "@/components/CardOnFile";
 import {
@@ -11,6 +11,8 @@ import {
   readSession,
   removeStudentCard,
   requestEmailChange,
+  revokeCalendarFeed,
+  rotateCalendarFeed,
   updateProfile,
   type LessonSeries,
   type MyBooking,
@@ -129,7 +131,7 @@ export function MyLessons({
   section = "upcoming"
 }: {
   /** The account the booking page has just loaded, so arriving doesn't ask for it twice. */
-  initialAccount?: { student: Student; bookings: MyBooking[]; series?: LessonSeries[]; cardsAccepted?: boolean; sameDayFeeCents?: number; noShowFeeCents?: number; minimumNoticeHours?: number; outstandingLessons?: string[]; savedCardKey?: string; connectionCountry?: string } | null;
+  initialAccount?: { student: Student; bookings: MyBooking[]; series?: LessonSeries[]; calendarFeedUrl?: string | null; cardsAccepted?: boolean; sameDayFeeCents?: number; noShowFeeCents?: number; minimumNoticeHours?: number; outstandingLessons?: string[]; savedCardKey?: string; connectionCountry?: string } | null;
   /** The calendar's minute clock keeps history current without another account read. */
   clock: number;
   /** The account's own prices, as last read or changed here, so booking prices with them. */
@@ -185,7 +187,11 @@ export function MyLessons({
   // The country their connection is in, offered first when they choose.
   const [connectionCountry, setConnectionCountry] = useState(initialAccount?.connectionCountry ?? "");
   // Your details shows each value with its own Change; one opens at a time.
-  const [openField, setOpenField] = useState<"name" | "email" | "nif" | "residence" | "mark" | "card" | "code" | null>(null);
+  const [openField, setOpenField] = useState<"name" | "email" | "nif" | "residence" | "mark" | "card" | "calendar" | "code" | null>(null);
+  // Subscribable rotatable calendar feed URL (undefined when older/mock Worker has no feed field).
+  const [calendarFeedUrl, setCalendarFeedUrl] = useState<string | null | undefined>(initialAccount?.calendarFeedUrl);
+  const [calendarBusy, setCalendarBusy] = useState(false);
+  const [calendarCopied, setCalendarCopied] = useState(false);
   const [savingMark, setSavingMark] = useState<string | null>(null);
   // Just chosen: the new splat lands in its row (11 October 2026, at Dan's
   // request: choosing one felt abrupt).
@@ -229,6 +235,7 @@ export function MyLessons({
     setOutstanding(initialAccount.outstandingLessons ?? []);
     setSavedCardKey(initialAccount.savedCardKey ?? "");
     setConnectionCountry(initialAccount.connectionCountry ?? "");
+    if (initialAccount.calendarFeedUrl !== undefined) setCalendarFeedUrl(initialAccount.calendarFeedUrl);
     setCardRules({ feeCents: initialAccount.sameDayFeeCents, noShowFeeCents: initialAccount.noShowFeeCents, noticeHours: initialAccount.minimumNoticeHours });
     setStudent((current) => current && {
       ...current,
@@ -303,7 +310,7 @@ export function MyLessons({
   useLayoutEffect(() => {
     const closed = lastOpenField.current;
     lastOpenField.current = openField;
-    if (openField && openField !== "mark" && openField !== "card") {
+    if (openField && openField !== "mark" && openField !== "card" && openField !== "calendar") {
       detailsRef.current?.querySelector<HTMLElement>(`[data-field="${openField}"] :is(input, select)`)?.focus({ preventScroll: true });
     } else if (!openField && closed && (document.activeElement === document.body || !document.activeElement)) {
       detailsRef.current?.querySelector<HTMLElement>(`[data-field="${closed}"] [data-edit]`)?.focus({ preventScroll: true });
@@ -370,6 +377,7 @@ export function MyLessons({
       setOutstanding(data.outstandingLessons ?? []);
       setSavedCardKey(data.savedCardKey ?? "");
       setConnectionCountry(data.connectionCountry ?? "");
+      if (data.calendarFeedUrl !== undefined) setCalendarFeedUrl(data.calendarFeedUrl);
       setCardRules({ feeCents: data.sameDayFeeCents, noShowFeeCents: data.noShowFeeCents, noticeHours: data.minimumNoticeHours });
     } catch (caught) {
       if (request !== accountRequest.current || readSession() !== session) return;
@@ -662,11 +670,69 @@ export function MyLessons({
   // sign-out in another tab gets here first, for a moment.
   if (!student) return null;
 
-  // Opening a detail starts from what is saved, so a draft abandoned with
-  // Cancel never comes back.
-  const openDetail = (field: "name" | "email" | "nif" | "residence" | "mark" | "card" | "code") => {
+  async function handleRotateCalendarFeed() {
+    if (calendarBusy) return;
+    const session = readSession();
+    if (!session) return;
+    const hadLink = Boolean(calendarFeedUrl);
+    setCalendarBusy(true);
     setError("");
     setDetailsNote("");
+    setCalendarCopied(false);
+    try {
+      const result = await rotateCalendarFeed(session);
+      if (readSession() !== session) return;
+      setCalendarFeedUrl(result.url);
+      setDetailsNote(hadLink ? "New calendar link created. Your old link no longer updates." : "Calendar link ready. Copy and subscribe in your calendar app.");
+    } catch (caught) {
+      if (readSession() === session) {
+        setError(caught instanceof Error ? caught.message : "Your calendar link couldn’t be updated.");
+      }
+    } finally {
+      if (readSession() === session) setCalendarBusy(false);
+    }
+  }
+
+  async function handleRevokeCalendarFeed() {
+    if (calendarBusy) return;
+    const session = readSession();
+    if (!session) return;
+    setCalendarBusy(true);
+    setError("");
+    setDetailsNote("");
+    setCalendarCopied(false);
+    try {
+      await revokeCalendarFeed(session);
+      if (readSession() !== session) return;
+      setCalendarFeedUrl(null);
+      setOpenField((field) => field === "calendar" ? null : field);
+      setDetailsNote("Calendar feed turned off.");
+    } catch (caught) {
+      if (readSession() === session) {
+        setError(caught instanceof Error ? caught.message : "Your calendar feed couldn’t be turned off.");
+      }
+    } finally {
+      if (readSession() === session) setCalendarBusy(false);
+    }
+  }
+
+  async function copyCalendarFeedLink() {
+    if (!calendarFeedUrl) return;
+    try {
+      await navigator.clipboard.writeText(calendarFeedUrl);
+      setCalendarCopied(true);
+      window.setTimeout(() => setCalendarCopied(false), 2500);
+    } catch {
+      setError("Select the link above and copy it.");
+    }
+  }
+
+  // Opening a detail starts from what is saved, so a draft abandoned with
+  // Cancel never comes back.
+  const openDetail = (field: "name" | "email" | "nif" | "residence" | "mark" | "card" | "calendar" | "code") => {
+    setError("");
+    setDetailsNote("");
+    setCalendarCopied(false);
     if (field === "name") setDetails((current) => ({ ...current, name: student.name }));
     if (field === "email") {
       emailDraftVersion.current += 1;
@@ -983,12 +1049,96 @@ export function MyLessons({
             </div>
           ) : null}
 
+          {/* Subscribable rotatable calendar feed row (details-are-rows). */}
+          {calendarFeedUrl !== undefined && hasStudentSide(student) ? (
+            <div className="my-lessons__fact" data-field="calendar">
+              <span className="my-lessons__fact-label">Calendar feed</span>
+              {openField === "calendar" ? (
+                <div className="my-lessons__edit my-lessons__calendar-feed" onKeyDown={cancelOnEscape}>
+                  {calendarFeedUrl ? (
+                    <>
+                      <input
+                        aria-label="Calendar feed link"
+                        onFocus={(event) => event.currentTarget.select()}
+                        readOnly
+                        type="url"
+                        value={calendarFeedUrl}
+                      />
+                      <span className="teacher-edit-actions">
+                        <button
+                          className="button button--blue button--small"
+                          disabled={calendarBusy}
+                          onClick={() => void copyCalendarFeedLink()}
+                          type="button"
+                        >
+                          {calendarCopied ? <><Check size={14} aria-hidden="true" />Copied</> : <><Copy size={14} aria-hidden="true" />Copy link</>}
+                        </button>
+                        <CancelEdit disabled={calendarBusy} onCancel={() => setOpenField(null)} />
+                      </span>
+                      <div className="my-lessons__calendar-actions">
+                        <button
+                          className="teacher-quiet"
+                          disabled={calendarBusy}
+                          onClick={() => void handleRotateCalendarFeed()}
+                          type="button"
+                        >
+                          <RefreshCw size={13} aria-hidden="true" />
+                          {calendarBusy ? "Updating…" : "Rotate link"}
+                        </button>
+                        <button
+                          className="teacher-quiet"
+                          disabled={calendarBusy}
+                          onClick={() => void handleRevokeCalendarFeed()}
+                          type="button"
+                        >
+                          Turn off
+                        </button>
+                      </div>
+                      <p className="my-lessons__details-note">
+                        Subscribe in Apple Calendar, Google Calendar or Outlook. Rotating creates a new link and stops the old one.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <span className="teacher-edit-actions">
+                        <button
+                          className="button button--blue button--small"
+                          disabled={calendarBusy}
+                          onClick={() => void handleRotateCalendarFeed()}
+                          type="button"
+                        >
+                          {calendarBusy ? "Creating…" : "Create calendar link"}
+                        </button>
+                        <CancelEdit disabled={calendarBusy} onCancel={() => setOpenField(null)} />
+                      </span>
+                      <p className="my-lessons__details-note">
+                        Add your lessons to Apple Calendar, Google Calendar or Outlook. Updates automatically.
+                      </p>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <span className="my-lessons__fact-value">
+                  <EditValue
+                    empty={!calendarFeedUrl}
+                    field="calendar"
+                    label={calendarFeedUrl ? "Manage calendar feed" : "Set up calendar feed"}
+                    onEdit={() => openDetail("calendar")}
+                  >
+                    {calendarFeedUrl ? "Active" : "Not turned on"}
+                  </EditValue>
+                </span>
+              )}
+            </div>
+          ) : null}
+
           {/* A saved price is a row like the rest, there only once there is
               one. Only some students have a code, so nothing here suggests
               they should; where to add one is a detail like every other, the
               last, its field opening in place (10 December 2026, Dan: "the
               code sat as a separate card is weird too why don't we have full
-              consistency?"). */}
+              consistency?"). Once both 60 and 90 already have a custom price,
+              the code row hides cleanly. */}
           {rates && RATE_LENGTHS.some((minutes) => rates[minutes] !== undefined) ? (
             <ul aria-label="Your prices" className="my-lessons__rates-list">
               {RATE_LENGTHS.filter((minutes) => rates[minutes] !== undefined).map((minutes) => (
@@ -1002,6 +1152,7 @@ export function MyLessons({
           {ratesFailed ? (
             <p className="my-lessons__details-note my-lessons__rates-note">We couldn&rsquo;t check your prices just now.</p>
           ) : null}
+          {!(rates && RATE_LENGTHS.every((minutes) => rates[minutes] !== undefined)) || openField === "code" ? (
           <div className="my-lessons__fact" data-field="code">
             <span className="my-lessons__fact-label">Code from {TUTOR_NAME}</span>
             {openField === "code" ? (
@@ -1042,6 +1193,7 @@ export function MyLessons({
               </span>
             )}
           </div>
+          ) : null}
         </div>
 
         {detailsNote ? (

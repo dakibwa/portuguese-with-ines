@@ -35,6 +35,8 @@ export type AdminStudent = {
   invitedAt?: string | null;
   /** Active weekly slots. */
   weekly?: number;
+  /** Paused weekly slots. */
+  pausedWeekly?: number;
   /** She marked them dormant and they have had no lesson since (migration 0036). */
   dormant?: boolean;
   /** When her come-back email last went to them. */
@@ -79,6 +81,127 @@ export type OnlineOnlyPeriod = {
   toDate: string;
   startMinute: number;
   endMinute: number;
+  note?: string;
+};
+export type AdminStretch = {
+  id: string;
+  kind: "closed" | "online_only";
+  from_date: string;
+  until_date: string;
+  days: number;
+  note: string;
+  createdAt?: string;
+  startMinute?: number;
+  endMinute?: number;
+};
+export type StretchClash = {
+  id: string;
+  reference: string;
+  studentId: string | null;
+  studentName: string;
+  studentEmail: string;
+  lessonTypeId: string;
+  lessonName: string;
+  startsAt: string;
+  endsAt: string;
+  location: "online" | "porto";
+  paymentStatus: string;
+  amountCents: number | null;
+};
+export type AdminLessonType = {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  duration_minutes: number;
+  price_cents: number;
+  sort_order: number;
+  active: number;
+};
+export type AdminSettings = {
+  minimum_notice_hours: number;
+  booking_horizon_days: number;
+  slot_interval_minutes: number;
+  lesson_buffer_minutes: number;
+  same_day_change_fee_cents: number;
+  no_show_fee_cents: number;
+  teacher_name: string;
+  teacher_email: string;
+  reply_to_email: string;
+  contact_whatsapp: string;
+  contact_email: string;
+  porto_address: string;
+  expressions_for_students: boolean;
+  teacher_notifications_enabled: boolean;
+  morning_briefing_enabled: boolean;
+  monday_digest_enabled: boolean;
+  payment_mode: string;
+};
+export type TeacherSnippet = {
+  id: string;
+  title: string;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+};
+export type AdminWaitlistEntry = {
+  id: string;
+  studentId: string | null;
+  email: string;
+  name: string;
+  lessonTypeId: string;
+  lessonName: string;
+  preferredDays: number[];
+  preferredWindow: "any" | "morning" | "afternoon" | "evening";
+  mode: "any" | "online" | "porto";
+  timezone: string;
+  createdAt: string;
+  expiresAt: string;
+};
+export type MonthlyStatementLine = {
+  id: string;
+  bookingId: string;
+  reference: string;
+  lessonStartsAt: string;
+  kind: "lesson" | "no-show" | "late-change-fee";
+  label: string;
+  place: "online" | "porto";
+  method: "card" | "by hand";
+  state: "paid" | "refunded" | "due";
+  grossCents: number;
+  refundedCents: number;
+  netCents: number;
+  vatCode?: string;
+  vatReason?: string;
+  vatNote?: string;
+};
+export type MonthlyStatement = {
+  month: string;
+  monthLabel: string;
+  currency: string;
+  tutor: {
+    name: string;
+    brand: string;
+    email: string;
+    whatsapp: string;
+    address: string;
+  };
+  student: {
+    id: string;
+    name: string;
+    email: string;
+    nif: string;
+    residence: string;
+  };
+  lines: MonthlyStatementLine[];
+  totals: {
+    grossCents: number;
+    refundedCents: number;
+    netPaidCents: number;
+    dueCents: number;
+    lessonCount: number;
+  };
+  generatedAt: string;
 };
 export type AdminBooking = {
   id: string;
@@ -114,6 +237,7 @@ export type AdminBooking = {
     | "paid"
     | "payment_due"
     | "refunded"
+    | "waived"
     | "disputed"
     | "dispute_lost";
   reschedule_count: number;
@@ -125,6 +249,7 @@ export type AdminBooking = {
     | "paid"
     | "payment_due"
     | "refunded"
+    | "waived"
     | "disputed"
     | "dispute_lost"
     /** A lesson she recorded after it happened: for the record only. */
@@ -136,6 +261,21 @@ export type AdminBooking = {
   added_by_teacher?: number;
   /** The lesson's own price, as booked. */
   amount_cents?: number | null;
+  /** Amount actually charged to the card, in cents. */
+  charged_cents?: number | null;
+  /** Amount already refunded from the lesson charge, in cents. */
+  refunded_cents?: number | null;
+  /** Late-change fee amount, in cents. */
+  same_day_fee_cents?: number | null;
+  /** Amount already refunded from the late-change fee, in cents. */
+  same_day_fee_refunded_cents?: number | null;
+  stripe_payment_intent?: string | null;
+  same_day_fee_payment_intent?: string | null;
+  /** Private per-lesson teacher note (prep or recap), never exposed to students. */
+  teacher_note?: string;
+  waived_at?: string | null;
+  same_day_fee_waived_at?: string | null;
+  no_show_undone_at?: string | null;
   /** "paid-by-hand" once she has ticked it Already paid; otherwise the payment agreement it carries. */
   payment_consent_version?: string | null;
   /** Set once its card charge has begun; it can no longer be ticked paid. */
@@ -264,7 +404,7 @@ export function fetchBookings(token: string, from?: string, studentId?: string) 
       isApiRecord(row) && typeof row.id === "string" && typeof row.reference === "string" &&
       typeof row.student_name === "string" && typeof row.student_email === "string" && typeof row.lesson_name === "string" &&
       ["confirmed", "cancelled", "pending_payment"].includes(row.status as string) && ["online", "porto"].includes(row.location as string) &&
-      ["not_required", "pending", "scheduled", "processing", "paid", "payment_due", "refunded", "disputed", "dispute_lost", "recorded", "free"].includes(row.payment_status as string) &&
+      ["not_required", "pending", "scheduled", "processing", "paid", "payment_due", "refunded", "waived", "disputed", "dispute_lost", "recorded", "free"].includes(row.payment_status as string) &&
       (row.notes === undefined || typeof row.notes === "string") &&
       isApiInstant(row.starts_at) && isApiInstant(row.ends_at) && Date.parse(row.ends_at) > Date.parse(row.starts_at)
     ) || (data.manualPaymentReconciliation !== undefined && (!Array.isArray(data.manualPaymentReconciliation) || !data.manualPaymentReconciliation.every((row) =>
@@ -922,4 +1062,294 @@ export function saveStudentPlan(token: string, studentId: string, plan: string, 
     method: "POST",
     body: JSON.stringify({ plan, updatedAt }),
   }).then(studentNotes);
+}
+
+/** Live teacher self-serve settings and standard lesson types. */
+export function fetchAdminSettings(token: string) {
+  return adminRequest<{ settings: AdminSettings; lessonTypes: AdminLessonType[] }>(token, "/admin/settings").then((data) => {
+    if (!isApiRecord(data.settings) || !Array.isArray(data.lessonTypes)) throw new Error(BOOKING_REPLY_ERROR);
+    return data;
+  });
+}
+
+export function saveAdminSettings(token: string, settings: Partial<AdminSettings>) {
+  return adminRequest<{ ok: true; updated: number; settings: AdminSettings }>(token, "/admin/settings", {
+    method: "POST",
+    body: JSON.stringify({ settings }),
+  }).then((data) => {
+    if (data.ok !== true || !isApiRecord(data.settings)) throw new Error(BOOKING_REPLY_ERROR);
+    return data;
+  });
+}
+
+export function fetchAdminLessonTypes(token: string) {
+  return adminRequest<{ lessonTypes: AdminLessonType[] }>(token, "/admin/lesson-types").then((data) => {
+    if (!Array.isArray(data.lessonTypes)) throw new Error(BOOKING_REPLY_ERROR);
+    return data;
+  });
+}
+
+export function updateAdminLessonType(
+  token: string,
+  id: string,
+  patch: Partial<Pick<AdminLessonType, "name" | "description" | "duration_minutes" | "price_cents" | "active">>,
+) {
+  return adminRequest<{ ok: true; lessonType?: AdminLessonType; lessonTypes: AdminLessonType[] }>(
+    token,
+    `/admin/lesson-types/${encodeURIComponent(id)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    },
+  ).then((data) => {
+    if (data.ok !== true || !Array.isArray(data.lessonTypes)) throw new Error(BOOKING_REPLY_ERROR);
+    return data;
+  });
+}
+
+/** Multi-day holiday / online-only stretches. */
+export function fetchStretches(token: string) {
+  return adminRequest<{ stretches: AdminStretch[] }>(token, "/admin/exceptions/stretch").then((data) => {
+    if (!Array.isArray(data.stretches)) throw new Error(BOOKING_REPLY_ERROR);
+    return data.stretches;
+  });
+}
+
+export function previewStretch(
+  token: string,
+  input: { from_date: string; until_date: string; kind: "closed" | "online_only"; note?: string },
+) {
+  return adminRequest<{
+    preview: true;
+    from_date: string;
+    until_date: string;
+    kind: "closed" | "online_only";
+    days: number;
+    note: string;
+    clashes: StretchClash[];
+  }>(token, "/admin/exceptions/stretch", {
+    method: "POST",
+    body: JSON.stringify({ ...input, clash_action: "preview" }),
+  }).then((data) => {
+    if (data.preview !== true || !Array.isArray(data.clashes)) throw new Error(BOOKING_REPLY_ERROR);
+    return data;
+  });
+}
+
+export function createStretch(
+  token: string,
+  input: {
+    from_date: string;
+    until_date: string;
+    kind: "closed" | "online_only";
+    note?: string;
+    clash_action: "keep" | "cancel";
+    message?: string;
+  },
+) {
+  return adminRequest<{
+    ok: true;
+    id: string;
+    from_date: string;
+    until_date: string;
+    kind: "closed" | "online_only";
+    days: number;
+    note: string;
+    clashCount: number;
+    cancelled: { id: string; reference: string; startsAt: string }[];
+    kept: { id: string; reference: string; startsAt: string; reason?: string }[];
+  }>(token, "/admin/exceptions/stretch", {
+    method: "POST",
+    body: JSON.stringify(input),
+  }).then((data) => {
+    if (data.ok !== true || typeof data.id !== "string") throw new Error(BOOKING_REPLY_ERROR);
+    return data;
+  });
+}
+
+export function deleteStretch(token: string, id: string) {
+  return adminRequest<{ ok: true; deleted: number; id: string }>(
+    token,
+    `/admin/exceptions/stretch/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+  ).then((data) => {
+    if (data.ok !== true) throw new Error(BOOKING_REPLY_ERROR);
+    return data;
+  });
+}
+
+/** Reverse an accidental no-show even after lesson end. */
+export function undoNoShow(token: string, bookingId: string) {
+  return adminRequest<{
+    ok: true;
+    refundedNoShowCents: number;
+    refundId?: string;
+    chargeOutcome: string;
+    booking: AdminBooking;
+  }>(token, `/admin/bookings/${encodeURIComponent(bookingId)}/undo-no-show`, {
+    method: "POST",
+    body: JSON.stringify({}),
+  }).then((data) => {
+    if (data.ok !== true || !isApiRecord(data.booking)) throw new Error(BOOKING_REPLY_ERROR);
+    return data;
+  });
+}
+
+/** Issue a full or partial Stripe card refund for a lesson or late-change fee. */
+export function refundBooking(
+  token: string,
+  bookingId: string,
+  input: { part?: "lesson" | "fee"; amountCents?: number; reason?: string; idempotencyKey?: string },
+) {
+  return adminRequest<{
+    ok: true;
+    refundId: string;
+    part: "lesson" | "fee";
+    amountCents: number;
+    refundedCents: number;
+    fullyRefunded: boolean;
+    booking: AdminBooking;
+  }>(token, `/admin/bookings/${encodeURIComponent(bookingId)}/refund`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  }).then((data) => {
+    if (data.ok !== true || !isApiRecord(data.booking)) throw new Error(BOOKING_REPLY_ERROR);
+    return data;
+  });
+}
+
+/** Cleanly waive an unpaid/declined postpay lesson balance or late-change fee. */
+export function waiveBooking(token: string, bookingId: string, part: "auto" | "lesson" | "fee" | "both" = "auto") {
+  return adminRequest<{ ok: true; waived: string[]; booking: AdminBooking }>(
+    token,
+    `/admin/bookings/${encodeURIComponent(bookingId)}/waive`,
+    {
+      method: "POST",
+      body: JSON.stringify({ part }),
+    },
+  ).then((data) => {
+    if (data.ok !== true || !isApiRecord(data.booking)) throw new Error(BOOKING_REPLY_ERROR);
+    return data;
+  });
+}
+
+/** Private per-lesson teacher note (prep for upcoming, recap for past), decoupled from Homework. */
+export function fetchBookingNote(token: string, bookingId: string) {
+  return adminRequest<{ bookingId: string; note: string; teacherNote: string }>(
+    token,
+    `/admin/bookings/${encodeURIComponent(bookingId)}/note`,
+  ).then((data) => {
+    if (typeof data.note !== "string") throw new Error(BOOKING_REPLY_ERROR);
+    return data;
+  });
+}
+
+export function saveBookingNote(token: string, bookingId: string, note: string) {
+  return adminRequest<{ ok: true; bookingId: string; note: string; teacherNote: string; booking: AdminBooking }>(
+    token,
+    `/admin/bookings/${encodeURIComponent(bookingId)}/note`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ note }),
+    },
+  ).then((data) => {
+    if (data.ok !== true || typeof data.note !== "string") throw new Error(BOOKING_REPLY_ERROR);
+    return data;
+  });
+}
+
+/** Reusable lesson-note snippets for Inês (capped at 30). */
+export function fetchSnippets(token: string) {
+  return adminRequest<{ snippets: TeacherSnippet[]; limit: number }>(token, "/admin/snippets").then((data) => {
+    if (!Array.isArray(data.snippets)) throw new Error(BOOKING_REPLY_ERROR);
+    return data;
+  });
+}
+
+export function createSnippet(token: string, input: { title: string; body: string }) {
+  return adminRequest<{ ok: true; snippet: TeacherSnippet }>(token, "/admin/snippets", {
+    method: "POST",
+    body: JSON.stringify(input),
+  }).then((data) => {
+    if (data.ok !== true || !isApiRecord(data.snippet)) throw new Error(BOOKING_REPLY_ERROR);
+    return data.snippet;
+  });
+}
+
+export function updateSnippet(token: string, id: string, input: { title?: string; body?: string }) {
+  return adminRequest<{ ok: true; snippet: TeacherSnippet }>(token, `/admin/snippets/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  }).then((data) => {
+    if (data.ok !== true || !isApiRecord(data.snippet)) throw new Error(BOOKING_REPLY_ERROR);
+    return data.snippet;
+  });
+}
+
+export function deleteSnippet(token: string, id: string) {
+  return adminRequest<{ ok: true; deleted: true; id: string }>(token, `/admin/snippets/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  }).then((data) => {
+    if (data.ok !== true) throw new Error(BOOKING_REPLY_ERROR);
+    return data;
+  });
+}
+
+/** Hard-delete a mistyped student who has zero bookings, series or saved card. */
+export function deleteStudent(token: string, studentId: string) {
+  return adminRequest<{ ok: true; deleted: true; id: string }>(
+    token,
+    `/admin/students/${encodeURIComponent(studentId)}`,
+    { method: "DELETE" },
+  ).then((data) => {
+    if (data.ok !== true) throw new Error(BOOKING_REPLY_ERROR);
+    return data;
+  });
+}
+
+/** Active waitlist entries for Inês's schedule. */
+export function fetchWaitlist(token: string) {
+  return adminRequest<{ entries: AdminWaitlistEntry[] }>(token, "/admin/waitlist").then((data) => {
+    if (!Array.isArray(data.entries)) throw new Error(BOOKING_REPLY_ERROR);
+    return data.entries;
+  });
+}
+
+export function deleteWaitlistEntry(token: string, id: string) {
+  return adminRequest<{ ok: true; deleted: true; id: string }>(token, `/admin/waitlist/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  }).then((data) => {
+    if (data.ok !== true) throw new Error(BOOKING_REPLY_ERROR);
+    return data;
+  });
+}
+
+/** Monthly statement JSON or printable HTML for one student, from Inês's schedule. */
+export function fetchAdminStudentStatement(token: string, studentId: string, month: string) {
+  return adminRequest<MonthlyStatement>(
+    token,
+    `/admin/students/${encodeURIComponent(studentId)}/statement?month=${encodeURIComponent(month)}`,
+  ).then((data) => {
+    if (typeof data.month !== "string" || !Array.isArray(data.lines) || !isApiRecord(data.totals)) {
+      throw new Error(BOOKING_REPLY_ERROR);
+    }
+    return data;
+  });
+}
+
+export async function fetchAdminStudentStatementHtml(token: string, studentId: string, month: string) {
+  let response: Response;
+  try {
+    response = await fetch(
+      `${BOOKING_API_BASE_URL}/admin/students/${encodeURIComponent(studentId)}/statement?month=${encodeURIComponent(month)}&format=html`,
+      { headers: { Accept: "text/html", Authorization: `Bearer ${token}` } },
+    );
+  } catch {
+    throw new Error("We couldn’t reach the booking system. Please check your connection and try again.");
+  }
+  if (response.status === 401) forgetSession(token);
+  if (!response.ok) {
+    throw new AdminApiError("The printable statement couldn’t be loaded. Please try again.", response.status);
+  }
+  return await response.text();
 }

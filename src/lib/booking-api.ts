@@ -51,7 +51,7 @@ export type Booking = {
   sameDayFeeCents: number;
   sameDayFeeAutomatic?: boolean;
   /** Automatic-payment states appear once Stripe is on; older bookings say 'not_required'. */
-  paymentStatus?: "not_required" | "pending" | "scheduled" | "processing" | "paid" | "payment_due" | "refunded" | "disputed" | "dispute_lost" | "recorded" | "free";
+  paymentStatus?: "not_required" | "pending" | "scheduled" | "processing" | "paid" | "payment_due" | "refunded" | "waived" | "disputed" | "dispute_lost" | "recorded" | "free";
   amountCents?: number | null;
   /** Inês added it herself; read from the lesson's own link. */
   addedByTeacher?: boolean;
@@ -91,10 +91,28 @@ export type LessonTypesResponse = {
   /** True when students save a card and the lesson charges after it ends. */
   postpay: boolean;
   paymentReady?: boolean;
-  /** Live booking policy settings; absent from an older Worker. */
+  /** Live booking policy & contact settings; absent from an older Worker. */
   minimumNoticeHours?: number;
+  bookingHorizonDays?: number;
+  slotIntervalMinutes?: number;
+  lessonBufferMinutes?: number;
   sameDayFeeCents?: number;
   noShowFeeCents?: number;
+  contactWhatsapp?: string;
+  contactEmail?: string;
+  portoAddress?: string;
+  expressionsOpenToStudents?: boolean;
+};
+
+export type WaitlistEntry = {
+  id: string;
+  lessonTypeId: string;
+  preferredDays: number[];
+  preferredWindow: "any" | "morning" | "afternoon" | "evening";
+  mode: "any" | "online" | "porto";
+  timezone: string;
+  createdAt: string;
+  expiresAt: string;
 };
 
 export class BookingApiError extends Error {
@@ -166,8 +184,15 @@ function validateLessonTypes(data: LessonTypesResponse) {
     (data.paymentMode !== undefined && !["off", "prepay", "postpay"].includes(data.paymentMode)) ||
     (data.paymentMode !== undefined && data.paymentReady !== false && data.postpay !== (data.paymentMode === "postpay")) ||
     (data.minimumNoticeHours !== undefined && !isApiAmount(data.minimumNoticeHours)) ||
+    (data.bookingHorizonDays !== undefined && !isApiAmount(data.bookingHorizonDays)) ||
+    (data.slotIntervalMinutes !== undefined && !isApiAmount(data.slotIntervalMinutes)) ||
+    (data.lessonBufferMinutes !== undefined && !isApiAmount(data.lessonBufferMinutes)) ||
     (data.sameDayFeeCents !== undefined && !isApiAmount(data.sameDayFeeCents)) ||
     (data.noShowFeeCents !== undefined && !isApiAmount(data.noShowFeeCents)) ||
+    (data.contactWhatsapp !== undefined && typeof data.contactWhatsapp !== "string") ||
+    (data.contactEmail !== undefined && typeof data.contactEmail !== "string") ||
+    (data.portoAddress !== undefined && typeof data.portoAddress !== "string") ||
+    (data.expressionsOpenToStudents !== undefined && typeof data.expressionsOpenToStudents !== "boolean") ||
     !Array.isArray(data.lessonTypes) || !data.lessonTypes.every((type) =>
     isRecord(type) && typeof type.id === "string" && typeof type.name === "string" &&
     typeof type.duration_minutes === "number" && Number.isFinite(type.duration_minutes) && type.duration_minutes > 0 &&
@@ -582,6 +607,42 @@ export function startLessonCard(token: string, scope: "lesson" | "run", expected
   ).then((data) => {
     if (typeof data.url !== "string") unreadableReply();
     return { url: stripePaymentUrl(data.url) };
+  });
+}
+
+/** Quiet waitlist: ask to be emailed when a matching slot opens. */
+export function joinWaitlist(
+  input: {
+    lessonTypeId: string;
+    preferredDays?: number[];
+    preferredWindow?: "any" | "morning" | "afternoon" | "evening";
+    mode?: "any" | "online" | "porto";
+    timezone?: string;
+    email?: string;
+    name?: string;
+  },
+  session?: string,
+) {
+  return request<{ ok: true; entry: WaitlistEntry; unsubscribeToken: string }>("/waitlist", {
+    method: "POST",
+    ...(session ? { headers: { Authorization: `Bearer ${session}` } } : {}),
+    body: JSON.stringify(input),
+  }).then((data) => {
+    if (data.ok !== true || !isRecord(data.entry) || typeof data.entry.id !== "string" || typeof data.unsubscribeToken !== "string") {
+      unreadableReply();
+    }
+    return data;
+  });
+}
+
+export function leaveWaitlist(entryId: string, options: { session?: string; token?: string } = {}) {
+  const query = options.token ? `?token=${encodeURIComponent(options.token)}` : "";
+  return request<{ ok: true; deleted: true; id: string }>(`/waitlist/${encodeURIComponent(entryId)}${query}`, {
+    method: "DELETE",
+    ...(options.session ? { headers: { Authorization: `Bearer ${options.session}` } } : {}),
+  }).then((data) => {
+    if (data.ok !== true) unreadableReply();
+    return data;
   });
 }
 

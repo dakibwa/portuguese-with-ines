@@ -24,6 +24,9 @@
 .homework-toolbar--head h3 { display: flex; align-items: center; gap: 0.75rem; color: var(--ink); font: 400 clamp(2.1rem, 3vw, 2.8rem)/1.2 var(--display); letter-spacing: -0.03em; }
 .homework-heading-mark { flex: none; width: 2.6rem; height: 2.6rem; }
 .homework-toolbar--actions { margin: 1.25rem 0; }
+.homework-toolbar__side { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+.homework-delete-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0 0 1rem; padding: 0.65rem 0.9rem; border-radius: var(--squiggle-field); background: rgba(170, 164, 230, 0.16); }
+.homework-delete-confirm p { margin: 0; flex: 1 1 14rem; font-size: 0.84rem; line-height: 1.45; }
 
 /* The little dabs: the booking journey's time chips, filled in cream with
    coral lettering, filling coral when pointed at. On Inês's cream lesson rows

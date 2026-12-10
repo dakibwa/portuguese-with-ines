@@ -41,7 +41,7 @@ Português com a Inês is Inês's site for one-to-one Portuguese lessons in Port
 - **coral-is-booking** Coral is booking and money: booking actions, booked lessons and anything that charges. What is chosen is `blue-deep`; what is quiet is lilac.
 - **one-coral-fill** One coral button in a view, and two coral fills never side by side: the neighbour turns blue or outline. (Tried and rejected.)
 - **coral-is-paint** `coral` is paint, never words on cream (2.8:1). Words that book or warn are `coral-action`, or `warning-ink` on a pale wash.
-- **no-white-no-black** Never pure white or black on screen, and never green (`green` and `green-deep` are old names for the blue). The white of Google's sign-in button, Meet's mark, the printed homework sheet and the student account menu button while open or under the pointer (9 Nov 2026: the hover wash sank it into its card) are the exceptions.
+- **no-white-no-black** Never pure white or black on screen, and never green. The white of Google's sign-in button, Meet's mark, the printed homework sheet and the student account menu button while open or under the pointer (9 Nov 2026: the hover wash sank it into its card) are the exceptions.
 - **no-fades** Colours never fade into one another. A gradient only lays a flat wash, draws hatching or a highlighter mark, splits a day or cuts a mask.
 - **use-the-space** Space separates things and never fills a gap: a card is as tall as what is in it, what fits on one row is paired, and a button, pager or tag never drops onto a line of its own (the "stranded action"). (Dan, 9 Nov 2026, of the student profile; and 13 Oct 2026.)
 - **one-decision-at-a-time** In booking, what is decided folds into a summary row with `Change`; account tools, choices, the calendar and the confirmation are never shown at equal weight (the "booking pile-up"). In Inês's schedule each card has one next button.
@@ -161,7 +161,7 @@ To show part of a page outside the site, keep its real wrappers so every rule ap
 - `lavender` is the splats' lilac and the rules under headings; never body text.
 - A booked day is `booked`, a weekly one `weekly`: the lightest washes that keep `ink` above 4.5:1.
 - `rule` and `rule-soft` are decorative hairlines (2.1:1 and 1.4:1). A control's edge that must be seen is `outline-edge` (3.1:1).
-- Never a gradient, never green (the old direction; `green` and `green-deep` are legacy names for the blue), never pure white or black on screen.
+- Never a gradient, never green (the old direction; `--green` and `--green-deep` have been removed from the stylesheets), never pure white or black on screen.
 
 ## Type
 

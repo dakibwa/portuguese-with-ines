@@ -88,6 +88,11 @@ async function fixture(width, reply = async () => null) {
     if (pathname === "/admin/students") return route.fulfill({ headers: cors, json: { students: [], cardsAccepted: false } });
     if (pathname === "/admin/bookings") return route.fulfill({ headers: cors, json: { bookings: [] } });
     if (pathname === "/admin/google-calendar") return route.fulfill({ headers: cors, json: { configured: false, connected: false, needsReconnect: false, pending: 0 } });
+    if (pathname === "/admin/exceptions/stretch") return route.fulfill({ headers: cors, json: { stretches: [] } });
+    if (pathname === "/admin/waitlist") return route.fulfill({ headers: cors, json: { entries: [] } });
+    if (pathname === "/admin/settings") return route.fulfill({ headers: cors, json: { settings: {} } });
+    if (pathname === "/admin/lesson-types") return route.fulfill({ headers: cors, json: { lessonTypes: [] } });
+    if (pathname === "/admin/snippets") return route.fulfill({ headers: cors, json: { snippets: [], limit: 30 } });
     errors.push(`Unexpected request: ${request.method()} ${pathname}`);
     return route.abort();
   });
@@ -540,7 +545,7 @@ try {
       ));
       try {
         await state.page.goto(`${base}/schedule/`);
-        await state.page.getByRole("tab", { name: "Profile", exact: true }).click();
+        await state.page.getByRole("tab", { name: "Settings", exact: true }).click();
         await state.page.getByRole("button", { name: "Connect Google Meet", exact: true }).click();
         await started.promise;
         await replaceSession(state.page, null);

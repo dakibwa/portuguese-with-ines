@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/page-metadata";
 import Link from "next/link";
 import { AssetMark } from "@/components/BrandMarks";
-import { FaqSections } from "@/components/FaqSections";
+import { FaqSections, LiveWhatsAppAction } from "@/components/FaqSections";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
-import { CONTACT_WHATSAPP_URL, LESSON_CHANGE_DEADLINE, NO_SHOW_FEE_CENTS, NOTICE_HOURS, SAME_DAY_RESCHEDULE_FEE_CENTS, formatMoney } from "@/lib/config";
+import { LESSON_CHANGE_DEADLINE, NO_SHOW_FEE_CENTS, NOTICE_HOURS, SAME_DAY_RESCHEDULE_FEE_CENTS, formatMoney } from "@/lib/config";
 import { HOMEWORK } from "@/lib/tutor";
 
 export const metadata: Metadata = pageMetadata({
@@ -144,6 +144,7 @@ const faqSections = [
           "You’ll receive an email with your lesson details, an invitation to add it to your calendar, and a link to change or cancel your booking."
       },
       {
+        id: "booking-notice",
         question: "How far ahead do I need to book?",
         answer: `At least ${notice} before the lesson starts. For a lesson at 10:00 on Tuesday, book by 20:00 on Monday.`
       },
@@ -184,14 +185,17 @@ const faqSections = [
     title: "Changing a lesson",
     questions: [
       {
+        id: "notice-rule",
         question: `What is the ${NOTICE_HOURS}-hour rule?`,
         answer: `Book at least ${notice} ahead. Changing or cancelling is free with that much notice. For a lesson at 10:00 on Tuesday, that means by 20:00 on Monday. After that, changing or cancelling costs ${lateFee}.`
       },
       {
+        id: "how-change",
         question: "How do I change or cancel a lesson?",
         answer: `Sign in on the booking page and open the lesson in Your lessons, or use the link in your confirmation email. Change or cancel it at least ${notice} before it starts and there’s no charge.`
       },
       {
+        id: "late-change",
         question: `What if my lesson is less than ${notice} away?`,
         answer: [
           `If you cancel with less than ${notice}’ notice, you’re charged ${lateFee} instead of the lesson price.`,
@@ -200,10 +204,12 @@ const faqSections = [
         ]
       },
       {
+        id: "no-show",
         question: "What if I don’t turn up?",
         answer: `If I record your lesson as a no-show, you’ll be charged ${noShowFee} instead of the lesson price. Any earlier late change fee still applies.`
       },
       {
+        id: "stop-weekly",
         question: "What if I need to stop for a while?",
         answer:
           `You can stop your weekly lessons from your calendar and choose which future lessons to keep or cancel. A lesson less than ${notice} away stays booked unless you cancel it separately. You’re welcome to book again whenever you’re ready.`
@@ -234,9 +240,9 @@ export default function FAQPage() {
           <p className="eyebrow">Not sure yet?</p>
           <h2>Ask me before you book.</h2>
           <div className="faq-contact__actions">
-            <a className="button button--coral button--compact" href={CONTACT_WHATSAPP_URL} target="_blank" rel="noreferrer">
+            <LiveWhatsAppAction className="button button--coral button--compact">
               Message on WhatsApp<span className="visually-hidden"> (opens in a new tab)</span>
-            </a>
+            </LiveWhatsAppAction>
             <Link className="button button--outline button--compact" href="/book/?view=book" prefetch={false}>
               Book a lesson
             </Link>

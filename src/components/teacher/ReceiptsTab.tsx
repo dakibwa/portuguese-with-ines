@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Download } from "lucide-react";
-import { fetchReceipts, type ReceiptLine, type ReceiptYear } from "@/lib/admin-api";
+import { fetchReceipts, type AdminStudent, type ReceiptLine, type ReceiptYear } from "@/lib/admin-api";
 import { MonthLabel, TeacherPager } from "@/components/teacher/TeacherPager";
 import { readSession } from "@/lib/auth-api";
 import { formatMoneyCents, formatSlotTime } from "@/lib/booking-api";
@@ -71,7 +71,13 @@ function csv(lines: ReceiptLine[]) {
  * takes, from where the lesson was and where the student says they live, and
  * the year so far is set against the limit of her exemption (28 November 2026).
  */
-export function ReceiptsTab({ token, today }: { token: string; today: string }) {
+export function ReceiptsTab({ token, today, students = [], onOpenStudentDetails }: {
+  token: string;
+  today: string;
+  students?: AdminStudent[];
+  /** Jump straight to a student's Details edit form to fix a missing NIF or country. */
+  onOpenStudentDetails?: (student: AdminStudent) => void;
+}) {
   const thisMonth = today.slice(0, 7);
   const [month, setMonth] = useState(thisMonth);
   const [data, setData] = useState<{ month: string; receipts: ReceiptLine[]; year?: ReceiptYear } | null>(null);
@@ -117,6 +123,16 @@ export function ReceiptsTab({ token, today }: { token: string; today: string }) 
   const year = data?.month === month ? data.year : undefined;
   const toCheck = lines.filter((line) => line.vatCheck).length;
 
+  function studentForLine(line: ReceiptLine) {
+    const email = line.studentEmail.trim().toLowerCase();
+    if (email) {
+      const byEmail = students.find((entry) => entry.email.trim().toLowerCase() === email);
+      if (byEmail) return byEmail;
+    }
+    const name = line.studentName.trim().toLowerCase();
+    return name ? students.find((entry) => entry.name.trim().toLowerCase() === name) : undefined;
+  }
+
   function download() {
     // The byte-order mark tells Excel it is UTF-8, so "João" doesn't come out garbled.
     const blob = new Blob(["\uFEFF", csv(lines)], { type: "text/csv;charset=utf-8" });
@@ -141,7 +157,7 @@ export function ReceiptsTab({ token, today }: { token: string; today: string }) 
           onCurrent={() => setMonth(thisMonth)}
           onNext={() => setMonth(shiftMonth(month, 1))}
           onPrevious={() => setMonth(shiftMonth(month, -1))}
-          nextDisabled={month >= thisMonth}
+          hideNext={month >= thisMonth}
         />
       </div>
 
@@ -203,7 +219,22 @@ export function ReceiptsTab({ token, today }: { token: string; today: string }) 
                     {dateLabel(dateKey(new Date(line.lessonStartsAt)), { weekday: "short", day: "numeric", month: "short" })}
                     <span>, {formatSlotTime(line.lessonStartsAt)}</span>
                   </td>
-                  <td data-label="Student">{line.studentName}</td>
+                  <td data-label="Student">
+                    {(() => {
+                      const matched = onOpenStudentDetails ? studentForLine(line) : undefined;
+                      if (!matched) return line.studentName;
+                      return (
+                        <button
+                          className="teacher-receipts__student-link"
+                          onClick={() => onOpenStudentDetails?.(matched)}
+                          title={`Edit ${matched.name}’s details`}
+                          type="button"
+                        >
+                          {line.studentName}
+                        </button>
+                      );
+                    })()}
+                  </td>
                   <td data-label="NIF">{line.nif || "Consumidor final"}</td>
                   <td data-label="VAT">
                     {line.vatCode ?? ""}

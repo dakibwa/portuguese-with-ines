@@ -33,7 +33,6 @@ Português com a Inês is Inês's site for one-to-one Portuguese lessons in Port
 - **duration**: `--motion-surface` `190ms`, `--motion-route` `240ms`, `--motion-dialog` `260ms`, `--motion-page` `620ms`, `--motion-land` `900ms`
 
 ## Hard Bans & Rules
-- **Retired tokens**: never use `--green` (use `blue`); never use `--green-deep` (use `blue-deep`)
 - **paper-first**: Every page is `paper` with its grain; a full-width blue ground is `blue-deep` with the same grain.
 - **coral-is-booking**: Coral is booking and money: booking actions, booked lessons and anything that charges.
 - **one-coral-fill**: One coral button in a view, and two coral fills never side by side: the neighbour turns blue or outline. (Tried and rejected.)
@@ -50,7 +49,7 @@ Português com a Inês is Inês's site for one-to-one Portuguese lessons in Port
 - **Brand**: `EditorialRule` (drawn rule under a display heading); `Splats` (organic paint marks that stand in for icons and pictures); `Wordmark` (Inês's hand-lettered name, the site's only logo)
 - **Expressions**: `ExpressionPicker` (Uma expressão para ti)
 - **Site**: `FAQ` (Questions before booking); `HomeHero` (home page's first screen); `HowITeach` (How I teach (`/approach/`)); `LessonsPage` (Lessons and prices); `SiteFooter` (blue band that closes every page); `SiteHeader` (shared header on every page); `Terms` (Terms & privacy)
-- **Inês's schedule**: `NextLesson` (blue band over Inês's tabs); `Receipts` (Receipts: the month's payments with what still needs a receipt issued, and Download CSV); `ScheduleExpressions` (Inês's Expressions tab); `ScheduleLessonDialog` (lesson opened from Inês's timetable); `ScheduleProfile` (Inês's Profile tab); `ScheduleTabs` (five tabs of Inês's schedule on one cream track); `StudentInvite` (student's card opened to invite them); `StudentProfile` (student's card opened on their profile); `Students` (Inês's Students tab); `Timetable` (Inês's week in hours)
+- **Inês's schedule**: `NextLesson` (blue band over Inês's tabs); `Receipts` (Receipts: the month's payments with what still needs a receipt issued, and Download CSV); `ScheduleExpressions` (Inês's Expressions tab); `ScheduleLessonDialog` (lesson opened from Inês's timetable); `ScheduleProfile` (Inês's Settings tab); `ScheduleTabs` (five tabs of Inês's schedule on one cream track); `StudentInvite` (student's card opened to invite them); `StudentProfile` (student's card opened on their profile); `Students` (Inês's Students tab); `Timetable` (Inês's week in hours)
 - **Phone**: `PhoneConfirm` (confirm step on a phone); `PhoneHome` (home hero on a phone); `PhoneMenu` (wordmark and a close button); `PhoneStudentCard` (student's card opened on a phone); `PhoneTimetable` (Inês's timetable on a phone); `PhoneYourLessons` (Your lessons on a phone)
 
 > Canonical source: `design/system/project/` (`README.md`, `tokens.json`, `components/README.md`). Compiled by `site.mjs --brief`; do not edit by hand.

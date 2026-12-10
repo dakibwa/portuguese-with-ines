@@ -193,6 +193,11 @@ async function fixtures(page, kind) {
     if (path === '/admin/expressions') return json(route, { expressions: [], openToStudents: false });
     if (path === '/admin/expression-translations') return json(route, { translations: [], pendingCount: 0 });
     if (path === '/admin/receipts') return json(route, { month: '2026-12', receipts: [] });
+    if (path === '/admin/exceptions/stretch') return json(route, { stretches: [] });
+    if (path === '/admin/waitlist') return json(route, { entries: [] });
+    if (path === '/admin/settings') return json(route, { settings: {} });
+    if (path === '/admin/lesson-types') return json(route, { lessonTypes: [] });
+    if (path === '/admin/snippets') return json(route, { snippets: [], limit: 30 });
     return json(route, {});
   });
 }

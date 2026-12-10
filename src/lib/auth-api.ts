@@ -53,7 +53,7 @@ export type MyBooking = {
   sameDayFeeAutomatic?: boolean;
   /** Only a legacy lesson already paid under the old policy is locked. */
   changeLocked?: boolean;
-  paymentStatus?: "not_required" | "pending" | "scheduled" | "processing" | "paid" | "payment_due" | "refunded" | "disputed" | "dispute_lost" | "recorded" | "free";
+  paymentStatus?: "not_required" | "pending" | "scheduled" | "processing" | "paid" | "payment_due" | "refunded" | "waived" | "disputed" | "dispute_lost" | "recorded" | "free";
   /** Set when this lesson is one occurrence of a weekly series. */
   seriesId: string | null;
   /** Inês added it herself rather than the student booking it. */
@@ -70,6 +70,69 @@ export type LessonSeries = {
   id: string;
   weekday: number;
   minuteOfDay: number;
+  paused?: boolean;
+  pausedAt?: string | null;
+  pausedUntil?: string | null;
+};
+
+/** Most recent recurring weekday/time/length/place for one-tap "Book again". */
+export type UsualSlot = {
+  weekday: number;
+  minuteOfDay: number;
+  lessonTypeId: string;
+  lessonName: string;
+  durationMinutes: number;
+  location: "online" | "porto";
+  nextStartAt: string | null;
+  nextEndAt: string | null;
+  bookable: boolean;
+};
+
+export type StudentStatementLine = {
+  id: string;
+  bookingId: string;
+  reference: string;
+  lessonStartsAt: string;
+  kind: "lesson" | "no-show" | "late-change-fee";
+  label: string;
+  place: "online" | "porto";
+  method: "card" | "by hand";
+  state: "paid" | "refunded" | "due";
+  grossCents: number;
+  refundedCents: number;
+  netCents: number;
+  vatCode?: string;
+  vatReason?: string;
+  vatNote?: string;
+};
+
+export type StudentStatement = {
+  month: string;
+  monthLabel: string;
+  currency: string;
+  tutor: {
+    name: string;
+    brand: string;
+    email: string;
+    whatsapp: string;
+    address: string;
+  };
+  student: {
+    id: string;
+    name: string;
+    email: string;
+    nif: string;
+    residence: string;
+  };
+  lines: StudentStatementLine[];
+  totals: {
+    grossCents: number;
+    refundedCents: number;
+    netPaidCents: number;
+    dueCents: number;
+    lessonCount: number;
+  };
+  generatedAt: string;
 };
 
 const SESSION_KEY = "ines-student-session";
@@ -373,10 +436,13 @@ declare global {
   }
 }
 
-type Account = {
+export type Account = {
   student: Student;
   bookings: MyBooking[];
   series?: LessonSeries[];
+  usualSlot?: UsualSlot | null;
+  calendarFeedToken?: string | null;
+  calendarFeedUrl?: string | null;
   sameDayFeeCents: number;
   /** No-show fee; absent from an older Worker. */
   noShowFeeCents?: number;
@@ -458,4 +524,66 @@ export async function fetchMe(token: string) {
   if (!isAccount(data)) throw new AuthApiError(BOOKING_REPLY_ERROR, response.status);
   rememberAccount(token, data);
   return data;
+}
+
+/** Subscribable rotatable calendar feed for a signed-in student. */
+async function studentAuthed<T>(token: string, path: string, method: "GET" | "POST" | "DELETE"): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${BOOKING_API_BASE_URL}${path}`, {
+      method,
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${token}`,
+        ...(method === "POST" ? { "Content-Type": "application/json" } : {}),
+      },
+      ...(method === "POST" ? { body: "{}" } : {}),
+    });
+  } catch {
+    throw new Error("We couldn’t reach the booking system. Please check your connection and try again.");
+  }
+  const data: unknown = await response.json().catch(() => null);
+  if (response.status === 401) forgetSession(token);
+  if (!response.ok) {
+    const error = isApiRecord(data) && typeof data.error === "string" ? data.error : "";
+    throw new AuthApiError(error || "Something went wrong. Please try again.", response.status);
+  }
+  if (!isApiRecord(data)) throw new AuthApiError(BOOKING_REPLY_ERROR, response.status);
+  return data as T;
+}
+
+export function fetchCalendarFeed(token: string) {
+  return studentAuthed<{ token: string | null; url: string | null }>(token, "/student/calendar-feed", "GET");
+}
+
+export function rotateCalendarFeed(token: string) {
+  return studentAuthed<{ ok: true; token: string; url: string }>(token, "/student/calendar-feed/rotate", "POST");
+}
+
+export function revokeCalendarFeed(token: string) {
+  return studentAuthed<{ ok: true; token: null; url: null }>(token, "/student/calendar-feed", "DELETE");
+}
+
+/** Printable monthly statement JSON and HTML for a signed-in student. */
+export function fetchStudentStatement(token: string, month: string) {
+  return studentAuthed<StudentStatement>(token, `/student/statement?month=${encodeURIComponent(month)}`, "GET").then((data) => {
+    if (typeof data.month !== "string" || !Array.isArray(data.lines) || !isApiRecord(data.totals)) {
+      throw new AuthApiError(BOOKING_REPLY_ERROR, 502);
+    }
+    return data;
+  });
+}
+
+export async function fetchStudentStatementHtml(token: string, month: string) {
+  let response: Response;
+  try {
+    response = await fetch(`${BOOKING_API_BASE_URL}/student/statement?month=${encodeURIComponent(month)}&format=html`, {
+      headers: { Accept: "text/html", Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    throw new Error("We couldn’t reach the booking system. Please check your connection and try again.");
+  }
+  if (response.status === 401) forgetSession(token);
+  if (!response.ok) throw new AuthApiError("The printable statement couldn’t be loaded. Please try again.", response.status);
+  return await response.text();
 }

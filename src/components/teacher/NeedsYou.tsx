@@ -49,12 +49,15 @@ function was(booking: AdminBooking) {
  * said again. The choosing and the windows live in needsYou(); this only
  * words and renders them.
  */
-export function NeedsYou({ items, onMeet, onStudent, onDismiss, onSeeAll, embedded = false, heading = "Needs you" }: {
+export function NeedsYou({ items, onMeet, onStudent, onDismiss, onWaive, waivingId = "", onSeeAll, embedded = false, heading = "Needs you" }: {
   items: NeedsYouItem[];
   onMeet: () => void;
   /** Opens a student's card on their lessons. */
   onStudent: (student: AdminStudent, panel?: "lessons" | "history") => void;
   onDismiss: (key: string) => void;
+  /** 1-tap waive for a declined/unpaid charge. */
+  onWaive?: (bookingId: string, part: "lesson" | "fee") => void;
+  waivingId?: string;
   /** The Timetable shows only the first few notices. */
   onSeeAll?: () => void;
   embedded?: boolean;
@@ -129,9 +132,26 @@ export function NeedsYou({ items, onMeet, onStudent, onDismiss, onSeeAll, embedd
         "they’ve been sent a payment link",
         payment.reference,
       );
-      action = <button className="teacher-quiet" type="button" onClick={() => onStudent(student, "history")}>
-        Open<span className="visually-hidden"> {student.name}</span>
-      </button>;
+      const waivePart: "lesson" | "fee" = payment.part === "fee" ? "fee" : "lesson";
+      const isWaiving = waivingId === `${payment.bookingId}:${waivePart}`;
+      action = (
+        <>
+          {onWaive ? (
+            <button
+              className="teacher-quiet"
+              disabled={Boolean(waivingId)}
+              type="button"
+              onClick={() => onWaive(payment.bookingId, waivePart)}
+            >
+              {isWaiving ? "Waiving…" : "Waive"}
+              <span className="visually-hidden"> {student.name}’s {what}</span>
+            </button>
+          ) : null}
+          <button className="teacher-quiet" type="button" onClick={() => onStudent(student, "history")}>
+            Open<span className="visually-hidden"> {student.name}</span>
+          </button>
+        </>
+      );
     } else if (item.kind === "changed") {
       const { booking, count } = item;
       full = `${booking.student_name} changed their ${count > 1 ? "weekly lessons" : "lesson"}`;

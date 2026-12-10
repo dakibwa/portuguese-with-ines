@@ -3,7 +3,7 @@
 import { LANGUAGE, LANGUAGE_CODE, LANGUAGE_VARIETY } from "@/lib/tutor";
 import { useEffect, useId, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Camera, Sparkles, CheckCircle2, ChevronDown, Image as ImageIcon, Lock, PenLine, Plus, RotateCcw, Send, SlidersHorizontal, Trash2, X } from "lucide-react";
-import { HOMEWORK_PHOTO_LIMIT, prepareHomeworkPhoto, teacherHomeworkRequest, transcribeHomeworkPhotos, type HomeworkSheet, type TeacherHomeworkData, type HomeworkMark } from "@/lib/homework-api";
+import { deleteTeacherHomework, HOMEWORK_PHOTO_LIMIT, prepareHomeworkPhoto, teacherHomeworkRequest, transcribeHomeworkPhotos, type HomeworkSheet, type TeacherHomeworkData, type HomeworkMark } from "@/lib/homework-api";
 import { readSession } from "@/lib/auth-api";
 import { HomeworkSplat } from "./HomeworkArt";
 import { HomeworkWorksheet } from "./HomeworkWorksheet";
@@ -31,6 +31,7 @@ export function TeacherHomework({ bookingId, token, onBusy }: { bookingId: strin
   const [reviewed, setReviewed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [reviewMarks, setReviewMarks] = useState<Record<string, HomeworkMark> | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   // A new sheet is one decision at a time: what, level, length, then Generate.
   const [step, setStep] = useState<Step>("what");
   const stepHeading = useRef<HTMLHeadingElement>(null);
@@ -142,6 +143,20 @@ export function TeacherHomework({ bookingId, token, onBusy }: { bookingId: strin
     setNotice(action === "return" ? "Done. Your feedback is with the student." : action === "publish" ? "Published to the student’s Homework." : action === "generate" ? "Draft ready." : "Draft saved.");
     if (action === "return") window.dispatchEvent(new Event("homework-returned"));
   }
+  async function deleteSheet() {
+    if (!draft || busy) return;
+    setBusy("delete"); setError(""); setNotice("");
+    try {
+      await deleteTeacherHomework(token, bookingId);
+      if (!active.current || readSession() !== token) return;
+      const fresh = await teacherHomeworkRequest(token, bookingId, "", undefined, controller.current?.signal);
+      if (!active.current || readSession() !== token) return;
+      setDraft(fresh); setSaved(fresh); setReviewMarks(null); setReviewed(false); setConfirmingDelete(false); setStep("what");
+      setNotice("Homework deleted.");
+      window.dispatchEvent(new Event("homework-returned"));
+    } catch (caught) { if (active.current) setError((caught as Error).message); }
+    finally { if (active.current) setBusy(""); }
+  }
   async function run(action: "save" | "generate" | "publish" | "return") {
     if (!draft || busy) return;
     setBusy(action); setError(""); setNotice("");
@@ -223,10 +238,35 @@ export function TeacherHomework({ bookingId, token, onBusy }: { bookingId: strin
 
   return <section className="teacher-homework" ref={editor} aria-labelledby={`${inputId}-title`}>
     <div className="homework-toolbar homework-toolbar--head"><h3 id={`${inputId}-title`}><HomeworkSplat seed={bookingId} className="homework-heading-mark" />Homework</h3>
-      {draft ? returned ? <span className="homework-status homework-status--returned homework-status--done"><CheckCircle2 size={15} aria-hidden="true" />Done</span>
-        : draft.publishedAt ? <span className="homework-status homework-status--published"><Send size={14} aria-hidden="true" />Published</span>
-        : <span className="homework-private" title={privateNote}><Lock size={15} aria-hidden="true" /><span className="visually-hidden">{privateNote}</span></span> : null}
+      {draft ? <div className="homework-toolbar__side">
+        {returned ? <span className="homework-status homework-status--returned homework-status--done"><CheckCircle2 size={15} aria-hidden="true" />Done</span>
+          : draft.publishedAt ? <span className="homework-status homework-status--published"><Send size={14} aria-hidden="true" />Published</span>
+          : <span className="homework-private" title={privateNote}><Lock size={15} aria-hidden="true" /><span className="visually-hidden">{privateNote}</span></span>}
+        {(draft.sheet || draft.publishedAt || draft.updatedAt) && !confirmingDelete ? (
+          <button
+            type="button"
+            className="homework-link"
+            disabled={Boolean(busy)}
+            onClick={() => { setError(""); setConfirmingDelete(true); }}
+          >
+            <Trash2 size={14} aria-hidden="true" />Delete
+          </button>
+        ) : null}
+      </div> : null}
     </div>
+    {confirmingDelete ? (
+      <div className="homework-delete-confirm" role="region" aria-label="Delete homework">
+        <p>Delete this homework{draft?.publishedAt ? " and any student answers" : ""}?</p>
+        <div className="homework-toolbar">
+          <button type="button" className="button button--coral button--small" disabled={Boolean(busy)} onClick={() => void deleteSheet()}>
+            {busy === "delete" ? "Deleting…" : "Yes, delete"}
+          </button>
+          <button type="button" className="button button--outline button--small" disabled={Boolean(busy)} onClick={() => setConfirmingDelete(false)}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    ) : null}
     {error && !draft ? <div className="homework-error" role="alert"><p>{error}</p><button type="button" className="button button--outline" onClick={() => { setError(""); setAttempt(value => value + 1); }}>Try again</button></div> : null}
     {!draft && !error ? <p className="homework-loading" role="status">Loading homework…</p> : null}
     {draft && start ? busy === "transcribe" || busy === "generate" ? <HomeworkWorking key="working" seed={bookingId} reading={busy === "transcribe"} pages={photos.length || read.length} level={draft.level} minutes={draft.minutes} />

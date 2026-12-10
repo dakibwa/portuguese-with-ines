@@ -1,0 +1,176 @@
+"use client";
+
+import { useEffect, useSyncExternalStore } from "react";
+import {
+  BOOKING_CONFIGURED,
+  BOOKING_HORIZON_DAYS_FALLBACK,
+  CONTACT_WHATSAPP_NUMBER,
+  NO_SHOW_FEE_CENTS,
+  NOTICE_HOURS,
+  SAME_DAY_RESCHEDULE_FEE_CENTS,
+} from "@/lib/config";
+import { listLessonTypes, type LessonType, type LessonTypesResponse } from "@/lib/booking-api";
+import { staticLessonTypes } from "@/lib/lesson-products";
+import type { AdminLessonType, AdminSettings } from "@/lib/admin-api";
+
+export type LiveSiteConfig = {
+  lessonTypes: LessonType[];
+  minimumNoticeHours: number;
+  bookingHorizonDays: number;
+  slotIntervalMinutes: number;
+  lessonBufferMinutes: number;
+  sameDayFeeCents: number;
+  noShowFeeCents: number;
+  contactWhatsapp: string;
+  contactEmail: string;
+  portoAddress: string;
+  expressionsOpenToStudents?: boolean;
+};
+
+const DEFAULT_CONTACT_EMAIL = "aprenderportugues.ines@gmail.com";
+const DEFAULT_PORTO_ADDRESS = "Época, Rua do Rosário, 22, Porto, Portugal";
+
+export const STATIC_SITE_CONFIG: LiveSiteConfig = {
+  lessonTypes: staticLessonTypes,
+  minimumNoticeHours: NOTICE_HOURS,
+  bookingHorizonDays: BOOKING_HORIZON_DAYS_FALLBACK,
+  slotIntervalMinutes: 30,
+  lessonBufferMinutes: 15,
+  sameDayFeeCents: SAME_DAY_RESCHEDULE_FEE_CENTS,
+  noShowFeeCents: NO_SHOW_FEE_CENTS,
+  contactWhatsapp: CONTACT_WHATSAPP_NUMBER,
+  contactEmail: DEFAULT_CONTACT_EMAIL,
+  portoAddress: DEFAULT_PORTO_ADDRESS,
+};
+
+let currentConfig: LiveSiteConfig = STATIC_SITE_CONFIG;
+let loadedAt = 0;
+let inflight: Promise<LiveSiteConfig> | null = null;
+const listeners = new Set<() => void>();
+const CACHE_MS = 60_000;
+
+function emit() {
+  for (const listener of listeners) listener();
+}
+
+function sameConfig(a: LiveSiteConfig, b: LiveSiteConfig) {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function mergeFromPublicReply(reply: LessonTypesResponse): LiveSiteConfig {
+  const next: LiveSiteConfig = {
+    lessonTypes: reply.lessonTypes.length ? reply.lessonTypes : currentConfig.lessonTypes,
+    minimumNoticeHours: reply.minimumNoticeHours ?? currentConfig.minimumNoticeHours,
+    bookingHorizonDays: reply.bookingHorizonDays ?? currentConfig.bookingHorizonDays,
+    slotIntervalMinutes: reply.slotIntervalMinutes ?? currentConfig.slotIntervalMinutes,
+    lessonBufferMinutes: reply.lessonBufferMinutes ?? currentConfig.lessonBufferMinutes,
+    sameDayFeeCents: reply.sameDayFeeCents ?? currentConfig.sameDayFeeCents,
+    noShowFeeCents: reply.noShowFeeCents ?? currentConfig.noShowFeeCents,
+    contactWhatsapp: reply.contactWhatsapp?.trim() || currentConfig.contactWhatsapp,
+    contactEmail: reply.contactEmail?.trim() || currentConfig.contactEmail,
+    portoAddress: reply.portoAddress?.trim() || currentConfig.portoAddress,
+    expressionsOpenToStudents: reply.expressionsOpenToStudents ?? currentConfig.expressionsOpenToStudents,
+  };
+  return next;
+}
+
+export function getLiveSiteConfig(): LiveSiteConfig {
+  return currentConfig;
+}
+
+/** Sync standard prices and policy rules immediately after Inês saves in Settings. */
+export function applyAdminToLiveConfig(
+  settings?: Partial<AdminSettings> | null,
+  lessonTypes?: AdminLessonType[] | null,
+) {
+  const nextTypes = lessonTypes
+    ? lessonTypes
+        .filter((item) => item.active !== 0)
+        .map((item) => ({
+          id: item.id,
+          slug: item.slug,
+          name: item.name,
+          description: item.description,
+          duration_minutes: item.duration_minutes,
+          price_cents: item.price_cents,
+        }))
+    : currentConfig.lessonTypes;
+
+  const next: LiveSiteConfig = {
+    lessonTypes: nextTypes.length ? nextTypes : currentConfig.lessonTypes,
+    minimumNoticeHours: settings?.minimum_notice_hours ?? currentConfig.minimumNoticeHours,
+    bookingHorizonDays: settings?.booking_horizon_days ?? currentConfig.bookingHorizonDays,
+    slotIntervalMinutes: settings?.slot_interval_minutes ?? currentConfig.slotIntervalMinutes,
+    lessonBufferMinutes: settings?.lesson_buffer_minutes ?? currentConfig.lessonBufferMinutes,
+    sameDayFeeCents: settings?.same_day_change_fee_cents ?? currentConfig.sameDayFeeCents,
+    noShowFeeCents: settings?.no_show_fee_cents ?? currentConfig.noShowFeeCents,
+    contactWhatsapp: settings?.contact_whatsapp?.trim() || currentConfig.contactWhatsapp,
+    contactEmail: settings?.contact_email?.trim() || currentConfig.contactEmail,
+    portoAddress: settings?.porto_address?.trim() || currentConfig.portoAddress,
+    expressionsOpenToStudents: settings?.expressions_for_students ?? currentConfig.expressionsOpenToStudents,
+  };
+  loadedAt = Date.now();
+  if (!sameConfig(currentConfig, next)) {
+    currentConfig = next;
+    emit();
+  }
+}
+
+export function refreshLiveSiteConfig(force = false): Promise<LiveSiteConfig> {
+  if (!BOOKING_CONFIGURED) return Promise.resolve(currentConfig);
+  if (!force && loadedAt && Date.now() - loadedAt < CACHE_MS) return Promise.resolve(currentConfig);
+  if (inflight) return inflight;
+  inflight = listLessonTypes()
+    .then((reply) => {
+      loadedAt = Date.now();
+      const next = mergeFromPublicReply(reply);
+      if (!sameConfig(currentConfig, next)) {
+        currentConfig = next;
+        emit();
+      }
+      return currentConfig;
+    })
+    .catch(() => currentConfig)
+    .finally(() => {
+      inflight = null;
+    });
+  return inflight;
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/**
+ * Hydrates live lesson prices, booking rules and contact details from
+ * `GET /lesson-types` over static fallbacks with zero SSR mismatch or flash.
+ */
+export function useLiveSiteConfig(enabled = true): LiveSiteConfig {
+  const snapshot = useSyncExternalStore(subscribe, getLiveSiteConfig, () => STATIC_SITE_CONFIG);
+  useEffect(() => {
+    if (!enabled) return;
+    void refreshLiveSiteConfig();
+  }, [enabled]);
+  return snapshot;
+}
+
+export function whatsappUrlFor(phone: string) {
+  const digits = phone.replace(/\D/g, "");
+  return digits ? `https://wa.me/${digits}` : `https://wa.me/${CONTACT_WHATSAPP_NUMBER.replace(/\D/g, "")}`;
+}
+
+const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** Plain example for a Tuesday 10:00 lesson given `hours` of notice (e.g. 14 -> "by 20:00 on Monday"). */
+export function noticeCutoffExample(hours: number) {
+  if (hours <= 0) return "right up to the start";
+  // Tuesday = day 2, 10:00 = 10 hours into Tuesday => hour offset from Sunday 00:00 is 2*24 + 10 = 58.
+  const total = 58 - hours;
+  const dayIndex = ((Math.floor(total / 24) % 7) + 7) % 7;
+  const hour = ((total % 24) + 24) % 24;
+  const clock = `${String(hour).padStart(2, "0")}:00`;
+  return `by ${clock} on ${WEEKDAY_NAMES[dayIndex]}`;
+}

@@ -58,6 +58,11 @@ for (const width of [390, 1440]) {
   await diary.route("**/admin/students", (route) => route.fulfill({ json: { students: [], cardsAccepted: false } }));
   await diary.route("**/admin/google-calendar", (route) => route.fulfill({ json: { configured: true, connected: true, email: "teacher@example.invalid", needsReconnect: true, pending: 0 } }));
   await diary.route("**/admin/bookings*", (route) => route.fulfill({ json: { bookings: [], manualPaymentReconciliation: [{ id: "isolated", reference: "REVIEW-123" }] } }));
+  await diary.route("**/admin/exceptions/stretch", (route) => route.fulfill({ json: { stretches: [] } }));
+  await diary.route("**/admin/waitlist", (route) => route.fulfill({ json: { entries: [] } }));
+  await diary.route("**/admin/settings", (route) => route.fulfill({ json: { settings: {} } }));
+  await diary.route("**/admin/lesson-types", (route) => route.fulfill({ json: { lessonTypes: [] } }));
+  await diary.route("**/admin/snippets", (route) => route.fulfill({ json: { snippets: [], limit: 30 } }));
   await diary.goto(`${base}/schedule/`, { waitUntil: "domcontentloaded" });
   // Exercise the timetable's visible alerts; Students keeps its own alerts mounted.
   const alerts = diary.locator(".teacher-needs-you:visible");
@@ -67,7 +72,7 @@ for (const width of [390, 1440]) {
   assert.equal(await alerts.getByRole("link", { name: "Open in Stripe for REVIEW-123" }).getAttribute("href"), "https://dashboard.stripe.com/payments", "a row with no payment id opens Stripe's payments list");
   assert.equal(await diary.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   await reconnect.click();
-  assert.equal(await diary.getByRole("tab", { name: "Profile", exact: true }).getAttribute("aria-selected"), "true", "Reconnect opens Google Meet in Profile");
+  assert.equal(await diary.getByRole("tab", { name: "Settings", exact: true }).getAttribute("aria-selected"), "true", "Reconnect opens Google Meet in Settings");
   await diary.close();
 }
 await browser.close();

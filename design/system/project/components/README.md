@@ -55,7 +55,7 @@ Each piece in one line: what it is, then the first line of what you write. Writt
 - **Receipts** Receipts: the month's payments with what still needs a receipt issued, and Download CSV. `<ReceiptsTab token={token} today={today} />`
 - **ScheduleExpressions** Inês's Expressions tab: write and paint an expression, search her collection, and check the translations students add.
 - **ScheduleLessonDialog** A lesson opened from Inês's timetable: who, when, Join Google Meet, how it is paid, the marks she can set, and her three actions.
-- **ScheduleProfile** Inês's Profile tab: her name, sign-in email and password, each a raised row, beside Google Meet.
+- **ScheduleProfile** Inês's Settings tab: standard lessons & prices, booking rules, contact & notification toggles, note snippets, her own sign-in details (name, email and password), and Google Meet — all using the same raised-row pattern.
 - **ScheduleTabs** The five tabs of Inês's schedule on one cream track, the chosen tab a blue thumb.
 - **StudentInvite** A student's card opened to invite them: one WhatsApp link that signs them in once, within 14 days, in a message she can edit, sent with Copy or Send on WhatsApp.
 - **StudentProfile** A student's card opened on their profile: their three checks and what she can do on the top row, then their details, price and plan, each a raised row with a pencil to edit, beside their lessons.

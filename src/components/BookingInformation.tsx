@@ -11,6 +11,7 @@ const policySections = ["terms-privacy", "booking", "change-booking", "privacy"]
 
 export function BookingInformation() {
   const [ready, setReady] = useState(false);
+  const [opened, setOpened] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -43,6 +44,7 @@ export function BookingInformation() {
       const content = contentRef.current;
       if (!dialog || !content) return;
       if (!dialog.open) {
+        setOpened(true);
         returnFocus.current = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
         releaseScroll.current = lockPageScroll();
         dialog.showModal();
@@ -103,7 +105,7 @@ export function BookingInformation() {
   if (!ready) return (
     <section className="policy-information-fallback" id="terms-privacy" aria-labelledby="terms-privacy-title">
       <h2 id="terms-privacy-title">Terms &amp; privacy</h2>
-      <TermsPrivacyInformation />
+      <TermsPrivacyInformation hydrate={false} />
     </section>
   );
 
@@ -124,7 +126,7 @@ export function BookingInformation() {
         </button>
       </div>
       <div className="policy-dialog__content" ref={contentRef}>
-        <TermsPrivacyInformation />
+        <TermsPrivacyInformation hydrate={opened} />
       </div>
     </dialog>
   );

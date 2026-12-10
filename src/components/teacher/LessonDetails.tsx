@@ -2,25 +2,35 @@
 
 import { HOMEWORK, IN_PERSON, TUTOR_CITY } from "@/lib/tutor";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { X, ArrowLeft, Check, CheckCircle2, CircleX, UserX } from "lucide-react";
+import { X, ArrowLeft, Check, CheckCircle2, CircleX, Lock, Plus, Trash2, UserX } from "lucide-react";
 import {
   addedByTeacher,
   canPutBack,
   cancelBookingAs,
   cancelFollowingAs,
   changeLesson,
+  createSnippet,
+  deleteSnippet,
+  fetchBookingNote,
+  fetchSnippets,
   rescheduleBookingAs,
   paidByHand,
   recordRefundByHand,
+  refundBooking,
   restoreBookingAs,
+  saveBookingNote,
   setLessonPaid,
   setNoShow,
+  undoNoShow,
+  waiveBooking,
   type AdminBooking,
   type AdminStudent,
   type KeptLesson,
+  type TeacherSnippet,
 } from "@/lib/admin-api";
 import { formatBookedLessonLabel, formatMoneyCents, formatPriceCents, formatShortDay, formatSlotTime, portoTimeToUtc } from "@/lib/booking-api";
-import { NO_SHOW_FEE_LABEL, NO_SHOW_WINDOW_HOURS_AFTER, SAME_DAY_FEE_LABEL } from "@/lib/config";
+import { NO_SHOW_WINDOW_HOURS_AFTER } from "@/lib/config";
+import { useLiveSiteConfig } from "@/lib/live-config";
 
 // When a card is charged, in the words the student reads (CardOnFile): at the
 // lesson's end while the no-show window is nothing, after it once there is one.
@@ -33,13 +43,11 @@ import { restoreDialogFocus } from "@/lib/dialog-focus";
 import { lockPageScroll } from "@/lib/scroll-lock";
 import { useDialogBackdrop } from "@/lib/dialog-backdrop";
 import { TeacherHomework } from "@/components/homework/lazy";
+import { EditActions, EditValue } from "@/components/teacher/EditControls";
 import { PaidTick } from "@/components/teacher/PaidTick";
 import { CardApprovalLink } from "@/components/teacher/CardApprovalLink";
-import { priceFor } from "@/components/teacher/StudentPrice";
+import { priceFor, standardTrialPrice } from "@/components/teacher/StudentPrice";
 import { putBackMessage } from "@/components/teacher/PutBack";
-import { lessonProducts } from "@/lib/lesson-products";
-
-const trialPrice = lessonProducts.find((product) => product.id === "trial")?.priceCents ?? 0;
 
 type Props = {
   booking: AdminBooking;
@@ -67,6 +75,8 @@ type Props = {
   onBusy?: (busy: boolean) => void;
   /** Inline, the lesson's own date, status and level summary, shown first in the header so the date and controls flow together. */
   inlineHeading?: ReactNode;
+  /** Called when the private lesson note is saved so surrounding rows stay synced without closing. */
+  onNoteSaved?: (bookingId: string, note: string) => void;
 };
 
 /** "Tue 8 Dec", as her timetable names a day. */
@@ -206,7 +216,12 @@ export function LessonDetails({
   presentation = "dialog",
   onBusy,
   inlineHeading,
+  onNoteSaved,
 }: Props) {
+  const liveConfig = useLiveSiteConfig();
+  const trialPrice = standardTrialPrice();
+  const sameDayFeeLabel = formatPriceCents(liveConfig.sameDayFeeCents);
+  const noShowFeeLabel = formatPriceCents(liveConfig.noShowFeeCents);
   const inline = presentation === "inline";
   const dialogRef = useRef<HTMLDialogElement>(null);
   const panelRef = useRef<HTMLElement>(null);
@@ -216,9 +231,27 @@ export function LessonDetails({
   const noShowHintId = inline ? `teacher-no-show-hint-${ids}` : "teacher-no-show-hint";
   const cancelMessageId = inline ? `teacher-cancel-message-${ids}` : "teacher-cancel-message";
   const changed = useRef(false);
-  const [action, setAction] = useState<"view" | "change" | "cancel" | "no-show" | "homework" | "refund">(
-    initialAction,
-  );
+  const [action, setAction] = useState<
+    "view" | "change" | "cancel" | "no-show" | "undo-no-show" | "homework" | "refund" | "stripe-refund" | "waive"
+  >(initialAction);
+  // Stripe refund form state
+  const [refundPart, setRefundPart] = useState<"lesson" | "fee">("lesson");
+  const [refundAmount, setRefundAmount] = useState("");
+  const [refundReason, setRefundReason] = useState("");
+  const [refundKey, setRefundKey] = useState("");
+  // Private per-lesson teacher note (prep for upcoming, recap for past), decoupled from Homework.
+  const [privateNote, setPrivateNote] = useState(booking.teacher_note ?? "");
+  const [noteDraft, setNoteDraft] = useState(booking.teacher_note ?? "");
+  const [editingNote, setEditingNote] = useState(false);
+  const [savingNote, setSavingNote] = useState(false);
+  const [noteSavedTick, setNoteSavedTick] = useState(false);
+  const [snippets, setSnippets] = useState<TeacherSnippet[] | null>(null);
+  const [snippetLimit, setSnippetLimit] = useState(30);
+  const [addingSnippet, setAddingSnippet] = useState(false);
+  const [newSnippetTitle, setNewSnippetTitle] = useState("");
+  const [newSnippetBody, setNewSnippetBody] = useState("");
+  const [snippetBusy, setSnippetBusy] = useState(false);
+  const noteFieldRef = useRef<HTMLTextAreaElement>(null);
   // Her one Change form starts on the lesson as it stands: when, how long,
   // where. Nothing is saved until one of them differs.
   const ownLength = booking.lesson_type_id === "long" ? "long" : "single";
@@ -339,8 +372,11 @@ export function LessonDetails({
   const canRecordRefund = booking.status === "cancelled" && ticked && booking.payment_status !== "refunded";
   const puttable = canPutBack(booking, now.getTime());
   const paid = ticked && booking.payment_status !== "refunded" ? "paid to you by hand" : {
-    paid: "paid by card",
+    paid: (booking.refunded_cents ?? 0) > 0
+      ? `paid by card (${formatMoneyCents(booking.refunded_cents!)} refunded)`
+      : "paid by card",
     refunded: "refunded",
+    waived: "waived",
     disputed: "disputed",
     dispute_lost: "disputed (lost)",
     payment_due: "payment due",
@@ -352,15 +388,142 @@ export function LessonDetails({
     // Its price is €0, so "Free" alone says it.
     free: "free",
   }[booking.payment_status];
+  // Card refund availability (full or partial, lesson and/or late-change fee).
+  const lessonGrossCents = booking.charged_cents ?? booking.amount_cents ?? 0;
+  const lessonAlreadyRefunded = Math.max(0, booking.refunded_cents ?? 0);
+  const lessonRefundableCents =
+    booking.payment_status === "paid" && Boolean(booking.stripe_payment_intent)
+      ? Math.max(0, lessonGrossCents - lessonAlreadyRefunded)
+      : 0;
+  const feeGrossCents = booking.same_day_fee_cents ?? liveConfig.sameDayFeeCents;
+  const feeAlreadyRefunded = Math.max(0, booking.same_day_fee_refunded_cents ?? 0);
+  const feeRefundableCents =
+    booking.same_day_fee_status === "paid" && Boolean(booking.same_day_fee_payment_intent)
+      ? Math.max(0, feeGrossCents - feeAlreadyRefunded)
+      : 0;
+  const canStripeRefund = !locked && (lessonRefundableCents > 0 || feeRefundableCents > 0);
+  // Undo no-show works even after lesson end (refunds no-show fee and restores normal billing).
+  const canUndoNoShow =
+    booking.status === "confirmed" &&
+    noShow &&
+    !locked &&
+    booking.payment_status !== "disputed" &&
+    booking.payment_status !== "dispute_lost";
+  // Waive declined/unpaid postpay charges or late-change fees cleanly.
+  const lessonWaivable =
+    !ticked &&
+    (booking.payment_status === "payment_due" ||
+      (past && addedByTeacher(booking) && ["not_required", "recorded"].includes(booking.payment_status) && !booking.charge_started_at && Boolean(cents && cents > 0)));
+  const feeWaivable = booking.same_day_fee_status === "payment_due" || booking.same_day_fee_status === "scheduled";
+  const canWaive = !locked && (lessonWaivable || feeWaivable);
   // "Already paid" is offered wherever nothing has been charged or settled by
   // card: a lesson to come not yet charging, or one she recorded. Not on a free
   // lesson, which has nothing to pay, nor on one paid, due or charging by card.
   const tickable = booking.status === "confirmed" && (ticked || (booking.payment_status === "recorded" && cents !== 0) ||
     (["scheduled", "not_required"].includes(booking.payment_status) && !booking.charge_started_at));
-  const money = booking.status === "cancelled" && !ticked && !["paid", "refunded", "disputed", "dispute_lost"].includes(booking.payment_status)
+  const money = booking.status === "cancelled" && !ticked && !["paid", "refunded", "waived", "disputed", "dispute_lost"].includes(booking.payment_status)
     ? ""
     : cents ? `${formatMoneyCents(cents)} · ${paid}` : paid.charAt(0).toUpperCase() + paid.slice(1);
-  const backdropHandlers = useDialogBackdrop(() => { if (!busy) onClose(); });
+  const backdropHandlers = useDialogBackdrop(() => { if (!busy && !savingNote) onClose(); });
+
+  // Keep private note fresh when the note editor opens if the booking list did not include it.
+  useEffect(() => {
+    if (!editingNote || booking.teacher_note !== undefined) return;
+    let active = true;
+    void fetchBookingNote(token, booking.id)
+      .then((data) => {
+        if (!active) return;
+        setPrivateNote(data.note);
+        setNoteDraft(data.note);
+      })
+      .catch(() => { /* Older/mock Worker without /note stays quiet until saved. */ });
+    return () => { active = false; };
+  }, [editingNote, token, booking.id, booking.teacher_note]);
+
+  // Load reusable snippets once the private note editor opens.
+  useEffect(() => {
+    if (!editingNote || snippets !== null) return;
+    let active = true;
+    void fetchSnippets(token)
+      .then((data) => {
+        if (!active) return;
+        setSnippets(data.snippets);
+        setSnippetLimit(data.limit);
+      })
+      .catch(() => {
+        if (active) setSnippets([]);
+      });
+    return () => { active = false; };
+  }, [editingNote, snippets, token]);
+
+  function openStripeRefund() {
+    const initialPart: "lesson" | "fee" = lessonRefundableCents > 0 ? "lesson" : "fee";
+    const maxCents = initialPart === "lesson" ? lessonRefundableCents : feeRefundableCents;
+    setRefundPart(initialPart);
+    setRefundAmount((maxCents / 100).toFixed(maxCents % 100 ? 2 : 0));
+    setRefundReason("");
+    setRefundKey(crypto.randomUUID().replace(/-/g, "").slice(0, 24));
+    setError("");
+    setAction("stripe-refund");
+  }
+
+  async function savePrivateNote() {
+    if (savingNote) return;
+    setSavingNote(true);
+    setError("");
+    try {
+      const result = await saveBookingNote(token, booking.id, noteDraft);
+      setPrivateNote(result.note);
+      setNoteDraft(result.note);
+      setEditingNote(false);
+      setAddingSnippet(false);
+      setNoteSavedTick(true);
+      onNoteSaved?.(booking.id, result.note);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "The private note couldn’t be saved.");
+    } finally {
+      setSavingNote(false);
+    }
+  }
+
+  function insertSnippet(body: string) {
+    setNoteDraft((cur) => {
+      const trimmed = cur.trimEnd();
+      return trimmed ? `${trimmed}\n${body}` : body;
+    });
+    noteFieldRef.current?.focus();
+  }
+
+  async function saveNewSnippet() {
+    if (snippetBusy || !newSnippetTitle.trim() || !newSnippetBody.trim()) return;
+    setSnippetBusy(true);
+    setError("");
+    try {
+      const created = await createSnippet(token, { title: newSnippetTitle.trim(), body: newSnippetBody.trim() });
+      setSnippets((cur) => [...(cur ?? []), created]);
+      setNewSnippetTitle("");
+      setNewSnippetBody("");
+      setAddingSnippet(false);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "That snippet couldn’t be saved.");
+    } finally {
+      setSnippetBusy(false);
+    }
+  }
+
+  async function removeSnippetInline(snippet: TeacherSnippet) {
+    if (snippetBusy) return;
+    setSnippetBusy(true);
+    setError("");
+    try {
+      await deleteSnippet(token, snippet.id);
+      setSnippets((cur) => (cur ?? []).filter((item) => item.id !== snippet.id));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "That snippet couldn’t be removed.");
+    } finally {
+      setSnippetBusy(false);
+    }
+  }
 
   useLayoutEffect(() => {
     const previous =
@@ -494,7 +657,52 @@ export function LessonDetails({
         onChanged(
           noShow
             ? "No-show removed. The lesson price will be charged as normal."
-            : `Marked as a no-show. Only ${NO_SHOW_FEE_LABEL} will be charged, instead of the lesson price.`,
+            : `Marked as a no-show. Only ${noShowFeeLabel} will be charged, instead of the lesson price.`,
+        );
+      } else if (action === "undo-no-show") {
+        const result = await undoNoShow(token, booking.id);
+        changed.current = true;
+        const parts = ["No-show undone."];
+        if (result.refundedNoShowCents > 0) parts.push(`${formatMoneyCents(result.refundedNoShowCents)} no-show fee refunded.`);
+        if (result.chargeOutcome === "paid") parts.push("The normal lesson price has been charged.");
+        else if (result.chargeOutcome === "payment_due") parts.push("A payment link for the lesson has been emailed.");
+        else if (result.chargeOutcome === "scheduled_at_end") parts.push("The normal lesson price will be charged at the end of the lesson.");
+        onChanged(parts.join(" "));
+      } else if (action === "stripe-refund") {
+        const maxCents = refundPart === "lesson" ? lessonRefundableCents : feeRefundableCents;
+        const cleaned = refundAmount.trim().replace(",", ".").replace(/^€\s*/, "");
+        if (!/^\d{1,4}(\.\d{1,2})?$/.test(cleaned)) {
+          setError(`Enter a refund amount up to ${formatMoneyCents(maxCents)}.`);
+          return;
+        }
+        const amountCents = Math.round(Number(cleaned) * 100);
+        if (amountCents < 1 || amountCents > maxCents) {
+          setError(`Enter a refund amount between €0.01 and ${formatMoneyCents(maxCents)}.`);
+          return;
+        }
+        const result = await refundBooking(token, booking.id, {
+          part: refundPart,
+          amountCents,
+          reason: refundReason.trim() || undefined,
+          idempotencyKey: refundKey || undefined,
+        });
+        changed.current = true;
+        onChanged(
+          result.fullyRefunded
+            ? `Refunded ${formatMoneyCents(result.amountCents)} in full.`
+            : `Partial refund of ${formatMoneyCents(result.amountCents)} issued.`,
+        );
+      } else if (action === "waive") {
+        const waivePart: "auto" | "lesson" | "fee" | "both" =
+          lessonWaivable && feeWaivable ? "both" : lessonWaivable ? "lesson" : feeWaivable ? "fee" : "auto";
+        await waiveBooking(token, booking.id, waivePart);
+        changed.current = true;
+        onChanged(
+          waivePart === "fee"
+            ? "Late change fee waived."
+            : waivePart === "both"
+              ? "Unpaid balance and late change fee waived."
+              : "Unpaid balance waived.",
         );
       } else if (action === "refund") {
         await recordRefundByHand(token, booking.id);
@@ -632,6 +840,26 @@ export function LessonDetails({
   // at their own width (10 November 2026, Dan: one way for each thing); the
   // modal's one filled button is its call.
   const homeworkTrigger = HOMEWORK && booking.student_id ? <button className="teacher-quiet teacher-lesson-homework" type="button" disabled={busy} onClick={() => setAction("homework")}>Homework</button> : null;
+  const extraBillingActions = (
+    <>
+      {canUndoNoShow ? (
+        <button className="teacher-quiet" type="button" disabled={busy} onClick={() => { setError(""); setAction("undo-no-show"); }}>
+          Undo no-show
+        </button>
+      ) : null}
+      {canStripeRefund ? (
+        <button className="teacher-quiet" type="button" disabled={busy} onClick={openStripeRefund}>
+          Issue refund
+        </button>
+      ) : null}
+      {canWaive ? (
+        <button className="teacher-quiet" type="button" disabled={busy} onClick={() => { setError(""); setAction("waive"); }}>
+          Waive
+        </button>
+      ) : null}
+    </>
+  );
+
   // One way to change a lesson, as a student has, and one to cancel it
   // (10 November 2026, Dan). Each starts on This lesson.
   const defaultActions = (
@@ -664,6 +892,7 @@ export function LessonDetails({
       >
         Cancel
       </button>
+      {extraBillingActions}
     </>
   );
   // Inline, the row's own line: the lesson's date, then what she does with it
@@ -712,13 +941,170 @@ export function LessonDetails({
       {action === "view" && booking.notes ? (
         <p className="teacher-history-lesson__note teacher-lesson-note"><span>Their note</span>{booking.notes}</p>
       ) : null}
+      {action === "view" && booking.status === "confirmed" ? (
+        <div className="teacher-private-note my-lessons__facts">
+          <div className="my-lessons__fact" data-field="private-note">
+            <span className="my-lessons__fact-label">
+              <Lock size={11} strokeWidth={2.4} aria-hidden="true" /> Private note
+            </span>
+            {editingNote ? (
+              <form
+                className="my-lessons__edit teacher-private-note__form"
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" && !savingNote) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setEditingNote(false);
+                    setAddingSnippet(false);
+                    setNoteDraft(privateNote);
+                  }
+                }}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void savePrivateNote();
+                }}
+              >
+                <textarea
+                  aria-label="Private lesson note"
+                  autoFocus
+                  className="teacher-settings__textarea"
+                  disabled={savingNote}
+                  maxLength={4000}
+                  onChange={(event) => setNoteDraft(event.target.value)}
+                  placeholder={toCome ? "Prep for this lesson (only you see this)" : "Notes from this lesson (only you see this)"}
+                  ref={noteFieldRef}
+                  rows={3}
+                  value={noteDraft}
+                />
+                <EditActions
+                  busy={savingNote}
+                  onCancel={() => {
+                    setEditingNote(false);
+                    setAddingSnippet(false);
+                    setNoteDraft(privateNote);
+                  }}
+                  saveLabel="Save private note"
+                />
+                {snippets !== null ? (
+                  <div className="teacher-snippets-picker">
+                    <div className="teacher-snippets-picker__chips">
+                      {snippets.map((snippet) => (
+                        <span className="teacher-snippet-chip" key={snippet.id}>
+                          <button
+                            className="teacher-quiet"
+                            disabled={savingNote || snippetBusy}
+                            onClick={() => insertSnippet(snippet.body)}
+                            title={snippet.body}
+                            type="button"
+                          >
+                            {snippet.title}
+                          </button>
+                          <button
+                            aria-label={`Delete snippet ${snippet.title}`}
+                            className="teacher-snippet-chip__del"
+                            disabled={savingNote || snippetBusy}
+                            onClick={() => void removeSnippetInline(snippet)}
+                            type="button"
+                          >
+                            <Trash2 size={12} aria-hidden="true" />
+                          </button>
+                        </span>
+                      ))}
+                      {snippets.length < snippetLimit && !addingSnippet ? (
+                        <button
+                          className="teacher-quiet"
+                          disabled={savingNote || snippetBusy}
+                          onClick={() => {
+                            setNewSnippetTitle("");
+                            setNewSnippetBody(noteDraft.trim());
+                            setAddingSnippet(true);
+                          }}
+                          type="button"
+                        >
+                          <Plus size={13} aria-hidden="true" />
+                          New snippet
+                        </button>
+                      ) : null}
+                    </div>
+                    {addingSnippet ? (
+                      <div className="teacher-snippets-picker__add">
+                        <input
+                          aria-label="Snippet title"
+                          disabled={snippetBusy}
+                          maxLength={120}
+                          onChange={(event) => setNewSnippetTitle(event.target.value)}
+                          placeholder="Snippet title"
+                          type="text"
+                          value={newSnippetTitle}
+                        />
+                        <input
+                          aria-label="Snippet text"
+                          disabled={snippetBusy}
+                          maxLength={2000}
+                          onChange={(event) => setNewSnippetBody(event.target.value)}
+                          placeholder="Snippet text"
+                          type="text"
+                          value={newSnippetBody}
+                        />
+                        <button
+                          className="teacher-quiet"
+                          disabled={snippetBusy || !newSnippetTitle.trim() || !newSnippetBody.trim()}
+                          onClick={() => void saveNewSnippet()}
+                          type="button"
+                        >
+                          {snippetBusy ? "Saving…" : "Save snippet"}
+                        </button>
+                        <button
+                          className="teacher-quiet"
+                          disabled={snippetBusy}
+                          onClick={() => setAddingSnippet(false)}
+                          type="button"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+              </form>
+            ) : (
+              <span className="my-lessons__fact-value">
+                <EditValue
+                  disabled={busy}
+                  empty={!privateNote}
+                  field="private-note"
+                  label={privateNote ? "Edit private note" : "Add private note"}
+                  onEdit={() => {
+                    setNoteDraft(privateNote);
+                    setNoteSavedTick(false);
+                    setError("");
+                    setEditingNote(true);
+                  }}
+                >
+                  <span className="teacher-private-note__preview">
+                    {privateNote || (toCome ? "Add prep note" : "Add lesson note")}
+                  </span>
+                </EditValue>
+                {noteSavedTick ? <small className="my-lessons__details-note" role="status">Saved.</small> : null}
+              </span>
+            )}
+          </div>
+        </div>
+      ) : null}
       {noShow ? (
-        <p className="teacher-inline-notice">No-show · {NO_SHOW_FEE_LABEL} after this lesson</p>
+        <p className="teacher-inline-notice">No-show · {noShowFeeLabel} after this lesson</p>
       ) : null}
       {booking.same_day_fee_status === "paid" ? (
-        <p className="teacher-inline-notice">{SAME_DAY_FEE_LABEL} late change fee paid</p>
+        <p className="teacher-inline-notice">
+          {sameDayFeeLabel} late change fee paid
+          {feeAlreadyRefunded > 0 ? ` (${formatMoneyCents(feeAlreadyRefunded)} refunded)` : ""}
+        </p>
+      ) : booking.same_day_fee_status === "waived" ? (
+        <p className="teacher-inline-notice">Late change fee waived</p>
+      ) : booking.same_day_fee_status === "refunded" ? (
+        <p className="teacher-inline-notice">Late change fee refunded</p>
       ) : booking.same_day_change ? (
-        <p className="teacher-inline-notice">{SAME_DAY_FEE_LABEL} late change fee due</p>
+        <p className="teacher-inline-notice">{sameDayFeeLabel} late change fee due</p>
       ) : null}
       {booking.payment_status === "payment_due" ? (
         <p className="teacher-inline-notice">
@@ -731,10 +1117,11 @@ export function LessonDetails({
         </p>
       ) : null}
       {/* A cancelled lesson's actions, if any: put back while it can go back
-          as it was, and a refund made by hand; its close is the cross. */}
-      {booking.status === "cancelled" && action === "view" ? canRecordRefund || puttable ? <div className="teacher-dialog-actions">
+          as it was, a card refund, a refund made by hand, or waive a fee; its close is the cross. */}
+      {booking.status === "cancelled" && action === "view" ? (canRecordRefund || puttable || canStripeRefund || canWaive) ? <div className="teacher-dialog-actions">
         {puttable ? <button className="teacher-quiet" type="button" disabled={busy} onClick={() => void putBack()}>Put it back</button> : null}
         {canRecordRefund ? <button className="teacher-quiet" type="button" disabled={busy} onClick={() => setAction("refund")}>Record refund</button> : null}
+        {extraBillingActions}
       </div> : null : action === "view" ? (
         inline ? null : <div className="teacher-dialog-actions">
           {homeworkTrigger}
@@ -856,14 +1243,92 @@ export function LessonDetails({
                 {backToLesson}
               </div>
             </form>
+          ) : action === "stripe-refund" ? (
+            <form
+              className="teacher-form teacher-change-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void perform();
+              }}
+            >
+              <h3>Issue a card refund</h3>
+              {lessonRefundableCents > 0 && feeRefundableCents > 0 ? (
+                <fieldset className="teacher-manual-choice">
+                  <legend>Refund</legend>
+                  <div className={`segmented${refundPart === "fee" ? " segmented--second" : ""}`}>
+                    <span aria-hidden="true" className="segmented__thumb" />
+                    {([
+                      ["lesson", `Lesson (${formatMoneyCents(lessonRefundableCents)})`],
+                      ["fee", `Change fee (${formatMoneyCents(feeRefundableCents)})`],
+                    ] as const).map(([value, label]) => (
+                      <label className={refundPart === value ? "is-active" : ""} key={value}>
+                        <input
+                          checked={refundPart === value}
+                          disabled={busy}
+                          name={`teacher-refund-part-${ids}`}
+                          onChange={() => {
+                            setRefundPart(value);
+                            const max = value === "lesson" ? lessonRefundableCents : feeRefundableCents;
+                            setRefundAmount((max / 100).toFixed(max % 100 ? 2 : 0));
+                          }}
+                          type="radio"
+                          value={value}
+                        />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              ) : null}
+              <label>
+                <span>
+                  Amount (€, up to {formatMoneyCents(refundPart === "lesson" ? lessonRefundableCents : feeRefundableCents)})
+                </span>
+                <input
+                  disabled={busy}
+                  inputMode="decimal"
+                  onChange={(event) => setRefundAmount(event.target.value)}
+                  required
+                  type="text"
+                  value={refundAmount}
+                />
+              </label>
+              <label>
+                <span>Note for {firstName} <span className="teacher-field-optional">(optional)</span></span>
+                <input
+                  disabled={busy}
+                  maxLength={300}
+                  onChange={(event) => setRefundReason(event.target.value)}
+                  placeholder="Shown in their refund email"
+                  type="text"
+                  value={refundReason}
+                />
+              </label>
+              <ul className="booking-payment-facts teacher-confirm-facts">
+                <li>Refunds to {firstName}’s card through Stripe</li>
+                <li>Receipts and monthly statements adjust automatically</li>
+              </ul>
+              <div className="teacher-dialog-actions">
+                <button className="button button--coral" disabled={busy} type="submit">
+                  {busy ? "Refunding…" : `Issue €${refundAmount.trim() || "0"} refund`}
+                </button>
+                {backToLesson}
+              </div>
+            </form>
           ) : (
             <>
               <h3>
-                {action === "refund" ? "Record a refund made by hand?" : action === "cancel"
-                  ? cancellingMany ? "Cancel these lessons?" : "Cancel this lesson?"
-                  : noShow
-                    ? "Remove the no-show?"
-                    : "Mark as a no-show?"}
+                {action === "refund"
+                  ? "Record a refund made by hand?"
+                  : action === "undo-no-show"
+                    ? "Undo this no-show?"
+                    : action === "waive"
+                      ? "Waive this unpaid charge?"
+                      : action === "cancel"
+                        ? cancellingMany ? "Cancel these lessons?" : "Cancel this lesson?"
+                        : noShow
+                          ? "Remove the no-show?"
+                          : "Mark as a no-show?"}
               </h3>
               {action === "cancel" && cancelHasSeries ? (
                 <WeekChoice
@@ -876,7 +1341,25 @@ export function LessonDetails({
                 />
               ) : null}
               <ul className="booking-payment-facts teacher-confirm-facts">
-                {action === "cancel" && cancellingMany ? <>
+                {action === "undo-no-show" ? <>
+                  {booking.payment_status === "paid" ? (
+                    <li>Any paid no-show fee is refunded to {firstName}’s card</li>
+                  ) : null}
+                  <li>
+                    {Date.parse(booking.ends_at) <= now.getTime()
+                      ? `Attendance is restored and ${firstName} is charged the normal lesson price${cents ? ` (${formatPriceCents(cents)})` : ""}`
+                      : `Attendance is restored and ${firstName} is charged the lesson price as normal`}
+                  </li>
+                </> : action === "waive" ? <>
+                  <li>
+                    {lessonWaivable && feeWaivable
+                      ? "Waives both the unpaid lesson balance and the late change fee"
+                      : feeWaivable
+                        ? "Waives the late change fee"
+                        : "Waives the unpaid lesson balance"}
+                  </li>
+                  <li>Nothing is charged to {firstName}’s card, and it leaves Needs you and Receipts</li>
+                </> : action === "cancel" && cancellingMany ? <>
                   <li>{cancelTargets.length} lessons, {daySpan(cancelTargets)}</li>
                   {validCancelScope === "following" && earlier.length ? <li>{earlierStaysLine(earlier)}</li> : null}
                   <li>{awaiting
@@ -910,7 +1393,7 @@ export function LessonDetails({
                 ) : noShow ? (
                   <li>{firstName} is charged the lesson price as normal</li>
                 ) : (
-                  <li>{firstName} is charged only {NO_SHOW_FEE_LABEL}, instead of the lesson price</li>
+                  <li>{firstName} is charged only {noShowFeeLabel}, instead of the lesson price</li>
                 )}
               </ul>
               {action === "cancel" && !awaiting && !recorded ? (
@@ -935,18 +1418,24 @@ export function LessonDetails({
               ) : null}
               <div className="teacher-dialog-actions">
                 <button
-                  className={`button ${action === "no-show" && noShow ? "button--blue" : "button--coral"}`}
+                  className={`button ${(action === "no-show" && noShow) || action === "undo-no-show" ? "button--blue" : "button--coral"}`}
                   type="button"
                   disabled={busy}
                   onClick={() => void perform()}
                 >
                   {busy
                     ? "Saving…"
-                    : action === "refund" ? "Yes, record refund" : action === "cancel"
-                      ? cancellingMany ? `Yes, cancel ${cancelTargets.length} lessons` : "Yes, cancel lesson"
-                      : noShow
-                        ? "Undo no-show"
-                        : "Confirm no-show"}
+                    : action === "refund"
+                      ? "Yes, record refund"
+                      : action === "undo-no-show"
+                        ? "Yes, undo no-show"
+                        : action === "waive"
+                          ? "Yes, waive"
+                          : action === "cancel"
+                            ? cancellingMany ? `Yes, cancel ${cancelTargets.length} lessons` : "Yes, cancel lesson"
+                            : noShow
+                              ? "Undo no-show"
+                              : "Confirm no-show"}
                 </button>
                 {backToLesson}
               </div>

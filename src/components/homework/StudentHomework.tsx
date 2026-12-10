@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { ArrowLeft, CheckCircle2, Send } from "lucide-react";
 import { readSession } from "@/lib/auth-api";
-import { fetchHomeworkSheet, saveHomeworkAnswers, type HomeworkProgress, type StudentHomeworkData } from "@/lib/homework-api";
+import { fetchHomeworkSheet, saveHomeworkAnswers, takeBackHomework, type HomeworkProgress, type StudentHomeworkData } from "@/lib/homework-api";
 import { TUTOR_NAME, TUTOR_SUBJECT } from "@/lib/tutor";
 import { HomeworkSplat } from "./HomeworkArt";
 import { HomeworkWorksheet } from "./HomeworkWorksheet";
@@ -87,6 +87,17 @@ export function StudentHomework({ bookingId, leaveGuard, onBack }: {
     } catch (error) { if (active.current) setError((error as Error).message); }
     finally { if (active.current) setBusy(false); }
   }
+  async function takeBack() {
+    if (!selected || !draft || busy) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const progress = await takeBackHomework(token, selected.bookingId, draft.updatedAt);
+      if (!active.current || readSession() !== token) return;
+      setDraft(progress); setSelected({ ...selected, progress });
+      setNotice("Taken back. You can edit your answers and submit again when ready.");
+    } catch (caught) { if (active.current) setError((caught as Error).message); }
+    finally { if (active.current) setBusy(false); }
+  }
   async function save(submit = false) {
     if (!selected || !draft || busy) return false;
     setBusy(true); setError(""); setNotice("");
@@ -129,7 +140,12 @@ export function StudentHomework({ bookingId, leaveGuard, onBack }: {
           : selected.aiMarking ? `${TUTOR_NAME} checks your answers before you see any feedback. Anthropic’s Claude suggests marks for written answers, so keep personal details out.`
           : `${TUTOR_NAME} checks your answers and sends you feedback here.`)}</p>
         <div className="homework-save__actions">
-          {awaitingReview ? <button type="button" className="button button--outline" disabled={busy} onClick={() => void refresh()}>Check for feedback</button> : <>
+          {awaitingReview ? <>
+            {submission?.state !== "marking" ? (
+              <button type="button" className="button button--outline" disabled={busy} onClick={() => void takeBack()}>Take back to edit</button>
+            ) : null}
+            <button type="button" className="button button--outline" disabled={busy} onClick={() => void refresh()}>Check for feedback</button>
+          </> : <>
             <button type="button" className="button button--outline" disabled={busy || !dirty} onClick={() => void save()}>Save answers</button>
             <button type="button" className="button button--coral" disabled={busy || !answered || Boolean(submission && !changedSinceSubmission)} onClick={() => void save(true)}>{busy ? "Sending…" : submission ? "Send again" : `Submit to ${TUTOR_NAME}`}</button>
           </>}
