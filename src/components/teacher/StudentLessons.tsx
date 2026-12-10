@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useState, type ReactNode } from "react";
-import { ChevronDown, Pencil, Repeat, X } from "lucide-react";
+import { ChevronDown, Repeat, X } from "lucide-react";
 import { TeacherHomework } from "@/components/homework/lazy";
 import { PaidTick } from "@/components/teacher/PaidTick";
 import { PutBackButton } from "@/components/teacher/PutBack";
@@ -140,7 +140,7 @@ const PAST_SHOWN = 8;
  * past and cancelled, newest first, with her notes beneath (Dan: "a homework
  * page for each student … it can build up over time").
  */
-export function StudentLessons({ bookings, notes, level, error, now, token, busy, selectedId, details, openNotes, onChangeLesson, onCloseNotes, onBusy, onRetry, onOpenLesson, onCloseLesson, onRecordRefund, onPaid, onPutBack }: {
+export function StudentLessons({ bookings, notes, level, error, now, token, busy, selectedId, details, openNotes, onCancelRun, onCloseNotes, onBusy, onRetry, onOpenLesson, onCloseLesson, onRecordRefund, onPaid, onPutBack }: {
   token: string;
   /** The lesson whose details are open in place, and those details. */
   selectedId: string | null;
@@ -156,8 +156,8 @@ export function StudentLessons({ bookings, notes, level, error, now, token, busy
   busy: boolean;
   /** The lesson whose notes and homework are open in its row, from Homework to review. */
   openNotes: string | null;
-  /** The row's pencil: open this lesson in place on its change form. */
-  onChangeLesson: (booking: AdminBooking) => void;
+  /** A weekly run's Cancel: open its first upcoming lesson straight on cancelling the run. */
+  onCancelRun: (firstLesson: AdminBooking) => void;
   onCloseNotes: () => void;
   onBusy: (busy: boolean) => void;
   onRetry: () => void;
@@ -231,19 +231,13 @@ export function StudentLessons({ bookings, notes, level, error, now, token, busy
     const putBack = cancelled && canPutBack(booking, now) && selectedId !== booking.id;
     const label = day(booking);
     const facts = factList(lessonFacts(booking, now), inherited);
-    // The row's pencil changes the lesson, in place, as every pencil on her
-    // pages edits the thing beside it (11 November 2026, Dan, of a pencil
-    // that opened notes and homework: "the arrow opens homework which we
-    // removed?"). Open in place, the lesson's own Change is there, so the
-    // pencil would only repeat it. While a lesson's homework is open in its
-    // row (from Homework to review), the same place holds its close.
-    const changeable = booking.status === "confirmed" && booking.payment_status !== "processing" && booking.same_day_fee_status !== "processing";
+    // Pressing anywhere on the row opens the lesson in place with Change and
+    // Cancel side by side (10 December 2026: a shortcut pencil straight to
+    // Change hid Cancel behind Back to lesson). While homework is open in its
+    // row (from Homework to review), this corner holds its close button.
     const rowButton = opened ? <button className="teacher-pencil" type="button" aria-expanded aria-label="Close homework" data-homework-exit disabled={busy}
       title="Close" onClick={onCloseNotes}>
       <X size={14} aria-hidden="true" />
-    </button> : changeable && !selected ? <button className="teacher-pencil" type="button" aria-label={`Change lesson · ${label}`} data-homework-exit disabled={busy}
-      title="Change" onClick={() => onChangeLesson(booking)}>
-      <Pencil size={13} strokeWidth={2.4} aria-hidden="true" />
     </button> : null;
     // The day, status and level summary. Open in place, the row's own copy is
     // hidden (it stays here so the opener is still connected and returns after
@@ -333,22 +327,35 @@ export function StudentLessons({ bookings, notes, level, error, now, token, busy
       moved ? `${moved === 1 ? "One week" : `${moved} weeks`} at another time` : "",
     ].filter(Boolean);
     const weeksId = `teacher-history-run-${run.id}`;
+    const weekday = dateLabel(dateKey(new Date(pattern.starts_at)), { weekday: "long" });
+    const runSelected = run.lessons.some(lesson => lesson.id === selectedId);
+    const runLocked = first.payment_status === "processing" || first.same_day_fee_status === "processing";
     return (
       <li className={`teacher-history-lesson teacher-history-run teacher-lesson-row${open ? " is-open" : ""}`} key={`run-${run.id}`}>
         <div className="teacher-lesson-row__line">
           <strong className="teacher-lesson-row__what teacher-history-run__when">
             <Repeat className="teacher-history-run__mark" size={14} strokeWidth={2.4} aria-hidden="true" />
-            Every {dateLabel(dateKey(new Date(pattern.starts_at)), { weekday: "long" })}
+            Every {weekday}
             {" "}<span className="teacher-history-lesson__time"><i aria-hidden="true">· </i><span className="visually-hidden">, </span>{formatSlotTime(pattern.starts_at)}–{formatSlotTime(pattern.ends_at)}</span>
           </strong>
-          <div className="teacher-lesson-row__side"><button type="button" className="teacher-quiet teacher-history-run__toggle" data-homework-exit aria-expanded={open} aria-controls={open ? weeksId : undefined}
-            onClick={() => {
-              // Hiding its weeks hides the week whose details are open in one.
-              if (open && run.lessons.some(lesson => lesson.id === selectedId)) onCloseLesson();
-              setOpenRuns(current => open ? current.filter(id => id !== run.id) : [...current, run.id]);
-            }}>
-            <ChevronDown size={15} aria-hidden="true" />{open ? "Hide weeks" : "Show weeks"}
-          </button></div>
+          <div className="teacher-lesson-row__side">
+            {!runSelected ? <button type="button" className="teacher-quiet" data-homework-exit disabled={busy || runLocked}
+              aria-label={`Cancel weekly lessons · Every ${weekday}`}
+              onClick={() => {
+                if (!open) setOpenRuns(current => [...current, run.id]);
+                onCancelRun(first);
+              }}>
+              Cancel
+            </button> : null}
+            <button type="button" className="teacher-quiet teacher-history-run__toggle" data-homework-exit aria-expanded={open} aria-controls={open ? weeksId : undefined}
+              onClick={() => {
+                // Hiding its weeks hides the week whose details are open in one.
+                if (open && runSelected) onCloseLesson();
+                setOpenRuns(current => open ? current.filter(id => id !== run.id) : [...current, run.id]);
+              }}>
+              <ChevronDown size={15} aria-hidden="true" />{open ? "Hide weeks" : "Show weeks"}
+            </button>
+          </div>
         </div>
         <div className="teacher-lesson-row__foot"><div className="teacher-lesson-row__facts">
           <span className="teacher-history-run__span">{run.lessons.length} weeks, <span>{day(first)} to {day(last)}</span></span>

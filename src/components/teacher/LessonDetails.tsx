@@ -53,8 +53,10 @@ type Props = {
   onClose: () => void;
   /** `putBack`: the lesson she has just cancelled, which can still go back as it was. */
   onChanged: (message: string, putBack?: string) => void;
-  /** What it opens on: the lesson, its refund, or (from the row's pencil) its change form. */
-  initialAction?: "view" | "refund" | "change";
+  /** What it opens on: the lesson, its refund, or (from a weekly run's Cancel) its cancel step. */
+  initialAction?: "view" | "refund" | "cancel";
+  /** Start Cancel on the whole weekly run (when opened from the run's own Cancel button). */
+  initialFollowing?: boolean;
   /**
    * A modal dialog over the page, as her timetable opens a lesson, or the same
    * details laid out in place within a student's dashboard: no scrim, no page
@@ -72,10 +74,22 @@ function shortDay(startsAt: string) {
   return formatShortDay(startsAt);
 }
 
+/** "8 Dec", for compact weekly-scope labels like "From 8 Dec". */
+function shortMonthDay(startsAt: string) {
+  return dateLabel(dateKey(new Date(startsAt)), { day: "numeric", month: "short" });
+}
+
 /** "Tue 8 Dec to Tue 5 Jan" for several lessons, or the one day. */
 function daySpan(lessons: Pick<AdminBooking, "starts_at">[]) {
   const first = shortDay(lessons[0].starts_at);
   return lessons.length > 1 ? `${first} to ${shortDay(lessons[lessons.length - 1].starts_at)}` : first;
+}
+
+/** Earlier upcoming weeks in the same run that a mid-run change or cancel leaves alone. */
+function earlierStaysLine(earlier: Pick<AdminBooking, "starts_at">[]) {
+  if (earlier.length === 1) return `${shortDay(earlier[0].starts_at)} stays as it is`;
+  if (earlier.length <= 3) return `${earlier.map(lesson => shortDay(lesson.starts_at)).join(", ")} stay as they are`;
+  return `${earlier.length} earlier lessons stay as they are (${daySpan(earlier)})`;
 }
 
 /** Lessons that stayed as they were, grouped by why: "Tue 15 Dec stays as it is: it's already paid." */
@@ -123,28 +137,52 @@ function pastHeld(lesson: AdminBooking) {
   return "its payment is going through";
 }
 
+type ScopeOption<T extends string> = { value: T; label: string };
+type CancelScope = "one" | "following" | "all";
+
 /**
- * This lesson, or every week of its run from here (9 November 2026, Dan:
- * "change recurring ones from 60 to 90 and they all change and she can cancel
- * them all too"). The same slider as her lesson form's.
+ * Which lessons of a weekly run a change or cancellation reaches (9 November
+ * 2026, Dan: "change recurring ones from 60 to 90 and they all change and she
+ * can cancel them all too"). When earlier upcoming weeks exist, "Every week"
+ * would hide that those earlier weeks stay behind (10 December 2026, Inês), so
+ * mid-run scopes name their start date ("From 29 Dec") and Cancel offers "All
+ * upcoming" beside it.
  */
-function WeekChoice({ verb, following, disabled, onChange }: { verb: string; following: boolean; disabled: boolean; onChange: (following: boolean) => void }) {
+function WeekChoice<T extends string>({
+  verb,
+  name,
+  value,
+  options,
+  disabled,
+  onChange,
+}: {
+  verb: string;
+  name: string;
+  value: T;
+  options: readonly ScopeOption<T>[];
+  disabled: boolean;
+  onChange: (value: T) => void;
+}) {
+  const index = Math.max(0, options.findIndex(option => option.value === value));
+  const segmentedClass = options.length === 3
+    ? `segmented segmented--three${index > 0 ? ` segmented--position-${index}` : ""}`
+    : `segmented${index === 1 ? " segmented--second" : ""}`;
   return (
     <fieldset className="teacher-manual-choice teacher-week-choice">
       <legend>{verb}</legend>
-      <div className={`segmented${following ? " segmented--second" : ""}`}>
+      <div className={segmentedClass}>
         <span aria-hidden="true" className="segmented__thumb" />
-        {([[false, "This lesson"], [true, "Every week"]] as const).map(([value, label]) => (
-          <label className={following === value ? "is-active" : ""} key={label}>
+        {options.map(option => (
+          <label className={value === option.value ? "is-active" : ""} key={option.value}>
             <input
-              checked={following === value}
+              checked={value === option.value}
               disabled={disabled}
-              name={`teacher-week-choice-${verb}`}
-              onChange={() => onChange(value)}
+              name={name}
+              onChange={() => onChange(option.value)}
               type="radio"
-              value={String(value)}
+              value={option.value}
             />
-            {label}
+            {option.label}
           </label>
         ))}
       </div>
@@ -162,6 +200,7 @@ export function LessonDetails({
   onClose,
   onChanged,
   initialAction = "view",
+  initialFollowing = false,
   presentation = "dialog",
   onBusy,
   inlineHeading,
@@ -183,7 +222,8 @@ export function LessonDetails({
   const ownLength = booking.lesson_type_id === "long" ? "long" : "single";
   const [length, setLength] = useState<"single" | "long">(ownLength);
   const [place, setPlace] = useState<"online" | "porto">(booking.location);
-  const [following, setFollowing] = useState(false);
+  const [following, setFollowing] = useState(initialFollowing);
+  const [cancelScope, setCancelScope] = useState<CancelScope>(initialFollowing ? "all" : "one");
   const [date, setDate] = useState(dateKey(new Date(booking.starts_at)));
   const [time, setTime] = useState(formatSlotTime(booking.starts_at));
   const timeMoves = Boolean(date && time) && (date !== dateKey(new Date(booking.starts_at)) || time !== formatSlotTime(booking.starts_at));
@@ -218,13 +258,38 @@ export function LessonDetails({
     booking.payment_status === "processing" ||
     booking.same_day_fee_status === "processing";
   const minutes = Math.round((Date.parse(booking.ends_at) - Date.parse(booking.starts_at)) / 60_000);
-  // This lesson and the weeks after it, while it has weeks after it.
+  // Upcoming confirmed lessons in this weekly run, split around this lesson so
+  // mid-run edits/cancellations never pretend to reach earlier weeks.
+  const toCome = booking.status === "confirmed" && now < new Date(booking.starts_at);
+  const upcomingRun = booking.series_id ? (weekly ?? [])
+    .filter(lesson => lesson.series_id === booking.series_id && lesson.status === "confirmed" && Date.parse(lesson.starts_at) > now.getTime())
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at)) : [];
+  const earlier = toCome ? upcomingRun.filter(lesson => lesson.starts_at < booking.starts_at) : [];
   const later = booking.series_id ? (weekly ?? [])
     .filter(lesson => lesson.series_id === booking.series_id && lesson.status === "confirmed" && lesson.starts_at >= booking.starts_at)
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at)) : [];
-  const toCome = booking.status === "confirmed" && now < new Date(booking.starts_at);
   const repeats = toCome && later.length > 1;
   const everyWeek = following && repeats;
+  const changeScopeOptions: ScopeOption<"one" | "following">[] = earlier.length
+    ? [{ value: "one", label: "This lesson" }, { value: "following", label: `From ${shortMonthDay(booking.starts_at)}` }]
+    : [{ value: "one", label: "This lesson" }, { value: "following", label: "Every week" }];
+  const cancelHasSeries = toCome && upcomingRun.length > 1;
+  const cancelScopeOptions: ScopeOption<CancelScope>[] = !earlier.length
+    ? [{ value: "one", label: "This lesson" }, { value: "all", label: "Every week" }]
+    : later.length > 1
+      ? [{ value: "one", label: "This lesson" }, { value: "following", label: `From ${shortMonthDay(booking.starts_at)}` }, { value: "all", label: "All upcoming" }]
+      : [{ value: "one", label: "This lesson" }, { value: "all", label: "All upcoming" }];
+  const validCancelScope: CancelScope = !cancelHasSeries
+    ? "one"
+    : cancelScope === "following" && !(earlier.length > 0 && later.length > 1)
+      ? "all"
+      : cancelScope;
+  const cancelTargets = validCancelScope === "all"
+    ? upcomingRun
+    : validCancelScope === "following"
+      ? later
+      : [booking];
+  const cancellingMany = validCancelScope !== "one";
   const lengthMinutes = length === "long" ? 90 : 60;
   const lengthCents = priceFor(student, lengthMinutes);
   // One already had, a record included, is corrected as one to come is
@@ -408,8 +473,9 @@ export function LessonDetails({
         });
         changed.current = true;
         onChanged(`${result.changed.length === 1 ? "Lesson changed." : `${result.changed.length} lessons changed.`}${keptLine(result.kept)}${result.emailed === false ? "" : " The student has been emailed."}`);
-      } else if (action === "cancel" && everyWeek) {
-        const result = await cancelFollowingAs(token, booking.id, awaiting ? "" : cancelMessage);
+      } else if (action === "cancel" && cancellingMany) {
+        const startBooking = validCancelScope === "all" ? upcomingRun[0] : booking;
+        const result = await cancelFollowingAs(token, startBooking.id, awaiting ? "" : cancelMessage);
         changed.current = true;
         onChanged(`${result.cancelled.length === 1 ? "Lesson" : `${result.cancelled.length} lessons`} cancelled.${keptLine(result.kept)}${result.emailed === false ? "" : " The student has been emailed."}`);
       } else if (action === "cancel") {
@@ -588,7 +654,7 @@ export function LessonDetails({
         type="button"
         disabled={busy || locked}
         onClick={() => {
-          setFollowing(false);
+          setCancelScope("one");
           setAction("cancel");
         }}
       >
@@ -685,7 +751,16 @@ export function LessonDetails({
               }}
             >
               {/* The pressed Change names the step; what will happen is a dab. */}
-              {repeats ? <WeekChoice verb="Change" following={following} disabled={busy} onChange={setFollowing} /> : null}
+              {repeats ? (
+                <WeekChoice
+                  verb="Change"
+                  name={`teacher-week-choice-change-${ids}`}
+                  value={following ? "following" : "one"}
+                  options={changeScopeOptions}
+                  disabled={busy}
+                  onChange={(scope) => setFollowing(scope === "following")}
+                />
+              ) : null}
               <label>
                 <span>Date</span>
                 <input
@@ -764,6 +839,7 @@ export function LessonDetails({
                   {changeDabs.map(dab => <li key={dab}>{dab}</li>)}
                   {!changing.length ? <li>Nothing to change</li> : null}
                   {changeKept.length ? <li>{keptLine(changeKept).trim().replace(/\.$/, "")}</li> : null}
+                  {everyWeek && earlier.length && changing.length ? <li>{earlierStaysLine(earlier)}</li> : null}
                   {changing.length ? (
                     <li>{awaiting ? `${firstName} isn’t emailed until ${emailedOnce}` : `${firstName} gets one email with the change`}</li>
                   ) : null}
@@ -780,21 +856,31 @@ export function LessonDetails({
             <>
               <h3>
                 {action === "refund" ? "Record a refund made by hand?" : action === "cancel"
-                  ? everyWeek ? "Cancel these lessons?" : "Cancel this lesson?"
+                  ? cancellingMany ? "Cancel these lessons?" : "Cancel this lesson?"
                   : noShow
                     ? "Remove the no-show?"
                     : "Mark as a no-show?"}
               </h3>
-              {action === "cancel" && repeats ? <WeekChoice verb="Cancel" following={following} disabled={busy} onChange={setFollowing} /> : null}
+              {action === "cancel" && cancelHasSeries ? (
+                <WeekChoice
+                  verb="Cancel"
+                  name={`teacher-week-choice-cancel-${ids}`}
+                  value={validCancelScope}
+                  options={cancelScopeOptions}
+                  disabled={busy}
+                  onChange={setCancelScope}
+                />
+              ) : null}
               <ul className="booking-payment-facts teacher-confirm-facts">
-                {action === "cancel" && everyWeek ? <>
-                  <li>{later.length} lessons, {daySpan(later)}</li>
+                {action === "cancel" && cancellingMany ? <>
+                  <li>{cancelTargets.length} lessons, {daySpan(cancelTargets)}</li>
+                  {validCancelScope === "following" && earlier.length ? <li>{earlierStaysLine(earlier)}</li> : null}
                   <li>{awaiting
                     ? `${firstName} isn’t emailed: ${notEmailed}`
                     : `${firstName} gets one email listing them, with an update for their calendar`}</li>
-                  {later.some(paidByHand) ? <li>Refund {firstName} directly for any paid to you by hand</li> : null}
-                  {later.some(lesson => lesson.payment_status === "paid") ? <li>{firstName} is refunded in full, automatically</li> : null}
-                  {later.some(lesson => lesson.payment_status === "scheduled") ? <li>Nothing is charged to {firstName}’s card</li> : null}
+                  {cancelTargets.some(paidByHand) ? <li>Refund {firstName} directly for any paid to you by hand</li> : null}
+                  {cancelTargets.some(lesson => lesson.payment_status === "paid") ? <li>{firstName} is refunded in full, automatically</li> : null}
+                  {cancelTargets.some(lesson => lesson.payment_status === "scheduled") ? <li>Nothing is charged to {firstName}’s card</li> : null}
                   <li>They come off your calendar, and no more weeks are added</li>
                 </> : action === "refund" ? <>
                   <li>You have already refunded {firstName} directly</li>
@@ -853,7 +939,7 @@ export function LessonDetails({
                   {busy
                     ? "Saving…"
                     : action === "refund" ? "Yes, record refund" : action === "cancel"
-                      ? everyWeek ? `Yes, cancel ${later.length} lessons` : "Yes, cancel lesson"
+                      ? cancellingMany ? `Yes, cancel ${cancelTargets.length} lessons` : "Yes, cancel lesson"
                       : noShow
                         ? "Undo no-show"
                         : "Confirm no-show"}

@@ -433,6 +433,15 @@ async function fixture(width, options = {}) {
         return route.fulfill({ json: { changed, kept, emailed: Date.parse(opened.starts_at) > Date.parse("2026-09-07T10:15:00Z") } });
       } else if (match[2] === "cancel") {
         if (state.failCancel-- > 0) return fail("The booking system is busy. Please try again.");
+        if (data.following) {
+          const pool = state.history ?? state.bookings;
+          const opened = pool.find((entry) => entry.id === match[1]);
+          const lessons = pool
+            .filter((entry) => entry.series_id === opened.series_id && entry.status === "confirmed" && entry.starts_at >= opened.starts_at)
+            .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+          for (const entry of lessons) Object.assign(entry, { status: "cancelled", cancelled_by: "teacher" });
+          return route.fulfill({ json: { cancelled: lessons.map(entry => entry.starts_at), kept: [], emailed: true } });
+        }
         Object.assign(booking, { status: "cancelled", cancelled_by: "teacher" });
       } else if (match[2] === "restore") {
         Object.assign(booking, { status: "confirmed", cancelled_by: null });
@@ -1387,11 +1396,13 @@ try {
   assert.equal(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="checkbox"]') !== null, { x: tickBox.x + tickBox.width / 2, y: tickBox.y + tickBox.height / 2 }), true, "Already paid stays pressable over the stretched day button");
   // Marked as paid, it is still hers to change, and a change leaves it marked
   // (11 November 2026, Dan: "even if it's already marked as paid Ines should
-  // be able to change it").
-  // The row's pencil opens the lesson straight on its change form, as every
-  // pencil on her pages edits the thing beside it.
-  await recorded.getByRole("button", { name: /^Change lesson · Thu 27 Aug/ }).click();
+  // be able to change it"). Opening the row shows Change and Cancel side by
+  // side — no shortcut pencil skips straight into Change and hides Cancel.
+  await expect(recorded.getByRole("button", { name: /^Change lesson ·/ })).toHaveCount(0);
+  await recorded.getByRole("button", { name: /^Thu 27 Aug/ }).click();
   const tickedDetails = recorded.locator(".teacher-lesson-row__details");
+  await expect(tickedDetails.getByRole("button", { name: "Cancel lesson", exact: true })).toBeVisible();
+  await tickedDetails.getByRole("button", { name: "Change lesson", exact: true }).click();
   await tickedDetails.getByRole("radio", { name: "90 mins, €36", exact: true }).check();
   await expect(tickedDetails).toContainText("Stays marked as paid");
   await tickedDetails.getByRole("button", { name: "Close lesson details", exact: true }).click();
@@ -1705,8 +1716,20 @@ try {
     await expect(run).toContainText("09:30–10:30");
     await expect(run).toContainText("3 weeks, Tue 15 Sept to Tue 29 Sept");
     await expect(run).toContainText("In Porto");
+    // Cancel on the weekly run card opens straight onto cancelling every week
+    // of the run without making her hunt inside Show weeks first.
+    const writesBeforeRunCancel = state.writes.length;
+    await run.getByRole("button", { name: "Cancel weekly lessons · Every Tuesday", exact: true }).click();
+    const runCancelDetails = history.getByRole("region", { name: /^Sam Known’s lesson, Tue,? 15 Sept/ });
+    await expect(runCancelDetails.getByRole("heading", { name: "Cancel these lessons?", exact: true })).toBeVisible();
+    await expect(runCancelDetails.getByRole("radio", { name: "Every week", exact: true })).toBeChecked();
+    await expect(runCancelDetails.getByRole("button", { name: "Yes, cancel 3 lessons", exact: true })).toBeVisible();
+    assert.equal(state.writes.length, writesBeforeRunCancel, "Opening weekly run Cancel must not cancel anything yet");
+    await runCancelDetails.getByRole("button", { name: "Close lesson details", exact: true }).click();
+    await run.getByRole("button", { name: "Hide weeks", exact: true }).click();
     await run.getByRole("button", { name: "Show weeks", exact: true }).click();
     await expect(history.locator(".teacher-history-lesson")).toHaveCount(10);
+    await expect(run.locator(".teacher-history-run__weeks").getByRole("button", { name: /^Change lesson ·/ })).toHaveCount(0);
     // Its weeks are rows of the same ledger, one under another at every width.
     const weekColumns = await run.locator(".teacher-history-run__weeks").evaluate(list => getComputedStyle(list).gridTemplateColumns.split(" ").length);
     assert.equal(weekColumns, 1, `An opened run's weeks are one column at ${width}px, not ${weekColumns}`);
@@ -1897,17 +1920,51 @@ try {
     await run.locator(".teacher-history-run__weeks > li").filter({ hasText: "Tue 22 Sept" }).locator(".teacher-lesson-row__when").click();
     const details = history.getByRole("region", { name: /’s lesson, / });
     await details.getByRole("button", { name: "Change lesson", exact: true }).click();
-    await details.getByRole("radio", { name: "Every week", exact: true }).check();
+    // Mid-run (Tue 22 Sept with Tue 15 Sept earlier), the weekly option names
+    // its start date and calls out the earlier week that stays untouched.
+    await expect(details.getByRole("radio", { name: "Every week", exact: true })).toHaveCount(0);
+    await details.getByRole("radio", { name: "From 22 Sept", exact: true }).check();
     await details.getByLabel("Date", { exact: true }).fill("2026-09-23");
     await details.getByLabel("Time in Porto").fill("10:00");
     await details.getByRole("radio", { name: "Online", exact: true }).check();
-    await expect(details.locator(".teacher-confirm-facts > li")).toHaveText(["2 lessons move to Wednesdays at 10:00", "They move online", "Sam gets one email with the change"]);
+    await expect(details.locator(".teacher-confirm-facts > li")).toHaveText([
+      "2 lessons move to Wednesdays at 10:00",
+      "They move online",
+      "Tue 15 Sept stays as it is",
+      "Sam gets one email with the change",
+    ]);
     await noOverflow(page);
     await details.getByRole("button", { name: "Save changes", exact: true }).click();
     await expect(history.locator(".teacher-inline-success")).toHaveText("Lesson changed. Tue 29 Sept stays as it is: it would run into another lesson. The student has been emailed.");
     assert.deepEqual(state.writes.map(({ path, data }) => [path, data]), [
       ["/admin/bookings/weekly-1/change", { startAt: "2026-09-23T09:00:00.000Z", location: "online", following: true }],
     ], "one write for the run, holding only what differs");
+    // Mid-run Cancel distinguishes From <date> (leaving earlier weeks) from
+    // All upcoming (starting at the first upcoming week, weekly-0).
+    await run.locator(".teacher-history-run__weeks > li").filter({ hasText: "Wed 23 Sept" }).locator(".teacher-lesson-row__when").click();
+    await details.getByRole("button", { name: "Cancel lesson", exact: true }).click();
+    await expect(details.getByRole("radio")).toHaveCount(3);
+    await details.getByRole("radio", { name: "From 23 Sept", exact: true }).check();
+    await expect(details.locator(".teacher-confirm-facts")).toContainText("2 lessons, Wed 23 Sept to Tue 29 Sept");
+    await expect(details.locator(".teacher-confirm-facts")).toContainText("Tue 15 Sept stays as it is");
+    await expect(details.getByRole("button", { name: "Yes, cancel 2 lessons", exact: true })).toBeVisible();
+    await details.getByRole("radio", { name: "All upcoming", exact: true }).check();
+    await expect(details.locator(".teacher-confirm-facts")).toContainText("3 lessons, Tue 15 Sept to Tue 29 Sept");
+    await expect(details.locator(".teacher-confirm-facts")).not.toContainText("stays as it is");
+    await expect(details.getByRole("button", { name: "Yes, cancel 3 lessons", exact: true })).toBeVisible();
+    await noOverflow(page);
+    // And opening the last upcoming week still offers All upcoming.
+    await details.getByRole("button", { name: "Close lesson details", exact: true }).click();
+    await run.locator(".teacher-history-run__weeks > li").filter({ hasText: "Tue 29 Sept" }).locator(".teacher-lesson-row__when").click();
+    await details.getByRole("button", { name: "Cancel lesson", exact: true }).click();
+    await expect(details.getByRole("radio", { name: "This lesson", exact: true })).toBeVisible();
+    await expect(details.getByRole("radio", { name: "All upcoming", exact: true })).toBeVisible();
+    await details.getByRole("radio", { name: "All upcoming", exact: true }).check();
+    await expect(details.getByRole("button", { name: "Yes, cancel 3 lessons", exact: true })).toBeVisible();
+    await details.getByRole("button", { name: "Yes, cancel 3 lessons", exact: true }).click();
+    await expect(history.locator(".teacher-inline-success")).toHaveText("3 lessons cancelled. The student has been emailed.");
+    assert.deepEqual(state.writes.at(-1), { path: "/admin/bookings/weekly-0/cancel", data: { message: "", following: true } },
+      "All upcoming cancels from the first upcoming week in the run");
     assert.deepEqual(state.errors, []);
     await page.close();
   }

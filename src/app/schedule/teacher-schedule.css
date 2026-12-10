@@ -1512,12 +1512,15 @@
   }
 }
 /* In a lesson's cream tile a slider's track is the lilac sheet, so it shows. */
-.teacher-lesson-dialog--inline .teacher-change-form .segmented {
+.teacher-lesson-dialog--inline .segmented {
   background: var(--sheet);
 }
 /* This lesson or every week, between Cancel these lessons? and its dabs. */
 .teacher-dialog-confirmation > .teacher-week-choice {
   margin-bottom: 1rem;
+}
+.teacher-lesson-dialog--inline .teacher-dialog-confirmation > .teacher-week-choice {
+  max-width: 32rem;
 }
 /* Inside a dialog every stack spaces itself with a gap. */
 .teacher-lesson-dialog .teacher-inline-error {
@@ -3359,11 +3362,18 @@
 /* A lesson she cancelled can have two: Put it back, then Record refund. */
 .teacher-lesson-row__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; }
 /* Folded, facts with no money beside them have the whole line, and a weekly
-   run's time sits under its day so Show weeks fits beside it. */
+   run's time sits under its day so Show weeks fits beside it. When the run
+   carries both Cancel and Show weeks on a narrow card, keep its day and time
+   whole on one line and drop both actions together beneath the facts rather
+   than squeezing the weekday onto two lines. */
 @container lessons (max-width: 39.99rem) {
   .teacher-lesson-row:not(:has(> .teacher-lesson-row__foot > :is(.paid-tick, .teacher-quiet, .teacher-lesson-row__actions))) .teacher-lesson-row__facts { grid-column: 1 / -1; }
   .teacher-history-run__when .teacher-history-lesson__time { display: block; }
   .teacher-history-run__when .teacher-history-lesson__time > i { display: none; }
+  .teacher-history-run:has(> .teacher-lesson-row__line > .teacher-lesson-row__side > :nth-child(2)) { grid-template-areas: "what what what" "facts facts facts" "side side side"; row-gap: 0.35rem; }
+  .teacher-history-run:has(> .teacher-lesson-row__line > .teacher-lesson-row__side > :nth-child(2)) .teacher-history-run__when .teacher-history-lesson__time,
+  .teacher-history-run:has(> .teacher-lesson-row__line > .teacher-lesson-row__side > :nth-child(2)) .teacher-history-run__when .teacher-history-lesson__time > i { display: inline; }
+  .teacher-history-run:has(> .teacher-lesson-row__line > .teacher-lesson-row__side > :nth-child(2)) .teacher-lesson-row__facts { margin-top: 0; }
 }
 @container lessons (min-width: 40rem) {
   .teacher-lesson-row { grid-template-columns: minmax(14.5rem, auto) minmax(0, 1fr) auto auto; grid-template-areas: "what facts side money"; }
