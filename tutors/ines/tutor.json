@@ -53,6 +53,7 @@
   "defaults": {
     "noticeHours": 14,
     "lateChangeFeeCents": 500,
+    "noShowFeeCents": 500,
     "bookingHorizonDays": 84
   }
 }

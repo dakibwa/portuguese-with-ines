@@ -20,7 +20,7 @@ import {
   type KeptLesson,
 } from "@/lib/admin-api";
 import { formatBookedLessonLabel, formatMoneyCents, formatPriceCents, formatShortDay, formatSlotTime, portoTimeToUtc } from "@/lib/booking-api";
-import { NO_SHOW_WINDOW_HOURS_AFTER, SAME_DAY_FEE_LABEL } from "@/lib/config";
+import { NO_SHOW_FEE_LABEL, NO_SHOW_WINDOW_HOURS_AFTER, SAME_DAY_FEE_LABEL } from "@/lib/config";
 
 // When a card is charged, in the words the student reads (CardOnFile): at the
 // lesson's end while the no-show window is nothing, after it once there is one.
@@ -424,7 +424,7 @@ export function LessonDetails({
         onChanged(
           noShow
             ? "No-show removed. The lesson price will be charged as normal."
-            : `Marked as a no-show. Only ${SAME_DAY_FEE_LABEL} will be charged, instead of the lesson price.`,
+            : `Marked as a no-show. Only ${NO_SHOW_FEE_LABEL} will be charged, instead of the lesson price.`,
         );
       } else if (action === "refund") {
         await recordRefundByHand(token, booking.id);
@@ -643,7 +643,7 @@ export function LessonDetails({
         <p className="teacher-history-lesson__note teacher-lesson-note"><span>Their note</span>{booking.notes}</p>
       ) : null}
       {noShow ? (
-        <p className="teacher-inline-notice">No-show · {SAME_DAY_FEE_LABEL} after this lesson</p>
+        <p className="teacher-inline-notice">No-show · {NO_SHOW_FEE_LABEL} after this lesson</p>
       ) : null}
       {booking.same_day_fee_status === "paid" ? (
         <p className="teacher-inline-notice">{SAME_DAY_FEE_LABEL} late change fee paid</p>
@@ -820,7 +820,7 @@ export function LessonDetails({
                 ) : noShow ? (
                   <li>{firstName} is charged the lesson price as normal</li>
                 ) : (
-                  <li>{firstName} is charged only {SAME_DAY_FEE_LABEL}, instead of the lesson price</li>
+                  <li>{firstName} is charged only {NO_SHOW_FEE_LABEL}, instead of the lesson price</li>
                 )}
               </ul>
               {action === "cancel" && !awaiting && !recorded ? (

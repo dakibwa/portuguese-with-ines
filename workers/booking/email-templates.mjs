@@ -158,19 +158,25 @@ function dateFacts(dates) {
 
 /*
  * The change rule under a student's lesson, in the site's words (FeeFacts in
- * src/components/CardOnFile.tsx), never repeating a fee the note above states.
- *   free · paid (locks inside the window) · card · unpaid (paid to her: no
- *   no-show fee) · again (nothing to add: the button changes it again)
- * On a saved card a no-show is charged the fee in place of the lesson, which
+ * src/components/FeeFacts.tsx), never repeating a fee the note above states.
+ *   free · paid (locks inside the window) · paidByHand (paid to her directly:
+ *   no EUR 5 fee here) · card · unpaid (paid to her: no no-show fee) · again
+ *   (nothing to add: the button changes it again)
+ * On a saved card a no-show is charged its fee in place of the lesson, which
  * the site's line does not say, so that sentence is kept as it was.
  */
-function policyFooter(policy, { notice, fee, run = false, tutor }) {
+function policyFooter(policy, { notice, fee, noShowFee = fee, run = false, tutor }) {
   const free = `Free to change or cancel a lesson up to ${notice} before.`;
+  const noticeLine = `Please give ${tutor.shortName} at least ${notice}’ notice to ${run ? "move or cancel a lesson" : "change or cancel it"}.`;
   switch (policy) {
-    case "free": return [`Please give ${tutor.shortName} at least ${notice}’ notice to ${run ? "move or cancel a lesson" : "change or cancel it"}.`];
+    case "free": return [noticeLine];
     case "paid": return [free, "After that, it can’t be changed or refunded."];
-    case "card": return [free, `${fee} to move or cancel later.`, `A no-show costs ${fee} instead of the lesson price.`];
-    case "unpaid": return [free, `${fee} to move or cancel later.`];
+    case "paidByHand": return [noticeLine, `This lesson is already paid, so ${tutor.shortName} handles any adjustment directly.`];
+    case "card": return [
+      ...(fee ? [free, `${fee} to move or cancel later.`] : [noticeLine]),
+      ...(noShowFee ? [`A no-show costs ${noShowFee} instead of the lesson price.`] : [])
+    ];
+    case "unpaid": return fee ? [free, `${fee} to move or cancel later.`] : [noticeLine];
     default: return [];
   }
 }
@@ -271,7 +277,7 @@ function lessonRows({ lesson, place, meetingUrl, reference, price, cancelled = f
  * Inês set up a plain weekly slot, repeats, occurrences, skippedNote }.
  */
 export function studentBooked({ tutor = currentTutor(), first, byTeacher, welcome = null, restored = false, lesson, lessonName, place, meetingUrl, reference, when, shortWhen,
-  price, policy, paid = false, notice, fee, manageUrl, lessonsUrl, run = null }) {
+  price, policy, paid = false, notice, fee, noShowFee = fee, manageUrl, lessonsUrl, run = null }) {
   // A student she brought in is told where their lessons now are, the website by name.
   const website = welcome?.neverIn ? ` You can now see and change your lessons on ${tutor.pronouns.possessive} website, ${tutor.site.domain}.` : "";
   const footer = (rules) => welcome ? [...rules, welcomeLine(tutor)] : rules;
@@ -286,7 +292,7 @@ export function studentBooked({ tutor = currentTutor(), first, byTeacher, welcom
         hero: when,
         rows: lessonRows({ lesson, place, meetingUrl, reference, price }),
         action: manageUrl ? { label: MANAGE_LABEL, url: manageUrl } : null,
-        footer: policyFooter(policy, { notice, fee, tutor })
+        footer: policyFooter(policy, { notice, fee, noShowFee, tutor })
       }
     };
   }
@@ -303,7 +309,7 @@ export function studentBooked({ tutor = currentTutor(), first, byTeacher, welcom
         rows: lessonRows({ lesson, place, meetingUrl, reference, price }),
         steps: welcome ? welcomeSteps(welcome) : null,
         action: welcome ? welcomeAction(welcome) : manageUrl ? { label: MANAGE_LABEL, url: manageUrl } : null,
-        footer: footer(policyFooter(policy, { notice, fee, tutor }))
+        footer: footer(policyFooter(policy, { notice, fee, noShowFee, tutor }))
       }
     };
   }
@@ -343,7 +349,7 @@ export function studentBooked({ tutor = currentTutor(), first, byTeacher, welcom
       rows,
       steps: welcome ? welcomeSteps(welcome) : null,
       action: welcome ? welcomeAction(welcome) : { label: ALL_LESSONS_LABEL, url: lessonsUrl },
-      footer: footer(policyFooter(policy, { notice, fee, run: true, tutor }))
+      footer: footer(policyFooter(policy, { notice, fee, noShowFee, run: true, tutor }))
     }
   };
 }
@@ -440,7 +446,13 @@ export function lessonReminder({ tutor = currentTutor(), first, lessonName, less
   // that is true, with no "today" or "tomorrow".
   const footer = policy === "free"
     ? [`Need to change or cancel it? Please do so by ${cutoff}.`]
-    : [`Free to change or cancel until ${cutoff}.`, policy === "paid" ? "After that, it can’t be changed or refunded." : `${fee} to move or cancel later.`];
+    : policy === "paidByHand"
+      ? [`Need to change or cancel it? Please do so by ${cutoff}.`, `This lesson is already paid, so ${tutor.shortName} handles any adjustment directly.`]
+      : policy === "paid"
+        ? [`Free to change or cancel until ${cutoff}.`, "After that, it can’t be changed or refunded."]
+        : fee
+          ? [`Free to change or cancel until ${cutoff}.`, `${fee} to move or cancel later.`]
+          : [`Need to change or cancel it? Please do so by ${cutoff}.`];
   return {
     subject: `Your lesson is coming up — ${shortWhen}`,
     content: {
@@ -506,7 +518,7 @@ function herChange(tutor, { time = true } = {}) {
 
 /** 11 12 15 — a student's lesson (or weekly run) has moved or changed length. */
 export function studentMoved({ tutor = currentTutor(), first, byTeacher, lengthChanged = false, minutes, lesson, lessonName, place, meetingUrl, reference, when, shortWhen,
-  price, lateNote = "", policy, notice, fee, manageUrl, lessonsUrl, welcome = null, run = null, change = null }) {
+  price, lateNote = "", policy, notice, fee, noShowFee = fee, manageUrl, lessonsUrl, welcome = null, run = null, change = null }) {
   if (run && byTeacher && change) {
     return {
       subject: `${tutor.shortName} has changed your weekly lessons — from ${shortWhen}`,
@@ -550,7 +562,7 @@ export function studentMoved({ tutor = currentTutor(), first, byTeacher, lengthC
         hero: when,
         rows: [...runRows({ lesson, place, price, repeats: run.repeats, occurrences: run.occurrences }), ...keptRows(run.kept)],
         action: welcome ? welcomeAction(welcome) : { label: ALL_LESSONS_LABEL, url: lessonsUrl },
-        footer: welcome ? [...policyFooter(policy, { notice, fee, run: true, tutor }), welcomeLine(tutor)] : policyFooter(policy, { notice, fee, run: true, tutor })
+        footer: welcome ? [...policyFooter(policy, { notice, fee, noShowFee, run: true, tutor }), welcomeLine(tutor)] : policyFooter(policy, { notice, fee, noShowFee, run: true, tutor })
       }
     };
   }
@@ -578,7 +590,7 @@ export function studentMoved({ tutor = currentTutor(), first, byTeacher, lengthC
       footer: byTeacher ? herChange(tutor, { time: !lengthChanged })
         : policy === "late" ? "This fee applies once per lesson."
         : policy === "again" ? manageUrl ? [] : ["You can move or cancel it again from your lesson calendar."]
-        : policyFooter(policy, { notice, fee, tutor })
+        : policyFooter(policy, { notice, fee, noShowFee, tutor })
     }
   };
 }
@@ -684,6 +696,7 @@ export function studentCancelled({ tutor = currentTutor(), first, byTeacher, mes
           ? `${hello(first, tutor)} ${tutor.shortName} has cancelled these lessons${message ? " and left you a message" : ""}. ${CALENDAR_CANCELLED}`
           : `${hello(first, tutor)} the rest of your weekly lessons with ${tutor.shortName} are removed from your calendar.${keptNote(run.kept, "cancel")}`,
         message: byTeacher && message ? { label: `Message from ${tutor.shortName}`, body: message } : null,
+        ...(note ? { callout: note } : {}),
         // No date panel here, so the list's title names the clock.
         rows: [{ title: run.zone ? `Cancelled · ${run.zone}` : "Cancelled" }, ...dateFacts(run.dates), ...keptRows(run.kept)],
         footer: byTeacher ? herCancellation(tutor, message) : BOOK_AGAIN
@@ -721,6 +734,7 @@ export function lessonCancelledTeacher({ student, byTeacher, held = false, late 
           ? `${name} ${held ? "hadn’t been emailed about these lessons" : "has been told"}, and they are off your calendar.`
           : `${name} cancelled the rest of their weekly lessons. They are off your calendar.${keptNote(run.kept, "cancel")}`,
         message: byTeacher && message ? { label: "Your message to the student", body: message } : null,
+        ...(note ? { callout: note } : {}),
         rows: [{ title: run.zone ? `Cancelled · ${run.zone}` : "Cancelled" }, ...dateFacts(run.dates), ...keptRows(run.kept), ...studentRows(student, { withPhone: false })],
         footer: SIGN_OFF
       }

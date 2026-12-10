@@ -6,7 +6,7 @@ import { AlertCircle, CheckCircle2, Circle, CreditCard, Repeat } from "lucide-re
 import { AssetMark } from "@/components/BrandMarks";
 import { CHARGED_EACH, CHARGED_IT, FeeFacts } from "@/components/FeeFacts";
 import { openCardPage, previewCardBooking, readSession, type CardBooking } from "@/lib/auth-api";
-import { NO_SHOW_WINDOW_HOURS_AFTER, NOTICE_HOURS, SAME_DAY_RESCHEDULE_FEE_CENTS } from "@/lib/config";
+import { NO_SHOW_FEE_CENTS, NO_SHOW_WINDOW_HOURS_AFTER, NOTICE_HOURS, SAME_DAY_RESCHEDULE_FEE_CENTS } from "@/lib/config";
 import { formatMoneyCents, formatShortDay, formatSlotTime, stripePaymentUrl } from "@/lib/booking-api";
 
 /** Each lesson's tile its own mark, as the booking step's chosen lessons have. */
@@ -26,7 +26,7 @@ export type CardUpcoming = { key: string; when: string; amountCents: number; wee
  * short list a booking shows, and pressing the button is the agreement; the
  * card itself is entered on Stripe's page.
  */
-export function CardTerms({ change = false, setup = false, onCancel, onSkip, bookingId = "", choosable = false, needsCard = false, savedCardKey = "", onLeaveOut, upcoming = [], feeCents = SAME_DAY_RESCHEDULE_FEE_CENTS, noticeHours = NOTICE_HOURS }: {
+export function CardTerms({ change = false, setup = false, onCancel, onSkip, bookingId = "", choosable = false, needsCard = false, savedCardKey = "", onLeaveOut, upcoming = [], feeCents = SAME_DAY_RESCHEDULE_FEE_CENTS, noShowFeeCents = NO_SHOW_FEE_CENTS, noticeHours = NOTICE_HOURS }: {
   change?: boolean; onCancel?: () => void;
   /** Offered only once something has gone wrong, so a card that can't go ahead never keeps them from their lessons. */
   onSkip?: () => void;
@@ -47,12 +47,12 @@ export function CardTerms({ change = false, setup = false, onCancel, onSkip, boo
   onLeaveOut?: (ids: string[], done: boolean) => void;
   /** Their lessons still to come that Inês added, which the agreement then pays for. */
   upcoming?: CardUpcoming[];
-  /** The live late change fee and notice; the published terms until the account says. */
-  feeCents?: number; noticeHours?: number;
+  /** The live late change fee, no-show fee and notice; the published terms until the account says. */
+  feeCents?: number; noShowFeeCents?: number; noticeHours?: number;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [review, setReview] = useState<{ bookings: CardBooking[]; savedCardKey: string; sameDayFeeCents: number; minimumNoticeHours: number } | null>(null);
+  const [review, setReview] = useState<{ bookings: CardBooking[]; savedCardKey: string; sameDayFeeCents: number; noShowFeeCents?: number; minimumNoticeHours: number } | null>(null);
   const [bookingConsent, setBookingConsent] = useState(false);
   const [attempt, setAttempt] = useState(0);
   // When the lessons were read: each one's charge time is judged against it.
@@ -101,6 +101,7 @@ export function CardTerms({ change = false, setup = false, onCancel, onSkip, boo
   // also when only lessons to come are on it.
   const savedCard = paying ? review?.savedCardKey : needsCard ? review?.savedCardKey || savedCardKey || undefined : undefined;
   const fee = review?.sameDayFeeCents ?? feeCents;
+  const noShowFee = review?.noShowFeeCents ?? noShowFeeCents;
   const notice = review?.minimumNoticeHours ?? noticeHours;
   const cardRequest = useRef(0);
   useLayoutEffect(() => () => { cardRequest.current += 1; }, []);
@@ -257,7 +258,7 @@ export function CardTerms({ change = false, setup = false, onCancel, onSkip, boo
         {ready && !nothingAsked ? (
           <ul className="booking-payment-facts" id="card-terms-rules">
             <li>Future lessons are charged {CHARGED_EACH}</li>
-            <FeeFacts feeCents={fee} noticeHours={notice} />
+            <FeeFacts feeCents={fee} noShowFeeCents={noShowFee} noticeHours={notice} />
           </ul>
         ) : null}
         {ready && !nothingAsked ? (
@@ -289,7 +290,7 @@ export function CardTerms({ change = false, setup = false, onCancel, onSkip, boo
       <ul className="booking-payment-facts" id="card-terms-summary">
         <li>Future lessons are charged {CHARGED_EACH}</li>
         <li>Stripe keeps your card safe</li>
-        <FeeFacts feeCents={fee} noticeHours={notice} />
+        <FeeFacts feeCents={fee} noShowFeeCents={noShowFee} noticeHours={notice} />
         <li>
           The full rules are in{" "}
           <a aria-haspopup="dialog" data-terms-privacy href="#terms-privacy">terms &amp; privacy</a>
@@ -309,12 +310,13 @@ export function CardTerms({ change = false, setup = false, onCancel, onSkip, boo
  * now; only a card that can't go ahead (the lessons already settled, cards
  * switched off) offers their lessons instead, for that visit.
  */
-export function CardPrompt({ bookingId = "", choosable = false, needsCard = false, savedCardKey = "", onLeaveOut, upcoming = [], onOpenChange }: {
+export function CardPrompt({ bookingId = "", choosable = false, needsCard = false, savedCardKey = "", onLeaveOut, upcoming = [], onOpenChange, feeCents, noShowFeeCents, noticeHours }: {
   bookingId?: string; upcoming?: CardUpcoming[]; savedCardKey?: string;
   /** As CardTerms: the account's outstanding lessons, each of which can be left out. */
   choosable?: boolean; needsCard?: boolean; onLeaveOut?: (ids: string[], done: boolean) => void;
   /** Whether the card is showing: true on arrival, false once skipped after a failure or when it goes, so their lessons can wait for it. */
   onOpenChange?: (open: boolean) => void;
+  feeCents?: number; noShowFeeCents?: number; noticeHours?: number;
 }) {
   const [open, setOpen] = useState(true);
   const report = useRef(onOpenChange);
@@ -329,7 +331,7 @@ export function CardPrompt({ bookingId = "", choosable = false, needsCard = fals
       </span>
       <div className="card-prompt__body">
         <h3 id="card-prompt-heading">Confirm your card payments</h3>
-        <CardTerms key={bookingId} bookingId={bookingId} choosable={choosable} needsCard={needsCard} savedCardKey={savedCardKey} onLeaveOut={onLeaveOut} setup={!bookingId} upcoming={upcoming} onSkip={() => setOpen(false)} />
+        <CardTerms key={bookingId} bookingId={bookingId} choosable={choosable} needsCard={needsCard} savedCardKey={savedCardKey} onLeaveOut={onLeaveOut} setup={!bookingId} upcoming={upcoming} feeCents={feeCents} noShowFeeCents={noShowFeeCents} noticeHours={noticeHours} onSkip={() => setOpen(false)} />
       </div>
     </section>
   );

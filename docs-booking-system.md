@@ -263,7 +263,12 @@ status:
   are refused (409) and show their card state instead.
 - Per lesson: a weekly run can't be added ticked (400); each lesson of it is
   ticked from its own dialog, and new weeks are born unticked.
-- The tick covers the lesson price only, not a late change fee.
+- The tick covers the lesson price only, not an already-charged card late change
+  fee. For a lesson already ticked paid by hand, `changePolicy` sets
+  `feeApplies = false`: moving or cancelling it inside 14 hours never sets
+  `same_day_change` or shows €5 fee wording, and both late changes and
+  cancellations (early or late) tell the student and Inês that she handles any
+  refund or adjustment directly.
 - Her student list's count of lessons to come still paid by hand
   (`unpaidUpcoming`) and the student's `Pay by card` prompt leave ticked
   lessons out; emails show their price as `paid`.
@@ -1900,9 +1905,13 @@ a same-time edit and already committed payment retain attendance evidence.
 
 - **Expected attendance** charges the booked lesson price at `ends_at`, on
   the first minute sweep at or after it.
-- **No-show** charges €5 at the same point, instead of the booked lesson price.
-- If Inês configures that fee to zero, the Worker settles the zero obligation
-  without a Stripe request, receipt or payment-recovery link. The lesson keeps
+- **No-show** charges `settings.no_show_fee_cents` (default €5, configured
+  independently of `same_day_change_fee_cents`) at the same point, instead of
+  the booked lesson price.
+- If Inês configures `no_show_fee_cents` to zero, the Worker settles the zero
+  obligation without a Stripe request, receipt or payment-recovery link. Setting
+  `same_day_change_fee_cents` to zero waives only late change fees and does not
+  zero out no-show charges. The lesson keeps
   its booked `amount_cents` on record, with `charged_cents` 0. A positive charge
   already captured under its immutable request keeps that original amount.
 - Bookings without explicit automatic-payment consent remain
@@ -2342,8 +2351,9 @@ the rule reads the same for every student. The columns, API fields and Stripe
 purpose keys keep their original `same_day_*` names; they mean "inside the
 window".
 
-`same_day_change_fee_cents` may be 0 (waived) or a whole number from 50 through
-500 cents. Positive fees meet Stripe's €0.50 EUR minimum, and configuration
+`same_day_change_fee_cents` and `no_show_fee_cents` may each be 0 (waived) or
+a whole number from 50 through 500 cents (default 500 cents when absent).
+Positive fees meet Stripe's €0.50 EUR minimum, and configuration
 cannot exceed the published €5 agreement. Raising that ceiling requires new
 published terms and student consent. Invalid settings leave all saved values
 and the availability revision unchanged. Existing captured payment requests

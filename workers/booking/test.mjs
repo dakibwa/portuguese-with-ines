@@ -37,6 +37,7 @@ import { normaliseWeeks, occurrenceInstants, outstandingFor, planOccurrences, sl
 import { createManageToken, readManageToken, safeEqual, bookingReference } from "./tokens.mjs";
 import { rateLimitAddress } from "./rates.mjs";
 import {
+  PAID_BY_HAND_MARK,
   PAYMENT_CONSENT_VERSION,
   changePolicy,
   lessonTypeChangeProblem,
@@ -1728,17 +1729,113 @@ await test("a lesson with payment due is not mistaken for an already-paid legacy
   assert.equal(changePolicy(row, new Date("2026-09-09T08:00:00.000Z")).locked, false);
 });
 
-await test("a no-show replaces the lesson price with exactly the configured fee", () => {
-  const lessonType = { price_cents: 3500 };
-  const settings = { sameDayChangeFeeCents: 500 };
+await test("a lesson paid by hand never gets the late change fee, lock or Stripe refund", () => {
+  const row = { payment_status: "not_required", payment_consent_version: PAID_BY_HAND_MARK, starts_at: "2026-09-09T16:30:00.000Z" };
+  const inside = changePolicy(row, new Date("2026-09-09T08:00:00.000Z"));
   assert.deepEqual(
-    lessonChargePlan({ attendance_status: "no_show", amount_cents: 3500 }, lessonType, settings),
+    { paid: inside.paid, paidByHand: inside.paidByHand, late: inside.late, feeApplies: inside.feeApplies, locked: inside.locked, refundOnCancel: inside.refundOnCancel },
+    { paid: false, paidByHand: true, late: true, feeApplies: false, locked: false, refundOnCancel: false }
+  );
+  const ahead = changePolicy(row, new Date("2026-09-08T11:00:00.000Z"));
+  assert.deepEqual(
+    { paidByHand: ahead.paidByHand, late: ahead.late, feeApplies: ahead.feeApplies, locked: ahead.locked, refundOnCancel: ahead.refundOnCancel },
+    { paidByHand: true, late: false, feeApplies: false, locked: false, refundOnCancel: false }
+  );
+  const plan = planSeriesCancellation(
+    [row, { ...row, id: "later", starts_at: "2026-09-16T16:30:00.000Z" }],
+    new Date("2026-09-09T08:00:00.000Z")
+  );
+  assert.equal(plan.kept.length, 1);
+  assert.deepEqual(plan.cancellable.map(({ row: entry, refund }) => [entry.id, refund]), [["later", false]]);
+});
+
+await test("hand-paid lesson emails never quote the EUR 5 late fee and explain direct adjustment", async () => {
+  const runNotify = async (options, mutate = () => {}) => {
+    const fixture = seriesEmailFixture();
+    const row = {
+      ...fixture.rows[0],
+      status: options.event === "cancelled" ? "cancelled" : "confirmed",
+      payment_status: "not_required",
+      payment_consent_version: PAID_BY_HAND_MARK,
+      same_day_change: 0
+    };
+    mutate(row);
+    const originalLog = console.log;
+    console.log = () => {};
+    try {
+      await notify(fixture.env, {
+        row,
+        lessonType: fixture.lessonType,
+        settings: fixture.settings,
+        manageUrl: fixture.manageUrls.one,
+        ...options
+      });
+    } finally {
+      console.log = originalLog;
+    }
+    return Object.fromEntries(fixture.emailLog.map((entry) => [entry.kind, JSON.parse(entry.request_json)]));
+  };
+
+  const booked = await runNotify({ event: "booked", byTeacher: true });
+  assert.doesNotMatch(booked.student_booked.text, /€5/);
+  assert.match(booked.student_booked.text, /handles any adjustment directly/);
+
+  const lateMove = await runNotify({ event: "rescheduled", previousStartsAt: "2026-09-03T16:30:00.000Z", lateChange: true });
+  assert.doesNotMatch(lateMove.student_rescheduled.text, /€5/);
+  assert.match(lateMove.student_rescheduled.text, /already paid.*handles any adjustment directly/i);
+  assert.match(lateMove.teacher_rescheduled.subject, /^Late change —/);
+  assert.doesNotMatch(lateMove.teacher_rescheduled.text, /€5|is due/);
+  assert.match(lateMove.teacher_rescheduled.text, /paid by hand.*handle any adjustment directly/i);
+
+  const earlyCancel = await runNotify({ event: "cancelled", lateChange: false });
+  assert.doesNotMatch(earlyCancel.student_cancelled.text, /€5/);
+  assert.match(earlyCancel.student_cancelled.text, /already paid directly.*handles any refund or adjustment directly/i);
+  assert.match(earlyCancel.teacher_cancelled.subject, /^Cancellation —/);
+  assert.match(earlyCancel.teacher_cancelled.text, /paid by hand.*handle any refund or adjustment directly/i);
+
+  const lateCancel = await runNotify({ event: "cancelled", lateChange: true });
+  assert.doesNotMatch(lateCancel.student_cancelled.text, /€5/);
+  assert.match(lateCancel.student_cancelled.text, /less than 14 hours.*already paid directly.*handles any refund or adjustment directly/i);
+  assert.match(lateCancel.teacher_cancelled.subject, /^Late cancellation —/);
+  assert.doesNotMatch(lateCancel.teacher_cancelled.text, /€5|fee applies/);
+  assert.match(lateCancel.teacher_cancelled.text, /paid by hand.*handle any refund or adjustment directly/i);
+});
+
+await test("a no-show replaces the lesson price with the dedicated no-show fee, independent of the late change fee", () => {
+  const lessonType = { price_cents: 3500 };
+  assert.deepEqual(
+    lessonChargePlan({ attendance_status: "no_show", amount_cents: 3500 }, lessonType, { sameDayChangeFeeCents: 500, noShowFeeCents: 500 }),
     { noShow: true, amountCents: 500, purpose: "no-show" }
   );
   assert.deepEqual(
-    lessonChargePlan({ attendance_status: "expected", amount_cents: 3500 }, lessonType, settings),
+    lessonChargePlan({ attendance_status: "no_show", amount_cents: 3500 }, lessonType, { sameDayChangeFeeCents: 0, noShowFeeCents: 500 }),
+    { noShow: true, amountCents: 500, purpose: "no-show" },
+    "waiving the late change fee does not zero out no-show charges"
+  );
+  assert.deepEqual(
+    lessonChargePlan({ attendance_status: "no_show", amount_cents: 3500 }, lessonType, { sameDayChangeFeeCents: 500, noShowFeeCents: 0 }),
+    { noShow: true, amountCents: 0, purpose: "no-show" },
+    "waiving the no-show fee settles a no-show at zero"
+  );
+  assert.deepEqual(
+    lessonChargePlan({ attendance_status: "no_show", amount_cents: 3500 }, lessonType, { sameDayChangeFeeCents: 500 }),
+    { noShow: true, amountCents: 500, purpose: "no-show" },
+    "fallback keeps older callers working"
+  );
+  assert.deepEqual(
+    lessonChargePlan({ attendance_status: "expected", amount_cents: 3500 }, lessonType, { sameDayChangeFeeCents: 500, noShowFeeCents: 500 }),
     { noShow: false, amountCents: 3500, purpose: "lesson" }
   );
+
+  // Student email footer stays accurate when late change fee is €0 and no-show fee is €5.
+  const booked = templates.studentBooked({
+    first: "Ana", byTeacher: false, lesson: "60-minute lesson", lessonName: "60-minute lesson",
+    place: "Online", reference: "PT-ZERO", when: "Thu 3 Sept, 17:30 · Porto time", shortWhen: "Thu 3 Sept, 17:30",
+    price: "€25 · charged to your saved card at the end of the lesson", policy: "card",
+    notice: "14 hours", fee: "", noShowFee: "€5", manageUrl: "https://portuguesewithines.com/book/?manage=tok"
+  });
+  assert.ok(booked.content.footer.some((line) => line.includes("A no-show costs €5")));
+  assert.ok(!booked.content.footer.some((line) => line.includes("to move or cancel later")));
 });
 
 await test("a no-show can only be changed after the lesson starts and before its charge begins", () => {

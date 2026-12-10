@@ -1,4 +1,4 @@
-import { CONTACT_WHATSAPP_NUMBER, CONTACT_WHATSAPP_URL, LESSON_CHANGE_DEADLINE, NOTICE_HOURS, SAME_DAY_FEE_LABEL } from "@/lib/config";
+import { CONTACT_WHATSAPP_NUMBER, CONTACT_WHATSAPP_URL, LESSON_CHANGE_DEADLINE, NO_SHOW_FEE_LABEL, NOTICE_HOURS, SAME_DAY_FEE_LABEL } from "@/lib/config";
 import { HOMEWORK } from "@/lib/tutor";
 
 export function TermsPrivacyInformation() {
@@ -20,7 +20,7 @@ export function TermsPrivacyInformation() {
         <li><strong>{NOTICE_HOURS} hours or more before:</strong> free.</li>
         <li><strong>Less than {NOTICE_HOURS} hours before, or during the lesson:</strong> {SAME_DAY_FEE_LABEL} once per lesson, charged to your saved card when you confirm the change or cancellation.</li>
         <li>If you change a lesson, its price is charged after it takes place. If you cancel, there is no lesson charge.</li>
-        <li><strong>No-show:</strong> {SAME_DAY_FEE_LABEL} instead of the lesson price if recorded by Inês. Any earlier {SAME_DAY_FEE_LABEL} late change fee still applies.</li>
+        <li><strong>No-show:</strong> {NO_SHOW_FEE_LABEL} instead of the lesson price if recorded by Inês. Any earlier {SAME_DAY_FEE_LABEL} late change fee still applies.</li>
         <li>If Inês changes or cancels a lesson, there is no late change fee.</li>
       </ul>
       <p>

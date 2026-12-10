@@ -20,8 +20,10 @@ export type AvailabilityResponse = {
   slotsByDate: Record<string, Slot[]>;
   timeZone: string;
   minimumNoticeHours: number;
-  /** The late change and no-show fee; absent from an older Worker. */
+  /** The late change fee; absent from an older Worker. */
   sameDayFeeCents?: number;
+  /** The no-show fee; absent from an older Worker. */
+  noShowFeeCents?: number;
   /** Older Workers omit the calendar window. */
   horizonDays?: number;
   /** Free time Inês keeps after every lesson; absent from an older Worker. */
@@ -89,6 +91,10 @@ export type LessonTypesResponse = {
   /** True when students save a card and the lesson charges after it ends. */
   postpay: boolean;
   paymentReady?: boolean;
+  /** Live booking policy settings; absent from an older Worker. */
+  minimumNoticeHours?: number;
+  sameDayFeeCents?: number;
+  noShowFeeCents?: number;
 };
 
 export class BookingApiError extends Error {
@@ -159,6 +165,9 @@ function validateLessonTypes(data: LessonTypesResponse) {
     (data.paymentReady !== undefined && typeof data.paymentReady !== "boolean") ||
     (data.paymentMode !== undefined && !["off", "prepay", "postpay"].includes(data.paymentMode)) ||
     (data.paymentMode !== undefined && data.paymentReady !== false && data.postpay !== (data.paymentMode === "postpay")) ||
+    (data.minimumNoticeHours !== undefined && !isApiAmount(data.minimumNoticeHours)) ||
+    (data.sameDayFeeCents !== undefined && !isApiAmount(data.sameDayFeeCents)) ||
+    (data.noShowFeeCents !== undefined && !isApiAmount(data.noShowFeeCents)) ||
     !Array.isArray(data.lessonTypes) || !data.lessonTypes.every((type) =>
     isRecord(type) && typeof type.id === "string" && typeof type.name === "string" &&
     typeof type.duration_minutes === "number" && Number.isFinite(type.duration_minutes) && type.duration_minutes > 0 &&
@@ -216,6 +225,8 @@ export function fetchAvailability(
     const reply = readCalendarData<AvailabilityResponse>(path, session, early, "Checking free times took too long. Please try again.").then((data) => {
       const days = data.horizonDays;
       if (days !== undefined && (!Number.isInteger(days) || days < 1 || days > MAX_BOOKING_HORIZON_DAYS)) unreadableReply();
+      if ((data.sameDayFeeCents !== undefined && !isApiAmount(data.sameDayFeeCents)) ||
+        (data.noShowFeeCents !== undefined && !isApiAmount(data.noShowFeeCents))) unreadableReply();
       if (!isRecord(data.slotsByDate) || !Object.values(data.slotsByDate).every((slots) =>
         Array.isArray(slots) && slots.every((slot) =>
           isRecord(slot) && typeof slot.startAt === "string" && typeof slot.endAt === "string" &&

@@ -27,6 +27,7 @@ INSERT OR REPLACE INTO settings (key, value) VALUES
   ('slot_interval_minutes', '15'),
   ('lesson_buffer_minutes', '15'),
   ('same_day_change_fee_cents', '500'),
+  ('no_show_fee_cents', '500'),
   ('teacher_name', 'Inês Dias Baía'),
   ('teacher_email', ''),
   ('reply_to_email', '');

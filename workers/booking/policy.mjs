@@ -71,6 +71,7 @@ export function isLateChange(row, now = new Date(), noticeHours = currentTutor()
 
 export function changePolicy(row, now = new Date(), noticeHours = currentTutor().defaults.noticeHours) {
   const paid = row.payment_status === "paid";
+  const paidByHand = row.payment_consent_version === PAID_BY_HAND_MARK;
   const scheduled = row.payment_status === "scheduled" || row.payment_status === "processing";
   // A free lesson has nothing to take a fee from and no card behind it
   // (16 October 2026): it can change as late as any other, with no fee.
@@ -79,14 +80,17 @@ export function changePolicy(row, now = new Date(), noticeHours = currentTutor()
 
   return {
     paid,
+    paidByHand,
     scheduled,
     late,
     // A saved-card lesson can still move or cancel inside the window: that
     // action is what triggers the EUR 5 charge. Older already-paid lessons
-    // retain their lock instead. Inês herself never consults this policy.
-    feeApplies: !paid && !free && late,
+    // retain their lock instead. A lesson already paid to Inês by hand has no
+    // EUR 5 fee here: she handles any adjustment directly. Inês herself never
+    // consults this policy.
+    feeApplies: !paid && !paidByHand && !free && late,
     locked: paid && late,
-    // Only money actually taken comes back.
+    // Only money actually taken by Stripe comes back automatically.
     refundOnCancel: paid && !late
   };
 }

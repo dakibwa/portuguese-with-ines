@@ -115,6 +115,11 @@ test("an unreadable calendar window can be retried, and old replies can omit it"
     await refused(availability, { slotsByDate, horizonDays });
   }
   await accepted(availability, { slotsByDate });
+  forgetAvailability();
+  await accepted(availability, { slotsByDate, sameDayFeeCents: 0, noShowFeeCents: 500 });
+  forgetAvailability();
+  await refused(availability, { slotsByDate, noShowFeeCents: -1 });
+  await refused(availability, { slotsByDate, sameDayFeeCents: "500" });
   for (const horizonDays of [1, 365]) {
     forgetAvailability();
     await accepted(availability, { slotsByDate, horizonDays });
@@ -128,6 +133,8 @@ test("paid confirmation requires a readable payment mode", async () => {
   await refused(listLessonTypes, { ...catalogue, paymentMode: "postpay", postpay: false, paymentReady: true });
   await accepted(listLessonTypes, { ...catalogue, postpay: false }); // Earlier pay-on-the-day reply.
   await accepted(listLessonTypes, { ...catalogue, paymentMode: "postpay", postpay: false, paymentReady: false });
+  await accepted(listLessonTypes, { ...catalogue, postpay: true, minimumNoticeHours: 14, sameDayFeeCents: 0, noShowFeeCents: 500 });
+  await refused(listLessonTypes, { ...catalogue, postpay: true, noShowFeeCents: -10 });
 });
 
 test("a stalled availability read releases the calendar for a fresh retry", async (t) => {

@@ -2731,28 +2731,39 @@ await test("settings reject a slot interval that would hang availability, and ma
     assert.deepEqual(db.prepare("SELECT * FROM settings ORDER BY key").all(), original, "invalid settings never poison the notice or fee calculation");
   }
   const previousFee = db.prepare("SELECT value FROM settings WHERE key='same_day_change_fee_cents'").get().value;
+  const previousNoShowFee = db.prepare("SELECT value FROM settings WHERE key='no_show_fee_cents'").get()?.value;
   const previousNotice = db.prepare("SELECT value FROM settings WHERE key='minimum_notice_hours'").get().value;
   const savePolicy = settings => call("/admin/settings", { user: "teacher", body: { settings } });
   try {
     for (const valid of [0, 50]) {
       const notice = valid === 0 ? 0 : 14;
-      assert.equal((await savePolicy({ same_day_change_fee_cents: valid, minimum_notice_hours: notice })).status, 200);
+      assert.equal((await savePolicy({ same_day_change_fee_cents: valid, no_show_fee_cents: valid, minimum_notice_hours: notice })).status, 200);
       assert.equal(db.prepare("SELECT value FROM settings WHERE key='same_day_change_fee_cents'").get().value, String(valid));
+      assert.equal(db.prepare("SELECT value FROM settings WHERE key='no_show_fee_cents'").get().value, String(valid));
       assert.equal(db.prepare("SELECT value FROM settings WHERE key='minimum_notice_hours'").get().value, String(notice));
       const saved = db.prepare("SELECT * FROM settings ORDER BY key").all();
       for (const tooSmall of [1, 49]) {
         assert.equal((await savePolicy({ same_day_change_fee_cents: tooSmall })).status, 400, "a positive fee must be payable by EUR card");
+        assert.equal((await savePolicy({ no_show_fee_cents: tooSmall })).status, 400, "a positive no-show fee must be payable by EUR card");
         assert.deepEqual(db.prepare("SELECT * FROM settings ORDER BY key").all(), saved, "a rejected fee preserves the last saved value and revision");
       }
     }
-    assert.equal((await savePolicy({ same_day_change_fee_cents: 500 })).status, 200);
+    assert.equal((await save({ no_show_fee_cents: 300 })).status, 200, "token path can update no_show_fee_cents too");
+    assert.equal((await savePolicy({ same_day_change_fee_cents: 0, no_show_fee_cents: 500 })).status, 200);
+    const publicTypes = await (await call("/lesson-types", { method: "GET", user: null })).json();
+    assert.deepEqual([publicTypes.sameDayFeeCents, publicTypes.noShowFeeCents, publicTypes.minimumNoticeHours], [0, 500, 14]);
+    const meFees = await (await call("/me", { method: "GET" })).json();
+    assert.deepEqual([meFees.sameDayFeeCents, meFees.noShowFeeCents], [0, 500]);
+    assert.equal((await savePolicy({ same_day_change_fee_cents: 500, no_show_fee_cents: 500 })).status, 200);
     const promised = db.prepare("SELECT * FROM settings ORDER BY key").all();
-    for (const settings of [{ same_day_change_fee_cents: 501 }, { minimum_notice_hours: 15 }]) {
+    for (const settings of [{ same_day_change_fee_cents: 501 }, { no_show_fee_cents: 501 }, { minimum_notice_hours: 15 }]) {
       assert.equal((await savePolicy(settings)).status, 400, "configuration cannot exceed the fee or notice the student accepted");
       assert.deepEqual(db.prepare("SELECT * FROM settings ORDER BY key").all(), promised);
     }
   } finally {
     db.prepare("UPDATE settings SET value=? WHERE key='same_day_change_fee_cents'").run(previousFee);
+    if (previousNoShowFee === undefined) db.prepare("DELETE FROM settings WHERE key='no_show_fee_cents'").run();
+    else db.prepare("INSERT OR REPLACE INTO settings VALUES ('no_show_fee_cents',?)").run(previousNoShowFee);
     db.prepare("UPDATE settings SET value=? WHERE key='minimum_notice_hours'").run(previousNotice);
   }
   assert.equal((await save({ slot_interval_minutes: 30 })).status, 200);
@@ -4078,10 +4089,22 @@ await testWithTeachingWeek("Inês can record a no-show until the lesson ends, wh
   assert.equal((await mark("absent-move-race")).status, 409, "an attendance request that loses a move race is rejected");
   assert.deepEqual(attendance("absent-move-race"), { attendance_status: "expected", no_show_marked_at: null });
 
+  // Setting same_day_change_fee_cents to €0 must NOT zero out no-show charges;
+  // no_show_fee_cents controls no-show charges independently (including when absent from D1).
+  booking("absent-late-zero", { start: "2026-09-05T09:15:00.000Z", end: "2026-09-05T10:15:00.000Z" });
+  assert.equal((await mark("absent-late-zero")).status, 200);
   booking("absent-zero", { start: "2026-09-05T09:30:00.000Z", end: "2026-09-05T10:30:00.000Z" });
   assert.equal((await mark("absent-zero")).status, 200);
   try {
-    const configured = await call("/admin/settings", { user: "teacher", body: { settings: { same_day_change_fee_cents: 0 } } });
+    db.prepare("DELETE FROM settings WHERE key='no_show_fee_cents'").run();
+    const lateZero = await call("/admin/settings", { user: "teacher", body: { settings: { same_day_change_fee_cents: 0 } } });
+    assert.equal(lateZero.status, 200);
+    await chargeDueLessons(env, new Date("2026-09-05T10:15:00.000Z"));
+    assert.deepEqual({ ...db.prepare("SELECT payment_status,charged_cents FROM bookings WHERE id='absent-late-zero'").get() },
+      { payment_status: "paid", charged_cents: 500 }, "waiving the late change fee keeps the €5 no-show fee intact");
+    assert.deepEqual(charged("absent-late-zero"), [500]);
+
+    const configured = await call("/admin/settings", { user: "teacher", body: { settings: { same_day_change_fee_cents: 500, no_show_fee_cents: 0 } } });
     assert.equal(configured.status, 200);
     booking("action-zero", { payment: "not_required" });
     db.prepare("UPDATE bookings SET same_day_change=1,same_day_fee_status='scheduled',same_day_fee_cents=0 WHERE id='action-zero'").run();
@@ -4098,6 +4121,7 @@ await testWithTeachingWeek("Inês can record a no-show until the lesson ends, wh
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM email_log WHERE booking_id IN ('absent-zero','action-zero')").get().n, 0);
   } finally {
     db.prepare("INSERT OR REPLACE INTO settings VALUES ('same_day_change_fee_cents','500')").run();
+    db.prepare("INSERT OR REPLACE INTO settings VALUES ('no_show_fee_cents','500')").run();
   }
 });
 await test("signing up again with a registered address says so, whatever its case, and makes no second account", async () => {
@@ -5555,6 +5579,79 @@ await test("Already paid: ticked lessons are never billed or put on a card, show
     assert.deepEqual([refunded.method, refunded.state, refunded.ready, refunded.amountCents], ["by hand", "refunded", false, 2500]);
     assert.deepEqual([charges.length, refunds.length], countBefore, "only a record, never another payment or refund");
     assert.equal((await call("/admin/bookings/paid-tick-card/refund-by-hand", { user: "teacher", body: { refunded: true } })).status, 409, "card payments use their existing refund path");
+
+    // Hand-paid lessons never apply or mention the €5 late change fee on late move/cancel,
+    // and both early and late cancellations tell student and teacher that Inês handles any refund directly.
+    const lateMoveStart = new Date(clock + 4 * 3600000).toISOString();
+    const lateCancelStart = new Date(clock + 6 * 3600000).toISOString();
+    const earlyCancelStart = "2026-10-20T16:00:00.000Z";
+    const mkHandPaid = async (name, startAt) => {
+      const endAt = new Date(Date.parse(startAt) + 3600000).toISOString();
+      const bookingId = linkedBooking(name, { owner: id, payment: "not_required", start: startAt, end: endAt });
+      db.prepare("UPDATE bookings SET payment_consent_version='paid-by-hand', amount_cents=2500 WHERE id=?").run(bookingId);
+      return { id: bookingId, manage: await token(bookingId) };
+    };
+    const [lateMove, lateCancel, earlyCancel] = await Promise.all([
+      mkHandPaid("hand-late-move", lateMoveStart),
+      mkHandPaid("hand-late-cancel", lateCancelStart),
+      mkHandPaid("hand-early-cancel", earlyCancelStart)
+    ]);
+
+    const lateView = await (await call(`/bookings/${lateMove.manage}`, { method: "GET", user: null })).json();
+    assert.deepEqual(
+      [lateView.sameDayFeeApplies, lateView.changeLocked, lateView.refundOnCancel, lateView.booking.paidByHand],
+      [false, false, false, true],
+      "GET /bookings/:token reports no €5 fee on a hand-paid lesson inside 14h"
+    );
+
+    Object.assign(env, { TEACHER_EMAIL: "ines@example.invalid", RESEND_API_KEY: "re_isolated", EMAIL_DRY_RUN: "0", TEACHER_NOTIFICATIONS_ENABLED: "1" });
+    const emailStart = sentEmails.length;
+    try {
+      const moved = await call(`/bookings/${lateMove.manage}/reschedule`, {
+        user: null,
+        body: { startAt: "2026-10-21T16:00:00.000Z", expectedLateFeeCents: 0 }
+      });
+      assert.equal(moved.status, 200, await moved.clone().text());
+      const movedBody = await moved.json();
+      assert.equal(movedBody.sameDayFeeApplied, false);
+      assert.equal(movedBody.booking.paidByHand, true);
+      assert.deepEqual({ ...db.prepare("SELECT same_day_change, same_day_fee_status, payment_consent_version FROM bookings WHERE id=?").get(lateMove.id) },
+        { same_day_change: 0, same_day_fee_status: "not_required", payment_consent_version: "paid-by-hand" });
+
+      const lateCancelled = await call(`/bookings/${lateCancel.manage}/cancel`, {
+        user: null,
+        body: { expectedLateFeeCents: 0 }
+      });
+      assert.equal(lateCancelled.status, 200, await lateCancelled.clone().text());
+      assert.equal((await lateCancelled.json()).sameDayFeeApplied, false);
+      assert.deepEqual({ ...db.prepare("SELECT status, same_day_change, same_day_fee_status, payment_status FROM bookings WHERE id=?").get(lateCancel.id) },
+        { status: "cancelled", same_day_change: 0, same_day_fee_status: "not_required", payment_status: "not_required" });
+
+      const earlyCancelled = await call(`/bookings/${earlyCancel.manage}/cancel`, {
+        user: null,
+        body: { expectedLateFeeCents: 0 }
+      });
+      assert.equal(earlyCancelled.status, 200, await earlyCancelled.clone().text());
+      assert.equal((await earlyCancelled.json()).sameDayFeeApplied, false);
+      await drain();
+    } finally {
+      Object.assign(env, { EMAIL_DRY_RUN: "1", TEACHER_NOTIFICATIONS_ENABLED: "0" });
+    }
+    const mail = sentEmails.slice(emailStart);
+    assert.equal(mail.length, 6, "student and teacher email for each of the three hand-paid changes");
+    for (const message of mail) {
+      assert.doesNotMatch(message.text, /€5|fee applies|fee is due/, `no €5 wording in ${message.subject}`);
+    }
+    const studentLateMove = mail.find((entry) => entry.to.includes("paid-tick@example.invalid") && /moved/i.test(entry.subject));
+    const teacherLateMove = mail.find((entry) => entry.to.includes("ines@example.invalid") && /Late change/i.test(entry.subject));
+    const studentCancels = mail.filter((entry) => entry.to.includes("paid-tick@example.invalid") && /cancelled/i.test(entry.subject));
+    const teacherCancels = mail.filter((entry) => entry.to.includes("ines@example.invalid") && /cancellation/i.test(entry.subject));
+    assert.match(studentLateMove.text, /already paid.*handles any adjustment directly/i);
+    assert.match(teacherLateMove.text, /paid by hand.*handle any adjustment directly/i);
+    assert.equal(studentCancels.length, 2);
+    for (const msg of studentCancels) assert.match(msg.text, /already paid directly.*handles any refund or adjustment directly/i);
+    assert.equal(teacherCancels.length, 2);
+    for (const msg of teacherCancels) assert.match(msg.text, /paid by hand.*handle any refund or adjustment directly/i);
   } finally {
     db.prepare("DELETE FROM bookings WHERE student_id=?").run(id);
     db.prepare("DELETE FROM students WHERE id=?").run(id);

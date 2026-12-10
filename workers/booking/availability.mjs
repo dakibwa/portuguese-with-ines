@@ -261,6 +261,7 @@ export async function loadSettings(env) {
     // Missing means none, which is how every booking behaved before it existed.
     lessonBufferMinutes: Math.max(0, Number(settings.lesson_buffer_minutes ?? 0) || 0),
     sameDayChangeFeeCents: Number(settings.same_day_change_fee_cents ?? tutorOf(env).defaults.lateChangeFeeCents),
+    noShowFeeCents: Number(settings.no_show_fee_cents ?? tutorOf(env).defaults.noShowFeeCents ?? tutorOf(env).defaults.lateChangeFeeCents),
     // 'off' preserves the original pay-in-person flow. 'postpay' saves a card
     // at booking and charges it only when the lesson ends. The retired
     // 'prepay' value remains readable only so a half-finished rollout fails
