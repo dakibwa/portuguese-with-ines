@@ -124,13 +124,11 @@ export function ReceiptsTab({ token, today, students = [], onOpenStudentDetails 
   const toCheck = lines.filter((line) => line.vatCheck).length;
 
   function studentForLine(line: ReceiptLine) {
+    // A receipt keeps the name and email from the lesson. Either can now
+    // belong to someone else. Older replies only support an exact email match.
+    if (line.studentId !== undefined) return students.find(entry => entry.id === line.studentId);
     const email = line.studentEmail.trim().toLowerCase();
-    if (email) {
-      const byEmail = students.find((entry) => entry.email.trim().toLowerCase() === email);
-      if (byEmail) return byEmail;
-    }
-    const name = line.studentName.trim().toLowerCase();
-    return name ? students.find((entry) => entry.name.trim().toLowerCase() === name) : undefined;
+    return email ? students.find(entry => entry.email.trim().toLowerCase() === email) : undefined;
   }
 
   function download() {
@@ -184,7 +182,7 @@ export function ReceiptsTab({ token, today, students = [], onOpenStudentDetails 
                 </li>
               ) : null}
             </ul>
-            <button className="teacher-quiet" onClick={download} type="button">
+            <button className="teacher-quiet" onClick={(event) => { if (event.detail <= 1) download(); }} type="button">
               <Download size={15} aria-hidden="true" />
               Download CSV
             </button>

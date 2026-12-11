@@ -29,7 +29,7 @@ import {
   type TeacherSnippet,
 } from "@/lib/admin-api";
 import { formatBookedLessonLabel, formatMoneyCents, formatPriceCents, formatShortDay, formatSlotTime, portoTimeToUtc } from "@/lib/booking-api";
-import { NO_SHOW_WINDOW_HOURS_AFTER } from "@/lib/config";
+import { NO_SHOW_FEE_CENTS, NO_SHOW_WINDOW_HOURS_AFTER } from "@/lib/config";
 import { useLiveSiteConfig } from "@/lib/live-config";
 
 // When a card is charged, in the words the student reads (CardOnFile): at the
@@ -223,8 +223,6 @@ export function LessonDetails({
 }: Props) {
   const liveConfig = useLiveSiteConfig();
   const trialPrice = standardTrialPrice();
-  const sameDayFeeLabel = formatPriceCents(liveConfig.sameDayFeeCents);
-  const noShowFeeLabel = formatPriceCents(liveConfig.noShowFeeCents);
   const inline = presentation === "inline";
   const panel = presentation === "panel";
   const nonModal = inline || panel;
@@ -401,6 +399,12 @@ export function LessonDetails({
       ? Math.max(0, lessonGrossCents - lessonAlreadyRefunded)
       : 0;
   const feeGrossCents = booking.same_day_fee_cents ?? liveConfig.sameDayFeeCents;
+  const sameDayFeeLabel = formatPriceCents(feeGrossCents);
+  const noShowFeeLabel = formatPriceCents(
+    booking.attendance_status === "no_show" && booking.charged_cents != null
+      ? booking.charged_cents
+      : Math.min(liveConfig.noShowFeeCents, booking.agreed_no_show_fee_cents ?? NO_SHOW_FEE_CENTS),
+  );
   const feeAlreadyRefunded = Math.max(0, booking.same_day_fee_refunded_cents ?? 0);
   const feeRefundableCents =
     booking.same_day_fee_status === "paid" && Boolean(booking.same_day_fee_payment_intent)

@@ -15,20 +15,10 @@
  */
 
 import { realEmail } from "./no-email.mjs";
-import { PAID_BY_HAND_MARK } from "./policy.mjs";
+import { bookingNoShowFeeCents, PAID_BY_HAND_MARK } from "./policy.mjs";
 import { DOMESTIC_VAT, countryName, normaliseCountry, receiptVat } from "./residence.mjs";
 
-const LESSON_STATES = {
-  paid: "paid",
-  refunded: "refunded",
-  disputed: "disputed",
-  dispute_lost: "disputed",
-  payment_due: "due",
-  scheduled: "charging",
-  processing: "charging"
-};
-
-const FEE_STATES = {
+const PAYMENT_STATES = {
   paid: "paid",
   refunded: "refunded",
   disputed: "disputed",
@@ -42,7 +32,6 @@ function lessonLabel(row) {
   return row.lesson_type_id === "trial" ? "Trial lesson" : `${row.duration_minutes}-minute lesson`;
 }
 
-/** Receipt lines for bookings whose lesson starts in the month, oldest first. */
 /** The amount a claimed charge will take, from its stored request. */
 function requestedCents(request) {
   try {
@@ -52,6 +41,7 @@ function requestedCents(request) {
   }
 }
 
+/** One line per charge, oldest lesson first. */
 export function receiptLines(rows, now = new Date(), noShowCents = null) {
   const lines = [];
   for (const row of rows) {
@@ -61,6 +51,7 @@ export function receiptLines(rows, now = new Date(), noShowCents = null) {
     const base = {
       reference: row.reference,
       lessonStartsAt: row.starts_at,
+      studentId: row.student_id,
       studentName: row.student_name,
       studentEmail: realEmail(row.student_email),
       nif: row.student_nif || "",
@@ -76,7 +67,7 @@ export function receiptLines(rows, now = new Date(), noShowCents = null) {
       vatCheck: vat.check
     };
     const noShow = row.attendance_status === "no_show";
-    let state = LESSON_STATES[row.payment_status] ?? null;
+    let state = PAYMENT_STATES[row.payment_status] ?? null;
     let method = "card";
     // Ticked "Already paid": the money is in, whether or not it has happened
     // yet. A free lesson ('free') or an unticked record ('recorded') has no line.
@@ -98,7 +89,8 @@ export function receiptLines(rows, now = new Date(), noShowCents = null) {
     if (row.status === "cancelled" && state !== "paid" && state !== "refunded" && state !== "disputed") state = null;
     if (state) {
       // A no-show still charging is due the no-show amount, not the lesson's.
-      const grossCents = row.charged_cents ?? (noShow ? requestedCents(row.charge_request) ?? noShowCents : null) ?? row.amount_cents ?? row.price_cents ?? null;
+      const pendingFee = noShow && noShowCents != null ? bookingNoShowFeeCents(row, { noShowFeeCents: noShowCents }) : null;
+      const grossCents = row.charged_cents ?? (noShow ? requestedCents(row.charge_request) ?? pendingFee : null) ?? row.amount_cents ?? row.price_cents ?? null;
       const refundedCents = method === "card" ? Math.max(0, Number(row.refunded_cents ?? 0) || 0) : 0;
       let amountCents = grossCents;
       if (state === "paid" && grossCents !== null && refundedCents > 0) {
@@ -121,7 +113,7 @@ export function receiptLines(rows, now = new Date(), noShowCents = null) {
         stripePaymentIntent: method === "card" ? row.stripe_payment_intent || "" : ""
       });
     }
-    let feeState = FEE_STATES[row.same_day_fee_status] ?? null;
+    let feeState = PAYMENT_STATES[row.same_day_fee_status] ?? null;
     if (feeState && row.same_day_fee_cents) {
       const feeGross = row.same_day_fee_cents;
       const feeRefunded = Math.max(0, Number(row.same_day_fee_refunded_cents ?? 0) || 0);

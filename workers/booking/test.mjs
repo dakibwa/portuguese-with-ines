@@ -43,11 +43,14 @@ import { expressionWeekIndex, pickExpressionOfTheWeek } from "./student-expressi
 import {
   PAID_BY_HAND_MARK,
   PAYMENT_CONSENT_VERSION,
+  bookingNoticeHours,
+  bookingSameDayFeeCents,
+  bookingNoShowFeeCents,
   changePolicy,
   lessonTypeChangeProblem,
   planSeriesCancellation
 } from "./policy.mjs";
-import { bookingNoShowFeeCents, bookingNoticeHours, bookingPaymentProblem, bookingSameDayFeeCents, lessonChargePlan, noShowProblem, normaliseLocation, notify, notifySeries, welcomeLessonLines } from "./index.mjs";
+import { bookingPaymentProblem, lessonChargePlan, noShowProblem, normaliseLocation, notify, notifySeries, welcomeLessonLines } from "./index.mjs";
 import {
   addDaysToKey,
   dateKey,
@@ -2087,6 +2090,7 @@ await test("a no-show still charging shows on Receipts at the no-show amount, no
     amount_cents: 2500, charged_cents: null, charge_request: null, same_day_fee_status: "not_required", duration_minutes: 60, price_cents: 2500 };
   const [line] = receiptLines([row], new Date("2026-10-02T00:00:00.000Z"), 500);
   assert.deepEqual([line.kind, line.state, line.amountCents], ["no-show", "charging", 500]);
+  assert.equal(receiptLines([{ ...row, agreed_no_show_fee_cents: 500 }], new Date("2026-10-02"), 1500)[0].amountCents, 500);
   // Once claimed, the stored request's amount is the one it takes.
   assert.equal(receiptLines([{ ...row, payment_status: "processing", charge_request: JSON.stringify({ amountCents: 400 }) }], new Date("2026-10-02T00:00:00.000Z"), 500)[0].amountCents, 400);
 });

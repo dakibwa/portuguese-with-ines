@@ -3,8 +3,7 @@
 The production website for Inês Dias Baía’s one-to-one Portuguese
 lessons, online or in Porto.
 
-The approved dark-blue, lilac, cream, and splatty direction is implemented as
-five responsive routes:
+The site includes these public pages and account workspaces.
 
 - `/` — Home
 - `/approach` — teaching approach and confirmed credentials
@@ -19,12 +18,12 @@ five responsive routes:
 - `/my-lessons` — backwards-compatible account entry; it resolves into the
   `/book` workspace (noindex)
 - `/reset-password` — reached from a reset email (noindex)
+- `/idioms` — Pinta e descobre, the Portuguese expressions activity (noindex)
 - `/schedule` — Inês's own view: weekly hours, days off, and what is booked
   (noindex, teacher account or emergency access key required)
 
-Every route carries a booking action within reach of its closing content, not
-only in the header: the home page closes on one, and the FAQ ends with a route
-to booking alongside the WhatsApp option.
+Each public reading page puts a booking action near its closing content.
+The FAQ ends with a route to booking alongside the WhatsApp option.
 
 `Booking` is deliberately the only learner-calendar destination in the site
 navigation. Once signed in, the same page shows the student's account, booked
@@ -104,9 +103,9 @@ request only competes with the fonts for no gain.
   this repository is backed up by GitHub. The split exists because Git
   repositories never live inside `Documents`, not because the work is
   separate.
-- [design/README.md](./design/README.md) is the canonical visual and interaction
-  contract. Read it before changing anything visual, keep it aligned with the
-  code in the same change, and verify the result on the published site.
+- [The design system](./design/system/project/README.md) defines the visual
+  and interaction rules. Update it alongside changes to the site and verify
+  the published result. [Design notes](./design/README.md) give the background.
 - **Who the tutor is lives in one record**, [tutors/ines/tutor.json](./tutors/ines/tutor.json):
   name, pronouns, brand, the language taught and its phrases, city, clock,
   currency, domain, sender address, booking reference prefix and calendar UID
@@ -165,8 +164,10 @@ request only competes with the fonts for no gain.
   can mark a no-show; that replaces the full lesson charge with €5, charged
   when the lesson ends.
   One booking can incur the late change fee only once.
-- Booking and change writes recheck current prices, payment state and any
-  displayed late fee. Stale quotes require review before a new charge.
+- Booking rechecks the price, notice period, both fees and exact weekly dates
+  shown at confirmation. If they change, the student keeps their choices and
+  reviews the new offer before agreeing again. Changes to existing lessons
+  recheck payment state and the displayed late fee.
   Email retries preserve the exact provider request and idempotency key for
   at most 23 hours; migration 0034 adds the delivery recovery fields. See
   [docs-booking-system.md](./docs-booking-system.md) for deployment and manual
@@ -190,9 +191,11 @@ npm run check:release  # live booking health probe and production build
 QA_BASE_URL=http://localhost:3000 node scripts/qa-teacher-calendar.mjs  # one journey
 ```
 
-Run the one or two checks for what changed, not everything (13 October 2026,
-Dan: keep tests as lean as possible). `test:booking` needs Node 22 or newer
-but neither a server nor a network: it proves the real SQLite booking and
+For quick feedback, run the focused check first. `check:fast` includes
+`test:booking`. Lint reuses unchanged files by content in `.next/cache/eslint/`
+locally. The release checks job starts with an empty lint cache.
+
+`test:booking` runs offline with Node 22 or newer. It proves real SQLite booking and
 payment state (charges, refunds, webhooks, clashes, clock changes, NIF, rates,
 permissions), with Stripe and email isolated. `test:teacher-calendar` proves
 Porto times across the clock changes and how hours and time off are stored.

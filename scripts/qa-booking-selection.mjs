@@ -22,6 +22,8 @@ try {
     const student = { id: "selection-preview", name: "Preview Student", email: "preview@example.invalid", phone: "", timezone: "Europe/Lisbon", role: "student", residence: "" };
     const requests = [];
     let bookings = [], series = [], rejectNext = false, rates = { 60: 1500 }, onlineOnly = true;
+    let terms = { minimumNoticeHours: 14, sameDayFeeCents: 500, noShowFeeCents: 500 };
+    let skippedStart = "", review = "";
     let expressionsOpenToStudents = true;
     const sampleExpression = {
       id: "expr-week-1",
@@ -45,7 +47,7 @@ try {
         return;
       }
       return json(route, {
-        lessonTypes: types,
+        lessonTypes: types, ...terms,
         paymentMode: "postpay",
         postpay: true,
         paymentReady: true,
@@ -68,15 +70,27 @@ try {
           endAt: new Date(Date.UTC(2026, 8, 14 + index, hour, type.duration_minutes)).toISOString()
         }));
       }
-      return json(route, { slotsByDate, timeZone: "Europe/Lisbon", minimumNoticeHours: 14, horizonDays: 84, lessonType: type });
+      return json(route, { slotsByDate, timeZone: "Europe/Lisbon", ...terms, horizonDays: 84, lessonType: type });
     });
     await context.route("**/bookings/series/preview", route => {
       const body = route.request().postDataJSON();
-      return json(route, { weeks: body.weeks, openEnded: body.weeks === null, bookable: Array.from({ length: body.weeks ?? 12 }, (_, i) => addWeeks(body.startAt, i)), skipped: [] });
+      const dates = Array.from({ length: body.weeks ?? 12 }, (_, i) => addWeeks(body.startAt, i));
+      return json(route, { weeks: body.weeks, openEnded: body.weeks === null,
+        bookable: dates.filter(date => date !== skippedStart), skipped: dates.filter(date => date === skippedStart) });
     });
     await context.route("**/bookings", route => {
       const body = route.request().postDataJSON();
       requests.push(body);
+      if (review === "dates") {
+        skippedStart = "";
+        review = "terms";
+        return json(route, { review: "dates", error: "The weekly dates have changed." }, 409);
+      }
+      if (review === "terms") {
+        terms = { minimumNoticeHours: 48, sameDayFeeCents: 1200, noShowFeeCents: 1500 };
+        review = "";
+        return json(route, { review: "terms", error: "The fees or notice period have changed." }, 409);
+      }
       // The Worker keeps where they live, as it says it with each online booking.
       if (typeof body.residence === "string") student.residence = body.residence;
       if (rejectNext) { rejectNext = false; return json(route, { error: "A selected time has just been taken. Nothing has been booked; please review your dates." }, 409); }
@@ -146,7 +160,7 @@ try {
     }
     async function readTheTerms(agreement) {
       await page.locator(".booking-agreement__control").getByRole("link", { name: "terms & privacy", exact: true }).click();
-      await page.locator("#terms-privacy[open]").waitFor();
+      await expect(page.locator("#terms-privacy[open]")).toContainText(`${terms.minimumNoticeHours} hours`);
       assert.equal(await page.locator(".booking-information details").count(), 0);
       assert.equal(await page.getByRole("dialog", { name: "Terms & privacy", exact: true }).count(), 1);
       // The section headings are lilac eyebrows, capitalised by CSS; read the words.
@@ -202,7 +216,7 @@ try {
     await expect(eotw).toContainText("Literally: To hit your teeth with your tongue");
     assert.equal(await page.locator(".booking-success .booking-success__expression").count(), 0, "Expression of the week is a flat sibling, never nested inside the confirmation card");
     await checkOverflow();
-    assert.deepEqual(Object.keys(requests.at(-1)).sort(), ["expectedPriceCents", "lessonType", "location", "notes", "paymentConsent", "residence", "startAt", "timezone"]);
+    assert.deepEqual(Object.keys(requests.at(-1)).sort(), ["expectedPriceCents", "expectedTerms", "lessonType", "location", "notes", "paymentConsent", "residence", "startAt", "timezone"]);
     assert.equal(requests.at(-1).residence, "US");
     assert.equal(requests.at(-1).location, "online");
     assert.equal(requests.at(-1).startAt, "2026-09-14T09:00:00.000Z");
@@ -262,13 +276,36 @@ try {
     await choosePart("10:00");
     assert.equal(await page.getByRole("button", { name: "10:00", exact: true }).count(), 0, "An already selected or overlapping time is unavailable");
     if (width < 700) await page.getByRole("button", { name: "Change date", exact: true }).click();
+    skippedStart = "2026-09-22T09:00:00.000Z";
     await choose("2026-09-15");
     assert.equal(await page.getByRole("button", { name: /Add a second weekly time/ }).count(), 0);
     await checkOverflow();
     await page.locator('.booking-chosen-lessons').scrollIntoViewIfNeeded();
-    await confirm(8);
+    review = "dates";
+    const note = page.locator(".student-details-form textarea");
+    await note.fill("Keep my note");
+    await confirm(7, { readTerms: width === 390 });
+    const agree = page.getByRole("button", { name: "Agree to terms & privacy", exact: true });
+    const bookEight = page.getByRole("button", { name: "Book 8 lessons & agree to pay", exact: true });
+    await expect(bookEight).toBeDisabled();
+    await expect(agree).toHaveAttribute("aria-pressed", "false");
+    const allDates = requests.at(-1).startAts.flatMap(start => [0, 1, 2, 3].map(week => addWeeks(start, week))).sort();
+    assert.deepEqual(requests.at(-1).expectedStartAts, allDates.filter(date => date !== "2026-09-22T09:00:00.000Z"));
+    await agree.click();
+    await bookEight.click();
+    await expect(page.locator("#booking-payment-summary")).toContainText("48 hours");
+    await expect(page.locator("#booking-payment-summary")).toContainText("€12 to move or cancel later, or €15");
+    await expect(agree).toHaveAttribute("aria-pressed", "false");
+    await expect(bookEight).toBeDisabled();
+    await expect(note).toHaveValue("Keep my note");
+    assert.deepEqual(requests.at(-1).expectedTerms, { minimumNoticeHours: 14, sameDayFeeCents: 500, noShowFeeCents: 500 });
+    await agree.click();
+    if (width === 390) await readTheTerms(agree);
+    await bookEight.click();
     await page.getByRole("heading", { name: "You’re booked in.", exact: true }).waitFor();
     assert.equal(requests.at(-1).startAts.length, 2);
+    assert.deepEqual(requests.at(-1).expectedStartAts, allDates);
+    assert.deepEqual(requests.at(-1).expectedTerms, terms);
     assert.equal(requests.at(-1).repeat, 4);
     assert.equal(requests.at(-1).expectedPriceCents, 1500, "Their own price applies to both weekly times");
     await page.getByRole("button", { name: "Back to your lessons", exact: true }).click();

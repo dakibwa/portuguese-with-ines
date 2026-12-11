@@ -50,7 +50,28 @@ export const NO_SHOW_WINDOW_HOURS = 0;
 /** Wording that promised free changes until the lesson's Porto calendar day. */
 const LESSON_DAY_CONSENT_VERSIONS = new Set(["2026-09-01-after-lesson-v1"]);
 
-/** True when moving or cancelling now falls inside the fee window. */
+/**
+ * Effective policy terms for one booking: relaxing settings always helps the
+ * student, while raising settings never tightens notice or increases fees on an
+ * already-consented booking. Legacy rows (NULL snapshot) stay capped at the
+ * tutor's published defaults (€5 / 14h).
+ */
+export function bookingNoticeHours(row, settings, tutor = currentTutor()) {
+  const agreed = Number.isInteger(row?.notice_hours) ? row.notice_hours : tutor.defaults.noticeHours;
+  return Math.min(settings.minimumNoticeHours, agreed);
+}
+
+export function bookingSameDayFeeCents(row, settings, tutor = currentTutor()) {
+  const agreed = Number.isInteger(row?.agreed_same_day_fee_cents) ? row.agreed_same_day_fee_cents : tutor.defaults.lateChangeFeeCents;
+  return Math.min(settings.sameDayChangeFeeCents, agreed);
+}
+
+export function bookingNoShowFeeCents(row, settings, tutor = currentTutor()) {
+  const fallback = tutor.defaults.noShowFeeCents ?? tutor.defaults.lateChangeFeeCents;
+  const agreed = Number.isInteger(row?.agreed_no_show_fee_cents) ? row.agreed_no_show_fee_cents : fallback;
+  return Math.min(settings.noShowFeeCents ?? settings.sameDayChangeFeeCents, agreed);
+}
+
 /**
  * The wording a student's own booking agreed to, by when they agreed: the
  * lesson-day terms until the fourteen-hour ones replaced them on 21 September
@@ -61,6 +82,7 @@ export function studentConsentVersionAt(consentAt) {
   return consentAt && String(consentAt) < "2026-09-22" ? "2026-09-01-after-lesson-v1" : PAYMENT_CONSENT_VERSION;
 }
 
+/** True when moving or cancelling now falls inside the fee window. */
 export function isLateChange(row, now = new Date(), noticeHours = currentTutor().defaults.noticeHours) {
   const start = new Date(row.starts_at);
   const late = start.getTime() - now.getTime() < noticeHours * 3600000;

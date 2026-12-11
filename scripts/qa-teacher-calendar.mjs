@@ -76,7 +76,10 @@ async function fixture(width, options = {}) {
       },
     ],
     bookings: [
-      lesson("now", "Alex", "2026-09-07T10:00:00Z"),
+      {
+        ...lesson("now", "Alex", "2026-09-07T10:00:00Z"),
+        same_day_fee_cents: 300, same_day_fee_status: "paid", agreed_no_show_fee_cents: 250,
+      },
       lesson("next", "Sam", "2026-09-08T13:00:00Z", "porto", 90),
     ],
     // Her students; Sam has two past lessons not marked paid, and Nora was set
@@ -411,7 +414,7 @@ async function fixture(width, options = {}) {
       const month = new URL(request.url()).searchParams.get("month");
       const receipts = state.bookings.filter((entry) => entry.payment_consent_version === "paid-by-hand" && entry.starts_at.startsWith(month))
         .map((entry) => ({ id: `${entry.id}:lesson`, reference: entry.reference, lessonStartsAt: entry.starts_at, studentName: entry.student_name,
-          studentEmail: entry.student_email, nif: entry.student_nif ?? "", bookingId: entry.id, kind: "lesson", label: "60-minute lesson",
+          studentId: entry.student_id, studentEmail: entry.student_email, nif: entry.student_nif ?? "", bookingId: entry.id, kind: "lesson", label: "60-minute lesson",
           amountCents: entry.amount_cents, method: "by hand", state: entry.payment_status === "refunded" ? "refunded" : "paid", ready: entry.payment_status !== "refunded", stripePaymentIntent: "" }));
       const ready = receipts.filter(line => line.ready);
       return route.fulfill({ json: { month, receipts,
@@ -900,10 +903,12 @@ try {
   // 1-tap Email contact chip and Meet link sit right in the inspector.
   await expect(alexPanel.getByRole("link", { name: "Email", exact: true })).toHaveAttribute("href", "mailto:now@example.invalid");
   await expect(alexPanel.getByRole("link", { name: "Join Google Meet", exact: true })).toHaveAttribute("href", "https://meet.google.com/abc-defg-hij");
+  await expect(alexPanel).toContainText("€3 late change fee paid");
   await alexPanel.getByRole("button", { name: "Mark no-show", exact: true }).click();
   await expect(
     alexPanel.getByRole("heading", { name: "Mark as a no-show?" }),
   ).toBeVisible();
+  await expect(alexPanel).toContainText("charged only €2.50");
   await alexPanel.getByRole("button", { name: "Confirm no-show" }).click();
   await expect(alexPanel).toHaveCount(0);
   assert.equal(state.bookings[0].attendance_status, "no_show");
@@ -1781,11 +1786,20 @@ try {
     await details.getByRole("button", { name: "Yes, cancel lesson", exact: true }).click();
     await expect(details).toHaveCount(0);
 
+    // A past email can since have become someone else's. Edit the owner.
+    state.bookings.find(entry => entry.id === "next").student_email = "alex@example.invalid";
     // Receipts: the ticked lessons, paid by hand.
     await page.getByRole("tab", { name: "Receipts", exact: true }).click();
     await expect(page.locator(".teacher-receipts")).toContainText("Paid by hand");
     const paidReceipt = page.locator('[data-receipt-id="next:lesson"]');
     await expect(paidReceipt).toHaveAttribute("data-ready", "true");
+    await expect(paidReceipt.getByRole("button")).toHaveAttribute("title", "Edit Sam Known’s details");
+    const exports = [];
+    page.on("download", file => exports.push(file.suggestedFilename()));
+    const download = page.getByRole("button", { name: "Download CSV" });
+    await download.dblclick();
+    await expect.poll(() => exports).toEqual(["receipts-2026-09.csv"]);
+    await download.press("Enter");
     await page.getByRole("tab", { name: /^Students/ }).click();
     await openStudentCard(page, "Sam Known");
     const cancelledLesson = samRow.locator(".teacher-history-lesson").filter({ hasText: "Tue 8 Sept" });
@@ -1807,6 +1821,7 @@ try {
     await page.getByRole("tab", { name: "Receipts", exact: true }).click();
     await expect(paidReceipt).toContainText("Refunded");
     await expect(paidReceipt).toHaveAttribute("data-ready", "false");
+    assert.deepEqual(exports, ["receipts-2026-09.csv", "receipts-2026-09.csv"], "one double click and one deliberate re-export");
     assert.deepEqual(state.errors, []);
     await page.close();
   }

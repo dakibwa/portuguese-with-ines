@@ -216,7 +216,7 @@ export function StudentSetupRow({ student, progress, token, step: requestedStep,
     // master-detail split, only scroll if the card header itself is clipped off top.
     if (bounds.top < top || (!inSplitDetail && body.current.getBoundingClientRect().bottom > window.innerHeight - 16))
       window.scrollBy({ top: bounds.top - top, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
-  }, [step, date, time]);
+  }, [step, date, time, silentFocus]);
   // Saved or cancelled, focus goes back to the pencil that opened it.
   const wasEditing = useRef(editing);
   useEffect(() => {

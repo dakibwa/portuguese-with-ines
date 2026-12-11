@@ -664,9 +664,20 @@ try {
           await selectRadio(page, "Weekly");
           await expect(page.getByRole("status").filter({ hasText: "We couldn’t check the later weeks just now." })).toBeVisible();
           await expect(page.getByText("Thu 1 Jan", { exact: false })).toHaveCount(0);
+          const agree = page.getByRole("button", { name: "Agree to terms & privacy", exact: true });
+          await expect(agree).toBeDisabled();
+          await expect(page.locator(".booking-confirm-button")).toBeDisabled();
           recovered = true;
-          await selectRadio(page, "6 weeks");
+          await page.getByRole("button", { name: "Try again", exact: true }).press("Enter");
           await expect(page.getByRole("region", { name: "Weekly lesson availability", exact: true })).toHaveCount(0);
+          await expect(agree).toBeEnabled();
+          await expect(agree).toHaveAttribute("aria-pressed", "false");
+          await expect(page.getByRole("radio", { name: "4 weeks", exact: true })).toBeChecked();
+          await agree.click();
+          await selectRadio(page, "6 weeks");
+          await expect(agree).toBeEnabled();
+          await expect(agree).toHaveAttribute("aria-pressed", "false");
+          await expect(page.locator(".booking-confirm-button")).toBeDisabled();
         } else {
           await page.goto(`${base}${malformed.startsWith("teacher-") ? "/schedule/" : "/book/?view=lessons"}`);
           const warning = page.getByRole("alert").filter({ hasText: malformed.startsWith("account-") ? "account just now" : unreadable });

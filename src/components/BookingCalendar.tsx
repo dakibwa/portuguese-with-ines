@@ -83,7 +83,6 @@ import {
   formatSlotTime,
   joinWaitlist,
   leaveWaitlist,
-  listLessonTypes,
   clockDiffersFromPorto,
   dateKeyIn,
   formatShortDay,
@@ -114,13 +113,11 @@ import {
   MAX_BOOKING_HORIZON_DAYS,
   BOOKING_TIME_ZONE,
   CONTACT_WHATSAPP_URL,
-  NO_SHOW_FEE_CENTS,
-  NOTICE_HOURS,
-  SAME_DAY_RESCHEDULE_FEE_CENTS,
   STRIPE_PUBLISHABLE_KEY,
   STRIPE_PUBLISHABLE_READY,
   formatLessonDuration
 } from "@/lib/config";
+import { applyBookingTerms, loadLiveLessonTypes, useLiveSiteConfig } from "@/lib/live-config";
 import { staticLessonTypes } from "@/lib/lesson-products";
 
 const weekdayLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -321,29 +318,35 @@ function sameRates(a: Record<number, number>, b: Record<number, number>) {
 /** Shown only on the confirmation, so a time is always chosen by then. */
 function RepeatAvailability({
   error,
-  previewing,
   preview,
+  onRetry,
   zone
 }: {
   error: string;
-  previewing: boolean;
   preview: { bookable: string[]; skipped: string[] } | null;
+  onRetry: () => void;
   zone: string;
 }) {
   // A fully available repeat is the expected state, so it should not consume
   // space. Loading, a failed check, and clashing weeks are the only states
   // that need to ask for attention.
-  if (!previewing && !error && preview && !preview.skipped.length) return null;
+  if (preview && !preview.skipped.length) return null;
 
   return (
     <section className="booking-repeat-choice" aria-label="Weekly lesson availability">
-      {!preview?.skipped.length ? (
-        <p className="booking-repeat-note" role="status">
-          {previewing || !error ? "Checking which weeks are free…" : error}
-        </p>
-      ) : null}
-
-      {!previewing && preview?.skipped.length ? (
+      {error ? (
+        <div className="booking-alert">
+          <AlertCircle size={18} aria-hidden="true" />
+          <div className="booking-alert__body">
+            <p role="status">{error}</p>
+            <div className="booking-alert__actions">
+              <button className="button button--outline button--compact" type="button" onClick={onRetry}>Try again</button>
+            </div>
+          </div>
+        </div>
+      ) : !preview ? (
+        <p className="booking-repeat-note" role="status">Checking which weeks are free…</p>
+      ) : (
         <div className="booking-skipped" role="status">
           <span aria-hidden="true" className="booking-skipped__mark">
             <AlertCircle size={22} strokeWidth={2.2} />
@@ -369,7 +372,7 @@ function RepeatAvailability({
             </ul>
           </div>
         </div>
-      ) : null}
+      )}
     </section>
   );
 }
@@ -911,9 +914,9 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
   const [horizonDays, setHorizonDays] = useState(BOOKING_HORIZON_DAYS_FALLBACK);
   // The notice, late change fee and no-show fee as the Worker has them: all
   // are settings Inês may lower. The published terms stand in until the API says.
-  const [noticeHours, setNoticeHours] = useState(NOTICE_HOURS);
-  const [lateFeeCents, setLateFeeCents] = useState(SAME_DAY_RESCHEDULE_FEE_CENTS);
-  const [noShowFeeCents, setNoShowFeeCents] = useState(NO_SHOW_FEE_CENTS);
+  const { minimumNoticeHours: noticeHours, sameDayFeeCents: lateFeeCents, noShowFeeCents } = useLiveSiteConfig(false);
+  const expectedTerms = { minimumNoticeHours: noticeHours, sameDayFeeCents: lateFeeCents, noShowFeeCents };
+
   const [expressionsOpenToStudents, setExpressionsOpenToStudents] = useState(false);
   const [expressionOfTheWeek, setExpressionOfTheWeek] = useState<ExpressionOfTheWeek | null>(null);
   // The free time after each lesson, so two picked lessons keep it between
@@ -971,9 +974,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
   const [submitError, setSubmitError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm);
-  const [seriesPreview, setSeriesPreview] = useState<{ bookable: string[]; skipped: string[] } | null>(null);
-  const [seriesPreviewError, setSeriesPreviewError] = useState("");
-  const [previewing, setPreviewing] = useState(false);
+  const [previewAttempt, setPreviewAttempt] = useState(0);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [studentZone, setStudentZone] = useState(BOOKING_TIME_ZONE);
   const [student, setStudent] = useState<Student | null>(null);
@@ -1123,6 +1124,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
             choices.findIndex((choice) => choice.duration_minutes === type.duration_minutes) === index
         );
   const managedPaymentStatus = managed?.booking.paymentStatus ?? "not_required";
+  const managedNoticeHours = managed?.booking.minimumNoticeHours ?? noticeHours;
   const selectedManagedType = lessonTypes.find((type) => type.id === managedLessonTypeId);
   // A lesson keeping its length keeps its price; another length costs the
   // student's own price for it, or the standard one.
@@ -1179,9 +1181,6 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
     setStudent(data?.student ?? null);
     setMyBookings(data?.bookings ?? []);
     setLessonSeries(data?.series ?? []);
-    if (data?.minimumNoticeHours !== undefined) setNoticeHours(data.minimumNoticeHours);
-    if (data?.sameDayFeeCents !== undefined) setLateFeeCents(data.sameDayFeeCents);
-    if (data?.noShowFeeCents !== undefined) setNoShowFeeCents(data.noShowFeeCents);
     // An unfinished card-setup hold is released by the next booking, so it is
     // not a lesson yet and must not hide the trial.
     const booked = (data?.bookings ?? []).some((booking) => booking.status === "confirmed");
@@ -1210,6 +1209,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
     }
     if (request !== accountRequest.current || readSession() !== session) return null;
     setAccountLoadError("");
+    if (data) applyBookingTerms(data);
     applyAccount(data);
     return data;
   }, [applyAccount]);
@@ -1233,13 +1233,10 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
     setPaymentConsent(false);
     setPaymentConfigurationError("");
     setLessonTypesError("");
-    listLessonTypes()
-      .then(({ lessonTypes: types, postpay: postpayOn, paymentReady, paymentMode, minimumNoticeHours, sameDayFeeCents, noShowFeeCents: liveNoShowFeeCents, expressionsOpenToStudents: openExpressions, expressionOfTheWeek: weeklyExpression }) => {
+    loadLiveLessonTypes()
+      .then(({ lessonTypes: types, postpay: postpayOn, paymentReady, paymentMode, expressionsOpenToStudents: openExpressions, expressionOfTheWeek: weeklyExpression }) => {
         if (request !== lessonTypesRequest.current) return;
         setLessonTypes(types);
-        if (minimumNoticeHours !== undefined) setNoticeHours(minimumNoticeHours);
-        if (sameDayFeeCents !== undefined) setLateFeeCents(sameDayFeeCents);
-        if (liveNoShowFeeCents !== undefined) setNoShowFeeCents(liveNoShowFeeCents);
         setExpressionsOpenToStudents(Boolean(openExpressions));
         setExpressionOfTheWeek(openExpressions ? weeklyExpression ?? null : null);
         if (paymentMode === "prepay" || paymentReady === false || (postpayOn && !STRIPE_PUBLISHABLE_READY)) {
@@ -1527,18 +1524,27 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
   // a single lesson of the length they came for (or the first on offer). Each
   // choice then changes in place, in the bar above the calendar.
   useEffect(() => {
-    if (intent !== "book" || managed || bookingKind || !lessonTypes.length || checkingSession) return;
+    if (intent !== "book" || managed || (bookingKind && lessonType) || !lessonTypes.length || checkingSession) return;
     // Settled as booking opens, so creating an account at the confirmation
     // keeps the trial someone is in the middle of booking.
     const trialOffered = !student && !isReturningDevice();
     const choice = defaultLessonChoice(trialOffered);
+    if (!choice.typeId) return;
+    // The live list can arrive after the built-in trial has been selected.
+    // Never carry times chosen for a withdrawn lesson over to its replacement.
+    if (bookingKind) {
+      setSelectedSlot("");
+      setSavedChoices([]);
+      setChangingChoice(null);
+      setStep("day");
+    }
     setOfferTrial(trialOffered);
     setBookingKind(choice.kind);
     setLessonTypeId(choice.typeId);
     setForm((current) => ({ ...current, repeat: "once" }));
   // defaultLessonChoice reads the same state listed here.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [intent, managed, bookingKind, lessonTypes, checkingSession, hasPriorBooking, preferredLessonTypeId, student]);
+  }, [intent, managed, bookingKind, lessonType, lessonTypes, checkingSession, hasPriorBooking, preferredLessonTypeId, student]);
 
   const openManaged = useCallback(async (
     token: string,
@@ -1737,9 +1743,6 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
         setSlotsByDate(ready.slotsByDate);
         setCurrentSlotOnlineOnly(ready.currentSlotOnlineOnly ?? false);
         setHorizonDays(ready.horizonDays || BOOKING_HORIZON_DAYS_FALLBACK);
-        setNoticeHours(ready.minimumNoticeHours ?? NOTICE_HOURS);
-        setLateFeeCents(ready.sameDayFeeCents ?? SAME_DAY_RESCHEDULE_FEE_CENTS);
-        setNoShowFeeCents(ready.noShowFeeCents ?? NO_SHOW_FEE_CENTS);
         setLessonGapMinutes(Math.max(0, Number(ready.bufferMinutes) || 0));
         setAvailabilityError("");
         setLoadingSlots(false);
@@ -1755,9 +1758,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
           setSlotsByDate(data.slotsByDate);
           setCurrentSlotOnlineOnly(data.currentSlotOnlineOnly ?? false);
           setHorizonDays(data.horizonDays || BOOKING_HORIZON_DAYS_FALLBACK);
-          setNoticeHours(data.minimumNoticeHours ?? NOTICE_HOURS);
-          setLateFeeCents(data.sameDayFeeCents ?? SAME_DAY_RESCHEDULE_FEE_CENTS);
-          setNoShowFeeCents(data.noShowFeeCents ?? NO_SHOW_FEE_CENTS);
+          applyBookingTerms(data);
           setLessonGapMinutes(Math.max(0, Number(data.bufferMinutes) || 0));
         })
         .catch((error: Error) => {
@@ -1872,6 +1873,8 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
       lessonType: managed.booking.lessonType,
       isPast: managed.isPast,
       sameDayFeeApplies: managed.sameDayFeeApplies,
+      sameDayFeeCents: managed.booking.sameDayFeeCents,
+      minimumNoticeHours: managed.booking.minimumNoticeHours,
       sameDayFeeAutomatic: managed.sameDayFeeAutomatic,
       changeLocked: managed.changeLocked,
       paymentStatus: managed.booking.paymentStatus,
@@ -2093,12 +2096,13 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
       clock.endsWith(":00") ? clock : `${String(Number(clock.slice(0, 2)) + 1).padStart(2, "0")}:00`;
     return { first: `${early[0].slice(0, 2)}:00`, last: upToHour(late[late.length - 1]), split };
   }, [slotsByDate, managedStartAt, viewZone, todayKey]);
-  // A refreshed availability response must not erase a date from the review
-  // after a failed submission. Keep it visible so the student can change it.
-  const reviewedSlot = useMemo(() => step === "details" && selectedSlot && lessonType && !managed
-    ? { startAt: selectedSlot, endAt: new Date(Date.parse(selectedSlot) + lessonType.duration_minutes * 60000).toISOString() }
-    : null, [step, selectedSlot, lessonType, managed]);
-  const chosen = daySlots.find((slot) => slot.startAt === selectedSlot) ?? reviewedSlot;
+  // Keep the reviewed time through availability and price refreshes. New
+  // objects for the same time must not trigger another weekly preview.
+  const reviewedMinutes = step === "details" && !managed ? lessonType?.duration_minutes : null;
+  const reviewedSlot = useMemo(() => selectedSlot && reviewedMinutes
+    ? { startAt: selectedSlot, endAt: new Date(Date.parse(selectedSlot) + reviewedMinutes * 60000).toISOString() }
+    : null, [selectedSlot, reviewedMinutes]);
+  const chosen = reviewedSlot ?? daySlots.find((slot) => slot.startAt === selectedSlot);
   const bookingChoices = useMemo(() => [...savedChoices, ...(chosen ? [chosen] : [])].sort((a, b) => a.startAt.localeCompare(b.startAt)), [savedChoices, chosen]);
   // Choosing a replacement time, or any reset of the selection, ends a change.
   const activeChange = changingChoice && !selectedSlot ? changingChoice : null;
@@ -2166,42 +2170,47 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
    * booked. A student who picks eight weeks and gets seven should learn that
    * while they can still change their mind, not from the confirmation email.
    */
+  const previewRequest = useMemo(() => {
+    if (form.repeat === "once" || !isConfirmingBooking) return null;
+    return { starts: choiceStarts, lessonType: lessonTypeId, weeks: form.repeat, location: form.location,
+      studentId: student?.id, attempt: previewAttempt };
+  }, [choiceStarts, lessonTypeId, form.repeat, form.location, student?.id, previewAttempt, isConfirmingBooking]);
+  const [previewResult, setPreviewResult] = useState<{
+    request: NonNullable<typeof previewRequest>;
+    dates: { bookable: string[]; skipped: string[] } | null;
+    error: string;
+  } | null>(null);
+  // A previous reply must never enable a new selection, even before its effect runs.
+  const currentPreview = previewResult?.request === previewRequest ? previewResult : null;
+  const seriesPreview = currentPreview?.dates ?? null;
+  const datesReady = form.repeat === "once" || Boolean(seriesPreview);
   useEffect(() => {
-    const repeat = repeatPayload(form.repeat);
-    if (repeat === undefined || !chosen || !lessonType) {
-      setSeriesPreview(null);
-      setSeriesPreviewError("");
-      setPreviewing(false);
-      return;
-    }
-
+    if (!previewRequest) return;
     let cancelled = false;
-    setSeriesPreviewError("");
-    setPreviewing(true);
-
-    Promise.all(choiceStarts.map((startAt) => previewSeries(readSession(), { lessonType: lessonType.id, startAt, weeks: repeat, location: form.location })))
+    const { starts, lessonType, weeks, location } = previewRequest;
+    Promise.all(starts.map((startAt) => previewSeries(readSession(), { lessonType, startAt, weeks, location })))
       .then((results) => {
         if (cancelled) return;
-        setSeriesPreview({ bookable: results.flatMap((result) => result.bookable).sort(), skipped: results.flatMap((result) => result.skipped).sort() });
+        if (results.some((result, index) => !result.bookable.some(start => Date.parse(start) === Date.parse(starts[index])))) {
+          setPreviewResult({ request: previewRequest, dates: null, error: "A starting time is no longer free. Please choose another time." });
+          return;
+        }
+        const dates = { bookable: results.flatMap((result) => result.bookable).sort(), skipped: results.flatMap((result) => result.skipped).sort() };
+        setPreviewResult({ request: previewRequest, dates, error: "" });
       })
       .catch(() => {
-        // The confirm step re-checks every week anyway, so a failed preview
-        // costs a reassurance, not correctness.
-        if (!cancelled) {
-          setSeriesPreview(null);
-          setSeriesPreviewError("We couldn’t check the later weeks just now. Nothing is booked until you confirm.");
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setPreviewing(false);
+        if (!cancelled) setPreviewResult({ request: previewRequest, dates: null, error: "We couldn’t check the later weeks just now." });
       });
 
     return () => {
       cancelled = true;
     };
-  }, [form.repeat, form.location, chosen, lessonType, choiceStarts]);
+  }, [previewRequest]);
 
-  useEffect(() => { setPaymentConsent(false); }, [choiceKey, lessonType?.id, lessonType?.price_cents, form.location, form.repeat]);
+  useEffect(() => { setPaymentConsent(false); }, [
+    choiceKey, lessonType?.id, lessonType?.price_cents, form.location, form.repeat, student?.id,
+    seriesPreview, noticeHours, lateFeeCents, noShowFeeCents
+  ]);
 
   // A lesson at a price Inês set to €0 asks for no card and no agreement to pay.
   const freeLesson = lessonType?.price_cents === 0;
@@ -2220,7 +2229,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
     !submitting &&
     (!asksResidence || Boolean(residence)) &&
     (lessonType?.id === "trial" || ratesReady) &&
-    !previewing &&
+    datesReady &&
     !loadingSlots &&
     // Paused card payments never stand in the way of a free lesson, and
     // neither does not yet knowing how lessons are paid.
@@ -2519,8 +2528,9 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
         ...(asksResidence ? { residence } : {}),
         paymentConsent,
         expectedPriceCents: lessonType.price_cents,
+        expectedTerms,
         // Omitted entirely for a one-off: `null` means "every week" on the wire.
-        ...(repeat === undefined ? {} : { repeat })
+        ...(repeat === undefined ? {} : { repeat, expectedStartAts: seriesPreview?.bookable })
       });
       if (!current()) return;
 
@@ -2556,7 +2566,13 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
     } catch (error) {
       if (!current()) return;
       const message = error instanceof Error ? error.message : "The booking couldn’t be created.";
-      if (/taken|available/i.test(message)) {
+      if (error instanceof BookingApiError && error.status === 409 && error.review) {
+        setPaymentConsent(false);
+        if (error.review !== "dates") loadLessonTypes();
+        if (error.review === "price" || error.review === "selection") setRatesAttempt((current) => current + 1);
+        if (form.repeat !== "once") setPreviewAttempt((current) => current + 1);
+        loadAvailability();
+      } else if (/taken|available/i.test(message)) {
         loadAvailability();
         // One lesson goes back to its day's times, which say why. goTo clears
         // a submit error, so the times' own notice carries the message there.
@@ -2584,7 +2600,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
     if (!fresh.sameDayFeeApplies) return true;
     setManaged(fresh);
     setManageError(
-      `This lesson is now less than ${noticeHours} hours away, so this change costs ${formatMoneyCents(fresh.booking.sameDayFeeCents)}. Check the details and confirm again.`
+      `This lesson is now less than ${fresh.booking.minimumNoticeHours ?? noticeHours} hours away, so this change costs ${formatMoneyCents(fresh.booking.sameDayFeeCents)}. Check the details and confirm again.`
     );
     return false;
   }
@@ -2646,7 +2662,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
       // The mutation reply already proves the saved time. A failed reread
       // must not leave an accepted change looking like an unsaved form.
       const wasPaidByHand = Boolean(managed.booking.paidByHand || updatedBooking.paidByHand);
-      const movedLatePaidByHand = !movingSequence && wasPaidByHand && Date.parse(managed.booking.startAt) - Date.now() < noticeHours * 3_600_000;
+      const movedLatePaidByHand = !movingSequence && wasPaidByHand && Date.parse(managed.booking.startAt) - Date.now() < managedNoticeHours * 3_600_000;
       const saved = { ...managed, booking: { ...updatedBooking, paidByHand: wasPaidByHand } };
       transitionBooking(() => {
         setManaged(saved);
@@ -2727,7 +2743,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
     setManageWorking(true);
     setManageError("");
     try {
-      const result = await rebookBooking(managedToken, managed.rebookPriceCents);
+      const result = await rebookBooking(managedToken, managed.rebookPriceCents, expectedTerms);
       if (request !== managedRequest.current) return;
       const booked: ManagedBooking = {
         booking: result.booking, isPast: false, sameDayFeeApplies: false, sameDayFeeAutomatic: result.booking.sameDayFeeAutomatic,
@@ -2750,6 +2766,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
       refreshStudentInBackground();
     } catch (caught) {
       if (request !== managedRequest.current) return;
+      if (caught instanceof BookingApiError && caught.review === "terms") loadLessonTypes();
       setManageError(caught instanceof Error ? caught.message : "That lesson couldn’t be booked again.");
     } finally {
       if (request === managedRequest.current) setManageWorking(false);
@@ -2968,7 +2985,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
       setSelectedDate("");
       setStep("day");
       setForm(emptyForm);
-      setSeriesPreview(null);
+      setPreviewResult(null);
       setPayment(null);
       setPaymentError("");
       // Your lessons needs no read of its own: booking read the account again.
@@ -3079,9 +3096,6 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
           // below are checked against it.
           setSlotsByDate(ready.slotsByDate);
           setHorizonDays(ready.horizonDays || BOOKING_HORIZON_DAYS_FALLBACK);
-          setNoticeHours(ready.minimumNoticeHours ?? NOTICE_HOURS);
-          setLateFeeCents(ready.sameDayFeeCents ?? SAME_DAY_RESCHEDULE_FEE_CENTS);
-          setNoShowFeeCents(ready.noShowFeeCents ?? NO_SHOW_FEE_CENTS);
           setLessonGapMinutes(Math.max(0, Number(ready.bufferMinutes) || 0));
         } else {
           // The four weeks on show stay where they are while the new lesson's
@@ -3293,7 +3307,8 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
 
   function renderLessonPreview(preview: MyBooking) {
     const changeable = preview.status === "confirmed" && Date.parse(preview.endAt) > clock && !preview.changeLocked;
-    const feeCents = loadedAccount?.sameDayFeeCents ?? lateFeeCents;
+    const feeCents = preview.sameDayFeeCents ?? loadedAccount?.sameDayFeeCents ?? lateFeeCents;
+    const previewNoticeHours = preview.minimumNoticeHours ?? noticeHours;
     return (
       <>
         <p className={`lesson-calendar__status${preview.status !== "cancelled" && activeManagedSeries ? " lesson-calendar__status--recurring" : ""}`}>
@@ -3318,16 +3333,16 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
         </div>
         {preview.changeLocked && preview.status === "confirmed" ? (
           <p className="lesson-calendar__notice">
-            This lesson is less than {noticeHours} hours away and can&rsquo;t be changed or cancelled.
+            This lesson is less than {previewNoticeHours} hours away and can&rsquo;t be changed or cancelled.
           </p>
         ) : !preview.paidByHand && preview.sameDayFeeApplies && preview.status === "confirmed" ? (
           <p className="lesson-calendar__notice">
-            Changing or cancelling now costs {formatMoneyCents(feeCents)}{Date.parse(preview.startAt) <= clock ? ", as the lesson has already started." : `, as it’s less than ${noticeHours} hours away.`}
+            Changing or cancelling now costs {formatMoneyCents(feeCents)}{Date.parse(preview.startAt) <= clock ? ", as the lesson has already started." : `, as it’s less than ${previewNoticeHours} hours away.`}
             {preview.sameDayFeeAutomatic ? " Your saved card is charged when you confirm." : ""}
           </p>
-        ) : preview.paidByHand && preview.status === "confirmed" && Date.parse(preview.startAt) - clock < noticeHours * 3_600_000 ? (
+        ) : preview.paidByHand && preview.status === "confirmed" && Date.parse(preview.startAt) - clock < previewNoticeHours * 3_600_000 ? (
           <p className="lesson-calendar__notice">
-            This lesson is {Date.parse(preview.startAt) <= clock ? "already underway" : `less than ${noticeHours} hours away`} and is already paid. {TUTOR_NAME} handles any adjustment directly.
+            This lesson is {Date.parse(preview.startAt) <= clock ? "already underway" : `less than ${previewNoticeHours} hours away`} and is already paid. {TUTOR_NAME} handles any adjustment directly.
           </p>
         ) : null}
         {changeable || (activeManagedSeries && preview.status === "confirmed") ? (
@@ -4055,16 +4070,16 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                       ) : null)}
                       {managed.changeLocked && managed.booking.status === "confirmed" ? (
                         <p className="lesson-calendar__notice">
-                          This lesson is less than {noticeHours} hours away and can&rsquo;t be changed or cancelled.
+                          This lesson is less than {managedNoticeHours} hours away and can&rsquo;t be changed or cancelled.
                         </p>
                       ) : !managed.booking.paidByHand && managed.sameDayFeeApplies && managed.booking.status === "confirmed" ? (
                         <p className="lesson-calendar__notice">
-                          Changing or cancelling now costs {formatMoneyCents(managed.booking.sameDayFeeCents)}{Date.parse(managed.booking.startAt) <= clock ? ", as the lesson has already started." : `, as it’s less than ${noticeHours} hours away.`}
+                          Changing or cancelling now costs {formatMoneyCents(managed.booking.sameDayFeeCents)}{Date.parse(managed.booking.startAt) <= clock ? ", as the lesson has already started." : `, as it’s less than ${managedNoticeHours} hours away.`}
                           {managed.sameDayFeeAutomatic ? " Your saved card is charged when you confirm." : ""}
                         </p>
-                      ) : managed.booking.paidByHand && managed.booking.status === "confirmed" && Date.parse(managed.booking.startAt) - clock < noticeHours * 3_600_000 ? (
+                      ) : managed.booking.paidByHand && managed.booking.status === "confirmed" && Date.parse(managed.booking.startAt) - clock < managedNoticeHours * 3_600_000 ? (
                         <p className="lesson-calendar__notice">
-                          This lesson is {Date.parse(managed.booking.startAt) <= clock ? "already underway" : `less than ${noticeHours} hours away`} and is already paid. {TUTOR_NAME} handles any adjustment directly.
+                          This lesson is {Date.parse(managed.booking.startAt) <= clock ? "already underway" : `less than ${managedNoticeHours} hours away`} and is already paid. {TUTOR_NAME} handles any adjustment directly.
                         </p>
                       ) : null}
 
@@ -5153,14 +5168,14 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                     {managed.sameDayFeeAutomatic ? ", charged to your saved card when you confirm" : ""}. It applies once per lesson
                     {managed.sameDayFeeAutomatic ? "; the lesson itself is charged after it" : ""}.
                   </p>
-                ) : manageMode === "reschedule" && managed.booking.paidByHand && Date.parse(managed.booking.startAt) - clock < noticeHours * 3_600_000 ? (
+                ) : manageMode === "reschedule" && managed.booking.paidByHand && Date.parse(managed.booking.startAt) - clock < managedNoticeHours * 3_600_000 ? (
                   <p className="lesson-calendar__notice" id="managed-change-fee">
-                    This lesson is {Date.parse(managed.booking.startAt) <= clock ? "already underway" : `less than ${noticeHours} hours away`} and is already paid. {TUTOR_NAME} handles any adjustment directly.
+                    This lesson is {Date.parse(managed.booking.startAt) <= clock ? "already underway" : `less than ${managedNoticeHours} hours away`} and is already paid. {TUTOR_NAME} handles any adjustment directly.
                   </p>
                 ) : null}
                 <div className="manage-booking__actions">
                   <button
-                    aria-describedby={manageMode === "reschedule" && ((!managed.booking.paidByHand && managed.sameDayFeeApplies) || (managed.booking.paidByHand && Date.parse(managed.booking.startAt) - clock < noticeHours * 3_600_000)) ? "managed-change-fee" : undefined}
+                    aria-describedby={manageMode === "reschedule" && ((!managed.booking.paidByHand && managed.sameDayFeeApplies) || (managed.booking.paidByHand && Date.parse(managed.booking.startAt) - clock < managedNoticeHours * 3_600_000)) ? "managed-change-fee" : undefined}
                     className="button button--coral"
                     disabled={!selectedSlot || manageWorking || loadingSlots || managedChangeIsEmpty}
                     onClick={moveManagedLesson}
@@ -5314,9 +5329,9 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                   as soon as either changes, signed in or not. */}
               {form.repeat !== "once" ? (
                 <RepeatAvailability
-                  error={seriesPreviewError}
+                  error={currentPreview?.error ?? ""}
                   preview={seriesPreview}
-                  previewing={previewing}
+                  onRetry={() => setPreviewAttempt((current) => current + 1)}
                   zone={viewZone}
                 />
               ) : null}
@@ -5495,7 +5510,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                             <div className={`booking-agreement__control${paymentConsent ? " is-agreed" : ""}`}>
                               <button
                                 className="booking-agreement__button"
-                                disabled={submitting}
+                                disabled={submitting || !datesReady}
                                 type="button"
                                 aria-label="Agree to terms & privacy"
                                 aria-pressed={paymentConsent}

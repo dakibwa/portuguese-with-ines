@@ -72,6 +72,7 @@ test("an account with a bad lesson, date, weekly run or NIF is unreadable, not s
   await accepted(me, { student, bookings: [lesson], series: [], sameDayFeeCents: 500 });
   for (const [name, reply] of Object.entries({
     "account-booking": { student, bookings: [null], series: [] },
+    "account-fees": { student, bookings: [], sameDayFeeCents: "500" },
     "account-date": { student, bookings: [{ ...lesson, startAt: "not-a-date" }], series: [] },
     "account-series": { student, bookings: [lesson], series: [null] },
     "account-nif": { student: { ...student, nif: 123456789 }, bookings: [lesson], series: [] }
@@ -120,6 +121,7 @@ test("an unreadable calendar window can be retried, and old replies can omit it"
   forgetAvailability();
   await refused(availability, { slotsByDate, noShowFeeCents: -1 });
   await refused(availability, { slotsByDate, sameDayFeeCents: "500" });
+  await refused(availability, { slotsByDate, minimumNoticeHours: null });
   for (const horizonDays of [1, 365]) {
     forgetAvailability();
     await accepted(availability, { slotsByDate, horizonDays });
