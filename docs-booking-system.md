@@ -1229,20 +1229,29 @@ The second weekly time can span two weeks on the student's displayed clock;
 the calendar exposes every local date in that Porto week rather than hiding
 valid starts behind the first time's local week.
 
+Confirmation sends the displayed `expectedPriceCents` and `expectedTerms`
+(`minimumNoticeHours`, `sameDayFeeCents` and `noShowFeeCents`). A weekly
+selection also sends `expectedStartAts`, the sorted UTC instants from the
+preview for all chosen times. A changed offer returns 409 before replacing a
+card hold or writing lessons. Even swapping two weeks at the same count
+requires a new review. A failed preview keeps the choices and offers
+`Try again`. The confirm button waits for a successful preview. Older pages
+can still send their original requests without these extra fields.
+
 A student can make five booking decisions and add 26 lessons in a rolling
 hour. A selection or weekly run counts once. The final SQLite claim rechecks
-both limits, so simultaneous requests share the same budget. A single weekly
-run reserves its planned remaining rows while they are filled and releases
+both limits, so simultaneous requests share the same budget. A legacy single
+weekly run reserves its remaining rows while they are filled and releases
 unused space on completion or failure. Existing unmarked bookings and recipes
 still count. Decision markers and temporary reservations use `request_limits`
 and its existing daily cleanup. These limits govern new student bookings;
 teacher additions and the nightly continuation of an existing run retain their
 own permission and availability checks.
 
-The two recurring times use separate existing `booking_series` recipes. One
-D1 transaction inserts all planned lesson rows after an atomic overlap check,
-or leaves no selection or empty recipes behind if another booking wins the
-race. Later unavailable occurrences are previewed and skipped individually;
+Each recurring time has its own `booking_series` recipe. For one or two
+reviewed weekly times, one D1 transaction inserts all planned lessons after
+checking for overlaps. A competing booking that wins the race leaves no
+partial selection or empty recipes. Later unavailable occurrences are previewed and skipped individually;
 both initial times must still be free.
 Availability excludes occupied single-lesson times as well as recurring ones;
 rescheduling ignores only the specific lesson or series being moved.
@@ -1578,7 +1587,7 @@ while validation runs. Inês's own future bookings and changes also check the sa
   (teacher session or `ADMIN_TOKEN`) answers every amount for lessons starting
   in that Porto month: one line per lesson price (or the no-show amount that
   replaced it) and one per late change fee, each with a stable `id`
-  (`<booking id>:lesson` / `:fee`), the student's name, email and current NIF
+  (`<booking id>:lesson` / `:fee`), `studentId`, name, email and current NIF
   (empty for consumidor final), `amountCents`, `method` (`card` / `by hand`),
   `state` (`paid`, `refunded`, `due`, `charging`), the Stripe PaymentIntent
   for card payments, and `ready`, true once the money is in. A lesson with
@@ -1588,7 +1597,8 @@ while validation runs. Inês's own future bookings and changes also check the sa
   lesson (`free`, €0) never has a line, and an unticked record (`recorded`)
   has none while it is open: it gets its line when it is ticked or a card
   pays it.
-  Her Receipts tab shows the same lines and downloads them as CSV, so her
+  In Receipts, the booking’s student ID opens the right profile even after
+  a change of name or email. The tab downloads the same lines as CSV, so her
   automation can work from the JSON, the CSV or the table and remember each
   `id` it has issued. The rules live in `workers/booking/receipts.mjs`.
 - **Where it appears.** Inês's fatura-recibo automation reads her booking
@@ -1822,11 +1832,11 @@ and [Resend's delivered-message guidance](https://resend.com/docs/knowledge-base
     minimum notice, on the same clock. There is no price, no calendar file and
     nothing to Inês.
 - The minute cron (`sendLessonReminders`) sends it, at most six a minute, only
-  while the lesson is between 24 hours and the minimum notice (14 hours) away.
+  while the lesson is within 24 hours and its own notice window has yet to
+  start. A longer notice period for new bookings cannot suppress this reminder.
   That way the free change it mentions is always still open.
   - Times are elapsed hours in UTC, so clock changes don't move it.
-  - After an outage of more than ten hours, a lesson already inside 14 hours
-    gets none.
+  - After an outage, lessons already inside their notice window get none.
 - A lesson booked, added or moved less than 36 hours before it starts gets no
   reminder: the confirmation or change email has just told the student. (Read
   from `bookings.created_at` and the `student:rescheduled:`,
@@ -1839,7 +1849,7 @@ and [Resend's delivered-message guidance](https://resend.com/docs/knowledge-base
   `email_log`). A lesson moved earlier is reminded at its new time; a cancelled
   one never is, and the row is read again just before sending.
 - A student Inês set up gets nothing before their welcome. Once it has gone,
-  the reminder follows if the lesson is still more than 14 hours away,
+  the reminder follows if the free change window is still open,
   carrying their Meet link. A student she set up with no email yet
   (`no-email:` placeholder) is never listed or sent anything.
 - If the Meet link isn't ready, the reminder says it will follow (only when
@@ -2344,20 +2354,20 @@ currency conversion with an additional FX fee.
 
 ### Late changes
 
-One 14-hour rule covers booking, moving and cancelling. The window is
-`settings.minimum_notice_hours` elapsed hours before the lesson being moved or
-cancelled; exactly 14 hours is still free. Elapsed hours need no time zone, so
-the rule reads the same for every student. The columns, API fields and Stripe
-purpose keys keep their original `same_day_*` names; they mean "inside the
-window".
+The default notice is 14 elapsed hours for booking, moving and cancelling.
+Exactly 14 hours ahead is still free under that rule. The columns, API fields
+and Stripe purpose keys keep their original `same_day_*` names.
 
-`same_day_change_fee_cents` and `no_show_fee_cents` may each be 0 (waived) or
-a whole number from 50 through 500 cents (default 500 cents when absent).
-Positive fees meet Stripe's €0.50 EUR minimum, and configuration
-cannot exceed the published €5 agreement. Raising that ceiling requires new
-published terms and student consent. Invalid settings leave all saved values
-and the availability revision unchanged. Existing captured payment requests
-keep their original parameters.
+The published defaults are €5 for a late change and €5 for a no-show.
+Admin settings accept 0 through 168 hours and each fee can be waived or set
+to a whole number from 50 through 10,000 cents. These are input limits.
+Raising a published fee still requires updated terms and student consent.
+Invalid settings leave saved values and the availability revision unchanged.
+Each booking records the notice and fees agreed then. The smaller of each
+recorded value and the current setting applies. Older rows without a
+snapshot use the tutor defaults as their cap. Reminders and change messages
+use the same terms. A receipt or confirmation of an actual fee uses the
+recorded amount. Captured payment requests retain their original parameters.
 
 - **Terms version**: bookings made under this rule record
   `payment_consent_version = 2026-09-21-fourteen-hours-v1`. Bookings (and their

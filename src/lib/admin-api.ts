@@ -271,6 +271,7 @@ export type AdminBooking = {
   refunded_cents?: number | null;
   /** Late-change fee amount, in cents. */
   same_day_fee_cents?: number | null;
+  agreed_no_show_fee_cents?: number | null;
   /** Amount already refunded from the late-change fee, in cents. */
   same_day_fee_refunded_cents?: number | null;
   stripe_payment_intent?: string | null;
@@ -566,6 +567,7 @@ export type ReceiptLine = {
   kind: "lesson" | "no-show" | "late-change-fee";
   label: string;
   lessonStartsAt: string;
+  studentId?: string | null;
   studentName: string;
   studentEmail: string;
   /** Nine digits, or empty for consumidor final. */
@@ -600,6 +602,7 @@ export function fetchReceipts(token: string, month: string) {
   ).then(data => {
     if (data.month !== month || !Array.isArray(data.receipts) || !data.receipts.every(line =>
       isApiRecord(line) && (["id", "bookingId", "reference", "studentName", "studentEmail", "nif", "label", "stripePaymentIntent"] as const).every(key => typeof line[key] === "string") &&
+      (line.studentId == null || typeof line.studentId === "string") &&
       isApiInstant(line.lessonStartsAt) && ["lesson", "no-show", "late-change-fee"].includes(line.kind as string) &&
       ["card", "by hand"].includes(line.method as string) && ["paid", "refunded", "disputed", "due", "charging"].includes(line.state as string) &&
       typeof line.ready === "boolean" && (line.amountCents === null || (Number.isInteger(line.amountCents) && Number(line.amountCents) >= 0))

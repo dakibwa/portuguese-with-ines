@@ -2,7 +2,7 @@ import { HOME_CLOCK, TUTOR } from "@/lib/tutor";
 import { forgetSession, readSession } from "@/lib/auth-api";
 import { withBookingReadDeadline, type PrimedRead } from "@/lib/booking-read";
 import { BOOKING_API_BASE_URL, BOOKING_TIME_ZONE, MAX_BOOKING_HORIZON_DAYS, formatMoney } from "@/lib/config";
-import { BOOKING_REPLY_ERROR, isApiAmount, isApiInstant, isApiLesson, isApiRecord as isRecord } from "@/lib/api-response";
+import { BOOKING_REPLY_ERROR, isApiAmount, isApiInstant, isApiLesson, isApiRecord as isRecord, validBookingTerms } from "@/lib/api-response";
 import { wallTimeToUtc } from "@/lib/wall-time";
 
 export type LessonType = {
@@ -15,6 +15,8 @@ export type LessonType = {
 };
 
 export type Slot = { startAt: string; endAt: string };
+
+export type BookingTerms = { minimumNoticeHours: number; sameDayFeeCents: number; noShowFeeCents: number };
 
 export type AvailabilityResponse = {
   slotsByDate: Record<string, Slot[]>;
@@ -48,6 +50,7 @@ export type Booking = {
   studentTimezone: string;
   notes: string;
   rescheduleCount: number;
+  minimumNoticeHours?: number;
   sameDayFeeCents: number;
   sameDayFeeAutomatic?: boolean;
   /** Automatic-payment states appear once Stripe is on; older bookings say 'not_required'. */
@@ -126,11 +129,13 @@ export type WaitlistEntry = {
 
 export class BookingApiError extends Error {
   status: number;
+  review?: string;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, review?: string) {
     super(message);
     this.name = "BookingApiError";
     this.status = status;
+    this.review = review;
   }
 }
 
@@ -171,7 +176,8 @@ async function request<T>(path: string, init?: RequestInit, primed?: Promise<Res
   if (response.status === 401 && authorization?.startsWith("Bearer ")) forgetSession(authorization.slice(7));
   if (!response.ok) {
     const error = isRecord(data) && typeof data.error === "string" ? data.error : "";
-    throw new BookingApiError(error || "Something went wrong. Please try again.", response.status);
+    const review = isRecord(data) && typeof data.review === "string" ? data.review : undefined;
+    throw new BookingApiError(error || "Something went wrong. Please try again.", response.status, review);
   }
 
   if (!isRecord(data)) unreadableReply(response.status);
@@ -192,12 +198,10 @@ function validateLessonTypes(data: LessonTypesResponse) {
     (data.paymentReady !== undefined && typeof data.paymentReady !== "boolean") ||
     (data.paymentMode !== undefined && !["off", "prepay", "postpay"].includes(data.paymentMode)) ||
     (data.paymentMode !== undefined && data.paymentReady !== false && data.postpay !== (data.paymentMode === "postpay")) ||
-    (data.minimumNoticeHours !== undefined && !isApiAmount(data.minimumNoticeHours)) ||
+    !validBookingTerms(data) ||
     (data.bookingHorizonDays !== undefined && !isApiAmount(data.bookingHorizonDays)) ||
     (data.slotIntervalMinutes !== undefined && !isApiAmount(data.slotIntervalMinutes)) ||
     (data.lessonBufferMinutes !== undefined && !isApiAmount(data.lessonBufferMinutes)) ||
-    (data.sameDayFeeCents !== undefined && !isApiAmount(data.sameDayFeeCents)) ||
-    (data.noShowFeeCents !== undefined && !isApiAmount(data.noShowFeeCents)) ||
     (data.contactWhatsapp !== undefined && typeof data.contactWhatsapp !== "string") ||
     (data.contactEmail !== undefined && typeof data.contactEmail !== "string") ||
     (data.portoAddress !== undefined && typeof data.portoAddress !== "string") ||
@@ -267,8 +271,7 @@ export function fetchAvailability(
     const reply = readCalendarData<AvailabilityResponse>(path, session, early, "Checking free times took too long. Please try again.").then((data) => {
       const days = data.horizonDays;
       if (days !== undefined && (!Number.isInteger(days) || days < 1 || days > MAX_BOOKING_HORIZON_DAYS)) unreadableReply();
-      if ((data.sameDayFeeCents !== undefined && !isApiAmount(data.sameDayFeeCents)) ||
-        (data.noShowFeeCents !== undefined && !isApiAmount(data.noShowFeeCents))) unreadableReply();
+      if (!validBookingTerms(data)) unreadableReply();
       if (!isRecord(data.slotsByDate) || !Object.values(data.slotsByDate).every((slots) =>
         Array.isArray(slots) && slots.every((slot) =>
           isRecord(slot) && typeof slot.startAt === "string" && typeof slot.endAt === "string" &&
@@ -372,16 +375,17 @@ export function previewSeries(
   session: string,
   payload: { lessonType: string; startAt: string; weeks: RepeatChoice; location?: "online" | "porto" }
 ) {
-  return request<{
+  return withBookingReadDeadline(null, (signal) => request<{
     weeks: number | null;
     openEnded: boolean;
     bookable: string[];
     skipped: string[];
   }>(SERIES_PREVIEW_PATH, {
+    signal,
     method: "POST",
     ...(session ? { headers: { Authorization: `Bearer ${session}` } } : {}),
     body: JSON.stringify(payload)
-  }).then((data) => {
+  })).then((data) => {
     if (!Array.isArray(data.bookable) || !data.bookable.every(isApiInstant) ||
       !Array.isArray(data.skipped) || !data.skipped.every(isApiInstant)) unreadableReply();
     return data;
@@ -406,6 +410,9 @@ export function createBooking(
     /** Required whenever the saved-card, after-lesson payment mode is active. */
     paymentConsent?: boolean;
     expectedPriceCents?: number;
+    expectedTerms: BookingTerms;
+    /** The sorted instants the weekly preview included, across both times. */
+    expectedStartAts?: string[];
   }
 ) {
   return request<{
@@ -601,10 +608,10 @@ export function cancelBooking(token: string, expectedLateFeeCents?: number) {
  * at the same time and the price shown. The reply carries the new lesson's
  * manage token, and whether it was emailed.
  */
-export function rebookBooking(token: string, expectedPriceCents: number) {
+export function rebookBooking(token: string, expectedPriceCents: number, expectedTerms: BookingTerms) {
   return request<{ booking: Booking; manageToken: string; emailed: boolean }>(
     `/bookings/${encodeURIComponent(token)}/rebook`,
-    { method: "POST", body: JSON.stringify({ expectedPriceCents }) }
+    { method: "POST", body: JSON.stringify({ expectedPriceCents, expectedTerms }) }
   ).then((data) => {
     validateBookingReply(data);
     if (typeof data.manageToken !== "string" || !data.manageToken || typeof data.emailed !== "boolean") unreadableReply();

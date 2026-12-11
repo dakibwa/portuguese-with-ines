@@ -8,6 +8,7 @@ The last step: the choices and chosen lessons on the left, and one card on the r
 - Online, `Where you live` comes first (28 November 2026): a native list the note's height, nothing chosen until the student chooses or their account already says, with Portugal, then their connection's country, then every country; one quiet `lavender-ink` line under it says it is for their receipt. The final action waits for it. In Porto it is not asked.
 - The note is one line tall, like a field, until a note needs more; it grows as typed up to a limit and can be resized.
 - Payment facts sit under the note, then the agreement, then the final action, all one width. The agreement chosen turns blue beside the coral action, so two coral fills never meet.
+- Weekly dates must be checked before the student can agree. If the check fails, keep their times and offer `Try again` beside the warning. Changed dates, fees or notice clear the agreement.
 - The final action names what it does: `Book 2 lessons & agree to pay`. Until it can act it is the quiet outline.
 - On a phone everything stacks in one column in the same order.
 

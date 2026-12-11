@@ -6,7 +6,7 @@
     "postinstall": "node scripts/harden-braces.mjs",
     "dev": "next dev",
     "build": "NEXT_TELEMETRY_DISABLED=1 next build",
-    "lint": "eslint",
+    "lint": "eslint --cache --cache-strategy content --cache-location .next/cache/eslint/",
     "typecheck": "tsc --noEmit",
     "check:fast": "npm run test:booking && npm run check:site",
     "check:site": "node scripts/harden-braces.mjs --check && npm run typecheck && npm run lint && npm run test:www-redirect && npm run test:teacher-calendar && npm run test:reply-validation",

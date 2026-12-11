@@ -9,7 +9,7 @@ import {
   NOTICE_HOURS,
   SAME_DAY_RESCHEDULE_FEE_CENTS,
 } from "@/lib/config";
-import { listLessonTypes, type ExpressionOfTheWeek, type LessonType, type LessonTypesResponse } from "@/lib/booking-api";
+import { listLessonTypes, type BookingTerms, type ExpressionOfTheWeek, type LessonType, type LessonTypesResponse } from "@/lib/booking-api";
 import { staticLessonTypes } from "@/lib/lesson-products";
 import type { AdminLessonType, AdminSettings } from "@/lib/admin-api";
 
@@ -46,16 +46,24 @@ export const STATIC_SITE_CONFIG: LiveSiteConfig = {
 
 let currentConfig: LiveSiteConfig = STATIC_SITE_CONFIG;
 let loadedAt = 0;
-let inflight: Promise<LiveSiteConfig> | null = null;
+let inflight: Promise<LessonTypesResponse> | null = null;
 const listeners = new Set<() => void>();
 const CACHE_MS = 60_000;
 
-function emit() {
+function publish(next: LiveSiteConfig) {
+  if (JSON.stringify(currentConfig) === JSON.stringify(next)) return;
+  currentConfig = next;
   for (const listener of listeners) listener();
 }
 
-function sameConfig(a: LiveSiteConfig, b: LiveSiteConfig) {
-  return JSON.stringify(a) === JSON.stringify(b);
+/** Keep an open Terms & privacy dialog on the same rules as confirmation. */
+export function applyBookingTerms(reply: Partial<BookingTerms>) {
+  publish({
+    ...currentConfig,
+    minimumNoticeHours: reply.minimumNoticeHours ?? currentConfig.minimumNoticeHours,
+    sameDayFeeCents: reply.sameDayFeeCents ?? currentConfig.sameDayFeeCents,
+    noShowFeeCents: reply.noShowFeeCents ?? currentConfig.noShowFeeCents
+  });
 }
 
 function mergeFromPublicReply(reply: LessonTypesResponse): LiveSiteConfig {
@@ -115,27 +123,18 @@ export function applyAdminToLiveConfig(
       settings?.expressions_for_students === false ? null : currentConfig.expressionOfTheWeek,
   };
   loadedAt = Date.now();
-  if (!sameConfig(currentConfig, next)) {
-    currentConfig = next;
-    emit();
-  }
+  publish(next);
 }
 
-export function refreshLiveSiteConfig(force = false): Promise<LiveSiteConfig> {
-  if (!BOOKING_CONFIGURED) return Promise.resolve(currentConfig);
-  if (!force && loadedAt && Date.now() - loadedAt < CACHE_MS) return Promise.resolve(currentConfig);
+/** Booking requires a real reply. A public page can keep its last good copy. */
+export function loadLiveLessonTypes() {
   if (inflight) return inflight;
   inflight = listLessonTypes()
     .then((reply) => {
       loadedAt = Date.now();
-      const next = mergeFromPublicReply(reply);
-      if (!sameConfig(currentConfig, next)) {
-        currentConfig = next;
-        emit();
-      }
-      return currentConfig;
+      publish(mergeFromPublicReply(reply));
+      return reply;
     })
-    .catch(() => currentConfig)
     .finally(() => {
       inflight = null;
     });
@@ -156,8 +155,8 @@ function subscribe(listener: () => void) {
 export function useLiveSiteConfig(enabled = true): LiveSiteConfig {
   const snapshot = useSyncExternalStore(subscribe, getLiveSiteConfig, () => STATIC_SITE_CONFIG);
   useEffect(() => {
-    if (!enabled) return;
-    void refreshLiveSiteConfig();
+    if (!enabled || !BOOKING_CONFIGURED || (loadedAt && Date.now() - loadedAt < CACHE_MS)) return;
+    void loadLiveLessonTypes().catch(() => {});
   }, [enabled]);
   return snapshot;
 }

@@ -50,6 +50,9 @@ import {
   PAYMENT_CONSENT_VERSION,
   studentConsentVersionAt,
   STUDENT_CARD_CONSENT_VERSION,
+  bookingNoticeHours,
+  bookingSameDayFeeCents,
+  bookingNoShowFeeCents,
   changePolicy,
   lessonTypeChangeProblem,
   planSeriesCancellation
@@ -255,6 +258,7 @@ function publicBooking(row, lessonType, settings) {
     studentTimezone: row.student_timezone,
     notes: row.notes,
     rescheduleCount: row.reschedule_count,
+    minimumNoticeHours: bookingNoticeHours(row, settings),
     sameDayFeeCents: bookingSameDayFeeCents(row, settings),
     sameDayFeeAutomatic: row.payment_status === "scheduled" || row.payment_status === "processing",
     paymentStatus: row.payment_status,
@@ -330,26 +334,15 @@ export function normaliseLocation(value, fallback = "online") {
   return fallback === "porto" ? "porto" : "online";
 }
 
-/**
- * Effective policy terms for one booking: relaxing settings always helps the
- * student, while raising settings never tightens notice or increases fees on an
- * already-consented booking. Legacy rows (NULL snapshot) stay capped at the
- * tutor's published defaults (€5 / 14h).
- */
-export function bookingNoticeHours(row, settings, tutor = currentTutor()) {
-  const agreed = Number.isInteger(row?.notice_hours) ? row.notice_hours : tutor.defaults.noticeHours;
-  return Math.min(settings.minimumNoticeHours, agreed);
-}
-
-export function bookingSameDayFeeCents(row, settings, tutor = currentTutor()) {
-  const agreed = Number.isInteger(row?.agreed_same_day_fee_cents) ? row.agreed_same_day_fee_cents : tutor.defaults.lateChangeFeeCents;
-  return Math.min(settings.sameDayChangeFeeCents, agreed);
-}
-
-export function bookingNoShowFeeCents(row, settings, tutor = currentTutor()) {
-  const fallback = tutor.defaults.noShowFeeCents ?? tutor.defaults.lateChangeFeeCents;
-  const agreed = Number.isInteger(row?.agreed_no_show_fee_cents) ? row.agreed_no_show_fee_cents : fallback;
-  return Math.min(settings.noShowFeeCents ?? settings.sameDayChangeFeeCents, agreed);
+function emailTerms(row, settings) {
+  const fee = bookingSameDayFeeCents(row, settings);
+  const noShow = bookingNoShowFeeCents(row, settings);
+  const hours = bookingNoticeHours(row, settings);
+  return {
+    notice: `${hours} hour${hours === 1 ? "" : "s"}`,
+    fee: fee > 0 ? formatEuros(fee) : "",
+    noShowFee: noShow > 0 ? formatEuros(noShow) : ""
+  };
 }
 
 /**
@@ -509,11 +502,11 @@ export async function notify(env, { event, row, lessonType, settings, manageUrl,
 
   const tutor = tutorOf(env);
   const automaticSameDayFee = row.payment_status === "scheduled" || row.payment_status === "processing";
-  const fee = formatEuros(settings.sameDayChangeFeeCents);
-  const lateFee = settings.sameDayChangeFeeCents > 0 ? fee : "";
-  const noShowFeeCents = settings.noShowFeeCents ?? settings.sameDayChangeFeeCents;
-  const noShowFee = noShowFeeCents > 0 ? formatEuros(noShowFeeCents) : "";
-  const notice = `${settings.minimumNoticeHours} hours`;
+  const terms = emailTerms(row, settings);
+  const { notice } = terms;
+  // The actual charge is fixed when the change is made. Later changes to
+  // settings can still reduce the prospective fees in a policy footer.
+  const fee = row.same_day_fee_cents == null ? terms.fee : formatEuros(row.same_day_fee_cents);
   const late = Boolean(lateChange ?? row.same_day_change);
   const sameDayNotice = !isPaidByHand && row.same_day_change
     ? `This change was made less than ${notice} before the lesson, so the ${fee} fee ${
@@ -553,7 +546,7 @@ export async function notify(env, { event, row, lessonType, settings, manageUrl,
     lesson: lessonLine(lessonType), lessonName: lessonName(lessonType), place: placeLabel(row),
     meetingUrl: meetingUrl(row), reference: row.reference
   };
-  const policyArgs = { notice, fee: lateFee, noShowFee, manageUrl: event === "cancelled" ? "" : manageUrl };
+  const policyArgs = { ...terms, manageUrl: event === "cancelled" ? "" : manageUrl };
   const studentCancelNote = wasRefunded
     ? refundNote
     : isPaidByHand
@@ -709,9 +702,9 @@ function reminderEmail({ tutor, row, lessonType, settings, manageUrl, meetingLin
   return lessonReminder({ tutor,
     first: row.student_name.split(" ")[0], lessonName: lessonName(lessonType), lesson: lessonLine(lessonType), place: placeLabel(row),
     reference: row.reference, when: lessonWhen(start, zone), shortWhen: formatShort(start, zone), meetingUrl: meetingLink || "", meetComing, manageUrl,
-    cutoff: formatShort(new Date(start.getTime() - settings.minimumNoticeHours * 3600000), zone),
+    cutoff: formatShort(new Date(start.getTime() - bookingNoticeHours(row, settings) * 3600000), zone),
     policy: row.payment_status === FREE ? "free" : row.payment_consent_version === PAID_BY_HAND_MARK ? "paidByHand" : row.payment_status === "paid" ? "paid" : "card",
-    fee: settings.sameDayChangeFeeCents > 0 ? formatEuros(settings.sameDayChangeFeeCents) : "",
+    fee: emailTerms(row, settings).fee,
     expression
   });
 }
@@ -733,14 +726,16 @@ function reminderEmail({ tutor, row, lessonType, settings, manageUrl, meetingLin
 export async function sendLessonReminders(env, now = new Date()) {
   const settings = await loadSettings(env);
   const hour = 3600000;
-  const earliest = new Date(now.getTime() + settings.minimumNoticeHours * hour).toISOString();
+  const earliest = now.toISOString();
   const latest = new Date(now.getTime() + REMINDER_LEAD_HOURS * hour).toISOString();
-  if (earliest >= latest) return;
   const retryAfter = new Date(now.getTime() - REMINDER_RETRY_MINUTES * 60000).toISOString();
 
+  // Apply bookingNoticeHours before LIMIT so a longer notice for new
+  // bookings cannot suppress older lessons with a free change still open.
   const { results } = await env.DB.prepare(
     `SELECT b.* FROM bookings b
      WHERE b.status = 'confirmed' AND b.starts_at > ?1 AND b.starts_at <= ?2
+       AND b.starts_at > strftime('%Y-%m-%dT%H:%M:%fZ', ?1, '+' || MIN(?5, COALESCE(b.notice_hours, ?6)) || ' hours')
        AND julianday(b.created_at) <= julianday(b.starts_at) - ?4
        AND NOT EXISTS (
          SELECT 1 FROM email_log t
@@ -758,13 +753,13 @@ export async function sendLessonReminders(env, now = new Date()) {
          WHERE e.dedupe_key = 'student:reminder:' || b.id || ':' || b.sequence
            AND (e.status NOT IN ('failed', 'pending')
              OR e.attempts >= ${EMAIL_MAX_ATTEMPTS}
-             OR e.send_claim_until > ?5
-             OR (e.next_retry_at IS NOT NULL AND e.next_retry_at > ?5)
+             OR e.send_claim_until > ?1
+             OR (e.next_retry_at IS NOT NULL AND e.next_retry_at > ?1)
              OR (e.next_retry_at IS NULL AND e.status = 'failed' AND e.created_at > ?3)))
        AND ${studentEmailableSql("b")}
      ORDER BY b.starts_at LIMIT ${REMINDER_BATCH}`
   )
-    .bind(earliest, latest, retryAfter, REMINDER_QUIET_HOURS / 24, now.toISOString())
+    .bind(earliest, latest, retryAfter, REMINDER_QUIET_HOURS / 24, settings.minimumNoticeHours, tutorOf(env).defaults.noticeHours)
     .all();
 
   const lessonTypes = new Map();
@@ -942,13 +937,10 @@ export async function notifySeries(env, { rows, lessonType, settings, series, ma
     slot: teacherChange.time ? slotOn(zone) : null, minutes: teacherChange.length ? lessonType.duration_minutes : null,
     place: teacherChange.place ? first.location : null
   } : null;
-  const noShowFeeCents = settings.noShowFeeCents ?? settings.sameDayChangeFeeCents;
   const common = {
     tutor: tutorOf(env), lengthChanged, minutes: lessonType.duration_minutes,
     lesson: lessonLine(lessonType), lessonName: lessonName(lessonType), place: placeLabel(first),
-    notice: `${settings.minimumNoticeHours} hours`,
-    fee: settings.sameDayChangeFeeCents > 0 ? formatEuros(settings.sameDayChangeFeeCents) : "",
-    noShowFee: noShowFeeCents > 0 ? formatEuros(noShowFeeCents) : ""
+    ...emailTerms(first, settings)
   };
   const studentFacts = {
     ...common, first: first.student_name.split(" ")[0], byTeacher, welcome, price,
@@ -3100,7 +3092,7 @@ async function notifyPaid(env, { row, lessonType, settings, teacherEmail, amount
   if (studentOwed) {
     const receipt = paymentReceipt({ tutor: tutorOf(env),
       first: row.student_name.split(" ")[0], item, amount, lesson: lessonLine(lessonType), lessonName: lessonName(lessonType),
-      shortWhen: formatShort(start, lessonZone(row)), reference: row.reference, nif, noticeHours: settings.minimumNoticeHours
+      shortWhen: formatShort(start, lessonZone(row)), reference: row.reference, nif, noticeHours: bookingNoticeHours(row, settings)
     });
     sends.push(deliver(env, {
       to: row.student_email, subject: receipt.subject, ...student, bookingId: row.id,
@@ -3110,7 +3102,7 @@ async function notifyPaid(env, { row, lessonType, settings, teacherEmail, amount
   if (teacherOwed) {
     const received = paymentReceivedTeacher({ tutor: tutorOf(env),
       studentName: row.student_name, item, amount, lessonName: lessonName(lessonType), longWhen: formatInZone(start, homeZone()),
-      shortWhen: formatShort(start, homeZone()), reference: row.reference, nif, noticeHours: settings.minimumNoticeHours,
+      shortWhen: formatShort(start, homeZone()), reference: row.reference, nif, noticeHours: bookingNoticeHours(row, settings),
       // The VAT her receipt takes, from where the lesson was and where the
       // student says they live (28 November 2026).
       online: row.location === "online", livesIn: countryName(residence), vat: receiptVat(row.location, residence)
@@ -3903,6 +3895,12 @@ async function handleAvailability(request, env, url, teacher = false) {
   );
 }
 
+function changedBookingTerms(terms, settings, request, env) {
+  if (terms === undefined || (terms?.minimumNoticeHours === settings.minimumNoticeHours &&
+      terms?.sameDayFeeCents === settings.sameDayChangeFeeCents && terms?.noShowFeeCents === settings.noShowFeeCents)) return null;
+  return json({ review: "terms", error: "The fees or notice period have changed. Please check the new terms before confirming." }, 409, request, env);
+}
+
 async function handleCreate(request, env, ctx) {
   // Booking requires an account. Identity then comes from the signed-in
   // student rather than from whatever was typed into a form, so a person's
@@ -3942,9 +3940,30 @@ async function handleCreate(request, env, ctx) {
   body.startAt = selection.starts[0];
   lessonType = await studentLessonType(env, student.id, lessonType);
   if (body.expectedPriceCents !== undefined && body.expectedPriceCents !== lessonType.price_cents) {
-    return fail("Your lesson price has changed. Please review it before confirming.", 409, request, env);
+    return json({ review: "price", error: "Your lesson price has changed. Please review it before confirming." }, 409, request, env);
   }
   const priceSnapshot = lessonPriceSnapshot(student.id, lessonType);
+  const settings = await loadSettings(env);
+  const changedTerms = changedBookingTerms(body.expectedTerms, settings, request, env);
+  if (changedTerms) return changedTerms;
+
+  // Compare before replacing a card hold or recording any part of this booking.
+  // Keep the actual plans for the atomic claim. Older pages send only the anchors.
+  const reviewedPlans = [];
+  if (wantsRepeat && body.expectedStartAts !== undefined) {
+    for (const startAt of selection.starts) {
+      const { dateKey, minuteOfDay } = slotOf(startAt);
+      reviewedPlans.push(await planOccurrences(env, {
+        fromKey: dateKey, minuteOfDay, count: repeatWeeks ?? OPEN_ENDED_HORIZON_WEEKS,
+        lessonType, now, location, ignoreHoldsOf: student.id
+      }));
+    }
+    const planned = reviewedPlans.flatMap(plan => plan.bookable.map(entry => entry.startAt.toISOString())).sort();
+    const expected = body.expectedStartAts;
+    if (!Array.isArray(expected) || expected.length !== planned.length || expected.some((date, index) => date !== planned[index])) {
+      return json({ review: "dates", error: "The weekly dates have changed. Nothing has been booked. Please check the dates again." }, 409, request, env);
+    }
+  }
 
   // Backing out of the card form, reloading or closing the tab leaves this
   // student's unfinished setup holding its lessons; the new request replaces it
@@ -3996,7 +4015,9 @@ async function handleCreate(request, env, ctx) {
   const check = await isSlotBookable(env, { startAt: body.startAt, lessonType, now, location });
   if (!check.ok) return fail(check.reason, 409, request, env);
 
-  const settings = await loadSettings(env);
+  if (check.availabilityRevision !== settings.availabilityRevision) {
+    return json({ review: "terms", error: "The available times or terms have changed. Please check them again." }, 409, request, env);
+  }
   if (settings.paymentMode === "prepay") {
     return fail("Online payment is being updated. Please try again shortly.", 503, request, env);
   }
@@ -4029,11 +4050,11 @@ async function handleCreate(request, env, ctx) {
     }
   }
 
-  if (selection.starts.length > 1) {
+  if (selection.starts.length > 1 || reviewedPlans.length) {
     return handleCreateSelection(request, env, ctx, {
-      starts: selection.starts, student, lessonType, now, notes, location, timezone,
+      starts: selection.starts, firstCheck: check, reviewedPlans, student, lessonType, now, notes, location, timezone,
       wantsRepeat, repeatWeeks, settings, postpay, needsCardSetup, recentLessons: recent?.lessons ?? 0,
-      sessionIdentity, priceSnapshot, availabilityRevision: check.availabilityRevision
+      sessionIdentity, priceSnapshot
     });
   }
 
@@ -4106,7 +4127,7 @@ async function handleCreate(request, env, ctx) {
     if (usage.acts >= 5 || usage.lessons + plannedLessons > 26) {
       return fail("That’s several bookings in a short time. Please wait an hour before adding more.", 429, request, env);
     }
-    return fail("That time or your lesson price has changed. Please review before confirming.", 409, request, env);
+    return json({ review: "selection", error: "That time or your lesson price has changed. Please review before confirming." }, 409, request, env);
   }
 
   try {
@@ -4336,22 +4357,22 @@ async function handleCreate(request, env, ctx) {
 
 /** Reserve a selection through one card setup and one combined confirmation. */
 async function handleCreateSelection(request, env, ctx, {
-  starts, student, lessonType, now, notes, location, timezone,
-  wantsRepeat, repeatWeeks, settings, postpay, needsCardSetup, recentLessons, sessionIdentity, priceSnapshot, availabilityRevision
+  starts, firstCheck, reviewedPlans, student, lessonType, now, notes, location, timezone,
+  wantsRepeat, repeatWeeks, settings, postpay, needsCardSetup, recentLessons, sessionIdentity, priceSnapshot
 }) {
   const timestamp = now.toISOString();
   const holdExpiresAt = needsCardSetup ? new Date(now.getTime() + 35 * 60000).toISOString() : null;
   const series = [];
   const plannedRows = [];
   const skipped = [];
-  for (const startAt of starts) {
-    const check = await isSlotBookable(env, { startAt, lessonType, now, location });
+  for (const [index, startAt] of starts.entries()) {
+    const check = index === 0 ? firstCheck : await isSlotBookable(env, { startAt, lessonType, now, location });
     if (!check.ok) return fail(`${formatInZone(new Date(startAt), homeZone())}: ${check.reason} Nothing has been booked.`, 409, request, env);
     const slot = slotOf(startAt);
     const count = wantsRepeat ? repeatWeeks ?? OPEN_ENDED_HORIZON_WEEKS : 1;
-    const plan = wantsRepeat
+    const plan = reviewedPlans[index] ?? (wantsRepeat
       ? await planOccurrences(env, { fromKey: slot.dateKey, minuteOfDay: slot.minuteOfDay, count, lessonType, now, location })
-      : { bookable: [{ startAt: new Date(startAt), endAt: check.endAt }], skipped: [] };
+      : { bookable: [{ startAt: new Date(startAt), endAt: check.endAt }], skipped: [] });
     // Both starting lessons must still be available; only later occurrences
     // may be skipped after the preview has shown their dates.
     if (!plan.bookable.some((entry) => entry.startAt.toISOString() === startAt)) {
@@ -4396,13 +4417,17 @@ async function handleCreateSelection(request, env, ctx, {
   if (recentLessons + plannedRows.length > 26) {
     return fail("That’s several bookings in a short time. Please wait an hour before adding more.", 429, request, env);
   }
-  if (!await claimSelection(env, { rows: plannedRows, series, now, bufferMinutes: settings.lessonBufferMinutes, sessionIdentity, priceSnapshot, availabilityRevision, minimumNoticeHours: settings.minimumNoticeHours })) {
+  if (!await claimSelection(env, { rows: plannedRows, series, now, bufferMinutes: settings.lessonBufferMinutes, sessionIdentity, priceSnapshot, availabilityRevision: settings.availabilityRevision, minimumNoticeHours: settings.minimumNoticeHours })) {
     if (!await sameStudentSession(request, env, student)) return fail("Please sign in again.", 401, request, env);
     const usage = await recentBookingUsage(env, student.id, now);
     if (usage.acts >= 5 || usage.lessons + plannedRows.length > 26) {
       return fail("That’s several bookings in a short time. Please wait an hour before adding more.", 429, request, env);
     }
-    return fail("A selected time or your lesson price has changed. Nothing has been booked; please review before confirming.", 409, request, env);
+    return json({ review: "selection", error: "A selected time or your lesson terms changed. Nothing has been booked. Please check again." }, 409, request, env);
+  }
+  if (starts.length === 1 && timezone !== student.timezone) {
+    await env.DB.prepare(`UPDATE students SET timezone = ? WHERE id = ? AND ${studentSessionSql()}`)
+      .bind(timezone, student.id, ...sessionIdentity).run();
   }
   const ids = JSON.stringify(plannedRows.map((row) => row.id));
   const { results: rows } = await env.DB.prepare("SELECT * FROM bookings WHERE id IN (SELECT value FROM json_each(?)) ORDER BY starts_at").bind(ids).all();
@@ -4412,7 +4437,11 @@ async function handleCreateSelection(request, env, ctx, {
     booked: rows.map((row) => row.starts_at), skipped: skipped.map((entry) => entry.startAt),
     recurring: wantsRepeat, weeks: wantsRepeat ? repeatWeeks : null, weeklyTimes: series.length
   };
-  const payload = { booking: publicBooking(first, lessonType, settings), selection, manageUrl: studentManageUrl(env, token), manageToken: token };
+  const singleRun = series.length === 1 ? series[0] : null;
+  const payload = {
+    booking: publicBooking(first, lessonType, settings), manageUrl: studentManageUrl(env, token), manageToken: token,
+    ...(singleRun ? { series: { id: singleRun.id, weeks: repeatWeeks, openEnded: repeatWeeks === null, booked: selection.booked, skipped: selection.skipped } } : { selection })
+  };
   if (needsCardSetup) {
     try {
       if (!await sameStudentSession(request, env, student)) {
@@ -4424,7 +4453,7 @@ async function handleCreateSelection(request, env, ctx, {
       }
       const session = await createCardSetupSession(env, {
         booking: first, student, customer: student.stripe_customer_id ?? null, customerEmail: student.email,
-        selectionCount: rows.length,
+        seriesId: singleRun?.id, selectionCount: rows.length > 1 ? rows.length : null,
         successUrl: `${payload.manageUrl}&view=lessons&card=saved`, cancelUrl: siteUrl(env, "/book/?cancelled=1"),
         skippedStartAts: selection.skipped
       });
@@ -4451,7 +4480,7 @@ async function notifySelection(env, { rows, lessonType, settings, series, skippe
   for (const row of rows) manageUrls[row.id] = studentManageUrl(env, await createManageToken(row.id, env.BOOKING_TOKEN_SECRET));
   return notifySeries(env, {
     rows, lessonType, settings, manageUrls, skipped,
-    series: { id: rows[0].id, oneOff: !series.length, weeklyTimes: series.length,
+    series: series.length === 1 ? series[0] : { id: rows[0].id, oneOff: !series.length, weeklyTimes: series.length,
       occurrences: series.some((entry) => entry.occurrences === null) ? null : rows.length }
   });
 }
@@ -5833,6 +5862,8 @@ async function handleRebook(request, env, ctx, token) {
 
   const body = await readJson(request);
   const settings = await loadSettings(env);
+  const changedTerms = changedBookingTerms(body.expectedTerms, settings, request, env);
+  if (changedTerms) return changedTerms;
   const now = new Date();
   const terms = await rebookTerms(env, row, settings, now);
   if (terms.problem) return fail(terms.problem, terms.status, request, env);
@@ -7182,6 +7213,8 @@ async function handleMe(request, env) {
         priceCents: row.amount_cents ?? row.price_cents
       },
       isPast: new Date(row.ends_at) <= now,
+      minimumNoticeHours: bookingNoticeHours(row, settings),
+      sameDayFeeCents: bookingSameDayFeeCents(row, settings),
       sameDayFeeApplies: changePolicy(row, now, bookingNoticeHours(row, settings)).feeApplies && bookingSameDayFeeCents(row, settings) > 0,
       sameDayFeeAutomatic: row.payment_status === "scheduled" || row.payment_status === "processing",
       changeLocked: changePolicy(row, now, bookingNoticeHours(row, settings)).locked,
@@ -9464,20 +9497,21 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
   if (request.method === "GET" && path === "/admin/receipts") {
     const month = receiptMonth(url.searchParams.get("month") ?? dateKey(new Date()).slice(0, 7));
     if (!month) return fail("Choose a month as YYYY-MM.", 400, request, env);
-    const from = zonedToUtc(month.year, month.month, 1, 0);
-    const to = month.month === 12 ? zonedToUtc(month.year + 1, 1, 1, 0) : zonedToUtc(month.year, month.month + 1, 1, 0);
-    const lessonsBetween = (start, end) => env.DB.prepare(
-      `SELECT b.*, l.duration_minutes, l.price_cents, COALESCE(s.nif, '') AS student_nif, COALESCE(s.residence_country, '') AS student_residence
-       FROM bookings b JOIN lesson_types l ON l.id = b.lesson_type_id LEFT JOIN students s ON s.id = b.student_id
-       WHERE b.starts_at >= ? AND b.starts_at < ? AND b.status IN ('confirmed', 'cancelled')
-       ORDER BY b.starts_at`
-    ).bind(start.toISOString(), end.toISOString()).all();
-    // The whole year too, for how far it has come towards the limit of her
-    // exemption, which counts only what is taxed in Portugal (28 November 2026).
-    const [{ results }, { results: yearRows }, settings] = await Promise.all([
-      lessonsBetween(from, to), lessonsBetween(zonedToUtc(month.year, 1, 1, 0), zonedToUtc(month.year + 1, 1, 1, 0)), loadSettings(env)
+    const from = zonedToUtc(month.year, month.month, 1, 0).toISOString();
+    const to = (month.month === 12 ? zonedToUtc(month.year + 1, 1, 1, 0) : zonedToUtc(month.year, month.month + 1, 1, 0)).toISOString();
+    // Read each charge once so this month's lines and the year's exemption
+    // total reflect the same payments, even if a refund lands during the read.
+    const [{ results }, settings] = await Promise.all([
+      env.DB.prepare(
+        `SELECT b.*, l.duration_minutes, l.price_cents, COALESCE(s.nif, '') AS student_nif, COALESCE(s.residence_country, '') AS student_residence
+         FROM bookings b JOIN lesson_types l ON l.id = b.lesson_type_id LEFT JOIN students s ON s.id = b.student_id
+         WHERE b.starts_at >= ? AND b.starts_at < ? AND b.status IN ('confirmed', 'cancelled')
+         ORDER BY b.starts_at`
+      ).bind(zonedToUtc(month.year, 1, 1, 0).toISOString(), zonedToUtc(month.year + 1, 1, 1, 0).toISOString()).all(),
+      loadSettings(env)
     ]);
-    const receipts = receiptLines(results ?? [], new Date(), settings.noShowFeeCents);
+    const yearLines = receiptLines(results ?? [], new Date(), settings.noShowFeeCents);
+    const receipts = yearLines.filter(line => line.lessonStartsAt >= from && line.lessonStartsAt < to);
     return json({
       month: `${month.year}-${String(month.month).padStart(2, "0")}`,
       receipts,
@@ -9487,7 +9521,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
       },
       year: {
         year: month.year,
-        ...yearTotals(receiptLines(yearRows ?? [], new Date(), settings.noShowFeeCents)),
+        ...yearTotals(yearLines),
         limitCents: DOMESTIC_VAT.limitCents
       }
     }, 200, request, env);

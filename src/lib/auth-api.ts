@@ -3,7 +3,7 @@
 import { withBookingReadDeadline, type PrimedRead } from "@/lib/booking-read";
 import { BOOKING_API_BASE_URL } from "@/lib/config";
 import type { BookingStatus } from "@/lib/booking-api";
-import { BOOKING_REPLY_ERROR, isApiLesson, isApiRecord } from "@/lib/api-response";
+import { BOOKING_REPLY_ERROR, isApiLesson, isApiRecord, validBookingTerms } from "@/lib/api-response";
 
 export type Student = {
   id: string;
@@ -50,6 +50,8 @@ export type MyBooking = {
   lessonType: { id: string; name: string; durationMinutes: number; priceCents: number };
   isPast: boolean;
   sameDayFeeApplies: boolean;
+  minimumNoticeHours?: number;
+  sameDayFeeCents?: number;
   sameDayFeeAutomatic?: boolean;
   /** Only a legacy lesson already paid under the old policy is locked. */
   changeLocked?: boolean;
@@ -459,7 +461,7 @@ export type Account = {
 };
 
 function isAccount(data: unknown): data is Account {
-  return isApiRecord(data) && validStudent(data.student) && Array.isArray(data.bookings) && data.bookings.every(isApiLesson) &&
+  return isApiRecord(data) && validBookingTerms(data) && validStudent(data.student) && Array.isArray(data.bookings) && data.bookings.every(isApiLesson) &&
     (data.series === undefined || (Array.isArray(data.series) && data.series.every((series) =>
       isApiRecord(series) && typeof series.id === "string" && Boolean(series.id)
     ))) &&

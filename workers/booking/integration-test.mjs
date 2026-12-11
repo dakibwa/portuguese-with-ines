@@ -2098,6 +2098,112 @@ await test("the 15 minutes after every lesson stay free for students, while Inê
   const moved = await call(legacyPath, { body: { startAt: "2026-10-06T16:15:00.000Z" } });
   assert.equal(moved.status, 200, await moved.clone().text());
 });
+await test("one or two weekly times claim exactly the dates reviewed, including skipped weeks", async () => {
+  for (const startAts of [selectedStarts.slice(0, 1), selectedStarts]) {
+    const user = await selectionFixture({ savedCard: startAts.length > 1 });
+    const block = date => booking("other-lesson", { owner: "bob", start: date + "T09:00:00.000Z", end: date + "T10:00:00.000Z" });
+    const preview = async () => {
+      const responses = await Promise.all(startAts.map(async startAt =>
+        (await call("/bookings/series/preview", { user, body: { startAt, weeks: 4 } })).json()));
+      return responses.flatMap(result => result.bookable).sort();
+    };
+    const confirm = expectedStartAts => call("/bookings", { user, body: selectionBody({ startAts, repeat: 4, expectedStartAts }) });
+    block("2026-09-21");
+    const reviewed = await preview();
+    assert.equal(reviewed.length, startAts.length * 4 - 1);
+    db.exec("DELETE FROM bookings WHERE id='other-lesson'");
+    assert.equal((await confirm(reviewed)).status, 409, "a newly free week cannot be added");
+    block("2026-09-28");
+    const revised = await preview();
+    assert.equal(revised.length, reviewed.length);
+    assert.equal((await confirm(reviewed)).status, 409, "the same count can still mean different weeks");
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM bookings WHERE student_id=?").get(user).n, 0);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM booking_series").get().n, 0);
+    const accepted = await confirm(revised);
+    assert.equal(accepted.status, 201);
+    const result = await accepted.json();
+    assert.deepEqual((startAts.length === 1 ? result.series : result.selection).booked, revised);
+    if (startAts.length === 1) {
+      const sent = new URLSearchParams(checkoutRequests.at(-1).body);
+      assert.equal(sent.get("metadata[series_id]"), result.series.id);
+      assert.equal(sent.get("metadata[selection_count]"), String(revised.length));
+      const event = selectionEvent(user, { count: revised.length, id: "evt_reviewed_series" });
+      event.data.object.metadata.series_id = result.series.id;
+      assert.equal((await webhook(event)).status, 200);
+    }
+    // A retry after losing the success reply must not create another series.
+    assert.equal((await confirm(revised)).status, 409);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM booking_series").get().n, startAts.length);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM bookings WHERE student_id=? AND status='confirmed'").get(user).n, revised.length);
+    assert.deepEqual(db.prepare("SELECT starts_at FROM bookings WHERE student_id=? ORDER BY starts_at").all(user).map(row => row.starts_at), revised);
+  }
+});
+
+await test("the reminder, cancellation and receipts honour the booked terms after a fee rise", async () => {
+  const user = await selectionFixture();
+  const originalClock = clock;
+  const original = db.prepare("SELECT key, value FROM settings WHERE key IN ('minimum_notice_hours','same_day_change_fee_cents','no_show_fee_cents')").all();
+  captureEmail();
+  Object.assign(env, { TEACHER_EMAIL: "ines@example.invalid", TEACHER_NOTIFICATIONS_ENABLED: "1" });
+  try {
+    const booked = await call("/bookings", { user, body: selectionBody({ startAts: [selectedStarts[0]] }) });
+    assert.equal(booked.status, 201);
+    const { manageToken } = await booked.json();
+    await drain();
+    sentEmails.length = 0;
+    db.exec("UPDATE settings SET value='48' WHERE key='minimum_notice_hours'; UPDATE settings SET value='1200' WHERE key IN ('same_day_change_fee_cents','no_show_fee_cents')");
+    const start = Date.parse(selectedStarts[0]);
+    clock = start - 22 * 3600000;
+    await sendLessonReminders(env);
+    assert.equal(sentEmails.length, 1, "the original free change window is still open");
+    assert.match(sentEmails[0].text, /Free to change or cancel until Sun 13 Sept, 20:00\. €5 to move or cancel later/);
+    sentEmails.length = 0;
+    clock = start - 5 * 3600000;
+    const cancelled = await call(`/bookings/${manageToken}/cancel`, { user, body: { expectedLateFeeCents: 500 } });
+    assert.equal(cancelled.status, 200);
+    await drain();
+    const row = db.prepare("SELECT * FROM bookings WHERE student_id=?").get(user);
+    assert.equal(row.same_day_fee_status, "paid");
+    assert.equal(row.same_day_fee_cents, 500);
+    assert.equal(sentEmails.length, 4, "cancellation and receipt for both student and teacher");
+    for (const mail of sentEmails) {
+      assert.ok(mail.text.includes("€5") && mail.text.includes("14 hours"), mail.subject);
+      assert.doesNotMatch(mail.text + mail.html, /€12|48 hours/);
+    }
+  } finally {
+    clock = originalClock;
+    for (const { key, value } of original) db.prepare("UPDATE settings SET value=? WHERE key=?").run(value, key);
+    releaseEmail();
+    delete env.TEACHER_EMAIL;
+    env.TEACHER_NOTIFICATIONS_ENABLED = "0";
+  }
+});
+
+await test("a change to any displayed fee or notice needs a fresh agreement before checkout", async () => {
+  const user = await selectionFixture({ savedCard: false });
+  const before = checkoutRequests.length;
+  const old = { minimumNoticeHours: 14, sameDayFeeCents: 500, noShowFeeCents: 500 };
+  const updated = { minimumNoticeHours: 48, sameDayFeeCents: 1200, noShowFeeCents: 1500 };
+  const save = ({ minimumNoticeHours, sameDayFeeCents, noShowFeeCents }) => call("/admin/settings", { user: "teacher",
+    body: { settings: { minimum_notice_hours: minimumNoticeHours, same_day_change_fee_cents: sameDayFeeCents, no_show_fee_cents: noShowFeeCents } } });
+  const confirm = expectedTerms => call("/bookings", { user, body: selectionBody({ startAts: [selectedStarts[0]], expectedTerms }) });
+  try {
+    assert.equal((await save(updated)).status, 200);
+    for (const key of Object.keys(old)) {
+      const refused = await confirm({ ...updated, [key]: old[key] });
+      assert.equal(refused.status, 409, key);
+      assert.equal((await refused.json()).review, "terms");
+    }
+    assert.equal(checkoutRequests.length, before);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM bookings").get().n, 0);
+    assert.equal((await confirm(updated)).status, 201);
+    const row = db.prepare("SELECT * FROM bookings WHERE student_id=?").get(user);
+    assert.deepEqual([row.notice_hours, row.agreed_same_day_fee_cents, row.agreed_no_show_fee_cents], [48, 1200, 1500]);
+  } finally {
+    await save(old);
+  }
+});
+
 await test("two weekly starts must share a week, snapshot private rates and keep both Porto times through DST", async () => {
   const user = await selectionFixture();
   await call("/me/recurring-rates", { user, body: { code: "TEST15", durationMinutes: 60 } });
@@ -5708,6 +5814,8 @@ await test("her receipts list each amount paid or due for a month's lessons, wit
   // A free lesson that happened, and a record: nothing to issue for either.
   booking("r-free", { owner: "receipts", payment: "free", ...at("11", "09") });
   db.prepare("UPDATE bookings SET amount_cents = 0 WHERE id = 'r-free'").run();
+  // Midnight in Porto falls on the previous UTC date in summer.
+  booking("r-september", { owner: "receipts", payment: "paid", start: "2026-08-31T23:00:00.000Z", end: "2026-09-01T00:00:00.000Z" });
   booking("r-recorded", { owner: "receipts", payment: "recorded", ...at("12", "09") });
   db.prepare("UPDATE bookings SET status = 'cancelled' WHERE id = 'r-cancelled'").run();
   try {
@@ -5725,7 +5833,7 @@ await test("her receipts list each amount paid or due for a month's lessons, wit
       ["r-fee:fee", "Late change fee", 500, "card", "paid", true],
       ["r-due:lesson", "60-minute lesson", 1500, "card", "due", false]
     ], "a cancelled lesson with no money moved, a free lesson and a record have no line");
-    assert.ok(mine.every((line) => line.nif === "123456789" && line.studentName === "Test Student"));
+    assert.ok(mine.every((line) => line.studentId === "receipts" && line.nif === "123456789" && line.studentName === "Test Student"));
     assert.equal(mine.find((line) => line.id === "r-card:lesson").stripePaymentIntent, "pi_card");
     assert.equal(mine.find((line) => line.id === "r-fee:fee").stripePaymentIntent, "pi_fee");
   } finally {
@@ -7337,6 +7445,12 @@ await testWithTeachingWeek("Book again refuses all but their own free, settled c
     const priced = await cancelledLesson("rita", "rebook-price", "2026-10-16T10:00:00.000Z");
     assert.deepEqual(await rebookOffered(priced.manage), [true, 2500]);
     const rows = count();
+    const stale = await call(`/bookings/${priced.manage}/rebook`, { user: null, body: {
+      expectedPriceCents: 2500, expectedTerms: { minimumNoticeHours: 14, sameDayFeeCents: 0, noShowFeeCents: 500 }
+    } });
+    assert.equal(stale.status, 409);
+    assert.equal((await stale.json()).review, "terms");
+    assert.equal(count(), rows);
     forgetRebookLimits();
     const wrong = await rebook(priced.manage, 1500);
     assert.equal(wrong.status, 409);
@@ -9122,7 +9236,8 @@ await test("homework student emails (including unwelcomed sign-in link), take-ba
     assert.equal(pulledProg.answers.q1, "conta", "student answers preserved after take-back");
 
     // Resubmit and let Inês return feedback -> emails Alice AND refuses take-back
-    const resub = await (await call(`/me/homework/${aliceLesson}/submit`, { body: { answers: { q1: "conta" }, updatedAt: pulledProg.updatedAt } })).json();
+    const resub = await call(`/me/homework/${aliceLesson}/submit`, { body: { answers: { q1: "conta" }, updatedAt: pulledProg.updatedAt } });
+    assert.equal(resub.status, 200);
     const tView = await (await call(`/admin/lessons/${aliceLesson}/homework`, { method: "GET", user: "teacher" })).json();
     const attempt = tView.progress.submission;
     const ret = await call(`/admin/lessons/${aliceLesson}/homework/return`, {

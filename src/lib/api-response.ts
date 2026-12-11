@@ -12,6 +12,13 @@ export function isApiAmount(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
+/** Older Workers may omit terms. A present value must be usable as quoted. */
+export function validBookingTerms(data: Record<string, unknown>) {
+  return ["minimumNoticeHours", "sameDayFeeCents", "noShowFeeCents"].every(key =>
+    data[key] === undefined || (isApiAmount(data[key]) && Number.isInteger(data[key]))
+  );
+}
+
 /** The lesson fields that booking and account views render directly. */
 export function isApiLesson(value: unknown): boolean {
   if (!isApiRecord(value) || !isApiRecord(value.lessonType)) return false;
@@ -26,6 +33,6 @@ export function isApiLesson(value: unknown): boolean {
     ["studentName", "studentEmail", "studentTimezone", "notes", "meetingUrl"].every((field) =>
       value[field] == null || typeof value[field] === "string"
     ) &&
-    ["sameDayFeeCents", "amountCents"].every((field) => value[field] == null || isApiAmount(value[field])) &&
+    ["minimumNoticeHours", "sameDayFeeCents", "amountCents"].every((field) => value[field] == null || isApiAmount(value[field])) &&
     (value.sameDayFeeAutomatic === undefined || typeof value.sameDayFeeAutomatic === "boolean");
 }
