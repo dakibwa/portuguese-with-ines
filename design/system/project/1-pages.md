@@ -24,10 +24,10 @@ One page for booking and for a student's own lessons. Its banner says `Book a Le
 
 1. **Choose:** the booking bar (Lesson, Where, Length with its price) over the calendar; a chosen day brings its times beside it. Cards: BookingPage, BookingBar, Segmented, SelectionBar.
 2. **Sign in or create an account**, the chosen lessons kept on the left. Card: SignIn.
-3. **Confirm:** one card with a note, the payment facts, the agreement and the action naming what it books. Cards: ConfirmBooking, PaymentFacts, Agreement.
+3. **Confirm:** weekly bookings show the checked dates and times under the chosen starts. One card holds the note, payment facts, agreement and action naming what it books. Cards: ConfirmBooking, PaymentFacts, Agreement.
 4. **Booked:** the lessons, Join Google Meet and the way to Your lessons, with the lesson's mark landing in the corner. Card: BookingSuccess.
 
-Signed in, the same page is **Your lessons**: the next lesson and the month with every lesson on it; a lesson opens to Change or Cancel; the account menu's places are Your lessons, Past lessons, Homework and Edit details. A student Inês invited arrives by a link to Welcome, adds an email if they have none, confirms card payments for the lessons she added, then sees their lessons. Cards: YourLessons, LessonDialog, PastLessons, YourDetails, Welcome, EmailPrompt, CardPrompt, BookingAlert, PhoneYourLessons, PhoneConfirm.
+Signed in, the same page is **Your lessons**: the next lesson and the month with every lesson on it; a lesson opens to Change or Cancel, with a choice of This lesson or Every week on an active repeat. Students can see which dates would change and which would stay. On this page, the account menu's places are Your lessons, Past lessons, Homework and Edit details. A student Inês invited arrives by a link to Welcome, adds an email if they have none, confirms card payments for the lessons she added, then sees their lessons. Cards: YourLessons, LessonDialog, PastLessons, YourDetails, Welcome, EmailPrompt, CardPrompt, BookingAlert, PhoneYourLessons, PhoneConfirm.
 
 Terms & privacy is a dialog over any page (Terms).
 

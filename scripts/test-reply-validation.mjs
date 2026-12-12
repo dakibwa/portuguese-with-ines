@@ -27,7 +27,7 @@ registerHooks({
 process.env.NEXT_PUBLIC_BOOKING_API_BASE_URL = "https://booking.example.invalid";
 
 const { BOOKING_REPLY_ERROR } = await import("@/lib/api-response");
-const { cancelBooking, createBooking, fetchAvailability, fetchBooking, forgetAvailability, listLessonTypes, previewSeries, rescheduleBooking, rescheduleSeries } = await import("@/lib/booking-api");
+const { cancelBooking, createBooking, fetchAvailability, fetchBooking, forgetAvailability, listLessonTypes, previewSeries, rescheduleBooking, rescheduleSeries, stopSeries } = await import("@/lib/booking-api");
 const { createBookingFor, fetchBookings, fetchSchedule, saveDayOff, saveRules } = await import("@/lib/admin-api");
 const { confirmEmailChange, fetchMe, requestEmailChange } = await import("@/lib/auth-api");
 
@@ -154,6 +154,17 @@ test("a stalled availability read releases the calendar for a fresh retry", asyn
   assert.deepEqual((await availability()).slotsByDate, slotsByDate);
 });
 
+test("a stalled lesson read releases the fee check without retrying a write", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  globalThis.fetch = (_url, { signal }) => new Promise((_resolve, reject) => {
+    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+  });
+  const pending = assert.rejects(fetchBooking("fixture"), /Checking your lesson took too long/);
+  t.mock.timers.tick(15_000);
+  await pending;
+  await accepted(() => fetchBooking("fixture"), { booking: lesson, isPast: false, sameDayFeeApplies: false });
+});
+
 test("a managed lesson that ends at no time is unreadable", async () => {
   const managed = () => fetchBooking("fixture");
   await accepted(managed, { booking: lesson, isPast: false, sameDayFeeApplies: false });
@@ -185,6 +196,10 @@ test("a booking, cancellation or move is only reported done with a readable ackn
   const series = () => rescheduleSeries("session", "weekly", lesson.startAt);
   await accepted(series, { ok: true, moved: 1, bookings: [lesson], kept: [] });
   await refused(series, { ok: true, moved: 1, bookings: [null], kept: [] }); // move-series
+  const stop = () => stopSeries("session", "weekly", true);
+  const stopped = { ok: true, stopped: true, cancelled: 2, kept: 1, refunded: 0, pendingRefunds: 1 };
+  await accepted(stop, stopped);
+  await refused(stop, { ...stopped, kept: 0 }); // A pending refund is one of the reservations kept.
   // Her own lesson for a student, too: no acknowledgment, no "emailed".
   const forStudent = () => createBookingFor("teacher", { studentId: "rui", lessonType: "single", startAt: lesson.startAt, location: "online", notes: "" });
   await accepted(forStudent, { booking: { reference: "TEST-manual" } });

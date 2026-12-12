@@ -254,11 +254,82 @@ try {
         await startChoices(page, [startAt]);
         await selectRadio(page, "Weekly");
         const warning = page.getByRole("region", { name: "Weekly lesson availability", exact: true });
-        await expect(warning).toContainText("One week is already taken");
-        await expect(warning.locator("li [aria-hidden=true]")).toHaveText(skipped.label);
-        await expect(warning).not.toContainText(/01:30|02:30/);
+        await expect(warning).toContainText("Not included");
+        await expect(warning.locator(".booking-skipped li [aria-hidden=true]")).toHaveText(skipped.label);
+        await expect(warning.locator(".booking-skipped")).not.toContainText(/01:30|02:30/);
         await check(state); cases += 1;
       } finally { await state.context.close(); }
+    }
+
+    // A later lesson opens a run with a gap. The first date can still
+    // change on its own (6 hours), but falls inside the weekly 14 hours.
+    {
+      const waiting = deferred(), writes = [], reads = [];
+      const starts = ["2026-10-12T08:00:00.000Z", "2026-10-19T16:00:00.000Z", "2026-11-02T17:00:00.000Z"];
+      const bookings = starts.map((startAt, i) => ({
+        ...lesson, reference: `weekly-${i}`, seriesId: "weekly", manageToken: i === 2 ? "fixture" : `earlier-${i}`,
+        startAt, endAt: new Date(Date.parse(startAt) + 3600000).toISOString(), minimumNoticeHours: i ? 14 : 6,
+        lessonType: { ...lesson.lessonType, priceCents: i === 1 ? 1800 : 2500 }
+      }));
+      const state = await fixture(width, async (path, request) => {
+        if (path === "/me") return { json: { student, bookings, series: [{ id: "weekly", weekday: 1, minuteOfDay: 1020 }], minimumNoticeHours: 14 } };
+        if (path === "/bookings/fixture") return { json: { booking: bookings[2], isPast: false, sameDayFeeApplies: false, recurring: true } };
+        if (path === "/availability") {
+          const query = new URL(request.url()).searchParams;
+          if (query.has("series")) reads.push(query.has("manage"));
+          return { json: availability([...starts, "2026-10-19T17:00:00.000Z"], 60) };
+        }
+        if (path === "/series/weekly/stop") {
+          writes.push(request.postDataJSON());
+          await waiting.promise;
+          return { status: 409, json: { error: "Please review your lessons." } };
+        }
+        return null;
+      });
+      try {
+        const { page } = state;
+        await page.clock.setFixedTime(new Date("2026-10-12T00:00:00Z"));
+        await page.goto(`${base}/book/?manage=fixture`);
+        const dialog = page.getByRole("dialog");
+        await dialog.getByText("Weekly lesson", { exact: true }).waitFor();
+        await dialog.getByRole("button", { name: "Change", exact: true }).click();
+        await selectRadio(page, "Every week");
+        await expect(dialog.locator(".slot-grid button[aria-pressed=true]")).toHaveText("17:00");
+        await expect(dialog.locator("button[data-date-key='2026-10-19']")).toHaveAttribute("aria-pressed", "true");
+        assert.deepEqual(reads, [false], "The authenticated weekly lookup needs no individual link");
+        await expect(dialog.getByRole("button", { name: "Change every week" })).toBeDisabled();
+        await dialog.getByRole("button", { name: "18:00" }).click();
+        const changes = dialog.getByRole("list", { name: "Proposed lesson changes" }).getByRole("listitem");
+        await expect(changes).toHaveCount(3);
+        await expect(changes.first()).toContainText("Stays");
+        await expect(changes.nth(1)).toContainText("€18");
+        await expect(changes.last().locator("time").last()).toHaveAttribute("datetime", "2026-11-02T18:00:00.000Z");
+        await dialog.getByRole("button", { name: "Back", exact: true }).click();
+        await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+        await selectRadio(page, "Every week");
+        const cancel = dialog.getByRole("button", { name: "Cancel 2 lessons" });
+        await expect(cancel).toBeEnabled();
+        await dialog.getByRole("button", { name: "Stop repeating" }).click();
+        await expect(dialog.getByRole("button", { name: "Stopping…" })).toBeDisabled();
+        await expect(cancel).toBeDisabled();
+        await expect(dialog.getByRole("list", { name: "Lessons to keep" }).getByText("Stays", { exact: true })).toHaveCount(3);
+        await page.keyboard.press("Escape");
+        await expect(dialog).toBeVisible();
+        waiting.resolve();
+        await expect(dialog.getByRole("alert")).toContainText("Please review your lessons.");
+        await expect(cancel).toBeEnabled();
+        assert.deepEqual(writes, [{ cancelRemaining: false }]);
+        // The evening before, the same account data can describe either
+        // legacy lesson-day consent or current terms. Don't promise a count.
+        await page.clock.setFixedTime(new Date("2026-10-11T22:00:00Z"));
+        await page.goto(`${base}/book/?manage=fixture`);
+        await dialog.getByText("Weekly lesson", { exact: true }).waitFor();
+        await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+        await selectRadio(page, "Every week");
+        await expect(dialog.getByText("May stay", { exact: true })).toBeVisible();
+        await expect(dialog.getByRole("button", { name: "Cancel eligible lessons" })).toBeEnabled();
+        await check(state); cases += 1;
+      } finally { waiting.resolve(); await state.context.close(); }
     }
 
     // A failed older save cannot discard the latest complete date choice.
@@ -669,7 +740,10 @@ try {
           await expect(page.locator(".booking-confirm-button")).toBeDisabled();
           recovered = true;
           await page.getByRole("button", { name: "Try again", exact: true }).press("Enter");
-          await expect(page.getByRole("region", { name: "Weekly lesson availability", exact: true })).toHaveCount(0);
+          const review = page.getByRole("region", { name: "Weekly lesson availability", exact: true });
+          await expect(review.locator("time")).toBeVisible();
+          assert.equal(Date.parse(await review.locator("time").getAttribute("datetime")), Date.parse(at(9)));
+          await expect(review.getByRole("button", { name: "Try again" })).toHaveCount(0);
           await expect(agree).toBeEnabled();
           await expect(agree).toHaveAttribute("aria-pressed", "false");
           await expect(page.getByRole("radio", { name: "4 weeks", exact: true })).toBeChecked();

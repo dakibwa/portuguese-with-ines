@@ -2138,20 +2138,6 @@ p.lesson-when > span {
   flex: 1 1 100%;
 }
 
-/* Where a long filled label takes the row (Cancel all booked lessons), its
-   pair keeps to its own width beneath rather than stretching after it. */
-.lesson-manage-dialog__actions--lead > .button--quiet {
-  flex: 0 1 auto;
-}
-
-/* On a 320px phone `Cancel all booked lessons` broke onto a second line; it
-   gives up some side padding there, as the weekly choices always have. */
-@media (max-width: 360px) {
-  .lesson-manage-dialog__actions--lead > .button--coral {
-    padding-inline: 0.5rem;
-  }
-}
-
 /* On a phone the booked card's and a day's pair do the same, rather than
    each taking the full width whatever its label. */
 @media (max-width: 560px) {
@@ -2628,11 +2614,6 @@ p.lesson-when > span {
   white-space: normal;
 }
 
-/* Where the form stacks under the calendar on a wider screen (a phone on its
-   side), it has the change overlay's whole width, and the pair shares one row
-   in equal halves, the longest labels included (Change every week, Keep
-   current schedule). Beside the calendar, and on an upright phone, they stay
-   stacked. */
 /* Stacked, the one filled button keeps the panel's width, as the sliders
    above it do; its quiet way back is as wide as its words (11 November 2026). */
 .unified-calendar__panel .manage-booking__actions > .button--quiet {
@@ -2648,6 +2629,28 @@ p.lesson-when > span {
 
   .unified-calendar__panel .manage-booking__actions > .button--quiet {
     width: 100%;
+  }
+}
+
+/* The short way back leaves room for the weekly action beside it and
+   the first few dates above, even with the calendar on top. */
+.unified-calendar__move--weekly {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+}
+
+.unified-calendar__move--weekly .manage-booking__actions {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+@container booking (max-width: 699px) {
+  .unified-calendar--managed-overlay:has(.unified-calendar__move--weekly) {
+    row-gap: 0.25rem;
+  }
+
+  .unified-calendar--managed-overlay:has(.unified-calendar__move--weekly) .unified-calendar__grid {
+    padding-bottom: 0.3rem;
   }
 }
 
@@ -4681,67 +4684,120 @@ p.lesson-when > span {
   opacity: 0.85;
 }
 
-/* The weeks a student will NOT have: a card shaped like the lesson rows above
-   it, in coral, with each clashing lesson a coral chip, so it reads as part of
-   the selection rather than a footnote to it. */
-.booking-skipped {
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
-  align-items: start;
-  border: 1.5px solid var(--coral);
-  border-radius: var(--squiggle-field);
-  padding: 0.85rem 0.95rem;
-  background: rgba(239, 93, 60, 0.08);
-  gap: 0.75rem;
-}
-
-.booking-skipped__mark {
-  display: grid;
-  width: 56px;
-  height: 56px;
-  place-items: center;
-  border-radius: var(--squiggle-thumb);
-  background: rgba(239, 93, 60, 0.16);
-  color: var(--coral-action);
-}
-
-.booking-skipped__copy {
-  display: grid;
+/* Dates sit directly on the sheet. Two short rows on a phone, four
+   across when the confirmation column has room. */
+.weekly-dates {
   min-width: 0;
-  gap: 0.3rem;
+  color: var(--ink);
+  font: 400 0.82rem/1.45 var(--ui);
 }
 
-.booking-skipped p {
-  margin: 0;
-  font-size: 0.875rem;
-  line-height: 1.5;
+.booking-success > .weekly-dates {
+  width: 100%;
+  margin-top: 1.2rem;
 }
 
-.booking-skipped .booking-skipped__title {
-  color: var(--coral-action);
-  font-family: var(--ui);
-  font-size: 1rem;
-  font-weight: 700;
-}
-
+.weekly-dates__head,
+.weekly-dates__changes li,
+.weekly-dates__when,
+.weekly-dates__result,
+.booking-skipped,
 .booking-skipped ul {
   display: flex;
+  align-items: center;
+  gap: 0.2rem 0.55rem;
+}
+
+.weekly-dates__head,
+.weekly-dates__changes li {
   flex-wrap: wrap;
-  margin: 0.25rem 0 0;
+  justify-content: space-between;
+}
+
+.weekly-dates__head {
+  color: var(--lavender-ink);
+  text-wrap: pretty;
+}
+
+.weekly-dates ol,
+.booking-skipped ul {
+  margin: 0;
   padding: 0;
   list-style: none;
-  gap: 0.4rem;
+}
+
+.weekly-dates ol {
+  margin-top: 0.35rem;
+}
+
+.weekly-dates__times {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.6rem), 1fr));
+  gap: 0 1rem;
+}
+
+.weekly-dates li {
+  border-top: 1px solid var(--rule-soft);
+  padding-block: 0.38rem;
+}
+
+.weekly-dates time {
+  display: block;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.weekly-dates time small {
+  display: block;
+  color: var(--lavender-ink);
+  font-size: 0.76rem;
+  white-space: normal;
+}
+
+.weekly-dates__when,
+.weekly-dates__result,
+.booking-skipped,
+.booking-skipped ul {
+  flex-wrap: wrap;
+}
+
+.weekly-dates__when {
+  gap: 0.12rem 0.35rem;
+}
+
+.weekly-dates__when > span:not(.visually-hidden) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  font-weight: 600;
+}
+
+.weekly-dates__when > span time {
+  font-weight: 400;
+}
+
+.weekly-dates__result {
+  margin-left: auto;
+  justify-content: flex-end;
+  color: var(--lavender-ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.weekly-dates__cancel,
+.booking-skipped {
+  color: var(--coral-action);
+}
+
+.booking-skipped {
+  margin-top: 0.35rem;
+  font: 600 0.82rem/1.45 var(--ui);
 }
 
 .booking-skipped li {
-  border: 1px solid var(--coral);
   border-radius: var(--squiggle-chip);
-  padding: 0.3rem 0.7rem;
+  padding: 0.25rem 0.6rem;
   background: var(--paper-light);
-  color: var(--coral-action);
-  font-family: var(--ui);
-  font-size: 0.85rem;
-  font-weight: 700;
 }
 
 .student-details-form label em,

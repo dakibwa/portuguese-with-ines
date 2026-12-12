@@ -24,7 +24,7 @@ Each piece in one line: what it is, then the first line of what you write. Writt
 
 - **CardPrompt** Confirm your card payments: the lessons Inês added with their prices, the two fee facts, the authorisation, and Agree & add card.
 - **EmailPrompt** Add your email: asked first when a student with no email arrives, with their lessons held back until it is sent.
-- **LessonDialog** A booked lesson opened from the calendar: what and when, Join Google Meet, Change or Cancel, and, for a weekly one, Manage weekly lessons.
+- **LessonDialog** A booked lesson opens from the calendar with its details, Join Google Meet, Change and Cancel.
 - **PastLessons** Lessons already had, newest first, under the calendar in Your lessons.
 - **YourDetails** Edit details: one list of the student's splat, name, email, card, NIF, where they live, any price of their own and a code from Inês, each a raised row with a pencil at its end.
 - **YourLessons** A student's home on the site: their name and Book a lesson on one row, the next lesson, then the month with every booked and weekly lesson on it.

@@ -1104,6 +1104,8 @@ removes its unopened card-setup hold while retaining confirmed lessons.
   length with its price (the trial's fixed length instead); and for weekly
   lessons 4, 6, 8 weeks or `Ongoing`. Each choice changes in place and the free
   days follow it, so duration is always settled before times are offered.
+  Opening a lesson and rechecking its fee before a change both allow 15 seconds
+  for a reply. This deadline applies only to reads. A save is never retried automatically.
   If a free-times request stalls for 15 seconds, the calendar offers
   `Try again` and a link to message Inês. Retrying asks for fresh times. Students may choose a time while lesson prices
   and payment terms load. Paid confirmation waits for verified terms. After
@@ -1111,8 +1113,12 @@ removes its unopened card-setup hold while retaining confirmed lessons.
   A returning signed-in student opens directly on their lessons calendar, whose
   top-right `Book a lesson` opens the same bar and calendar. After the starting
   time is chosen, the journey goes straight to confirmation while later weeks
-  are checked. A fully available repeat stays quiet; only clashing weeks or a
-  failed availability check take space before booking.
+  are checked. The first four available dates and times appear below the
+  chosen starts, with every later date a press away. Both weekly starts share
+  one list in date order. The student sees the local day and time for each
+  online lesson, including weeks when the clocks change on different days.
+  In-person lessons use Porto time. The success screen uses the dates the
+  booking returned. One-off lessons keep their short summary.
   Viewing lessons is one calendar card that carries the account too: `Your
   lessons` with a `?` tooltip, the student's name beneath it as the account's
   menu, and `Book a lesson`; then the next lesson with its Meet link, then the
@@ -1321,15 +1327,25 @@ while validation runs. Inês's own future bookings and changes also check the sa
   `cancelRemaining` cancels them too. It applies the same payment policy as an
   individual cancellation: a future paid lesson is refunded, an uncharged one
   is never charged, and a lesson inside the 14-hour window remains booked. A selected
-  weekly lesson's `Cancel`, set to `Every week`, offers `Cancel all booked
-  lessons` (`cancelRemaining: true`) and a quiet `Stop repeating` (`false`);
-  the step states what each does and is itself the confirmation.
+  weekly lesson's `Cancel`, set to `Every week`, shows the dates to cancel
+  and those expected to stay, including payments still processing.
+  The main action counts the lessons to cancel (`cancelRemaining: true`).
+  `Stop repeating` keeps all booked dates (`false`) and is the only action
+  when none can be cancelled. Confirmation uses the returned totals and
+  calls out pending refunds. The account refresh supplies individual statuses.
 - **Moving a recurrence moves every future confirmed occurrence together.**
   The student chooses the new weekly anchor, length, and location through the
   same compact change-booking controls, under `Change` set to `Every week`. It
   starts on the run's first lesson outside the notice window, the anchor the
-  Worker lays the run out from, so keeping that time keeps every week in
-  place; a later lesson opened never shifts the earlier ones. Each lesson
+  Worker lays the run out from. Opening a later lesson does not shift the
+  earlier ones. The browser shows a proposal from the confirmed upcoming
+  lessons, their individual prices and the current series notice period.
+  A one-lesson change uses that lesson’s own terms. Only the Worker can check
+  every date, the original consent terms and payments at save time.
+  Some older agreements start notice on the Porto calendar day of the
+  lesson. The account response omits the consent version. If the available
+  flags leave the overnight outcome open, both previews say `May stay` and
+  cancellation avoids promising a count. Each lesson
   takes the new day and time in its own week of the run (the week it sits
   nearest, counted from that anchor as her every-week change counts them, and
   never two in one week), so a week the student cancelled, or one skipped when
