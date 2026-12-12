@@ -10,21 +10,19 @@
    every token on each ground, each component as its real markup under the
    product's own stylesheet, and the pictures.
 
-     node design/system/make/site.mjs [OUT]
-         here: builds the system with build.mjs, which stands beside this
-         file, into OUT (design/system/page/ unless named) and draws it
+     node design/system/make/site.mjs
+         in a product, find its single design/claude-design/index.html.
+         Use the product's own refresh command to update that file.
      node site.mjs --system DIR [--out OUT]
-         anywhere: draws the system kept in DIR (OUT is DIR-page/ unless named;
-         page/ beside it for a system kept in design/system/project, which
-         git ignores there)
+         for standalone systems, draw DIR in a separate output folder.
+         Product exports for testing belong outside the design folder.
      node site.mjs --system DIR --brief FILE [--check]
          compiles DIR into one compact, deterministic Markdown design brief at
          FILE (ready for Claude Design or any AI chat); --check (or
          --brief-check FILE) verifies FILE matches DIR and exits 1 on drift.
          Only an earlier generated brief may be replaced.
 
-   Open OUT/index.html. The page is a view: change the files, then run this
-   again; never edit the page, and never commit it.
+   Standalone exports are temporary. Keep the product reference in Git.
 
    THE SAME FILE SERVES EVERY REPOSITORY. Its home is
    dakibwa/design-system-page: change it there first, then copy it into each
@@ -511,9 +509,25 @@ if (BRIEF) {
   process.exit(0);
 }
 
-// in the shared layout the page goes in design/system/page, which git ignores there
-const target = resolve(OUTARG || (native ? join(HERE, '..', 'page') : join(dirname(SOURCE), basename(SOURCE) === 'project' ? 'page' : basename(SOURCE) + '-page')));
+// Old commands must never replace a measured page with the generic renderer.
+const design = resolve(SOURCE, '../..');
+const folder = join(design, 'claude-design');
+const product = basename(design) === 'design' && SOURCE === join(design, 'system', 'project') && existsSync(folder);
+const target = resolve(OUTARG || join(dirname(SOURCE), basename(SOURCE) === 'project' ? 'page' : basename(SOURCE) + '-page'));
 const destination = canonical(target);
+if (product && (contains(design, target) || contains(design, destination))) {
+  const page = join(folder, 'index.html');
+  if (target !== join(design, 'system', 'page') && target !== folder) {
+    console.error(`Use ${page} or choose a temporary output outside ${design}`);
+    process.exit(1);
+  }
+  if (!lstatSync(page, { throwIfNoEntry: false })?.isFile()) {
+    console.error(`Missing ${page}. Follow the refresh instructions in design/system/README.md`);
+    process.exit(1);
+  }
+  console.log(page);
+  process.exit(0);
+}
 if (contains(SOURCE, destination) || contains(destination, SOURCE)) throw new Error('choose an output folder separate from the source');
 if (lstatSync(target, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error('choose a real output directory');
 
@@ -663,7 +677,7 @@ const byName = Object.fromEntries(colours.map(t => [t.name, t]));
 const valueIn = (t, theme) => typeof t.value === 'string' ? t.value : (t.value[theme] ?? t.value[first]);
 // a colour as it paints: an alias followed to the token it names
 function paint(name, theme, seen = new Set()) {
-  if (!byName[name]) return null;
+  if (!Object.hasOwn(byName, name)) return null;
   const v = valueIn(byName[name], theme), alias = /^\{(.+)\}$/.exec(v);
   if (!alias) return v;
   return seen.has(name) ? null : paint(alias[1], theme, seen.add(name));
@@ -754,7 +768,21 @@ function gallery({ group, files }) {
 }
 
 /* ---- the token views ---- */
-const swatch = t => `<article class="swatch"><div class="chips">${themes.map(th => `<i style="background:${esc(paint(t.name, th) || 'transparent')}" title="${esc(themeName[th])}: ${esc(valueIn(t, th))}"></i>`).join('')}</div>
+// Neighbouring chips can have different themes. Keep each one's variables local
+// and let CSS evaluate the mixes, fallbacks and cycles. The map visits each
+// colour once, including references added while following a chain.
+function chipStyle(name, theme) {
+  const value = paint(name, theme) || 'transparent';
+  if (!/var\(/i.test(value)) return `background:${value}`;
+  const vars = new Map([[name, value]]);
+  for (const css of vars.values()) for (const [, ref] of css.matchAll(/var\(\s*--([\w-]+)/gi)) {
+    if (vars.has(ref)) continue;
+    const colour = paint(ref, theme);
+    if (colour) vars.set(ref, colour);
+  }
+  return `background:var(--${name})` + [...vars].map(([key, v]) => `;--${key}:${v}`).join('');
+}
+const swatch = t => `<article class="swatch"><div class="chips">${themes.map(th => `<i style="${esc(chipStyle(t.name, th))}" title="${esc(themeName[th])}: ${esc(valueIn(t, th))}"></i>`).join('')}</div>
   <h4>${esc(t.name)}${howTag(t)}</h4><p class="values">${themes.map(th => `<span>${themes.length > 1 ? esc(themeName[th]) + ' ' : ''}<code>${esc(valueIn(t, th))}</code></span>`).join('')}</p><p>${inline(t.usage || '')}</p></article>`;
 // colours under the headings page.json gives them; a heading with no pattern takes the rest
 const sets = (page.colours?.length ? page.colours : [['', '']]).map(([heading, pattern]) => ({ heading, test: pattern ? new RegExp(pattern) : null }));
@@ -764,7 +792,7 @@ const colourView = `${themes.length > 1 ? `<p>every colour on its grounds, in th
   return set.length ? `${s.heading ? `<h3>${esc(s.heading)}</h3>` : ''}<div class="swatches">${set.map(swatch).join('')}</div>` : '';
 }).join('');
 const typeView = (tokens.type?.groups ?? []).map(g => `<h3>${esc(String(g.name).toLowerCase())}</h3>` + (g.styles ?? []).map(s =>
-  `<article class="specimen"><div class="say" style="font-family:${esc(tokens.type.families?.[s.family ?? g.family] ?? 'inherit')};font-size:${esc(s.fontSize)};line-height:${esc(s.lineHeight)};font-weight:${esc(s.fontWeight)};letter-spacing:${esc(s.letterSpacing || 'normal')}">${esc(page.samples?.[s.name] || page.sample || 'The quick brown fox jumps over the lazy dog')}</div>
+  `<article class="specimen"><div class="say" style="font-family:${esc(tokens.type.families?.[s.family ?? g.family] ?? 'inherit')};font-size:${esc(s.fontSize)};line-height:${esc(s.lineHeight)};font-weight:${esc(s.fontWeight)}${s.fontStyle ? ';font-style:' + esc(s.fontStyle) : ''};letter-spacing:${esc(s.letterSpacing || 'normal')}">${esc(page.samples?.[s.name] || page.sample || 'The quick brown fox jumps over the lazy dog')}</div>
    <p><b>${esc(s.name)}</b>${s.selector ? ' <code>' + esc([].concat(s.selector).join(', ')) + '</code>' : ''} ${esc(s.fontSize)} / ${esc(s.lineHeight)}, weight ${esc(s.fontWeight)}${s.letterSpacing ? ', ' + esc(s.letterSpacing) : ''}</p></article>`).join('')).join('')
   + (Object.keys(tokens.type?.families ?? {}).length ? `<h3>the faces</h3>${Object.entries(tokens.type.families).map(([k, v]) => `<p><b>${esc(k)}</b> <code>${esc(v)}</code></p>`).join('')}` : '');
 // Let the browser measure lengths in its own font and viewport. A variable,

@@ -24,6 +24,7 @@
      design/system/project/    the design system
      design/system/make/       this file and site.mjs, and the repository's own tools
      design/system/README.md   what the folder is and how to run them
+     design/claude-design/index.html   the single visual reference when adopted
      design/README.md          other design notes, if any: background
 
    THE FORMAT, IN SHORT (full text: dakibwa/design-system-page, design/README.md)
@@ -191,7 +192,7 @@ else {
   if (who != null && squash(who) !== squash(WHO_WINS)) error('first-screen', 'README.md', '"Who wins" is not the fixed text, word for word');
 }
 
-/* ---- where it lives: the same folders in every repository ---- */
+/* ---- where it lives: one design/claude-design/index.html per product ---- */
 const PLACE = 'design/system/project', TOOLS = 'design/system/make';
 const fromRoot = p => relative(ROOT, real(p)).split(sep).join('/');
 const outside = path => path === '..' || path.startsWith('..' + sep) || isAbsolute(path);
@@ -329,8 +330,7 @@ if (cards.length) {
   }
 }
 
-// every path "Where things are" names exists (after the index is written); a path git ignores, like
-// the drawn page, is made rather than kept, so it need not exist yet
+// Paths in "Where things are" must exist unless generated and ignored.
 const ignored = p => { try { execFileSync('git', ['-C', ROOT, 'check-ignore', '-q', p], { stdio: 'ignore' }); return true; } catch { return false; } };
 for (const p of ticks(section(readme, 'Where things are'))) if (/^[\w.@-]+(\/[\w.@-]*)+$|^[\w.@-]+\.(md|json|html|css|png|svg|webp|mjs|js)$/.test(p) && !existsSync(sys(p)) && !existsSync(root(p)) && !ignored(p) && !ignored(relative(ROOT, sys(p)))) error('links', 'README.md', `"Where things are" names ${p}, which does not exist`);
 
@@ -343,6 +343,17 @@ const walk = (base, out) => {
   }
   return out;
 };
+// Check adopted projects even if the whole reference folder was removed.
+// App entry points and per-component preview.html files are independent.
+const reference = 'design/claude-design/index.html';
+if (fromRoot(SYSTEM) === PLACE && (agents?.includes(reference) || isDir(root('design/claude-design')))) {
+  const doc = lstatSync(root(reference), { throwIfNoEntry: false });
+  if (!doc?.isFile() || !doc.size) error('reference', reference, 'restore the design page using design/system/README.md');
+  for (const path of walk('design', [])) {
+    if (path !== reference && path.endsWith('/index.html')) error('reference', path, 'keep only ' + reference + ' under design/');
+  }
+}
+
 const globRe = g => { let re = ''; for (let i = 0; i < g.length; i++) { const c = g[i]; if (c === '*') { if (g[i + 1] === '*') { i++; if (g[i + 1] === '/') { i++; re += '(?:.*/)?'; } else re += '.*'; } else re += '[^/]*'; } else if (c === '?') re += '[^/]'; else re += escRe(c); } return new RegExp(`^${re}$`); };
 // a glob's files, walking only from the folder its fixed part names
 function expand(g) {
