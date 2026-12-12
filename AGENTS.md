@@ -28,23 +28,10 @@ Worker with its D1 database for bookings, payments and accounts.
 
 ## Design
 
-The design system is `design/system/project/`: plain files in this repository,
-written for agents and kept on no account or design tool. Read its `README.md`
-before you design or build anything: it says what makes a screen this
-product's, how it is written, where everything is, the rules, which file wins
-and how to check your work. Where another design document here differs from it,
-the system wins. When a change alters the look, correct the system in the same
-change. Before you finish, run
-`node design/system/make/check.mjs --system design/system/project`; it must
-report no errors. `design/system/make/check.mjs` and `site.mjs` are shared by
-all of Dan's products: change them in `dakibwa/design-system-page`, then copy
-them here unchanged.
-
-After changing a stylesheet, run `node design/system/make/assets.mjs` so the cards are drawn with
-it. An accepted, recurring design decision becomes a rule in the system's README, with the words
-it came from; a mechanically detectable one gets the rule a `check:` line. One screenshot or one
-preference is not a rule. [design/README.md](./design/README.md) holds the long design notes, as
-background.
+Use [Claude Design](design/claude-design/index.html) for every visual change.
+Run `node design/claude-design/make/assets.mjs` after a stylesheet change.
+Refresh the measured file with `npm run design-system` and run `npm run check:design`.
+Keep the component checks and assets with that file.
 
 ## Check and ship
 
@@ -78,7 +65,6 @@ background.
 | --- | --- |
 | Running the site, the checks and the release | [README.md](./README.md) |
 | Bookings, payments, accounts and the Worker | [docs-booking-system.md](./docs-booking-system.md) |
-| The look of any page or piece | [The design system](./design/system/project/README.md) |
 | The offline visual reference | [Claude Design](./design/claude-design/index.html), refreshed with `npm run design-system` |
 
 <!-- BEGIN:nextjs-agent-rules -->

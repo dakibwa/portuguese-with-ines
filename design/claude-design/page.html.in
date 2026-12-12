@@ -435,7 +435,7 @@ th { font: 700 11px/1.3 var(--body); letter-spacing: 0.1em; text-transform: uppe
 
   /* Drift */
   {
-    const s = section('drift', 'Drift', 'Where a rule of the system and the site still disagree. The site was measured; each row is a fault in the site to fix or a rule to change. Where design/system/project/ only described the site wrongly, it now says what the site draws.');
+    const s = section('drift', 'Drift', 'Each row compares a design rule with the measured site.');
     if (!D.drift.length) s.append($('p', { class: 'note' }, 'None: every rule holds on the site as measured.'));
     else s.append($('div', { class: 'scroll', 'data-clip': '' }, $('table', {}, $('thead', {}, $('tr', {}, $('th', {}, 'What'), $('th', {}, 'The rule says'), $('th', {}, 'The site draws'))),
       $('tbody', {}, D.drift.map(([what, old, real]) => $('tr', {}, $('td', { class: 'name' }, what), $('td', { html: markdown(old) }), $('td', { html: markdown(real) })))))));
