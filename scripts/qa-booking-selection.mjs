@@ -23,7 +23,7 @@ try {
     const requests = [];
     let bookings = [], series = [], rejectNext = false, rates = { 60: 1500 }, onlineOnly = true;
     let terms = { minimumNoticeHours: 14, sameDayFeeCents: 500, noShowFeeCents: 500 };
-    let skippedStart = "", review = "";
+    let skippedStart = "", review = "", deliveryAddress = student.email;
     let expressionsOpenToStudents = true;
     const sampleExpression = {
       id: "expr-week-1",
@@ -106,7 +106,7 @@ try {
         reference: `PREVIEW-${index}-${i}`, status: "confirmed", startAt: addWeeks(start, i),
         endAt: new Date(Date.parse(addWeeks(start, i)) + type.duration_minutes * 60000).toISOString(),
         lessonType: { id: type.id, name: type.name, durationMinutes: type.duration_minutes, priceCents: body.expectedPriceCents },
-        location: body.location, notes: "", studentName: student.name, studentEmail: student.email, studentTimezone: student.timezone,
+        location: body.location, notes: "", studentName: student.name, studentEmail: deliveryAddress, studentTimezone: student.timezone,
         paymentStatus: body.expectedPriceCents === 0 ? "free" : "scheduled", amountCents: body.expectedPriceCents, isPast: false,
         seriesId: repeating ? `series-${index}` : null, manageToken: `fixture-${index}-${i}`, sameDayFeeApplies: false
       }))).sort((a, b) => a.startAt.localeCompare(b.startAt));
@@ -303,6 +303,8 @@ try {
     if (width === 390) await readTheTerms(agree);
     await bookEight.click();
     await page.getByRole("heading", { name: "You’re booked in.", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Show all 8 dates" }).click();
+    assert.deepEqual(await page.locator("#booking-success time").evaluateAll(items => items.map(item => item.dateTime)), allDates);
     assert.equal(requests.at(-1).startAts.length, 2);
     assert.deepEqual(requests.at(-1).expectedStartAts, allDates);
     assert.deepEqual(requests.at(-1).expectedTerms, terms);
@@ -319,6 +321,7 @@ try {
 
     // A student Inês made free (16 October 2026): no agreement, no card step.
     rates = { 60: 0, 90: 0 }; bookings = []; series = [];
+    deliveryAddress = ""; // The booking reply has no delivery address.
     await start();
     await page.locator(".booking-bar").getByText("60 mins · Free", { exact: true }).waitFor();
     await choose("2026-09-14");
@@ -329,6 +332,7 @@ try {
     await checkOverflow();
     await freeBook.click();
     await page.getByRole("heading", { name: "You’re booked in.", exact: true }).waitFor();
+    assert.equal(await page.locator(".booking-success__sent").count(), 0, "No promise of email without an address");
     assert.equal(requests.at(-1).expectedPriceCents, 0);
     assert.equal(requests.at(-1).paymentConsent, false);
     await page.getByRole("button", { name: "Back to your lessons", exact: true }).click();
@@ -354,25 +358,37 @@ try {
       if (path === "/me/homework") return json(route, { homework: [] });
       if (path === "/lesson-types") return json(route, { lessonTypes: types, postpay: false, paymentReady: true });
       if (path === "/availability") return json(route, { horizonDays: 84, slotsByDate: {
-        "2026-09-14": [{ startAt: "2026-09-14T09:00:00Z", endAt: "2026-09-14T10:00:00Z" }],
-        "2026-09-15": [{ startAt: "2026-09-15T09:00:00Z", endAt: "2026-09-15T10:00:00Z" }]
+        "2026-10-19": [{ startAt: "2026-10-19T09:00:00Z", endAt: "2026-10-19T10:00:00Z" }],
+        "2026-10-20": [{ startAt: "2026-10-20T09:00:00Z", endAt: "2026-10-20T10:00:00Z" }]
       } });
       if (path === "/bookings/series/preview") {
         const body = route.request().postDataJSON();
-        return json(route, { bookable: Array.from({ length: 4 }, (_, index) => addWeeks(body.startAt, index)), skipped: [] });
+        // Porto turns its clocks back. Monday moves from Sunday night
+        // to Monday midnight in Honolulu, but the Porto time stays fixed.
+        const start = Date.parse(body.startAt);
+        const bookable = Array.from({ length: 4 }, (_, i) => new Date(start + i * 7 * 86400000 + (i ? 3600000 : 0)).toISOString());
+        return json(route, { bookable, skipped: [] });
       }
       return route.abort();
     });
     const distantPage = await distant.newPage();
-    await distantPage.clock.setFixedTime(new Date("2026-09-11T12:00:00Z"));
+    await distantPage.clock.setFixedTime(new Date("2026-10-16T12:00:00Z"));
     await distantPage.goto(`${base}/book/?view=book`);
     await distantPage.getByRole("radio", { name: "Weekly", exact: true }).press("Space");
-    await distantPage.locator('button[data-date-key="2026-09-13"]').click();
+    await distantPage.locator('button[data-date-key="2026-10-18"]').click();
     await distantPage.getByRole("button", { name: "23:00", exact: true }).click();
     await distantPage.getByRole("button", { name: "Add a second weekly time", exact: true }).click();
-    await distantPage.locator('button[data-date-key="2026-09-14"]').click();
+    await distantPage.locator('button[data-date-key="2026-10-19"]').click();
     await distantPage.getByRole("button", { name: "23:00", exact: true }).click();
     assert.equal(await distantPage.locator(".booking-chosen-lessons li").count(), 2, "Both local weeks can supply weekly times from one Porto week");
+    const lessonDates = distantPage.getByRole("list", { name: "Lesson dates, Honolulu time" });
+    await lessonDates.getByRole("listitem").first().waitFor({ timeout: 5000 });
+    await expect(lessonDates).toContainText("Sun 18 Oct");
+    await expect(lessonDates).toContainText("Mon 26 Oct");
+    await expect(lessonDates).toContainText("00:00");
+    await distantPage.getByRole("button", { name: "Show all 8 dates" }).press("Enter");
+    await expect(lessonDates.getByRole("listitem")).toHaveCount(8);
+    await expect(lessonDates.getByRole("listitem").last()).toContainText("Tue 10 Nov");
     await distant.close();
   }
 console.log("Booking selection, agreement and combined terms checks passed at 390px and 1280px.");

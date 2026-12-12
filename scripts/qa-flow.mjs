@@ -680,14 +680,15 @@ await accountPage.route("**/availability?*", async (route) => {
   // Moving the weekly run, its own time is free at 90 minutes too, as the
   // Worker reads it with the run set aside.
   const query = new URL(route.request().url()).searchParams;
-  const runAtNinety = query.get("series") === "series-qa" && query.get("lessonType") === "longer-90";
+  const movingRun = query.get("series") === "series-qa";
+  const length = query.get("lessonType") === "longer-90" ? 90 : 60;
   await route.fulfill({
     contentType: "application/json",
     headers: { "Access-Control-Allow-Origin": "*" },
     body: JSON.stringify({
       slotsByDate: {
         [qaFreeDate]: qaFreeSlots,
-        ...(runAtNinety ? { [qaStartPortoDate]: [{ startAt: qaStart.toISOString(), endAt: new Date(qaStart.getTime() + 90 * 60_000).toISOString() }] } : {})
+        ...(movingRun ? { [qaStartPortoDate]: [{ startAt: qaStart.toISOString(), endAt: new Date(qaStart.getTime() + length * 60_000).toISOString() }] } : {})
       },
       timeZone: "Europe/Lisbon",
       minimumNoticeHours: 24,
@@ -1060,7 +1061,7 @@ await accountPage.locator("#upcoming-lessons-heading").waitFor({ state: "visible
 if (await accountPage.locator(".booking-bar").count()) {
   throw new Error("A returning signed-in student should open on their lessons; the booking choices wait for Book.");
 }
-for (const hiddenUntilViewing of [/Stop repeating/, /Cancel all booked lessons/]) {
+for (const hiddenUntilViewing of [/Stop repeating/, /Cancel \d+ lessons?/]) {
   if (await accountPanel.getByRole("button", { name: hiddenUntilViewing }).count()) {
     throw new Error(`${hiddenUntilViewing} should appear only after one recurrence is selected.`);
   }
@@ -1144,7 +1145,7 @@ if (await accountPage.getByRole("button", { name: "Show 8 weeks", exact: true })
 if (await accountPage.getByRole("button", { name: "Stop repeating", exact: true }).count()) {
   throw new Error("Sequence controls should appear only when one recurring lesson is selected.");
 }
-if (await accountPage.getByRole("button", { name: "Cancel all booked lessons", exact: true }).count()) {
+if (await accountPage.getByRole("button", { name: /^Cancel \d+ lessons?$/ }).count()) {
   throw new Error("Bulk sequence cancellation should appear only when one recurring lesson is selected.");
 }
 const lessonsAccountMenu = accountPanel.locator("#account-menu");
@@ -1768,7 +1769,7 @@ previewHasClash = true;
 await accountPage.getByRole("button", { name: /times free/ }).first().click();
 await accountPage.locator("#lesson-calendar .unified-calendar__availability .slot-grid button").first().click();
 await accountPage.getByRole("heading", { name: "Confirm your lessons", exact: true }).waitFor();
-await accountPage.getByText("One week is already taken", { exact: false }).waitFor();
+await accountPage.getByText("Not included", { exact: false }).waitFor();
 if ((await accountPage.locator(".booking-confirmation-stage .booking-skipped li").count()) !== 1) {
   throw new Error("Recurring confirmation should list the exact clashing week before booking.");
 }
@@ -2078,7 +2079,7 @@ const openWeeklyLesson = async (wide) => {
   // Its weekly choices wait for the account's read of the run.
   await seriesLessonDialog.getByText("Weekly lesson", { exact: true }).waitFor();
   await seriesLessonDialog.getByRole("button", { name: "Change", exact: true }).waitFor();
-  if (await seriesLessonDialog.getByRole("button", { name: /Manage weekly lessons|Stop repeating|Cancel all booked lessons/ }).count()) {
+  if (await seriesLessonDialog.getByRole("button", { name: /Manage weekly lessons|Stop repeating|Cancel \d+ lessons?/ }).count()) {
     throw new Error("A weekly lesson's own dialog should hold only its Change and Cancel.");
   }
 };
@@ -2105,13 +2106,17 @@ for (const width of [1440, 390]) {
     const changeEveryWeek = weeklyChange.getByRole("button", { name: "Change every week", exact: true });
     await accountPage.waitForFunction(() => [...document.querySelectorAll(".unified-calendar__move button")]
       .some((button) => button.textContent?.trim() === "Change every week" && !button.disabled), null, { timeout: 10_000 });
-    await weeklyChange.getByText("Each becomes 90 mins, €35", { exact: true }).waitFor();
-    await weeklyChange.getByText(`, from `, { exact: false }).first().waitFor();
+    const changes = weeklyChange.getByRole("list", { name: "Proposed lesson changes" });
+    await changes.getByRole("listitem").first().getByText("€35", { exact: true }).waitFor();
+    await weeklyChange.getByRole("button", { name: "Show all 10 dates" }).click();
+    if (await changes.getByRole("listitem").count() !== 10 || !(await changes.innerText()).includes("90 mins")) {
+      throw new Error("Every week should show the proposed dates and length before a single save.");
+    }
     if (seriesReschedulePayloads.length || stopRepeatPayloads.length || qaReschedulePayloads.length !== lessonMovesBefore) {
       throw new Error("Choosing Every week and a length sent a request before the press.");
     }
     await changeEveryWeek.click();
-    await sequenceDialog.getByText("Your upcoming weekly lessons have moved.", { exact: false }).waitFor();
+    await sequenceDialog.getByText("Your weekly lessons have been updated.", { exact: false }).waitFor();
     if (
       seriesReschedulePayloads.length !== 1 ||
       seriesReschedulePayloads[0].startAt !== qaStart.toISOString() ||
@@ -2129,7 +2134,7 @@ for (const width of [1440, 390]) {
     await sequenceDialog.getByRole("button", { name: "Yes, cancel it", exact: true }).waitFor();
     await sequenceDialog.getByRole("radio", { name: "Every week", exact: true }).check();
     await sequenceDialog.getByRole("heading", { name: "Cancel weekly lessons?", exact: true }).waitFor();
-    await sequenceDialog.getByText("Any paid lesson that can still be cancelled is refunded automatically", { exact: true }).waitFor();
+    await sequenceDialog.getByText("Or keep all 10 lessons", { exact: true }).waitFor();
     if (stopRepeatPayloads.length !== 0) throw new Error("Choosing Every week under Cancel called the stop endpoint.");
     await sequenceDialog.getByRole("button", { name: "Stop repeating", exact: true }).click();
     await sequenceDialog.getByText("Your weekly lessons have stopped repeating. The lessons already booked stay in your calendar.", { exact: true }).waitFor();
@@ -2166,13 +2171,13 @@ for (const width of [1440, 390]) {
       throw new Error("Your lessons should count each retained date of a stopped weekly run on its own.");
     }
 
-    // Restore the synthetic active series for Cancel all booked lessons.
+    // Restore the synthetic active series for Cancel 10 lessons.
     repeatStopped = false;
     stopRepeatPayloads.length = 0;
     await openWeeklyLesson(width > 500);
     await seriesLessonDialog.getByRole("button", { name: "Cancel", exact: true }).click();
     await sequenceDialog.getByRole("radio", { name: "Every week", exact: true }).check();
-    const cancelAllBooked = sequenceDialog.getByRole("button", { name: "Cancel all booked lessons", exact: true });
+    const cancelAllBooked = sequenceDialog.getByRole("button", { name: "Cancel 10 lessons", exact: true });
     await cancelAllBooked.waitFor();
     await waitForOrientation(accountPage);
     const sequenceConfirmationLayout = await accountPage.evaluate(() => ({
@@ -2187,7 +2192,7 @@ for (const width of [1440, 390]) {
     ) {
       throw new Error(`Cancelling every week should not clip or overflow: ${JSON.stringify(sequenceConfirmationLayout)}.`);
     }
-    await sequenceDialog.getByRole("button", { name: "Keep lessons", exact: true }).click();
+    await sequenceDialog.getByRole("button", { name: "Back", exact: true }).click();
     if (stopRepeatPayloads.length !== 0) throw new Error("Keeping the lessons called the stop endpoint.");
     await seriesLessonDialog.getByRole("button", { name: "Cancel", exact: true }).click();
     // Cancel opens on This lesson each time.

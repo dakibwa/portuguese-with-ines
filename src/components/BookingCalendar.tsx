@@ -1,6 +1,7 @@
 "use client";
 
 import { HOME_CLOCK, IN_PERSON, LANGUAGE, TUTOR_CITY, TUTOR_NAME } from "@/lib/tutor";
+import { proposedStarts, WeeklyChanges, WeeklyDates } from "@/components/WeeklyDates";
 import { MeetingLink } from "@/components/MeetingLink";
 import { LessonsLoading } from "@/components/LessonsLoading";
 
@@ -208,7 +209,8 @@ const TIMES_TOGETHER = 12;
  * hour never stands alone at the end of an empty row (Dan: "this looks
  * weird").
  */
-function TimePicker({ halves, listLabel, renderTime, selected = "", slots, zone }: {
+function TimePicker({ disabled, halves, listLabel, renderTime, selected = "", slots, zone }: {
+  disabled?: boolean;
   /** Where the day divides and the span its halves are named by; null keeps one list. */
   halves: { first: string; last: string; split: string } | null;
   /** Times shown but not chosen here are a named list rather than buttons. */
@@ -256,7 +258,7 @@ function TimePicker({ halves, listLabel, renderTime, selected = "", slots, zone 
           <span aria-hidden="true" className="segmented__thumb" />
           {parts.map((part) => (
             <label className={part.id === current.id ? "is-active" : ""} key={part.id}>
-              <input checked={part.id === current.id} name={name} onChange={() => setChosen(part.id)} type="radio" value={part.id} />
+              <input checked={part.id === current.id} disabled={disabled} name={name} onChange={() => setChosen(part.id)} type="radio" value={part.id} />
               {part.label}
             </label>
           ))}
@@ -319,19 +321,16 @@ function sameRates(a: Record<number, number>, b: Record<number, number>) {
 function RepeatAvailability({
   error,
   preview,
+  ongoing,
   onRetry,
   zone
 }: {
   error: string;
   preview: { bookable: string[]; skipped: string[] } | null;
+  ongoing: boolean;
   onRetry: () => void;
   zone: string;
 }) {
-  // A fully available repeat is the expected state, so it should not consume
-  // space. Loading, a failed check, and clashing weeks are the only states
-  // that need to ask for attention.
-  if (preview && !preview.skipped.length) return null;
-
   return (
     <section className="booking-repeat-choice" aria-label="Weekly lesson availability">
       {error ? (
@@ -347,31 +346,23 @@ function RepeatAvailability({
       ) : !preview ? (
         <p className="booking-repeat-note" role="status">Checking which weeks are free…</p>
       ) : (
-        <div className="booking-skipped" role="status">
-          <span aria-hidden="true" className="booking-skipped__mark">
-            <AlertCircle size={22} strokeWidth={2.2} />
-          </span>
-          <div className="booking-skipped__copy">
-            <p className="booking-skipped__title">
-              {preview.skipped.length === 1
-                ? "One week is already taken"
-                : `${preview.skipped.length} weeks are already taken`}
-            </p>
-            <p>
-              {preview.skipped.length === 1 ? "It won’t be booked" : "They won’t be booked"}; the rest go ahead.
-            </p>
-            <ul>
-              {preview.skipped.map((startAt) => (
-                <li key={startAt}>
-                  {/* A missing clock-change time has no instant. The legacy
-                      skipped value identifies its date, never its wall time. */}
-                  <span className="visually-hidden">{formatLongDate(startAt, zone)}</span>
-                  <span aria-hidden="true">{formatShortDay(startAt, zone)}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
+        <>
+          <WeeklyDates starts={preview.bookable} zone={zone} ongoing={ongoing} />
+          {preview.skipped.length ? (
+            <div className="booking-skipped" role="status">
+              <strong>Not included</strong>
+              <ul>
+                {preview.skipped.map((startAt) => (
+                  <li key={startAt}>
+                    {/* A missing clock-change time has a date but no reliable wall time. */}
+                    <span className="visually-hidden">{formatLongDate(startAt, zone)}</span>
+                    <span aria-hidden="true">{formatShortDay(startAt, zone)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </>
       )}
     </section>
   );
@@ -1048,6 +1039,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
     | "reschedule"
     | "reschedule-sequence"
     | "confirm-cancel"
+    | "sequence-stopped"
     | "pay-by-card"
   >("view");
   // Cancel's `This lesson | Every week`, which starts on This lesson.
@@ -1068,7 +1060,8 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
     signInLinkRequest.current += 1;
     availabilityVersion.current += 1;
   }, []);
-  const [manageWorking, setManageWorking] = useState(false);
+  const [manageAction, setManageAction] = useState<"change" | "cancel" | "stop" | "rebook" | "payment" | null>(null);
+  const manageWorking = manageAction !== null;
   const [manageError, setManageError] = useState("");
   const [manageOutcome, setManageOutcome] = useState("");
   // Pay by card from the lesson's link (10 November 2026): which lessons, and,
@@ -1128,26 +1121,15 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
   const selectedManagedType = lessonTypes.find((type) => type.id === managedLessonTypeId);
   // A lesson keeping its length keeps its price; another length costs the
   // student's own price for it, or the standard one.
-  const managedPriceOf = (type: LessonType) => managed
+  const priceForLesson = (type: LessonType) => managed
     ? type.id === managed.booking.lessonType.id
       ? managed.booking.amountCents ?? managed.booking.lessonType.priceCents
       : managed.durationPrices?.[type.duration_minutes] ?? type.price_cents
     : type.price_cents;
-  const managedPrice = managed && selectedManagedType ? managedPriceOf(selectedManagedType) : undefined;
   const isManagedReschedule = manageMode === "reschedule" || manageMode === "reschedule-sequence";
   // A step opening takes focus; This lesson and Every week are one step, so
   // the slider keeps it.
   const manageStep = isManagedReschedule ? "change" : manageMode;
-  // Changing a lesson opens on the lesson as it stands: until its time,
-  // length or place differs there is nothing to save, so Save changes waits.
-  const managedChangeIsEmpty = Boolean(
-    managed &&
-    manageMode === "reschedule" &&
-    selectedSlot === managed.booking.startAt &&
-    (managedLessonTypeId || managed.booking.lessonType.id) === managed.booking.lessonType.id &&
-    managedLocation === managed.booking.location
-  );
-
   /*
    * The clock each view reads. Online, a lesson is at the student's own time,
    * wherever they are; a lesson in Porto happens there, so it stays on Porto's
@@ -1291,7 +1273,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
       availabilityVersion.current += 1;
       setAvailabilityRequest((value) => value + 1);
       setManageLoading(false);
-      setManageWorking(false);
+      setManageAction(null);
       setSubmitting(false);
       if (
         current && event instanceof CustomEvent &&
@@ -1697,21 +1679,57 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
    */
   const weeklyRun = Boolean(activeManagedSeries && managed?.booking.status === "confirmed");
   const lessonChangeable = Boolean(managed && managed.booking.status === "confirmed" && Date.parse(managed.booking.endAt) > clock && !managed.changeLocked);
+  const changingEveryWeek = manageMode === "reschedule-sequence";
   const runLessons = weeklyRun
     ? myBookings
-        .filter((booking) => booking.seriesId === resolvedManagedSeriesId && booking.status === "confirmed" && !booking.isPast && Date.parse(booking.startAt) > clock)
-        .sort((a, b) => a.startAt.localeCompare(b.startAt))
+        .filter((booking) => booking.seriesId === resolvedManagedSeriesId && booking.status === "confirmed" && Date.parse(booking.startAt) > clock)
+        .sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt))
     : [];
-  // Inside the notice, a lesson stays where it is when its run moves; the
-  // account's read says which (a free lesson's it can't, and the Worker still keeps it).
-  const runKept = runLessons.filter((booking) => booking.sameDayFeeApplies || booking.changeLocked);
-  /*
-   * The Worker lays a moved run out week by week from the time chosen, so
-   * Every week starts on the run's first lesson that can still move: keeping
-   * that time keeps every week where it is. The lesson opened may be a later one.
-   */
-  const runFirst = runLessons.find((booking) => !runKept.includes(booking)) ?? null;
-  const changingEveryWeek = manageMode === "reschedule-sequence";
+  // The two series endpoints use the current notice, even on free and
+  // directly paid lessons. The individual fee flags use each lesson’s cap.
+  const runKept = new Set(runLessons.filter(lesson =>
+    lesson.sameDayFeeApplies || lesson.changeLocked || Date.parse(lesson.startAt) - clock < noticeHours * 3_600_000 ||
+    (manageMode === "confirm-cancel" && lesson.paymentStatus === "processing")
+  ));
+  // Some older consents only start notice on the lesson's Porto day.
+  // /me does not expose that version. A negative individual fee flag
+  // alone cannot settle an overnight series decision (see isLateChange).
+  const uncertain = new Set([...runKept].filter(lesson =>
+    !lesson.sameDayFeeApplies && !lesson.changeLocked && !lesson.paidByHand &&
+    lesson.paymentStatus !== "processing" && portoDateKey(new Date(lesson.startAt)) !== todayKey
+  ));
+  const movingLessons = runLessons.filter(lesson => !runKept.has(lesson));
+  const runFirst = movingLessons[0];
+  const processing = changingEveryWeek && myBookings.some(lesson =>
+    lesson.seriesId === resolvedManagedSeriesId && lesson.status === "confirmed" && lesson.paymentStatus === "processing"
+  );
+  const proposal = changingEveryWeek ? proposedStarts(movingLessons, selectedSlot) : null;
+  const managedChangeIsEmpty = changingEveryWeek
+    ? !runFirst || !proposal || !selectedManagedType || processing || movingLessons.every(lesson =>
+        Date.parse(proposal.get(lesson) ?? "") === Date.parse(lesson.startAt) && managedLessonTypeId === lesson.lessonType.id && managedLocation === lesson.location)
+    : Boolean(managed && selectedSlot === managed.booking.startAt &&
+        (managedLessonTypeId || managed.booking.lessonType.id) === managed.booking.lessonType.id && managedLocation === managed.booking.location);
+  // Only a new length is repriced. The student may have kept several rates
+  // at one length, so don't quote the opened lesson's price for all of them.
+  const managedPriceOf = (type: LessonType) => changingEveryWeek && movingLessons.some(lesson => lesson.lessonType.id !== type.id)
+    ? managed?.durationPrices?.[type.duration_minutes] ?? type.price_cents
+    : priceForLesson(type);
+  const managedPrice = selectedManagedType ? managedPriceOf(selectedManagedType) : undefined;
+  // A length change cannot rewrite a settled lesson, a payment in
+  // progress or a free lesson that would become chargeable.
+  const lengthConflict = changingEveryWeek && movingLessons.find(lesson => {
+    if (lesson.lessonType.id === managedLessonTypeId) return false;
+    if (lesson.paidByHand) return true;
+    if (lesson.paymentStatus === "free") return managedPrice !== 0;
+    return !["not_required", "scheduled"].includes(lesson.paymentStatus ?? "not_required");
+  });
+  function durationPriceLabel(type: LessonType) {
+    const price = managedPriceOf(type);
+    const mixed = changingEveryWeek && movingLessons.some(lesson =>
+      lesson.lessonType.id === type.id && lesson.lessonType.priceCents !== price);
+    return mixed ? "" : ` · ${formatPriceCents(price)}`;
+  }
+
   // The lesson as it stands for this change: its time stays chosen until another is picked.
   const currentManaged = managed
     ? changingEveryWeek && runFirst
@@ -1720,7 +1738,9 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
     : null;
 
   // The lesson being moved, so availability does not count it against itself.
-  const movingToken = isManagedReschedule ? managedToken : "";
+  // The authenticated series lookup already ignores the whole run. Keep
+  // the individual manage link out of that URL and its cache key.
+  const movingToken = manageMode === "reschedule" ? managedToken : "";
   const movingSeriesId = changingEveryWeek ? resolvedManagedSeriesId ?? "" : "";
 
   const loadAvailability = useCallback(
@@ -2014,7 +2034,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
   const shouldShowCurrentManagedSlot = Boolean(
     managed &&
     currentManaged &&
-    isManagedReschedule &&
+    manageMode === "reschedule" &&
     selectedDate === managedDate &&
     (managedLessonTypeId || currentManaged.lessonTypeId) === currentManaged.lessonTypeId &&
     !(managedLocation === "porto" && managed.booking.location === "online" && currentSlotOnlineOnly) &&
@@ -2031,37 +2051,18 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
   const currentLessonTypeId = currentManaged?.lessonTypeId ?? "";
   useEffect(() => {
     if (!managed || !isManagedReschedule || loadingSlots || availabilityError || !selectedSlot) return;
-    const keepingTime = selectedSlot === currentStartAt &&
+    const keepingTime = !changingEveryWeek && selectedSlot === currentStartAt &&
       (managedLessonTypeId || currentLessonTypeId) === currentLessonTypeId &&
       !(managedLocation === "porto" && managed.booking.location === "online" && currentSlotOnlineOnly);
     if (!keepingTime && !Object.values(slotsByDate).some(slots => slots.some(slot => slot.startAt === selectedSlot))) setSelectedSlot("");
-  }, [managed, isManagedReschedule, loadingSlots, availabilityError, selectedSlot, managedLessonTypeId, managedLocation, currentSlotOnlineOnly, slotsByDate, currentStartAt, currentLessonTypeId]);
-  // What the change will do, a dab each, above its one button, as Inês's own
-  // lesson panel says it. Every week always names the weekly time it sets
-  // and the date it runs from, since the run is laid out from there.
+  }, [managed, isManagedReschedule, changingEveryWeek, loadingSlots, availabilityError, selectedSlot, managedLessonTypeId, managedLocation, currentSlotOnlineOnly, slotsByDate, currentStartAt, currentLessonTypeId]);
   const managedChangeDabs: string[] = [];
-  if (managed && isManagedReschedule && selectedSlot && !managedChangeIsEmpty) {
-    const lengthChanges = Boolean(selectedManagedType && selectedManagedType.id !== managed.booking.lessonType.id);
-    const placeChanges = managedLocation !== managed.booking.location;
-    const where = managedLocation === "online" ? "online" : `to ${TUTOR_CITY}`;
-    const length = selectedManagedType && managedPrice !== undefined ? `${selectedManagedType.duration_minutes} mins, ${formatPriceCents(managedPrice)}` : "";
-    if (changingEveryWeek) {
-      const weekday = weekdayNames[new Date(`${dateKeyIn(new Date(selectedSlot), viewZone)}T12:00:00Z`).getUTCDay()];
-      managedChangeDabs.push(`${weekday} at ${lessonTime(selectedSlot, viewZone)}, from ${formatShortDay(selectedSlot, viewZone)}`);
-      if (lengthChanges && length) managedChangeDabs.push(`Each becomes ${length}`);
-      // Said where it applies: a lesson of the run already at that length.
-      if (lengthChanges && (!runLessons.length || runLessons.some((booking) => booking.lessonType.id === selectedManagedType?.id))) {
-        managedChangeDabs.push("Lessons already this length keep their prices");
-      }
-      if (placeChanges) managedChangeDabs.push(`Each moves ${where}`);
-      for (const kept of runKept) {
-        managedChangeDabs.push(`${formatLongDate(kept.startAt, viewZone)} at ${lessonTime(kept.startAt, viewZone)} stays where it is, as it’s less than ${noticeHours} hours away`);
-      }
-    } else {
-      if (selectedSlot !== managed.booking.startAt) managedChangeDabs.push(`Moves to ${formatShortDay(selectedSlot, viewZone)} at ${lessonTime(selectedSlot, viewZone)}`);
-      if (lengthChanges && length) managedChangeDabs.push(`Becomes ${length}`);
-      if (placeChanges) managedChangeDabs.push(`Moves ${where}`);
+  if (managed && manageMode === "reschedule" && selectedSlot && !managedChangeIsEmpty) {
+    if (selectedSlot !== managed.booking.startAt) managedChangeDabs.push(`Moves to ${formatShortDay(selectedSlot, viewZone)} at ${lessonTime(selectedSlot, viewZone)}`);
+    if (selectedManagedType && managedPrice !== undefined && selectedManagedType.id !== managed.booking.lessonType.id) {
+      managedChangeDabs.push(`Becomes ${selectedManagedType.duration_minutes} mins, ${formatPriceCents(managedPrice)}`);
     }
+    if (managedLocation !== managed.booking.location) managedChangeDabs.push(managedLocation === "online" ? "Moves online" : `Moves to ${TUTOR_CITY}`);
   }
   /*
    * Inês's day divides at 14:00 in Porto. On another clock it divides at that
@@ -2621,16 +2622,16 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
   }
 
   async function moveManagedLesson() {
-    if (!managedToken || !selectedSlot || !managed || manageWorking || loadingSlots) return;
+    if (!managedToken || !selectedSlot || !managed || manageWorking || loadingSlots || managedChangeIsEmpty || lengthConflict || availabilityError) return;
     const request = ++managedRequest.current;
-    setManageWorking(true);
+    setManageAction("change");
     setManageError("");
     try {
       const previousLessonTypeId = managed.booking.lessonType.id;
       const movingSequence = manageMode === "reschedule-sequence";
       if (!movingSequence && !(await feeStillAsShown())) return;
       let sameDayFeeApplied = false;
-      let keptStarts: string[] = [];
+      let keptNote = "";
       let updatedBooking = managed.booking;
       if (movingSequence) {
         if (!resolvedManagedSeriesId) throw new Error("That weekly lesson couldn’t be found.");
@@ -2642,7 +2643,14 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
           managedLocation,
           managedPrice
         );
-        keptStarts = moved.kept ?? [];
+        if (moved.kept?.length) {
+          const kept = moved.kept.map((start) => {
+            const lesson = runLessons.find(row => Date.parse(row.startAt) === Date.parse(start));
+            const zone = lesson ? zoneOf(lesson) : BOOKING_TIME_ZONE;
+            return `${formatLongDate(start, zone)} at ${formatTimeIn(start, zone)}`;
+          });
+          keptNote = ` ${kept.join(" and ")} ${kept.length === 1 ? "stays" : "stay"} as booked.`;
+        }
         // A lesson inside the notice window may stay put while the rest of
         // its sequence moves. Use its own returned booking when it moved.
         updatedBooking = moved.bookings.find((booking) => booking.reference === managed.booking.reference) ?? managed.booking;
@@ -2673,11 +2681,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
         setManageMode("view");
         setManageOutcome(
           movingSequence
-            ? `Your upcoming weekly lessons have moved. We’ve emailed you and updated your calendar.${
-                keptStarts.length
-                  ? ` ${keptStarts.map((startAt) => `${formatLongDate(startAt, viewZone)} at ${lessonTime(startAt, viewZone)}`).join(" and ")} stays where it is, as it’s less than ${noticeHours} hours away.`
-                  : ""
-              }`
+            ? `Your weekly lessons have been updated.${keptNote}`
             : saved.booking.lessonType.id === previousLessonTypeId
             ? `Your lesson has been changed. We’ve emailed you and updated your calendar.${movedLatePaidByHand ? ` Because this lesson is already paid, ${TUTOR_NAME} handles any adjustment directly.` : lateFeeNote(sameDayFeeApplied, saved.booking.sameDayFeeCents)}`
             : `Your lesson is now ${formatBookedLessonLabel(saved.booking.lessonType)}. We’ve emailed you and updated your calendar.${movedLatePaidByHand ? ` Because this lesson is already paid, ${TUTOR_NAME} handles any adjustment directly.` : lateFeeNote(sameDayFeeApplied, saved.booking.sameDayFeeCents)}`
@@ -2690,14 +2694,14 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
       setManageError(caught instanceof Error ? caught.message : "That lesson couldn’t be changed.");
       loadAvailability();
     } finally {
-      if (request === managedRequest.current) setManageWorking(false);
+      if (request === managedRequest.current) setManageAction(null);
     }
   }
 
   async function cancelManagedLesson() {
     if (!managedToken || !managed || manageWorking) return;
     const request = ++managedRequest.current;
-    setManageWorking(true);
+    setManageAction("cancel");
     setManageError("");
     try {
       if (!(await feeStillAsShown())) {
@@ -2729,7 +2733,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
       if (request !== managedRequest.current) return;
       setManageError(caught instanceof Error ? caught.message : "That lesson couldn’t be cancelled.");
     } finally {
-      if (request === managedRequest.current) setManageWorking(false);
+      if (request === managedRequest.current) setManageAction(null);
     }
   }
 
@@ -2740,7 +2744,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
   async function rebookManagedLesson() {
     if (!managedToken || !managed?.canRebook || managed.rebookPriceCents === undefined || manageWorking) return;
     const request = ++managedRequest.current;
-    setManageWorking(true);
+    setManageAction("rebook");
     setManageError("");
     try {
       const result = await rebookBooking(managedToken, managed.rebookPriceCents, expectedTerms);
@@ -2769,7 +2773,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
       if (caught instanceof BookingApiError && caught.review === "terms") loadLessonTypes();
       setManageError(caught instanceof Error ? caught.message : "That lesson couldn’t be booked again.");
     } finally {
-      if (request === managedRequest.current) setManageWorking(false);
+      if (request === managedRequest.current) setManageAction(null);
     }
   }
 
@@ -2784,18 +2788,18 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
     // As with a payment link: leaving the page retires the request.
     const page = window.location.pathname;
     const current = () => request === managedRequest.current && window.location.pathname === page;
-    setManageWorking(true);
+    setManageAction("payment");
     setManageError("");
     try {
       const result = await startLessonCard(managedToken, lessonCardOffer.everyWeek ? cardScope : "lesson", lessonCardOffer.priceCents);
       if (!current()) return;
       // The browser's own Back can bring this page back exactly as it was left.
-      window.addEventListener("pageshow", (event) => { if (event.persisted) setManageWorking(false); }, { once: true });
+      window.addEventListener("pageshow", (event) => { if (event.persisted) setManageAction(null); }, { once: true });
       window.location.assign(result.url);
     } catch (caught) {
       if (!current()) return;
       setManageError(caught instanceof Error ? caught.message : "We couldn’t open the card form just now. Please try again in a moment.");
-      setManageWorking(false);
+      setManageAction(null);
     }
   }
 
@@ -2823,43 +2827,37 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
   async function stopManagedSequence(cancelRemaining = false) {
     if (!resolvedManagedSeriesId || manageWorking) return;
     const request = ++managedRequest.current;
-    setManageWorking(true);
+    setManageAction(cancelRemaining ? "cancel" : "stop");
     setManageError("");
     try {
       const result = await stopSeries(readSession(), resolvedManagedSeriesId, cancelRemaining);
       if (request !== managedRequest.current) return;
       transitionBooking(() => {
-        setManageMode("view");
+        // The reply confirms totals, not which individual refunds cleared.
+        // Never show a stale "Booked" or Join link beside this outcome.
+        setManageMode("sequence-stopped");
         setLessonSeries((current) => current.filter((entry) => entry.id !== resolvedManagedSeriesId));
         if (!cancelRemaining) {
           setManageOutcome("Your weekly lessons have stopped repeating. The lessons already booked stay in your calendar.");
           return;
         }
-
-        const cancelledLessons = `${result.cancelled} ${result.cancelled === 1 ? "lesson" : "lessons"}`;
-        setManageOutcome(
-          result.pendingRefunds
-            ? `Your weekly lessons have stopped and ${cancelledLessons} ${result.cancelled === 1 ? "was" : "were"} cancelled. ${result.pendingRefunds === 1 ? "1 refund is" : `${result.pendingRefunds} refunds are`} being confirmed; ${result.pendingRefunds === 1 ? "that lesson stays" : "those lessons stay"} reserved and locked until then.`
-            : result.kept
-            ? `Your weekly lessons have stopped and ${cancelledLessons} ${result.cancelled === 1 ? "was" : "were"} cancelled. Any lesson less than ${noticeHours} hours away, or with a payment still going through, stays booked; check your calendar.`
-            : result.cancelled
-              ? `Your weekly lessons have stopped and ${cancelledLessons} ${result.cancelled === 1 ? "was" : "were"} cancelled.`
-              : "Your weekly lessons have stopped. There were no future booked lessons to cancel."
-        );
+        const { cancelled, pendingRefunds = 0 } = result;
+        // The Worker includes reservations awaiting refunds in its kept count.
+        const kept = result.kept - pendingRefunds;
+        setManageOutcome([
+          "Your weekly lessons have stopped repeating.",
+          cancelled === 1 ? "1 lesson was cancelled." : cancelled ? `${cancelled} lessons were cancelled.` : "No lessons were cancelled.",
+          kept === 1 ? "1 lesson stays booked." : kept ? `${kept} lessons stay booked.` : "",
+          pendingRefunds === 1 ? "1 lesson is reserved until the refund is confirmed."
+            : pendingRefunds ? `${pendingRefunds} lessons are reserved until their refunds are confirmed.` : ""
+        ].filter(Boolean).join(" "));
       });
-      // The lesson that is open, as it now is: it went on reading Booked,
-      // with its Join link, under the line saying it had been cancelled.
-      if (cancelRemaining && managedToken) {
-        void fetchBooking(managedToken).then((fresh) => {
-          if (request === managedRequest.current) setManaged(fresh);
-        }).catch(() => { /* It reads right the next time it is opened. */ });
-      }
       refreshStudentInBackground();
     } catch (caught) {
       if (request !== managedRequest.current) return;
       setManageError(caught instanceof Error ? caught.message : cancelRemaining ? "Those lessons couldn’t be cancelled." : "Those weekly lessons couldn’t be stopped.");
     } finally {
-      if (request === managedRequest.current) setManageWorking(false);
+      if (request === managedRequest.current) setManageAction(null);
     }
   }
 
@@ -2959,8 +2957,12 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
     const isInCalendar = bookingRangeWeeks.some((week) => week.cells.some((cell) => cell.key === fromDate));
     transitionBooking(() => {
       setManageMode(everyWeek ? "reschedule-sequence" : "reschedule");
+      setLoadingSlots(true);
       setManageError("");
-      if (keptCurrent && isInCalendar) {
+      if (keptCurrent && !isInCalendar) {
+        setSelectedDate("");
+        setSelectedSlot("");
+      } else if (keptCurrent) {
         if (selectedDate !== fromDate) setCalendarPageStart(weekKeyOf(fromDate));
         setSelectedDate(fromDate);
         // At another length it stays only while the times say it is free.
@@ -3226,7 +3228,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
             <BookingSelectionSummary
               actionLabel={editable && !payment ? `Change lesson ${index + 1}` : undefined}
               ariaLabel={`Lesson ${index + 1}`}
-              detail={index === 0 ? viewZoneName : undefined}
+              detail={index === 0 && !seriesPreview ? viewZoneName : undefined}
               disabled={submitting}
               mark={LESSON_MARKS[index % LESSON_MARKS.length]}
               onAction={() => changeSelectedLesson(index)}
@@ -3253,7 +3255,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
           <BookingSelectionSummary
             actionLabel={!payment ? "Change date or time" : undefined}
             ariaLabel="Selected lesson"
-            detail={viewZoneName}
+            detail={seriesPreview ? undefined : viewZoneName}
             disabled={submitting}
             mark="/visuals/v2-splats/booking-availability-splat-v2.svg"
             onAction={changeTimeChoice}
@@ -3274,37 +3276,20 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
     );
   }
 
-  /**
-   * While another lesson is added or one is changed, the lesson itself is
-   * settled, so the bar gives way to what has been chosen so far.
-   */
+  // The weekly schedule follows the tutor's clock. Each online date
+  // shows the student's own local time, including weeks when it shifts.
+  function weeklyTimeLabel(series: LessonSeries) {
+    if (!weekdayNames[series.weekday] || !Number.isInteger(series.minuteOfDay) ||
+        series.minuteOfDay < 0 || series.minuteOfDay >= 1440) return "Repeating weekly";
+    return `${weekdayNames[series.weekday]} at ${minutesToClock(series.minuteOfDay)} ${HOME_CLOCK}`;
+  }
+
   /*
    * The lesson's dialog as it will look, drawn from what the calendar already
    * holds while the full details load. Its actions are held still (inert, not
    * greyed) for that moment, so nothing can be decided before the details —
    * the fee rules, any payment due — are in. It mirrors the view below.
    */
-  /*
-   * A weekly run's time. It is kept in Porto, so on Porto's clock it is simply
-   * that; on another clock it is the time most of its lessons fall at there,
-   * since a few weeks a year around a clock change differ by an hour (each
-   * lesson's own time is on the calendar).
-   */
-  function weeklyTimeLabel(series: LessonSeries, lesson: { startAt: string; location: "online" | "porto" }) {
-    const zone = zoneOf(lesson);
-    if (zone === BOOKING_TIME_ZONE) return `${weekdayNames[series.weekday]} at ${minutesToClock(series.minuteOfDay)} ${HOME_CLOCK}`;
-    const weekdayAt = (startAt: string) =>
-      `${weekdayNames[new Date(`${dateKeyIn(new Date(startAt), zone)}T12:00:00Z`).getUTCDay()]} at ${formatSlotTime(startAt, zone)}`;
-    const counts = new Map<string, number>();
-    for (const booking of myBookings) {
-      if (booking.seriesId !== series.id || booking.status !== "confirmed") continue;
-      const label = weekdayAt(booking.startAt);
-      counts.set(label, (counts.get(label) ?? 0) + 1);
-    }
-    const usual = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? weekdayAt(lesson.startAt);
-    return `${usual} ${timeZoneName(zone)}`;
-  }
-
   function renderLessonPreview(preview: MyBooking) {
     const changeable = preview.status === "confirmed" && Date.parse(preview.endAt) > clock && !preview.changeLocked;
     const feeCents = preview.sameDayFeeCents ?? loadedAccount?.sameDayFeeCents ?? lateFeeCents;
@@ -3357,7 +3342,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
             <div>
               <strong>
                 {activeManagedSeries
-                  ? weeklyTimeLabel(activeManagedSeries, preview)
+                  ? weeklyTimeLabel(activeManagedSeries)
                   : "No longer repeating"}
               </strong>
               {activeManagedSeries ? null : <span>The lessons already booked stay in your calendar.</span>}
@@ -3586,24 +3571,12 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
     // On the clock of the place it happens: the student's own online, Porto's in Porto.
     const zone = zoneOf(confirmation);
     const zoneName = timeZoneName(zone);
-    // Every lesson this booking made, the first included, and any time that
-    // was already taken. Several lessons are named, each once; a weekly run
-    // reads as its weekly time rather than as a list of dates.
+    // The booked instants are authoritative, including across clock changes.
     const bookedStarts = confirmation.selection?.booked ?? confirmation.series?.booked ?? [confirmation.startAt];
     const skippedStarts = confirmation.selection?.skipped ?? confirmation.series?.skipped ?? [];
     const weekly = Boolean(confirmation.series || confirmation.selection?.recurring);
     const several = bookedStarts.length > 1;
     const openEnded = confirmation.series ? confirmation.series.openEnded : confirmation.selection?.weeks === null;
-    // A weekly time is kept in Porto, so each is read from its first lesson:
-    // on another clock, a few weeks a year around a clock change differ by an
-    // hour, and those must not read as a second weekly time.
-    const firstOfEachWeeklyTime = [...new Map(bookedStarts.map((startAt) => [
-      `${new Date(`${portoDateKey(new Date(startAt))}T12:00:00Z`).getUTCDay()} ${formatSlotTime(startAt)}`,
-      startAt
-    ] as const).reverse()).values()].sort();
-    const weeklyTimes = firstOfEachWeeklyTime.map((startAt) =>
-      `${weekdayNames[new Date(`${dateKeyIn(new Date(startAt), zone)}T12:00:00Z`).getUTCDay()]} at ${formatSlotTime(startAt, zone)}`
-    );
     return (
       // The same section as every other step, so the workspace eases between
       // this card and the next view instead of being swapped for it.
@@ -3630,48 +3603,34 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
               You&rsquo;re booked in.
             </h2>
           </div>
-          <div className="booking-success__when">
-            {weekly ? (
-              <>
-                <strong>{weeklyTimes.join(" and ")}</strong>{" "}
-                <span>
-                  {zoneName} · from {formatShortDay(bookedStarts[0], zone)}
-                </span>
-              </>
-            ) : several ? (
-              <>
-                <ul>
-                  {bookedStarts.map((startAt) => (
-                    <li key={startAt}>
-                      <strong>{formatShortDay(startAt, zone)}, {formatSlotTime(startAt, zone)}</strong>
-                    </li>
-                  ))}
-                </ul>
-                <span>{zoneName}</span>
-              </>
-            ) : (
-              <>
-                <strong>{formatLongDate(confirmation.startAt, zone)}</strong>{" "}
-                <span>at {formatTimeIn(confirmation.startAt, zone)}</span>
-              </>
-            )}
-          </div>
           {weekly ? (
-            <p className="booking-success__count">
-              <strong>{bookedStarts.length === 1 ? "1 lesson" : `${bookedStarts.length} lessons`} booked</strong>
-              {openEnded
-                ? weeklyTimes.length > 1
-                  ? " so far. These times stay yours every week until you stop them."
-                  : " so far. This time stays yours every week until you stop it."
-                : "."}
-            </p>
-          ) : null}
+            <WeeklyDates starts={bookedStarts} zone={zone} booked ongoing={openEnded} />
+          ) : (
+            <div className="booking-success__when">
+              {several ? (
+                <>
+                  <ul>
+                    {bookedStarts.map((startAt) => (
+                      <li key={startAt}>
+                        <strong>{formatShortDay(startAt, zone)}, {formatSlotTime(startAt, zone)}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                  <span>{zoneName}</span>
+                </>
+              ) : (
+                <>
+                  <strong>{formatLongDate(confirmation.startAt, zone)}</strong>{" "}
+                  <span>at {formatTimeIn(confirmation.startAt, zone)}</span>
+                </>
+              )}
+            </div>
+          )}
+          {weekly && openEnded ? <p className="booking-success__count">Lessons repeat until you stop them.</p> : null}
           {skippedStarts.length ? (
             <div className="booking-success__skipped">
               <p>
-                {skippedStarts.length === 1
-                  ? `One ${weekly ? "week" : "time"} was already taken, so it isn’t booked:`
-                  : `${skippedStarts.length} ${weekly ? "weeks" : "times"} were already taken, so they aren’t booked:`}
+                Not booked
               </p>
               <ul>
                 {skippedStarts.map((startAt) => (
@@ -3683,10 +3642,12 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
               </ul>
             </div>
           ) : null}
-          <p className="booking-success__sent">
-            {several ? "A confirmation with calendar invitations is on its" : "A confirmation and calendar invitation are on their"}{" "}
-            way to <strong>{confirmation.email}</strong>.
-          </p>
+          {confirmation.email ? (
+            <p className="booking-success__sent">
+              {several ? "A confirmation with calendar invitations is on its" : "A confirmation and calendar invitation are on their"}{" "}
+              way to <strong>{confirmation.email}</strong>.
+            </p>
+          ) : null}
 
           <MeetingLink meetingUrl={confirmation.meetingUrl} location={confirmation.location} status="confirmed" />
 
@@ -3872,7 +3833,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
           }}
         />
       ) : null}
-      {showLoadAlertInForm ? null : loadAlert}
+      {showLoadAlertInForm || isManagedReschedule ? null : loadAlert}
 
       <StageElement
         aria-label={student ? "Account, upcoming and past lessons" : undefined}
@@ -3948,6 +3909,18 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                   <p className="eyebrow">One moment</p>
                   <h2 id="lesson-manage-heading">Opening your lesson…</h2>
                 </div>
+              ) : manageMode === "sequence-stopped" ? (
+                <>
+                  <h2 id="lesson-manage-heading">Weekly update</h2>
+                  <div className="booking-outcome" role="status">
+                    <CheckCircle2 size={20} aria-hidden="true" />
+                    <p>{manageOutcome}</p>
+                  </div>
+                  {accountRefreshNotice}
+                  <button className="button button--quiet lesson-manage-dialog__done" onClick={dismissManagedDialog} type="button">
+                    Done
+                  </button>
+                </>
               ) : managed ? (
                 <>
                   {/* Weekly only while the repeat is running: a stopped repeat's
@@ -3969,7 +3942,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                   </p>
                   <h2 id="lesson-manage-heading">
                     {manageMode === "confirm-cancel"
-                      ? cancelEveryWeek ? "Cancel weekly lessons?" : "Cancel this lesson?"
+                      ? manageAction === "stop" ? "Stopping weekly repeats" : cancelEveryWeek ? "Cancel weekly lessons?" : "Cancel this lesson?"
                       : manageMode === "pay-by-card"
                         ? "Pay by card"
                         : manageOutcome
@@ -3996,14 +3969,16 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                     </div>
                   ) : null}
 
-                  <div className="lesson-manage-dialog__lesson">
-                    <strong className="lesson-when"><span>{formatLongDate(managed.booking.startAt, zoneOf(managed.booking))}</span><span className="visually-hidden">, </span><span className="lesson-when__time">{lessonTime(managed.booking.startAt, zoneOf(managed.booking))}</span></strong>
-                    <span>{formatBookedLessonLabel(managed.booking.lessonType)} · {managed.booking.location === "porto" ? IN_PERSON : "Online"}{freeMark(managed.booking.paymentStatus)}</span>
-                    {/* Joining belongs to the lesson itself, not to a decision about it. */}
-                    {manageMode === "view" ? (
-                      <MeetingLink meetingUrl={managed.booking.meetingUrl} location={managed.booking.location} status={managed.booking.status} />
-                    ) : null}
-                  </div>
+                  {manageMode === "confirm-cancel" && cancelEveryWeek && weeklyRun ? null : (
+                    <div className="lesson-manage-dialog__lesson">
+                      <strong className="lesson-when"><span>{formatLongDate(managed.booking.startAt, zoneOf(managed.booking))}</span><span className="visually-hidden">, </span><span className="lesson-when__time">{lessonTime(managed.booking.startAt, zoneOf(managed.booking))}</span></strong>
+                      <span>{formatBookedLessonLabel(managed.booking.lessonType)} · {managed.booking.location === "porto" ? IN_PERSON : "Online"}{freeMark(managed.booking.paymentStatus)}</span>
+                      {/* Joining belongs to the lesson itself, not to a decision about it. */}
+                      {manageMode === "view" ? (
+                        <MeetingLink meetingUrl={managed.booking.meetingUrl} location={managed.booking.location} status={managed.booking.status} />
+                      ) : null}
+                    </div>
+                  )}
 
                   {accountRefreshNotice}
 
@@ -4052,18 +4027,18 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                             // As with a new booking: leaving the page retires the payment.
                             const page = window.location.pathname;
                             const current = () => request === managedRequest.current && window.location.pathname === page;
-                            setManageWorking(true); setManageError("");
+                            setManageAction("payment"); setManageError("");
                             try {
                               const result = await recoverBookingPayment(managedToken, purpose);
                               if (!current()) return;
                               // The browser's own Back can bring this page back exactly as it was
                               // left, still "Opening secure payment…" with nothing to press.
-                              window.addEventListener("pageshow", (event) => { if (event.persisted) setManageWorking(false); }, { once: true });
+                              window.addEventListener("pageshow", (event) => { if (event.persisted) setManageAction(null); }, { once: true });
                               window.location.assign(stripePaymentUrl(result.url));
                             } catch (error) {
                               if (!current()) return;
                               setManageError(error instanceof Error ? error.message : "Please try again shortly.");
-                              setManageWorking(false);
+                              setManageAction(null);
                             }
                           }}>{manageWorking ? "Opening secure payment…" : `Pay ${formatMoneyCents(amount)} securely`}</button>
                         </div>
@@ -4111,7 +4086,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                           <div>
                             <strong>
                               {activeManagedSeries
-                                ? weeklyTimeLabel(activeManagedSeries, managed.booking)
+                                ? weeklyTimeLabel(activeManagedSeries)
                                 : "No longer repeating"}
                             </strong>
                             {activeManagedSeries ? null : <span>The lessons already booked stay in your calendar.</span>}
@@ -4138,31 +4113,38 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                       ) : null}
                       {cancelEveryWeek && weeklyRun ? (
                         <>
-                          <ul className="booking-payment-facts">
-                            <li>Every upcoming weekly lesson is cancelled, and no new ones are added</li>
-                            <li>Any paid lesson that can still be cancelled is refunded automatically</li>
-                            <li>A lesson less than {noticeHours} hours away stays booked</li>
-                          </ul>
-                          <div className="lesson-manage-dialog__actions lesson-manage-dialog__actions--lead">
-                            <button className="button button--coral" disabled={manageWorking} onClick={() => stopManagedSequence(true)} type="button">
-                              {manageWorking ? "Cancelling…" : "Cancel all booked lessons"}
-                            </button>
+                          {runLessons.length ? (
+                            <WeeklyChanges lessons={runLessons} kept={runKept} uncertain={uncertain} studentZone={studentZone}
+                              noticeHours={noticeHours} stopping={manageAction === "stop"} />
+                          ) : <p>No new weeks will be added.</p>}
+                          <div className="lesson-manage-dialog__actions" aria-live="polite">
+                            {movingLessons.length || uncertain.size ? (
+                              <button className="button button--coral" disabled={manageWorking} onClick={() => stopManagedSequence(true)} type="button">
+                                {manageAction === "cancel" ? "Cancelling…" : uncertain.size ? "Cancel eligible lessons"
+                                  : `Cancel ${movingLessons.length} ${movingLessons.length === 1 ? "lesson" : "lessons"}`}
+                              </button>
+                            ) : (
+                              <button className="button button--coral" disabled={manageWorking} onClick={() => stopManagedSequence(false)} type="button">
+                                {manageAction === "stop" ? "Stopping…" : "Stop repeating"}
+                              </button>
+                            )}
                             <button
                               className="button button--quiet"
                               disabled={manageWorking}
                               onClick={() => transitionBooking(() => setManageMode("view"))}
                               type="button"
                             >
-                              Keep lessons
+                              Back
                             </button>
                           </div>
-                          {/* The lesser choice: the lessons stay, the weeks stop. */}
-                          <div className="lesson-manage-dialog__way-in">
-                            <p>Or keep them booked and stop new weeks</p>
-                            <button className="teacher-quiet" disabled={manageWorking} onClick={() => stopManagedSequence(false)} type="button">
-                              Stop repeating
-                            </button>
-                          </div>
+                          {movingLessons.length || uncertain.size ? (
+                            <div className="lesson-manage-dialog__way-in" aria-live="polite">
+                              <p>Or keep {runLessons.length === 1 ? "the booked lesson" : `all ${runLessons.length} lessons`}</p>
+                              <button className="teacher-quiet" disabled={manageWorking} onClick={() => stopManagedSequence(false)} type="button">
+                                {manageAction === "stop" ? "Stopping…" : "Stop repeating"}
+                              </button>
+                            </div>
+                          ) : null}
                         </>
                       ) : lessonChangeable ? (
                         <>
@@ -4525,8 +4507,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
           ) : null}
           {managed && isManagedReschedule ? (
             // The task and the lesson as it stands come first: above the
-            // calendar on a phone, across the top on a wide screen. Keep
-            // current time at the foot of the form is the one way back.
+            // calendar on a phone, across the top on a wide screen.
             <div className="managed-lesson__head">
               {/* One screen for its time, length and place (11 November
                   2026); a weekly lesson chooses this lesson or every week. */}
@@ -4544,9 +4525,9 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
               <p className="managed-lesson__current-time">
                 Currently{" "}
                 {changingEveryWeek && activeManagedSeries
-                  ? weeklyTimeLabel(activeManagedSeries, managed.booking)
+                  ? weeklyTimeLabel(activeManagedSeries)
                   : `${formatShortDay(managed.booking.startAt, zoneOf(managed.booking))}, ${lessonTime(managed.booking.startAt, zoneOf(managed.booking))}`}
-                {` · ${formatBookedLessonLabel(managed.booking.lessonType)}`}
+                {!changingEveryWeek ? ` · ${formatBookedLessonLabel(managed.booking.lessonType)}` : null}
               </p>
             </div>
           ) : null}
@@ -5041,8 +5022,8 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                 }}
               />
             ) : managed && isManagedReschedule ? (
-              <div className="unified-calendar__move">
-                {canChangeManagedDuration ? (
+              <div className={`unified-calendar__move${changingEveryWeek ? " unified-calendar__move--weekly" : ""}`}>
+                {(changingEveryWeek ? managedDurationChoices.length > 1 : canChangeManagedDuration) ? (
                   <fieldset className="managed-lesson__duration">
                     <legend>Lesson length</legend>
                     <div
@@ -5055,7 +5036,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                           key={type.id}
                         >
                           <input
-                            aria-label={`${formatLessonDuration(type.duration_minutes)} lesson · ${formatPriceCents(managedPriceOf(type))}`}
+                            aria-label={`${formatLessonDuration(type.duration_minutes)} lesson${durationPriceLabel(type)}`}
                             checked={managedLessonTypeId === type.id}
                             disabled={manageWorking}
                             name="managed-lesson-duration"
@@ -5080,7 +5061,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                           />
                           {/* The price rides in the choice rather than on a
                               line of its own (13 October 2026, Dan). */}
-                          {type.duration_minutes} mins · {formatPriceCents(managedPriceOf(type))}
+                          {type.duration_minutes} mins{durationPriceLabel(type)}
                         </label>
                       ))}
                     </div>
@@ -5116,19 +5097,21 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                     <p>{manageError}</p>
                   </div>
                 ) : null}
+                {loadAlert}
                 {/* The calendar already shows the chosen day; only the clock
                     the times are on needs saying, and only when it isn't theirs. */}
                 {!selectedDate ? (
                   <p className="booking-state-note">Choose a free day on the calendar.</p>
-                ) : studentClockDiffers ? (
-                  <p className="booking-state-note">Times in {viewZone === BOOKING_TIME_ZONE ? HOME_CLOCK : viewZoneName}</p>
+                ) : changingEveryWeek || studentClockDiffers ? (
+                  <p className="booking-state-note">{viewZoneName}</p>
                 ) : null}
                 {accountRefreshNotice}
                 {loadingSlots ? (
                   <p className="booking-state-note">Checking what&rsquo;s free…</p>
-                ) : daySlots.length ? (
+                ) : availabilityError ? null : daySlots.length ? (
                   <>
                   <TimePicker
+                    disabled={manageWorking}
                     halves={timeHalves}
                     key={selectedDate}
                     zone={viewZone}
@@ -5157,6 +5140,22 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                 ) : selectedDate ? (
                   <p className="booking-state-note">No free times on this day.</p>
                 ) : null}
+                {changingEveryWeek && !loadingSlots && !availabilityError ? (
+                  processing ? <p className="booking-state-note">A payment is still going through. Try again once it’s finished.</p>
+                  : !runFirst ? <p className="booking-state-note">There are no later lessons outside the notice period to move.</p>
+                  : !selectedManagedType ? <p className="booking-state-note">Choose an available lesson length to see the new dates.</p>
+                  : lengthConflict ? (
+                    <p className="lesson-calendar__notice" role="alert">
+                      {formatShortDay(lengthConflict.startAt, zoneOf(lengthConflict))} can’t change length in this group.
+                      Choose {lengthConflict.lessonType.durationMinutes} mins or change lessons individually.
+                    </p>
+                  )
+                  : !proposal ? <p className="lesson-calendar__notice" role="alert">That time doesn’t exist in {TUTOR_CITY} when the clocks change. Choose another time.</p>
+                  : selectedSlot && selectedManagedType && managedPrice !== undefined ? (
+                    <WeeklyChanges lessons={runLessons} kept={runKept} uncertain={uncertain} studentZone={studentZone} noticeHours={noticeHours}
+                      move={{ dates: proposal, location: managedLocation, typeId: selectedManagedType.id, minutes: selectedManagedType.duration_minutes, price: managedPrice }} />
+                  ) : null
+                ) : null}
                 {managedChangeDabs.length ? (
                   <ul className="booking-payment-facts managed-lesson__facts">
                     {managedChangeDabs.map((dab) => <li key={dab}>{dab}</li>)}
@@ -5173,11 +5172,11 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                     This lesson is {Date.parse(managed.booking.startAt) <= clock ? "already underway" : `less than ${managedNoticeHours} hours away`} and is already paid. {TUTOR_NAME} handles any adjustment directly.
                   </p>
                 ) : null}
-                <div className="manage-booking__actions">
+                <div className="manage-booking__actions" aria-live="polite">
                   <button
                     aria-describedby={manageMode === "reschedule" && ((!managed.booking.paidByHand && managed.sameDayFeeApplies) || (managed.booking.paidByHand && Date.parse(managed.booking.startAt) - clock < managedNoticeHours * 3_600_000)) ? "managed-change-fee" : undefined}
                     className="button button--coral"
-                    disabled={!selectedSlot || manageWorking || loadingSlots || managedChangeIsEmpty}
+                    disabled={!selectedSlot || manageWorking || loadingSlots || managedChangeIsEmpty || Boolean(lengthConflict || availabilityError)}
                     onClick={moveManagedLesson}
                     type="button"
                   >
@@ -5197,7 +5196,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                     onClick={() => transitionBooking(() => { setManageError(""); setManageMode("view"); })}
                     type="button"
                   >
-                    {manageMode === "reschedule-sequence" ? "Keep current schedule" : "Keep current time"}
+                    {changingEveryWeek ? "Back" : "Keep current time"}
                   </button>
                 </div>
               </div>
@@ -5331,6 +5330,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                 <RepeatAvailability
                   error={currentPreview?.error ?? ""}
                   preview={seriesPreview}
+                  ongoing={form.repeat === null}
                   onRetry={() => setPreviewAttempt((current) => current + 1)}
                   zone={viewZone}
                 />

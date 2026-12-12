@@ -516,7 +516,7 @@ export function stopSeries(session: string, seriesId: string, cancelRemaining = 
   ).then((data) => {
     if (data.ok !== true || data.stopped !== true ||
       [data.cancelled, data.kept, data.refunded].some((count) => !Number.isInteger(count) || count < 0) ||
-      (data.pendingRefunds !== undefined && (!Number.isInteger(data.pendingRefunds) || data.pendingRefunds < 0))) unreadableReply();
+      (data.pendingRefunds !== undefined && (!Number.isInteger(data.pendingRefunds) || data.pendingRefunds < 0 || data.pendingRefunds > data.kept))) unreadableReply();
     return data;
   });
 }
@@ -552,7 +552,11 @@ export function rescheduleSeries(
 }
 
 export function fetchBooking(token: string) {
-  return request<ManagedBooking>(`/bookings/${encodeURIComponent(token)}`).then((data) => {
+  // This read also checks the fee before saving. A stalled read must release
+  // the dialog. Never time out or repeat the write that follows it here.
+  return readCalendarData<ManagedBooking>(
+    `/bookings/${encodeURIComponent(token)}`, "", null, "Checking your lesson took too long. Please try again."
+  ).then((data) => {
     validateBookingReply(data);
     if ([data.isPast, data.sameDayFeeApplies, data.recurring, data.sameDayFeeAutomatic, data.changeLocked, data.refundOnCancel, data.canRebook,
       data.booking.addedByTeacher, data.booking.paidByHand]
