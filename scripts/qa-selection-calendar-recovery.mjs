@@ -264,7 +264,7 @@ try {
     // A later lesson opens a run with a gap. The first date can still
     // change on its own (6 hours), but falls inside the weekly 14 hours.
     {
-      const waiting = deferred(), writes = [], reads = [];
+      const waiting = deferred(), writes = [], reads = [], moves = [];
       const starts = ["2026-10-12T08:00:00.000Z", "2026-10-19T16:00:00.000Z", "2026-11-02T17:00:00.000Z"];
       const bookings = starts.map((startAt, i) => ({
         ...lesson, reference: `weekly-${i}`, seriesId: "weekly", manageToken: i === 2 ? "fixture" : `earlier-${i}`,
@@ -278,6 +278,13 @@ try {
           const query = new URL(request.url()).searchParams;
           if (query.has("series")) reads.push(query.has("manage"));
           return { json: availability([...starts, "2026-10-19T17:00:00.000Z"], 60) };
+        }
+        if (path === "/series/weekly/reschedule") {
+          moves.push(request.postDataJSON().expectedMoving);
+          // The device clock was ahead. A fresh account read resolves the
+          // earlier lesson under the server's own clock and terms.
+          bookings[0].seriesChangeLate = false;
+          return { status: 409, json: { review: "dates", error: "The weekly dates have changed. Nothing has moved. Check the dates and choose a time again." } };
         }
         if (path === "/series/weekly/stop") {
           writes.push(request.postDataJSON());
@@ -304,6 +311,16 @@ try {
         await expect(changes.first()).toContainText("Stays");
         await expect(changes.nth(1)).toContainText("€18");
         await expect(changes.last().locator("time").last()).toHaveAttribute("datetime", "2026-11-02T18:00:00.000Z");
+        const move = dialog.getByRole("button", { name: "Change every week", exact: true });
+        await move.click();
+        await expect(dialog.getByRole("alert")).toContainText("Nothing has moved");
+        await expect(move).toBeDisabled();
+        await dialog.getByRole("button", { name: "18:00" }).click();
+        await expect(changes.first().locator("time").last()).toHaveAttribute("datetime", "2026-10-19T17:00:00.000Z");
+        assert.deepEqual(moves, [starts.slice(1)]);
+        await move.click();
+        await expect(move).toBeDisabled();
+        assert.deepEqual(moves, [starts.slice(1), starts]);
         await dialog.getByRole("button", { name: "Back", exact: true }).click();
         await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
         await selectRadio(page, "Every week");

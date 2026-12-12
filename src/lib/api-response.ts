@@ -34,5 +34,6 @@ export function isApiLesson(value: unknown): boolean {
       value[field] == null || typeof value[field] === "string"
     ) &&
     ["minimumNoticeHours", "sameDayFeeCents", "amountCents"].every((field) => value[field] == null || isApiAmount(value[field])) &&
-    (value.sameDayFeeAutomatic === undefined || typeof value.sameDayFeeAutomatic === "boolean");
+    (value.sameDayFeeAutomatic === undefined || typeof value.sameDayFeeAutomatic === "boolean") &&
+    (value.seriesChangeLate === undefined || typeof value.seriesChangeLate === "boolean");
 }

@@ -55,6 +55,8 @@ export type MyBooking = {
   sameDayFeeAutomatic?: boolean;
   /** Only a legacy lesson already paid under the old policy is locked. */
   changeLocked?: boolean;
+  /** The series notice rule at the last account read, including older terms. */
+  seriesChangeLate?: boolean;
   paymentStatus?: "not_required" | "pending" | "scheduled" | "processing" | "paid" | "payment_due" | "refunded" | "waived" | "disputed" | "dispute_lost" | "recorded" | "free";
   /** Set when this lesson is one occurrence of a weekly series. */
   seriesId: string | null;

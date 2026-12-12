@@ -1688,13 +1688,15 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
   // The two series endpoints use the current notice, even on free and
   // directly paid lessons. The individual fee flags use each lesson’s cap.
   const runKept = new Set(runLessons.filter(lesson =>
+    changingEveryWeek && lesson.seriesChangeLate !== undefined ? lesson.seriesChangeLate :
     lesson.sameDayFeeApplies || lesson.changeLocked || Date.parse(lesson.startAt) - clock < noticeHours * 3_600_000 ||
     (manageMode === "confirm-cancel" && lesson.paymentStatus === "processing")
   ));
   // Some older consents only start notice on the lesson's Porto day.
-  // /me does not expose that version. A negative individual fee flag
-  // alone cannot settle an overnight series decision (see isLateChange).
+  // For older replies and cancellations the individual fee flag alone
+  // cannot settle an overnight decision (see isLateChange).
   const uncertain = new Set([...runKept].filter(lesson =>
+    !(changingEveryWeek && lesson.seriesChangeLate !== undefined) &&
     !lesson.sameDayFeeApplies && !lesson.changeLocked && !lesson.paidByHand &&
     lesson.paymentStatus !== "processing" && portoDateKey(new Date(lesson.startAt)) !== todayKey
   ));
@@ -2641,7 +2643,8 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
           selectedSlot,
           managedLessonTypeId || previousLessonTypeId,
           managedLocation,
-          managedPrice
+          managedPrice,
+          movingLessons.map((lesson) => lesson.startAt)
         );
         if (moved.kept?.length) {
           const kept = moved.kept.map((start) => {
@@ -2692,6 +2695,11 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
       await refreshChangedFee(caught, request);
       if (request !== managedRequest.current) return;
       setManageError(caught instanceof Error ? caught.message : "That lesson couldn’t be changed.");
+      if (manageMode === "reschedule-sequence" && caught instanceof BookingApiError && caught.review === "dates") {
+        setSelectedSlot("");
+        setClock(Date.now());
+        refreshStudentInBackground();
+      }
       loadAvailability();
     } finally {
       if (request === managedRequest.current) setManageAction(null);
