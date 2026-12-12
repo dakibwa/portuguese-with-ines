@@ -20,7 +20,9 @@
    repository again, unchanged. It has no dependencies.
 
    WHERE IT LIVES, the same in every repository:
-     design/claude-design/index.html   the only product reference, linked from AGENTS.md
+     design/claude-design/index.html   the single guide, linked from AGENTS.md
+     A product sharing a guide sets source.reference in tokens.json to the
+     owner's GitHub file URL. It has no local index. This check stays offline.
      design/claude-design/project/     tokens, rules, component checks and assets
      design/claude-design/make/        this checker and product-specific build tools
      rules.json contains signature strings and rules with id, text and optional
@@ -211,7 +213,11 @@ if (fromRoot(SYSTEM) !== PLACE) error('structure', fromRoot(SYSTEM) || '.', `the
   }
 }
 const agents = readIf(root('AGENTS.md'));
-const entry = claude ? reference : PLACE;
+const sharedReference = claude && tokens.source?.reference;
+if (sharedReference && !/^https:\/\/github\.com\/[\w-]+\/[\w.-]+\/blob\/main\/design\/claude-design\/index\.html$/.test(sharedReference)) {
+  error('reference', 'tokens.json', 'source.reference must name the owning repository’s Claude Design file');
+}
+const entry = claude ? sharedReference || reference : PLACE;
 if (!agents?.includes(entry)) error('structure', 'AGENTS.md', `names no ${entry}, so agents cannot find the design`);
 
 /* ---- each piece's card ---- */
@@ -353,11 +359,11 @@ const walk = (base, out) => {
 // templates and hidden capture folders are inputs, as are the app's own files.
 if (fromRoot(SYSTEM) === PLACE && (claude || agents?.includes(reference) || isDir(root('design/claude-design')))) {
   const doc = lstatSync(root(reference), { throwIfNoEntry: false });
-  if (!doc?.isFile() || !doc.size) error('reference', reference, 'restore the tracked Claude Design file');
+  if (!sharedReference && (!doc?.isFile() || !doc.size)) error('reference', reference, 'restore the tracked Claude Design file');
   for (const path of walk('design', [])) {
     const retired = claude && (path.startsWith('design/system/') || path.endsWith('/claude-design-brief.md')
       || ['design/README.md', base + '/make/site.mjs', PLACE + '/README.md', PLACE + '/page.json', PLACE + '/components/README.md'].includes(path));
-    if (path !== reference && (retired || path.endsWith('/index.html'))) error('reference', path, 'keep only ' + reference + ' under design/');
+    if ((sharedReference || path !== reference) && (retired || path.endsWith('/index.html'))) error('reference', path, 'keep only ' + (sharedReference || reference));
   }
 }
 
