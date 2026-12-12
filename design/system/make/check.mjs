@@ -124,7 +124,8 @@ const define = (text, into = new Map()) => {
 const setsVars = text => new Set([...text.matchAll(/(?<![\w(-])--([\w-]+)["']?\s*:/g)].map(m => m[1]));
 const defs = define(css);
 const hasClass = c => new RegExp('\\.' + escRe(c) + '(?![\\w-])').test(css);
-const usesVars = text => [...new Set([...text.matchAll(/var\(\s*--([\w-]+)/g)].map(m => m[1]))];
+// Read complete names, including nested fallbacks. A template can interpolate part of a name.
+const usesVars = text => [...new Set([...text.matchAll(/var\(\s*--([\w-]+)(?=\s*[,)]|\/\*)/g)].map(m => m[1]))];
 
 const themes = (tokens.color?.themes ?? []).map(t => t.id);
 const valuesOf = t => t.value && typeof t.value === 'object' ? (themes.length ? themes.map(id => t.value[id]).filter(v => v != null) : Object.values(t.value)) : [t.value];
