@@ -2321,8 +2321,9 @@ try {
     await expect(notice.getByRole("button", { name: /^View/ })).toHaveCount(0);
     await cross.click();
     await expect(notice).toHaveCount(0);
-    assert.deepEqual(state.writes.filter((entry) => entry.path === "/admin/needs-you/dismiss").map((entry) => entry.data),
-      [{ key: `changed:roman-moved:${Date.parse("2026-09-06T20:00:00Z")}` }]);
+    // The card hides the notice before the save reaches the fixture.
+    await expect.poll(() => state.writes.filter((entry) => entry.path === "/admin/needs-you/dismiss").map((entry) => entry.data))
+      .toEqual([{ key: `changed:roman-moved:${Date.parse("2026-09-06T20:00:00Z")}` }]);
     await expect(roman.getByRole("button", { name: "Open Roman’s profile", exact: true })).toBeFocused();
     await noOverflow(page);
     assert.deepEqual(state.errors, []);
