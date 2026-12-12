@@ -9,11 +9,15 @@ feels wrong", "bring it in unison and not locked in"), and it is written for
 agents to read (Dan, 20 Nov 2026: "the system is for agents remember not me").
 
 ```sh
-node design/system/make/check.mjs --system design/system/project            # is it true to the site?
+npm run check:design                                                       # check the system and its generated brief
 node design/system/make/check.mjs --system design/system/project --index    # rewrite components/README.md
 node design/system/make/assets.mjs                                          # copy the site's stylesheets for the cards
 node design/system/make/site.mjs --system design/system/project             # draw it as design/system/page/index.html
 ```
+
+The pull request preview runs `npm run check:design` before building. It leaves
+files untouched. If [the brief](./claude-design-brief.md) is stale, regenerate
+it from this site's system with the command the check prints.
 
 The page opens in any browser with no server, sign-in or network. Git ignores
 it: it is a view of the files and holds nothing of its own, so never edit it.

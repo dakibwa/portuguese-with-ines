@@ -45,7 +45,7 @@ Português com a Inês is Inês's site for one-to-one Portuguese lessons in Port
 ## Components
 - **Booking**: `Agreement` (Agree to terms & privacy); `BookingBar` (lesson's three choices in one bar); `BookingPage` (Book a Lesson); `BookingSuccess` (You're booked in); `ConfirmBooking` (last step); `PaymentFacts` (What payment means); `SelectionBar` (chosen time waiting to be confirmed); `SignIn` (Almost there); `Welcome` (What a sign-in link opens)
 - **Controls**: `BookingAlert` (problem said plainly in one coral panel); `Button` (Every call to action); `Segmented` (choice of two or three options on one raised track)
-- **Your lessons**: `CardPrompt` (Confirm your card payments); `EmailPrompt` (Add your email); `LessonDialog` (booked lesson opened from the calendar); `PastLessons` (Lessons already had); `YourDetails` (Edit details); `YourLessons` (student's home on the site)
+- **Your lessons**: `CardPrompt` (Confirm your card payments); `EmailPrompt` (Add your email); `LessonDialog` (booked lesson opens from the calendar with its details, Join Google Meet, Change and Cancel); `PastLessons` (Lessons already had); `YourDetails` (Edit details); `YourLessons` (student's home on the site)
 - **Brand**: `EditorialRule` (drawn rule under a display heading); `Splats` (organic paint marks that stand in for icons and pictures); `Wordmark` (Inês's hand-lettered name, the site's only logo)
 - **Expressions**: `ExpressionPicker` (Uma expressão para ti)
 - **Site**: `FAQ` (Questions before booking); `HomeHero` (home page's first screen); `HowITeach` (How I teach (`/approach/`)); `LessonsPage` (Lessons and prices); `SiteFooter` (blue band that closes every page); `SiteHeader` (shared header on every page); `Terms` (Terms & privacy)

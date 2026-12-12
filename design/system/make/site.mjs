@@ -20,7 +20,8 @@
      node site.mjs --system DIR --brief FILE [--check]
          compiles DIR into one compact, deterministic Markdown design brief at
          FILE (ready for Claude Design or any AI chat); --check (or
-         --brief-check FILE) verifies FILE matches DIR and exits 1 on drift
+         --brief-check FILE) verifies FILE matches DIR and exits 1 on drift.
+         Only an earlier generated brief may be replaced.
 
    Open OUT/index.html. The page is a view: change the files, then run this
    again; never edit the page, and never commit it.
@@ -54,6 +55,7 @@
    THE FORMAT, IN SHORT (full text: dakibwa/design-system-page, design/README.md)
      tokens.json   "format": 2 once the system follows this.
                    "source": {"styles": [...]}  the product's own stylesheets:
+                   together these must supply CSS (HTML contributes style blocks).
                    a variable or class exists only if one of them defines it.
                    each token, or its family: "write":
                      "var"    type var(--name); the stylesheet defines --name
@@ -67,6 +69,8 @@
      components/<Name>/README.md   Write, Parts, States, Tokens, Rules, Source.
      components/<Name>/preview.html   the product's markup lies between
                    <!-- product --> and <!-- /product -->; ds- classes are the frame.
+                   a preview made only of pictures of the product needs no marks.
+                   relative images must travel with the exported system.
      a rule        "- **id** sentence."  then, optionally,
                    "  - check: forbid|require `pattern` in `glob`"
      who wins      Dan's latest word; then the code on what exists; then this
@@ -109,6 +113,13 @@ function contains(parent, child) {
 }
 
 /* ---- portable design brief (--brief FILE [--check]) ---- */
+const briefMark = 'Compiled by `site.mjs --brief`; do not edit by hand.';
+function generatedBrief(text) {
+  // Recognise the heading and final source line of briefs already in circulation.
+  if (!/^# .+ — Design Brief\r?\n/.test(text)) return false;
+  const footer = text.trimEnd().split('\n').at(-1);
+  return footer.startsWith('> Canonical source: `') && footer.endsWith(briefMark);
+}
 function compileBrief(sourceDir) {
   const hasIn = (...p) => existsSync(join(sourceDir, ...p));
   const readIn = (...p) => readFileSync(join(sourceDir, ...p), 'utf8').replace(/\r/g, '');
@@ -459,20 +470,20 @@ function compileBrief(sourceDir) {
     ...(hasIn('tokens.json') ? ['`tokens.json`'] : []),
     ...(comps.length ? ['`components/README.md`'] : []),
   ];
-  out.push('', `> Canonical source: \`${relSource}\`${pointerFiles.length ? ` (${pointerFiles.join(', ')})` : ''}. Compiled by \`site.mjs --brief\`; do not edit by hand.`);
+  out.push('', `> Canonical source: \`${relSource}\`${pointerFiles.length ? ` (${pointerFiles.join(', ')})` : ''}. ${briefMark}`);
   return { name, text: out.join('\n') + '\n' };
 }
 
 if (BRIEF) {
   const briefTarget = resolve(BRIEF);
   const briefStat = lstatSync(briefTarget, { throwIfNoEntry: false });
-  if (briefStat?.isDirectory()) throw new Error(`choose a file path, not a directory: ${BRIEF}`);
-  if (briefStat?.isSymbolicLink()) throw new Error(`choose a real file path, not a symlink: ${BRIEF}`);
-  if (contains(SOURCE, canonical(briefTarget))) throw new Error('choose a brief path outside the system folder');
+  const refuse = why => { console.error(`error  brief           ${BRIEF}: ${why}. Choose a new --brief path outside the system folder`); process.exit(1); };
+  if (briefStat && !briefStat.isFile()) refuse('expected a regular file');
+  if (contains(SOURCE, canonical(briefTarget))) refuse('path overlaps the source');
   const { name: sysName, text } = compileBrief(SOURCE);
   const bytes = Buffer.byteLength(text, 'utf8');
+  const current = briefStat ? readFileSync(briefTarget, 'utf8') : null;
   if (CHECK) {
-    const current = briefStat ? readFileSync(briefTarget, 'utf8') : null;
     if (current === text) {
       console.log(`design brief: ${sysName} is up to date (${bytes} bytes) — ${BRIEF}`);
       process.exit(0);
@@ -480,11 +491,22 @@ if (BRIEF) {
     const why = current == null ? 'is missing' : 'is out of date';
     const scriptRel = relative(process.cwd(), fileURLToPath(import.meta.url));
     const scriptRef = !scriptRel.startsWith('..') && !isAbsolute(scriptRel) ? scriptRel.split(sep).join('/') : 'site.mjs';
-    console.log(`error  brief-fresh     ${BRIEF}: ${why}: run node ${scriptRef} --system ${SYSTEM || relative(process.cwd(), SOURCE)} --brief ${BRIEF}`);
+    const fix = current != null && !generatedBrief(current) ? 'choose a new --brief path to preserve this file'
+      : `run node ${scriptRef} --system ${SYSTEM || relative(process.cwd(), SOURCE)} --brief ${BRIEF}`;
+    console.log(`error  brief-fresh     ${BRIEF}: ${why}: ${fix}`);
     process.exit(1);
   }
-  mkdirSync(dirname(briefTarget), { recursive: true });
-  writeFileSync(briefTarget, text);
+  if (current !== text) {
+    if (current != null && !generatedBrief(current)) refuse('unrecognised file, expected a generated brief');
+    const dir = dirname(briefTarget);
+    mkdirSync(dir, { recursive: true });
+    const scratch = mkdtempSync(join(dir, '.design-brief-'));
+    try {
+      const next = join(scratch, 'brief.md');
+      writeFileSync(next, text, { mode: briefStat?.mode });
+      renameSync(next, briefTarget);
+    } finally { rmSync(scratch, { recursive: true, force: true }); }
+  }
   console.log(`design brief: ${sysName} (${bytes} bytes) -> ${briefTarget}`);
   process.exit(0);
 }
@@ -745,7 +767,19 @@ const typeView = (tokens.type?.groups ?? []).map(g => `<h3>${esc(String(g.name).
   `<article class="specimen"><div class="say" style="font-family:${esc(tokens.type.families?.[s.family ?? g.family] ?? 'inherit')};font-size:${esc(s.fontSize)};line-height:${esc(s.lineHeight)};font-weight:${esc(s.fontWeight)};letter-spacing:${esc(s.letterSpacing || 'normal')}">${esc(page.samples?.[s.name] || page.sample || 'The quick brown fox jumps over the lazy dog')}</div>
    <p><b>${esc(s.name)}</b>${s.selector ? ' <code>' + esc([].concat(s.selector).join(', ')) + '</code>' : ''} ${esc(s.fontSize)} / ${esc(s.lineHeight)}, weight ${esc(s.fontWeight)}${s.letterSpacing ? ', ' + esc(s.letterSpacing) : ''}</p></article>`).join('')).join('')
   + (Object.keys(tokens.type?.families ?? {}).length ? `<h3>the faces</h3>${Object.entries(tokens.type.families).map(([k, v]) => `<p><b>${esc(k)}</b> <code>${esc(v)}</code></p>`).join('')}` : '');
-const px = v => parseFloat(v) || 0;
+// Let the browser measure lengths in its own font and viewport. A variable,
+// percentage or container unit needs context that only the product can give it.
+function spacingBar(value) {
+  const size = String(value).trim();
+  const units = /\d+(?:px|rem|em|[sld]?v(?:w|h|min|max)|cm|mm|in|pt|pc)\b/gi;
+  const rest = size.replace(units, '').replace(/\b(?:calc|min|max|clamp)\(/gi, '(');
+  if (!units.test(size) || /[^\d.,\s()+*/-]/.test(rest)) return '';
+  return `<i style="width:calc(4 * ${esc(size)})"></i>`;
+}
+function milliseconds(value) {
+  const m = /^(\d*\.?\d+)(ms|s)$/i.exec(String(value).trim());
+  return m ? +m[1] * (m[2].length === 1 ? 1000 : 1) : 0;
+}
 // a curve drawn on a square a little taller than the motion, so a bounce shows its overshoot
 function curve(value) {
   const m = /cubic-bezier\(([^)]+)\)/.exec(value);
@@ -759,9 +793,12 @@ function family([key, fam]) {
   const head = `<h3>${esc(key.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase())}</h3>${fam.note ? `<p>${inline(fam.note)}</p>` : ''}`;
   if (/shadow|elevation/i.test(key)) return head + `<div class="shadows">${fam.tokens.map(t => themes.map(th => `<figure data-theme="${th}"><div style="box-shadow:${esc(valueIn(t, th))}"></div><figcaption>${esc(t.name)}${themes.length > 1 ? ', ' + esc(themeName[th]) : ''}</figcaption></figure>`).join('')).join('')}</div>${fam.tokens.map(t => `<p><b>${esc(t.name)}</b> ${inline(t.usage || '')}</p>`).join('')}`;
   if (/eas|curve/i.test(key)) return head + `<div class="curves">${fam.tokens.map(t => `<article class="curve" style="--ease:${esc(valueIn(t, first))}">${curve(valueIn(t, first))}<span class="run"><i></i></span><h4>${esc(t.name)}${howTag(t)}</h4><p><code>${esc(valueIn(t, first))}</code></p><p>${inline(t.usage || '')}</p></article>`).join('')}</div><p class="note">point at a curve to run it.</p>`;
-  if (/dur|time|delay/i.test(key)) { const longest = Math.max(1, ...fam.tokens.map(t => px(valueIn(t, first)))); return head + fam.tokens.map(t => row(t, `<i style="width:calc(min(320px, 100%) * ${(px(valueIn(t, first)) / longest).toFixed(4)})"></i>`)).join(''); }
+  if (/dur|time|delay/i.test(key)) {
+    const times = fam.tokens.map(t => milliseconds(valueIn(t, first))), longest = Math.max(1, ...times);
+    return head + fam.tokens.map((t, i) => row(t, times[i] ? `<i style="width:calc(min(320px, 100%) * ${(times[i] / longest).toFixed(4)})"></i>` : '')).join('');
+  }
   if (/radius|corner/i.test(key)) return head + fam.tokens.map(t => row(t, `<i class="corner" style="border-radius:${esc(valueIn(t, first))}"></i>`)).join('');
-  if (/spac|gap|size|inset|pad/i.test(key) && !/font/i.test(key)) return head + fam.tokens.map(t => row(t, `<i style="width:${Math.min(480, px(valueIn(t, first)) * 4)}px"></i>`)).join('') + '<p class="note">each bar is drawn four times its size.</p>';
+  if (/spac|gap|size|inset|pad/i.test(key) && !/font/i.test(key)) return head + fam.tokens.map(t => row(t, spacingBar(valueIn(t, first)))).join('') + '<p class="note">each bar is drawn four times its size.</p>';
   if (/font|text/i.test(key)) return head + fam.tokens.map(t => row(t, `<span class="glyph" style="font-size:${esc(valueIn(t, first))}">Aa</span>`)).join('');
   return head + fam.tokens.map(t => row(t, '')).join('');
 }
@@ -809,7 +846,7 @@ ${wearCss}
 html{background:var(--pg-ground);color:var(--pg-ink);font:400 15px/1.5 ${face};-webkit-text-size-adjust:100%}
 body{margin:0;display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
 a{color:inherit}
-code{font:inherit;font-size:.92em;background:color-mix(in srgb,var(--pg-ink) 9%,transparent);padding:1px 4px}
+code{font:inherit;font-size:.92em;background:color-mix(in srgb,var(--pg-ink) 9%,transparent);padding:1px 4px;overflow-wrap:anywhere}
 pre{overflow:auto;padding:12px;background:color-mix(in srgb,var(--pg-ink) 7%,transparent);font-size:13px}pre code{background:none;padding:0}
 .side{position:sticky;top:0;height:100vh;overflow:auto;padding:26px 22px 28px;border-right:1px solid var(--pg-rule)}
 .mark{display:inline-block;text-decoration:none;font-weight:900;font-size:27px;line-height:1;letter-spacing:-.045em}
@@ -852,7 +889,7 @@ th{font-weight:700;border-top:0;white-space:nowrap}td:first-child{white-space:no
 .swatch .values{display:flex;flex-wrap:wrap;gap:2px 12px;color:var(--pg-ink)}
 .specimen{padding:16px 0 12px;border-top:1px solid var(--pg-rule)}.specimen .say{margin-bottom:10px}.specimen p{margin:0;font-size:13px;color:var(--pg-soft)}
 .measure{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--pg-rule)}
-.measure>i{flex:none;display:block;height:22px;background:var(--pg-ink);min-width:2px;max-width:100%}.measure>div{flex:1 1 16ch;min-width:0;overflow-wrap:anywhere}.measure p{margin:0;font-size:13px;color:var(--pg-soft)}
+.measure>i{flex:none;display:block;height:22px;background:var(--pg-ink);max-width:100%}.measure>div{flex:1 1 16ch;min-width:0;overflow-wrap:anywhere}.measure p{margin:0;font-size:13px;color:var(--pg-soft)}
 .measure>i.corner{width:64px;height:44px;background:none;border:2px solid var(--pg-ink)}.measure .glyph{flex:none;width:96px;line-height:1;overflow:hidden}
 .shadows{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:14px}
 .shadows figure{margin:0;padding:34px 34px 14px;background:var(--pg-ground);color:var(--pg-ink);border:1px solid var(--pg-rule)}
@@ -896,11 +933,13 @@ const views=[...document.querySelectorAll('.view')],links=[...document.querySele
 // frames keep their own size and are scaled down to the room they have
 function fit(){for(const f of document.querySelectorAll('.view.on .fit')){const w=+f.style.getPropertyValue('--w'),h=+f.style.getPropertyValue('--h'),k=Math.min(1,f.clientWidth/w);f.firstElementChild.style.transform=k<1?'scale('+k+')':'';f.style.height=h*k+'px'}}
 // a view's own id is not its address, so the browser has no target of its own to scroll to and a view opens at its top
-function show(){const want=decodeURIComponent(location.hash.slice(1)),at=views.find(v=>v.dataset.id===want)||views.find(v=>want&&v.querySelector('[id="'+want.replace(/"/g,'')+'"]'))||views[0];
+function show(){
+  let want='';try{want=decodeURIComponent(location.hash.slice(1))}catch{}
+  const inner=document.getElementById(want),at=views.find(v=>v.dataset.id===want)||inner?.closest('.view')||views[0];
   for(const v of views)v.classList.toggle('on',v===at);
   for(const a of links)a.getAttribute('href')==='#'+at.dataset.id?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
   pick.value=at.dataset.id;document.title=(at===views[0]?'':at.dataset.name+' · ')+document.body.dataset.title;
-  fit();const inner=want&&want!==at.dataset.id&&document.getElementById(want);inner?inner.scrollIntoView():scrollTo(0,0)}
+  fit();inner&&want!==at.dataset.id?inner.scrollIntoView():scrollTo(0,0)}
 addEventListener('hashchange',show);addEventListener('resize',fit);pick.addEventListener('change',()=>{location.hash=pick.value});
 // the page's ground: the reader's own unless they have chosen one here
 const root=document.documentElement,buttons=[...document.querySelectorAll('.ground-switch button')],hero=document.querySelector('.hero iframe');
@@ -949,19 +988,19 @@ function checkOutput(dir) {
   // Adopt an older, unmarked page only when every generated byte already matches.
   const expected = !stat ? digest : stat.isFile() ? readFileSync(marker, 'utf8').trim() : null;
   if (fingerprint(dir) !== expected) throw new Error(`output contains other or edited files: choose a fresh --out folder (${target})`);
+  return stat && expected === digest;
 }
 const existing = lstatSync(target, { throwIfNoEntry: false });
-if (existing) {
-  checkOutput(target);
-  renameSync(target, previous);
+if (!existing || !checkOutput(target)) {
+  if (existing) renameSync(target, previous);
+  try {
+    // Check the folder we actually moved, in case another writer changed it since our check.
+    if (existing) checkOutput(previous);
+    renameSync(OUT, target);
+  } catch (error) {
+    if (existing && !existsSync(target)) renameSync(previous, target);
+    throw error;
+  }
+  if (existing) rmSync(previous, { recursive: true });
 }
-try {
-  // Check the folder we actually moved, in case another writer changed it since our check.
-  if (existing) checkOutput(previous);
-  renameSync(OUT, target);
-} catch (error) {
-  if (existing && !existsSync(target)) renameSync(previous, target);
-  throw error;
-}
-if (existing) rmSync(previous, { recursive: true });
 console.log(`design system page: ${views.length} views, ${cards.length} components, ${assetGroups.reduce((n, a) => n + a.files.length, 0)} pictures -> ${join(target, 'index.html')}`);
