@@ -12,15 +12,18 @@ agents to read (Dan, 20 Nov 2026: "the system is for agents remember not me").
 npm run check:design                                                       # check the system and its generated brief
 node design/system/make/check.mjs --system design/system/project --index    # rewrite components/README.md
 node design/system/make/assets.mjs                                          # copy the site's stylesheets for the cards
-node design/system/make/site.mjs --system design/system/project             # draw it as design/system/page/index.html
+npm run design-system    # build the site and refresh Claude Design
 ```
 
 The pull request preview runs `npm run check:design` before building. It leaves
 files untouched. If [the brief](./claude-design-brief.md) is stale, regenerate
 it from this site's system with the command the check prints.
 
-The page opens in any browser with no server, sign-in or network. Git ignores
-it: it is a view of the files and holds nothing of its own, so never edit it.
+Open [Claude Design](../claude-design/index.html) directly from disk. Its
+source template is `page.html.in`. The refresh measures the exported site with
+fixture students, compares it with the live site and checks the result in
+Chromium. For a change awaiting release use `npm run design-system -- --no-live`.
+On the VM prefix either refresh with `vm-run --browser`.
 
 - `make/check.mjs` and `make/site.mjs` are the same files in every one of Dan's
   repositories. Their home is `dakibwa/design-system-page`: change them there
@@ -34,7 +37,7 @@ it: it is a view of the files and holds nothing of its own, so never edit it.
   site's own files in `public/` and `src/app/icon.png`, so there is one copy of
   each picture. Screens are pictures of their own, drawn with the QA fixtures,
   so every name in them is made up.
-- `project/page.json` says only how the page presents this system.
+- `project/page.json` configures standalone component tests.
 - `../README.md` holds the long design notes, with their history: background,
   which the system outranks (Dan, 22 Nov 2026: "yes fix everything please so
   it's unified").
@@ -46,10 +49,3 @@ files were brought here that day, and the Claude page is a frozen copy that
 nothing syncs to or from. On 22 Nov 2026 it was rewritten in the format all of
 Dan's design systems share, for agents, and became the first design source,
 ahead of `design/README.md`.
-
-## Known gap in the drawn page
-
-Opened straight from disk, Chromium will not paint CSS masks from local files,
-so the wordmark (a mask) is blank in the header, footer, menu and Wordmark
-cards. It shows when the browser may read local files (Chromium's
-`--allow-file-access-from-files`) or when the page is served over http.

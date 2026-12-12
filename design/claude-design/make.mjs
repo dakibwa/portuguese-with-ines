@@ -244,7 +244,7 @@ const data = {
   assets: assets.map(({ group, file, key, ground }) => ({ group, file, key, ground, note: spec.ASSET_NOTES[group] })), shots, states: cap.states,
   readme, cover, probes,
 };
-const doc = readFileSync(join(here, 'doc.html'), 'utf8');
+const doc = readFileSync(join(here, 'page.html.in'), 'utf8');
 const json = JSON.stringify(data).replace(/</g, '\\u003c');
 writeFileSync(join(here, 'index.html'), doc.replace('<!-- @data -->', () => `<script type="application/json" id="data">${json}</script>`));
 console.log(`wrote index.html (${(Buffer.byteLength(json) / 1048576).toFixed(2)} MB of data)`);

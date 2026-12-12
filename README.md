@@ -30,11 +30,9 @@ navigation. Once signed in, the same page shows the student's account, booked
 lessons, later repeating lessons and past lessons without introducing a second
 `My lessons` tab.
 
-The website's canonical visual and interaction contract is
-[design/README.md](./design/README.md). It records the current visual rules,
-responsive states, retained business-card references, production-asset
-boundary, and location of superseded work. The production interface is
-code-native and the published site is where that contract is accepted.
+[Claude Design](./design/claude-design/index.html) is the single offline visual reference.
+The [design source files](./design/system/project/README.md) define visual and
+interaction rules. [Design notes](./design/README.md) record the history and asset policy.
 
 ## Asset weight
 

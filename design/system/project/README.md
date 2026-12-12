@@ -33,7 +33,7 @@ Português com a Inês is Inês's site for one-to-one Portuguese lessons in Port
 | The wordmark, splats, painted fields and email pieces | `assets/` (Logos, Splats, Fields, Email) |
 | What a page looks like, wide and on a phone | `assets/Screens/` |
 | The long design notes, with their history | `design/README.md` in the repository: background (Who wins, 4) |
-| All of this drawn as one page to look at | `node design/system/make/site.mjs --system design/system/project`, then open `design/system/page/index.html` |
+| The offline visual reference | [Claude Design](../../claude-design/index.html) |
 
 ## Rules
 
@@ -89,7 +89,7 @@ Português com a Inês is Inês's site for one-to-one Portuguese lessons in Port
 
 1. Run `node design/system/make/check.mjs --system design/system/project`. It must report no errors. After changing a stylesheet, run `node design/system/make/assets.mjs` too, so the cards are drawn with it.
 2. Look at what you changed at 1280px and 390px wide, upright and sideways, on the paper and on blue: `npm run dev` and open http://localhost:3000, or build, serve with `python3 scripts/serve-qa.py` and run that page's journey (`QA_BASE_URL=http://localhost:3000 node scripts/qa-<journey>.mjs`).
-3. Put it beside the piece it should match: draw the page (`node design/system/make/site.mjs --system design/system/project`) and open the component's card.
+3. Compare it with [Claude Design](../../claude-design/index.html). Refresh with `npm run design-system`.
 4. Correct this folder where your change made it untrue: the token, the card, the preview, the screen. Same commit.
 5. In your report, name the rules you checked by eye.
 
