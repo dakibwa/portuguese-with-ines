@@ -8,6 +8,7 @@
     "build": "NEXT_TELEMETRY_DISABLED=1 next build",
     "lint": "eslint --cache --cache-strategy content --cache-location .next/cache/eslint/",
     "typecheck": "tsc --noEmit",
+    "check:design": "node design/system/make/check.mjs --system design/system/project && node design/system/make/site.mjs --system design/system/project --brief design/system/claude-design-brief.md --check",
     "check:fast": "npm run test:booking && npm run check:site",
     "check:site": "node scripts/harden-braces.mjs --check && npm run typecheck && npm run lint && npm run test:www-redirect && npm run test:teacher-calendar && npm run test:reply-validation",
     "check:release": "npm run check:booking && npm run build",

@@ -31,6 +31,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # The brief can drift on Markdown-only changes, which skip the main release.
+      - run: npm run check:design
       - run: npm ci
       # Build only. No Worker deployment, release probes or D1 commands.
       - run: npm run build

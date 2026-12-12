@@ -29,6 +29,7 @@
    THE FORMAT, IN SHORT (full text: dakibwa/design-system-page, design/README.md)
      tokens.json   "format": 2 once the system follows this.
                    "source": {"styles": [...]}  the product's own stylesheets:
+                   together these must supply CSS (HTML contributes style blocks).
                    a variable or class exists only if one of them defines it.
                    each token, or its family: "write":
                      "var"    type var(--name); the stylesheet defines --name
@@ -43,14 +44,15 @@
      components/<Name>/preview.html   the product's markup lies between
                    <!-- product --> and <!-- /product -->; ds- classes are the frame.
                    a preview made only of pictures of the product needs no marks.
+                   relative images must travel with the exported system.
      a rule        "- **id** sentence."  then, optionally,
                    "  - check: forbid|require `pattern` in `glob`"
      who wins      Dan's latest word; then the code on what exists; then this
                    folder on what is meant; other documents are background. */
-import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, realpathSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, realpathSync, lstatSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep, isAbsolute } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -71,6 +73,14 @@ ROOT = ROOT && real(ROOT);
 if (!ROOT) { let d = SYSTEM; while (d !== dirname(d) && !existsSync(join(d, '.git'))) d = dirname(d); ROOT = existsSync(join(d, '.git')) ? d : dirname(SYSTEM); }
 const sys = (...p) => join(SYSTEM, ...p), root = p => isAbsolute(p) ? p : join(ROOT, p);
 const readIf = f => { try { return readFileSync(f, 'utf8'); } catch { return null; } };
+// A stylesheet, many cards and several rules may all name the same large file.
+// Cache named inputs for this run, without retaining whole trees matched by globs.
+const sources = new Map();
+function sourceText(f) {
+  const path = root(f);
+  if (!sources.has(path)) sources.set(path, readIf(path));
+  return sources.get(path);
+}
 const isDir = f => { try { return statSync(f).isDirectory(); } catch { return false; } };
 const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const ticks = s => [...String(s ?? '').matchAll(/`([^`]+)`/g)].map(m => m[1]);
@@ -78,7 +88,7 @@ const squash = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 const lineAt = (text, index) => text.slice(0, index).split('\n').length;
 // a value as the stylesheets would match it: case, spaces, #abc and 0.5 written one way
 const norm = v => String(v).toLowerCase().replace(/\s+/g, '').replace(/#([0-9a-f])([0-9a-f])([0-9a-f])(?![0-9a-f])/g, '#$1$1$2$2$3$3').replace(/(^|[^0-9.])0\.(\d)/g, '$1.$2');
-const normed = new Map(), normOf = f => { if (!normed.has(f)) { const t = readIf(root(f)); normed.set(f, t == null ? null : norm(t)); } return normed.get(f); };
+const normed = new Map(), normOf = f => { if (!normed.has(f)) { const t = sourceText(f); normed.set(f, t == null ? null : norm(t)); } return normed.get(f); };
 
 /* ---- what is reported ---- */
 const problems = [];
@@ -94,9 +104,16 @@ else try { tokens = JSON.parse(tokensText); } catch (e) { problems.push({ level:
 FORMAT = tokens.format === 2 ? 2 : 1;
 const styleFiles = [].concat(tokens.source?.styles ?? []);
 if (tokensText != null && !styleFiles.length) error('source-styles', 'tokens.json', 'no "source": {"styles": [...]}, so no name can be checked against the product');
-const styleText = f => { const t = readIf(root(f)); if (t == null) { error('source-styles', 'tokens.json', `${f} does not exist`); return ''; } return /\.html?$/i.test(f) ? [...t.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map(m => m[1]).join('\n') : t; };
+function styleText(f) {
+  const text = sourceText(f);
+  if (text == null) { error('source-styles', 'tokens.json', `${f} does not exist`); return ''; }
+  if (!/\.html?$/i.test(f)) return text;
+  return [...text.matchAll(/<!--[\s\S]*?-->|<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)].map(m => m[1]).join('\n');
+}
 const css = styleFiles.map(styleText).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
 const haveStyles = css.trim().length > 0;
+if (!haveStyles && styleFiles.length && styleFiles.every(f => sourceText(f) != null))
+  error('source-styles', 'tokens.json', `no CSS in ${styleFiles.join(', ')}: point source.styles at the product's stylesheets or restore its <style> blocks`);
 // custom properties a stylesheet defines, with every value it gives each; and the names alone, for
 // markup and code, where a property is set in a style attribute or a style object
 const define = (text, into = new Map()) => {
@@ -145,7 +162,7 @@ for (const { fam, t, write } of all) {
     if (lost.length) error('value-present', at, `${lost.join(' or ')} is not typed in ${ins.join(', ')}`);
   } else if (write === 'never') {
     if (!t.from) error('never-source', at, '"write": "never" needs "from": the path#symbol or data file that makes it');
-    else { const [file, symbol] = String(t.from).split('#'), text = readIf(root(file)); if (text == null && !isDir(root(file))) error('never-source', at, `"from" names ${file}, which does not exist`); else if (symbol && text != null && !text.includes(symbol)) error('never-source', at, `${file} holds no ${symbol}`); }
+    else { const [file, symbol] = String(t.from).split('#'), text = sourceText(file); if (text == null && !isDir(root(file))) error('never-source', at, `"from" names ${file}, which does not exist`); else if (symbol && text != null && !text.includes(symbol)) error('never-source', at, `${file} holds no ${symbol}`); }
     for (const v of [].concat(t.via ?? [])) if (!components.includes(v)) error('never-source', at, `"via" names ${v}, which is not a component`);
   } else error('token-write', at, `"write" is "${write}"; it is "var", "value" or "never"`);
 }
@@ -177,10 +194,11 @@ else {
 /* ---- where it lives: the same folders in every repository ---- */
 const PLACE = 'design/system/project', TOOLS = 'design/system/make';
 const fromRoot = p => relative(ROOT, real(p)).split(sep).join('/');
+const outside = path => path === '..' || path.startsWith('..' + sep) || isAbsolute(path);
 if (fromRoot(SYSTEM) !== PLACE) error('structure', fromRoot(SYSTEM) || '.', `the design system belongs in ${PLACE}, where every repository keeps it`);
 { // a copy kept in the repository (the home copy, run from outside it, can be anywhere)
   const here = fromRoot(HERE);
-  if (here !== '..' && !here.startsWith('../') && !isAbsolute(here)) {
+  if (!outside(relative(ROOT, HERE))) {
     if (here !== TOOLS) error('structure', here || '.', `the copies of check.mjs and site.mjs belong in ${TOOLS}`);
     else if (!existsSync(join(HERE, 'site.mjs'))) error('structure', TOOLS, 'site.mjs is not beside check.mjs');
   }
@@ -214,18 +232,50 @@ for (const name of components) {
   if (unknown.length) error('card-tokens', file, `${unknown.join(' ')}: no such token or type style`);
   for (const line of (section(text, 'Source') ?? '').split('\n').filter(l => /^- `/.test(l))) {
     const t = ticks(line), [path, symbol] = t[0].split('#'), find = /^- `[^`]+`, find /.test(line) ? t[1] : symbol;
-    const body = readIf(root(path));
+    const body = sourceText(path);
     if (body == null && !isDir(root(path))) error('card-source', file, `${path} does not exist`);
     else if (find && body != null && !body.includes(find)) error('card-source', file, `${path} holds no "${find}"`);
   }
 }
+
+// The page copies the system, following repository links. Check the address
+// before following a link, then its target.
+function imageProblem(url, base) {
+  if (!url || /^(?:[a-z][\w+.-]*:|\/\/|[?#])/i.test(url)) return;
+  try {
+    const path = fileURLToPath(new URL(url.replace(/&amp;/g, '&'), base));
+    if (outside(relative(SYSTEM, path)) || outside(relative(ROOT, real(path)))) return 'is outside the portable system';
+    if (!statSync(path, { throwIfNoEntry: false })?.isFile()) return 'is missing';
+  } catch { return 'cannot be resolved'; }
+}
+function checkImages(file, markup) {
+  // card.html sits beside preview.html in the export.
+  const base = pathToFileURL(sys(file));
+  for (const tag of markup.matchAll(/<(?:img|source)\s(?:[^"'<>]|"[^"]*"|'[^']*')*>/gi)) {
+    for (const attr of tag[0].matchAll(/\s+([^\s=>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)) {
+      const key = attr[1].toLowerCase();
+      if (key !== 'src' && key !== 'srcset') continue;
+      const value = (attr[2] ?? attr[3] ?? attr[4]).trim();
+      // Descriptors follow a space. A comma inside a URL (including data:) stays in it.
+      const urls = key === 'src' ? [value] : [...value.matchAll(/(?:^|,)\s*(\S+?)(?=,\s|\s|$)[^,]*/g)].map(m => m[1]);
+      for (const url of urls) {
+        const problem = imageProblem(url, base);
+        if (problem) error('preview-image', `${file}:${lineAt(markup, tag.index)}`, `${url} ${problem}: link a file in the system relative to this preview`);
+      }
+    }
+  }
+}
+const previewGroups = new Map();
 for (const name of components) {
   const file = `components/${name}/preview.html`, text = readIf(sys(file));
   if (text == null) continue;
+  previewGroups.set(name, /group="([^"]*)"/.exec(text.split('\n', 1)[0])?.[1]);
   const opens = (text.match(/<!--\s*product\s*-->/g) || []).length, closes = (text.match(/<!--\s*\/product\s*-->/g) || []).length;
   const frames = /<iframe\b[^>]*\bsrc=["'][^"']*preview\.html/i.test(text);
   // a preview made only of pictures of the product (its screens) has no markup to copy, so no marks
-  const body = (/<body[^>]*>([\s\S]*)<\/body>/i.exec(text)?.[1] ?? '').replace(/<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1>/gi, '');
+  const markup = text.replace(/<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1>/gi, m => m.replace(/[^\n]+/g, ''));
+  checkImages(file, markup);
+  const body = /<body[^>]*>([\s\S]*)<\/body>/i.exec(markup)?.[1] ?? '';
   const pictures = [...body.matchAll(/<([a-z][\w-]*)\b([^>]*)>/gi)].every(([, tag, attrs]) => /^(img|picture|source|video|br)$/i.test(tag) || /\bclass=["'](?:[^"']*\s)?ds-/.test(attrs));
   if (opens !== closes) error('preview-marks', file, `${opens} <!-- product --> and ${closes} <!-- /product -->`);
   else if (!opens && !frames && !pictures) error('preview-marks', file, 'no <!-- product --> marks, so nothing says which markup is the product\'s');
@@ -242,11 +292,11 @@ for (const name of components) {
 }
 
 /* ---- the index of pieces, written from the cards ---- */
-const groupOf = name => /group="([^"]*)"/.exec((readIf(sys('components', name, 'preview.html')) ?? '').split('\n')[0])?.[1] || 'Other';
+const indexIntro = '# Components\n\nEach piece in one line: what it is, then the first line of what you write. Written by `check.mjs --index` from the cards; never edit it by hand.\n';
 function indexText() {
   const groups = new Map();
-  for (const c of cards) { const g = groupOf(c.name); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(c); }
-  let out = '# Components\n\nEach piece in one line: what it is, then the first line of what you write. Written by `check.mjs --index` from the cards; never edit it by hand.\n';
+  for (const c of cards) { const g = previewGroups.get(c.name) || 'Other'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(c); }
+  let out = indexIntro;
   for (const [g, list] of groups) {
     out += `\n## ${g}\n\n`;
     for (const c of list) {
@@ -257,10 +307,26 @@ function indexText() {
   }
   return out;
 }
+let indexWritten = false;
 if (cards.length) {
-  const index = sys('components', 'README.md'), want = indexText();
-  if (INDEX) writeFileSync(index, want);
-  else if (readIf(index) !== want) error('index-fresh', 'components/README.md', `${existsSync(index) ? 'is out of date' : 'is missing'}: run check.mjs --index`);
+  const file = 'components/README.md', index = sys(file), want = indexText();
+  const stat = lstatSync(index, { throwIfNoEntry: false });
+  const current = stat?.isFile() ? readIf(index) : null;
+  if (stat && !stat.isFile()) error('index-fresh', file, 'move the symlink or directory aside before generating an index');
+  else if (stat && !current?.replaceAll('\r\n', '\n').startsWith(indexIntro)) error('index-fresh', file, 'unrecognised file: move it aside to make room for the generated index');
+  else if (current !== want) {
+    if (!INDEX) error('index-fresh', file, `${stat ? 'is out of date' : 'is missing'}: run check.mjs --index`);
+    else {
+      // An interrupted write must never appear as another component on retry.
+      const scratch = mkdtempSync(join(dirname(SYSTEM), '.design-index-'));
+      try {
+        const next = join(scratch, 'README.md');
+        writeFileSync(next, want, { mode: stat?.mode });
+        renameSync(next, index);
+        indexWritten = true;
+      } finally { rmSync(scratch, { recursive: true, force: true }); }
+    }
+  }
 }
 
 // every path "Where things are" names exists (after the index is written); a path git ignores, like
@@ -269,7 +335,6 @@ const ignored = p => { try { execFileSync('git', ['-C', ROOT, 'check-ignore', '-
 for (const p of ticks(section(readme, 'Where things are'))) if (/^[\w.@-]+(\/[\w.@-]*)+$|^[\w.@-]+\.(md|json|html|css|png|svg|webp|mjs|js)$/.test(p) && !existsSync(sys(p)) && !existsSync(root(p)) && !ignored(p) && !ignored(relative(ROOT, sys(p)))) error('links', 'README.md', `"Where things are" names ${p}, which does not exist`);
 
 /* ---- rules: the lines with an id, and their check lines ---- */
-let FILES = null;
 const walk = (base, out) => {
   for (const e of readdirSync(join(ROOT, base), { withFileTypes: true })) {
     if (e.name === '.git' || e.name === 'node_modules' || (e.name.startsWith('.') && e.isDirectory())) continue;
@@ -280,7 +345,13 @@ const walk = (base, out) => {
 };
 const globRe = g => { let re = ''; for (let i = 0; i < g.length; i++) { const c = g[i]; if (c === '*') { if (g[i + 1] === '*') { i++; if (g[i + 1] === '/') { i++; re += '(?:.*/)?'; } else re += '.*'; } else re += '[^/]*'; } else if (c === '?') re += '[^/]'; else re += escRe(c); } return new RegExp(`^${re}$`); };
 // a glob's files, walking only from the folder its fixed part names
-const expand = g => { const fixed = []; for (const s of g.split('/').slice(0, -1)) { if (/[*?]/.test(s)) break; fixed.push(s); } const base = fixed.join('/'), re = globRe(g); return isDir(join(ROOT, base)) ? walk(base, []).filter(f => re.test(f)) : []; };
+function expand(g) {
+  if (!/[*?]/.test(g)) return statSync(join(ROOT, g), { throwIfNoEntry: false })?.isFile() ? [g] : [];
+  const fixed = [];
+  for (const s of g.split('/').slice(0, -1)) { if (/[*?]/.test(s)) break; fixed.push(s); }
+  const base = fixed.join('/'), re = globRe(g);
+  return isDir(join(ROOT, base)) ? walk(base, []).filter(f => re.test(f)) : [];
+}
 const matcher = p => { const m = /^\/(.+)\/([a-z]*)$/.exec(p); if (m) { const re = new RegExp(m[1], m[2].replace('g', '')); return t => { const r = re.exec(t); return r ? r.index : -1; }; } return t => t.indexOf(p); };
 const rules = [];
 for (const { file, text } of [{ file: 'README.md', text: readme }, ...cards]) {
@@ -304,7 +375,8 @@ const exceptOf = c => c.except ? globRe(c.except) : null;
 for (const r of rules) for (const c of r.checks) {
   const skip = exceptOf(c), files = expand(c.glob).filter(f => !skip?.test(f));
   if (!files.length) { error('rules', r.file, `${r.id}: \`${c.glob}\` matches no file`); continue; }
-  const results = files.map(f => { const t = readIf(join(ROOT, f)) ?? ''; const at = c.find(t); return { f, at, line: at < 0 ? 0 : lineAt(t, at) }; });
+  const read = files.length === 1 ? sourceText : readIf;
+  const results = files.map(f => { const t = read(join(ROOT, f)) ?? ''; const at = c.find(t); return { f, at, line: at < 0 ? 0 : lineAt(t, at) }; });
   if (c.verb === 'forbid') { const hits = results.filter(x => x.at >= 0); if (hits.length) error('rules', r.file, `${r.id}: \`${c.pattern}\` is in ${hits.slice(0, 3).map(x => `${x.f}:${x.line}`).join(', ')}${hits.length > 3 ? ` and ${hits.length - 3} more` : ''}`); }
   else { const misses = results.filter(x => x.at < 0); if (misses.length) error('rules', r.file, `${r.id}: \`${c.pattern}\` is missing from ${misses.slice(0, 3).map(x => x.f).join(', ')}${misses.length > 3 ? ` and ${misses.length - 3} more` : ''}`); }
 }
@@ -315,10 +387,10 @@ if (CHANGED) {
   const known = new Set(all.flatMap(x => valuesOf(x.t)).filter(v => typeof v === 'string').map(norm));
   const colourish = v => /^#[0-9a-f]{3,8}$|^(rgb|hsl|oklch|lab|lch)a?\(/i.test(v);
   for (const f of CHANGED) {
-    const abs = real(resolve(f)), rel = relative(ROOT, abs).split(sep).join('/'), text = readIf(abs);
+    const abs = real(resolve(f)), rel = relative(ROOT, abs).split(sep).join('/'), text = sourceText(abs);
     if (text == null) { warn('changed', f, 'cannot read it'); continue; }
     // the system's own files carry its values and are checked above; here only the product's
-    const inSystem = !relative(SYSTEM, abs).startsWith('..');
+    const inSystem = !outside(relative(SYSTEM, abs));
     if (haveStyles && !inSystem) {
       const own = setsVars(text), lost = usesVars(text).filter(v => !defs.has(v) && !own.has(v) && !fontVar(v));
       if (lost.length) error('unknown-var', rel, `${lost.map(v => `var(--${v})`).join(' ')}: no stylesheet of the product defines ${lost.length > 1 ? 'these' : 'it'}`);
@@ -353,5 +425,5 @@ for (const p of warnings) { const n = (count.get(p.check) ?? 0) + 1; count.set(p
 for (const p of shown) console.log(`${p.level.padEnd(5)}  ${p.check.padEnd(15)} ${p.where}: ${p.message}`);
 if (!ALL) for (const [check, n] of count) if (n > 5) console.log(`warn   ${check.padEnd(15)} … and ${n - 5} more like this (--all lists them)`);
 const name = tokens.name || relative(ROOT, SYSTEM) || SYSTEM;
-console.log(`${name}: ${errors.length} error${errors.length === 1 ? '' : 's'}, ${warnings.length} warning${warnings.length === 1 ? '' : 's'}${FORMAT === 2 ? '' : ' (format 1: every finding is a warning until tokens.json says "format": 2)'}${INDEX && cards.length ? '; components/README.md written' : ''}`);
+console.log(`${name}: ${errors.length} error${errors.length === 1 ? '' : 's'}, ${warnings.length} warning${warnings.length === 1 ? '' : 's'}${FORMAT === 2 ? '' : ' (format 1: every finding is a warning until tokens.json says "format": 2)'}${indexWritten ? '; components/README.md written' : ''}`);
 process.exitCode = errors.length ? 1 : 0;
