@@ -3427,10 +3427,24 @@ await test("moving a recurrence leaves a lesson inside 14 hours where it is and 
   // at the same sequence. This move is still emailed: named for the run and
   // a sequence alone, it was taken for that one and told to nobody.
   db.prepare("INSERT INTO email_log (booking_id,kind,recipient,dedupe_key,status,created_at) VALUES ('keep-late-1','student_series_moved','alice@example.invalid','student:series-moved:keep-late:1','sent',?)").run(at);
+  // The page drew its dates before the 14-hour line passed, counting from
+  // keep-late-1. Saved as sent, keep-late-2 would take the date shown for
+  // keep-late-1 and every lesson would land a week early. Nothing moves.
+  const asReviewed = ["2026-09-05T18:00:00.000Z", "2026-09-12T18:00:00.000Z", "2026-09-19T18:00:00.000Z"];
+  const account = await (await call("/me", { method: "GET" })).json();
+  const run = account.bookings.filter(row => row.seriesId === "keep-late").sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
+  assert.deepEqual(run.map(row => row.seriesChangeLate), [true, false, false]);
+  for (const expectedMoving of [asReviewed, asReviewed.slice(0, 2), asReviewed.slice(1).reverse(), null, [[asReviewed[1]], asReviewed[2]]]) {
+    const stale = await call("/series/keep-late/reschedule", { body: { startAt: "2026-11-17T12:00:00.000Z", expectedMoving } });
+    assert.equal(stale.status, 409);
+    assert.equal((await stale.json()).review, "dates");
+  }
+  assert.deepEqual(db.prepare("SELECT starts_at FROM bookings WHERE series_id='keep-late' ORDER BY id").all().map((row) => row.starts_at), asReviewed);
   Object.assign(env, { RESEND_API_KEY: "re_isolated", EMAIL_DRY_RUN: "0" });
   let moved;
   try {
-    moved = await call("/series/keep-late/reschedule", { body: { startAt: "2026-11-17T12:00:00.000Z" } });
+    // The dates it reviews next count from keep-late-2, as the Worker does.
+    moved = await call("/series/keep-late/reschedule", { body: { startAt: "2026-11-17T12:00:00.000Z", expectedMoving: asReviewed.slice(1) } });
     await drain();
   } finally {
     Object.assign(env, { EMAIL_DRY_RUN: "1" });

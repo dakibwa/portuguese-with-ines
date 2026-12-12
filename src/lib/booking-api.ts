@@ -528,7 +528,8 @@ export function rescheduleSeries(
   startAt: string,
   lessonType?: string,
   location?: "online" | "porto",
-  expectedPriceCents?: number
+  expectedPriceCents?: number,
+  expectedMoving?: string[]
 ) {
   // `kept`: start times of lessons left where they were, inside the 14-hour window.
   return request<{ ok: true; moved: number; kept?: string[]; bookings: Booking[] }>(
@@ -539,6 +540,7 @@ export function rescheduleSeries(
       body: JSON.stringify({
         startAt,
         ...(expectedPriceCents === undefined ? {} : { expectedPriceCents }),
+        ...(expectedMoving === undefined ? {} : { expectedMoving }),
         ...(lessonType ? { lessonType } : {}),
         ...(location ? { location } : {})
       })

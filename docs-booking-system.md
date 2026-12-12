@@ -993,6 +993,12 @@ the original account version and session revocation inside their writes;
 private booking and price replies recheck the session. A weekly move checks
 each lesson's payment snapshot as well as its schedule, so a concurrent direct
 payment cannot turn into a receipt for a different amount.
+For a weekly move, `/me` reports `seriesChangeLate` under the actual series
+terms. The page sends `expectedMoving`, the ordered original starts behind the
+dates shown. If any start differs or crosses the notice boundary during the
+save, the Worker returns 409 with `review: "dates"` before moving anything.
+The page refreshes the account and asks for a fresh choice. Older clients
+without this list retain the original server-side checks.
 Replacing unfinished card setups targets the original checkout snapshots,
 preserving a newer checkout created after recovery. A refused weekly recipe
 removes its unopened card-setup hold while retaining confirmed lessons.

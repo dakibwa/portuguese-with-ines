@@ -4854,6 +4854,10 @@ async function handleStopSeries(request, env, ctx, seriesId) {
   return json({ ok: true, stopped: true, cancelled, kept, refunded, pendingRefunds }, 200, request, env);
 }
 
+function reviewSeriesDates(request, env) {
+  return json({ review: "dates", error: "The weekly dates have changed. Nothing has moved. Check the dates and choose a time again." }, 409, request, env);
+}
+
 /**
  * Move every future occurrence of an active sequence to a new weekly slot.
  *
@@ -4905,6 +4909,14 @@ async function handleRescheduleSeries(request, env, ctx, seriesId) {
   if (!await sameStudentSession(request, env, student)) return fail("Please sign in again.", 401, request, env);
   const requestedStart = new Date(body.startAt);
   if (Number.isNaN(requestedStart.getTime())) return fail("That time couldn’t be understood.", 400, request, env);
+
+  // The chosen slot belongs to the first moving lesson. Even when the
+  // count agrees, a different set of lessons would shift the reviewed dates.
+  const expected = body.expectedMoving;
+  if (expected !== undefined && (!Array.isArray(expected) || expected.length !== rows.length ||
+      rows.some((row, i) => typeof expected[i] !== "string" || Date.parse(expected[i]) !== Date.parse(row.starts_at)))) {
+    return reviewSeriesDates(request, env);
+  }
 
   const previousLessonType = await env.DB.prepare("SELECT * FROM lesson_types WHERE id = ?")
     .bind(series.lesson_type_id)
@@ -5016,7 +5028,7 @@ async function handleRescheduleSeries(request, env, ctx, seriesId) {
   now = new Date();
   nowIso = now.toISOString();
   if (rows.some(row => Date.parse(row.starts_at) <= now.getTime() || changePolicy(row, now, minimumNoticeHours).late)) {
-    return fail("Your next lesson is now inside the change window and stays where it is. Please reload to review the later lessons.", 409, request, env);
+    return reviewSeriesDates(request, env);
   }
   if (planned.some(entry => Date.parse(entry.startAt) < now.getTime() + minimumNoticeHours * 3600000)) {
     return fail("That new weekly time is now too soon to book. Please reload and choose a later time.", 409, request, env);
@@ -7220,6 +7232,8 @@ async function handleMe(request, env) {
       changeLocked: changePolicy(row, now, bookingNoticeHours(row, settings)).locked,
       paymentStatus: row.payment_status,
       seriesId: row.series_id ?? null,
+      // Whole-run moves use current notice and the original consent version.
+      ...(row.series_id && row.status === "confirmed" ? { seriesChangeLate: changePolicy(row, now, settings.minimumNoticeHours).late } : {}),
       // Inês added it; until a card covers it, it is paid to her as before.
       addedByTeacher: Boolean(row.added_by_teacher),
       // She has been paid for it by hand, so no card is asked for it.

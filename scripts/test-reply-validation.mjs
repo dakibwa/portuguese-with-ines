@@ -74,6 +74,7 @@ test("an account with a bad lesson, date, weekly run or NIF is unreadable, not s
     "account-booking": { student, bookings: [null], series: [] },
     "account-fees": { student, bookings: [], sameDayFeeCents: "500" },
     "account-date": { student, bookings: [{ ...lesson, startAt: "not-a-date" }], series: [] },
+    "series-notice": { student, bookings: [{ ...lesson, seriesChangeLate: "false" }] },
     "account-series": { student, bookings: [lesson], series: [null] },
     "account-nif": { student: { ...student, nif: 123456789 }, bookings: [lesson], series: [] }
   })) await assert.rejects(() => (answer(reply), me()), unreadable, name);
