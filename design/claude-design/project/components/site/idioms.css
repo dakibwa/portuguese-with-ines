@@ -1,4 +1,4 @@
-/* A copy of src/app/idioms/idioms.css, made by design/system/make/assets.mjs. Do not edit it. */
+/* A copy of src/app/idioms/idioms.css, made by design/claude-design/make/assets.mjs. Do not edit it. */
 .idioms-page { display: flex; flex-direction: column; min-height: 100svh; }
 .idioms-main { flex: 1; width: 100%; max-width: 84rem; margin-inline: auto; padding: clamp(1rem, 3vw, 3rem); }
 .idioms-workspace { min-width: 0; }

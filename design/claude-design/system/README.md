@@ -114,4 +114,4 @@ Paper and colour do the work. Six shadow tokens only: `shadow-dialog` under dial
 
 ## About this system
 
-This is a mirror of what the site draws. It is measured from a build of the repository and compared, value by value, with portuguesewithines.com as it stood that day: the top of `design/claude-design/index.html` names the build and says how many values were the same. A change is measured before it is released, so until then the build can be ahead of the live site. The repository's own system, `design/system/project/`, is the one agents edit; where one of its rules and the site disagree, `design/claude-design/index.html` lists it under Drift. Rebuild this mirror with `node design/claude-design/make.mjs`.
+Claude Design records the measured build. The top of this file names the build and reports any live comparison. Drift lists differences between the site and its rules. Run `npm run design-system` to refresh the file.

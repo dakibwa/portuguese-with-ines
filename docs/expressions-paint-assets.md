@@ -1,6 +1,6 @@
 # Expressions: paintings to commission
 
-"Pinta e descobre" (design/README.md, Expressions) paints a student's
+"Pinta e descobre" (design/claude-design/index.html, Expressions) paints a student's
 expression with gouache strokes that are drawn in code for now, in
 `src/components/expressions/paint-art.ts`. Each stand-in below can be replaced
 by a painting without changing how the reveal works: the code already paints

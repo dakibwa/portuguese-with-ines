@@ -9,23 +9,24 @@
 
      node check.mjs --system DIR                    is the system true to the code?
      node check.mjs --system DIR --changed FILE…    and are these files true to the system?
-     node check.mjs --system DIR --index            write DIR/components/README.md
+     node check.mjs --system DIR --index            legacy systems only, write components/README.md
 
-   One line per problem; exit 1 on any error. A system whose tokens.json does not
-   say "format": 2 gets only warnings, so this runs on a system before it is
-   converted. Warnings of one kind stop after five; --all lists every one.
+   One line per problem. Claude Design products require Format 2. A legacy
+   system still on Format 1 gets warnings until it converts. Use --all to
+   list more than five warnings of one kind.
 
-   THE SAME FILE SERVES EVERY REPOSITORY, beside site.mjs. Its home is
+   THE SAME CHECKER SERVES EVERY REPOSITORY. Its home is
    dakibwa/design-system-page: change it there first, then copy it into each
    repository again, unchanged. It has no dependencies.
 
    WHERE IT LIVES, the same in every repository:
-     AGENTS.md                 names design/system/project/README.md, the first read
-     design/system/project/    the design system
-     design/system/make/       this file and site.mjs, and the repository's own tools
-     design/system/README.md   what the folder is and how to run them
-     design/claude-design/index.html   the single visual reference when adopted
-     design/README.md          other design notes, if any: background
+     design/claude-design/index.html   the only product reference, linked from AGENTS.md
+     design/claude-design/project/     tokens, rules, component checks and assets
+     design/claude-design/make/        this checker and product-specific build tools
+     rules.json contains signature strings and rules with id, text and optional
+     checks (verb, pattern, glob, optional except). Components keep their native
+     Claude Design metadata and previews. The old layout below remains readable
+     for unconverted systems only.
 
    THE FORMAT, IN SHORT (full text: dakibwa/design-system-page, design/README.md)
      tokens.json   "format": 2 once the system follows this.
@@ -94,7 +95,8 @@ const normed = new Map(), normOf = f => { if (!normed.has(f)) { const t = source
 /* ---- what is reported ---- */
 const problems = [];
 let FORMAT = 1;
-const error = (check, where, message) => problems.push({ level: FORMAT === 2 ? 'error' : 'warn', check, where, message });
+const claude = relative(ROOT, SYSTEM).split(sep).join('/') === 'design/claude-design/project';
+const error = (check, where, message) => problems.push({ level: claude || FORMAT === 2 ? 'error' : 'warn', check, where, message });
 const warn = (check, where, message) => problems.push({ level: 'warn', check, where, message });
 
 /* ---- the system's tokens, and the product's stylesheets they are checked against ---- */
@@ -103,6 +105,7 @@ const tokensText = readIf(sys('tokens.json'));
 if (tokensText == null) warn('tokens', 'tokens.json', 'there is no tokens.json');
 else try { tokens = JSON.parse(tokensText); } catch (e) { problems.push({ level: 'error', check: 'tokens', where: 'tokens.json', message: `not valid JSON: ${e.message}` }); }
 FORMAT = tokens.format === 2 ? 2 : 1;
+if (claude && FORMAT !== 2) error('tokens', 'tokens.json', 'restore the Format 2 tokens for Claude Design');
 const styleFiles = [].concat(tokens.source?.styles ?? []);
 if (tokensText != null && !styleFiles.length) error('source-styles', 'tokens.json', 'no "source": {"styles": [...]}, so no name can be checked against the product');
 function styleText(f) {
@@ -185,8 +188,8 @@ const WHO_WINS = `1. Dan's latest word, said in the conversation or dated on the
 const section = (text, name) => { const m = new RegExp(`^## ${escRe(name)}[ \\t]*\\r?\\n([\\s\\S]*?)(?=^## )`, 'm').exec(text + '\n## \n'); return m ? m[1] : null; };
 const heads = text => [...text.matchAll(/^## (.+?)\s*$/gm)].map(m => m[1]);
 const readme = readIf(sys('README.md')) ?? '';
-if (!readme) error('first-screen', 'README.md', 'there is no README.md');
-else {
+if (!claude && !readme) error('first-screen', 'README.md', 'there is no README.md');
+else if (!claude) {
   const open = heads(readme).slice(0, FIRST.length);
   if (open.join('|') !== FIRST.join('|')) error('first-screen', 'README.md', `opens with ${open.map(h => `"${h}"`).join(', ') || 'no headings'}; it opens with ${FIRST.join(', ')}`);
   const who = section(readme, 'Who wins');
@@ -194,20 +197,22 @@ else {
 }
 
 /* ---- where it lives: one design/claude-design/index.html per product ---- */
-const PLACE = 'design/system/project', TOOLS = 'design/system/make';
+const reference = 'design/claude-design/index.html';
+const base = claude ? 'design/claude-design' : 'design/system';
+const PLACE = base + '/project', TOOLS = base + '/make';
 const fromRoot = p => relative(ROOT, real(p)).split(sep).join('/');
 const outside = path => path === '..' || path.startsWith('..' + sep) || isAbsolute(path);
 if (fromRoot(SYSTEM) !== PLACE) error('structure', fromRoot(SYSTEM) || '.', `the design system belongs in ${PLACE}, where every repository keeps it`);
 { // a copy kept in the repository (the home copy, run from outside it, can be anywhere)
   const here = fromRoot(HERE);
   if (!outside(relative(ROOT, HERE))) {
-    if (here !== TOOLS) error('structure', here || '.', `the copies of check.mjs and site.mjs belong in ${TOOLS}`);
-    else if (!existsSync(join(HERE, 'site.mjs'))) error('structure', TOOLS, 'site.mjs is not beside check.mjs');
+    if (here !== TOOLS) error('structure', here || '.', `the checker belongs in ${TOOLS}`);
+    else if (!claude && !existsSync(join(HERE, 'site.mjs'))) error('structure', TOOLS, 'site.mjs is not beside check.mjs');
   }
 }
 const agents = readIf(root('AGENTS.md'));
-if (agents == null) error('structure', 'AGENTS.md', `there is none, so nothing sends an agent to ${PLACE}/README.md`);
-else if (!agents.includes(PLACE)) error('structure', 'AGENTS.md', `names no ${PLACE}, so an agent arriving cold does not find the system`);
+const entry = claude ? reference : PLACE;
+if (!agents?.includes(entry)) error('structure', 'AGENTS.md', `names no ${entry}, so agents cannot find the design`);
 
 /* ---- each piece's card ---- */
 const CARD = ['Write', 'Parts', 'States', 'Tokens', 'Rules', 'Source'];
@@ -310,7 +315,7 @@ function indexText() {
   return out;
 }
 let indexWritten = false;
-if (cards.length) {
+if (!claude && cards.length) {
   const file = 'components/README.md', index = sys(file), want = indexText();
   const stat = lstatSync(index, { throwIfNoEntry: false });
   const current = stat?.isFile() ? readIf(index) : null;
@@ -344,14 +349,15 @@ const walk = (base, out) => {
   }
   return out;
 };
-// Check adopted projects even if the whole reference folder was removed.
-// App entry points and per-component preview.html files are independent.
-const reference = 'design/claude-design/index.html';
-if (fromRoot(SYSTEM) === PLACE && (agents?.includes(reference) || isDir(root('design/claude-design')))) {
+// Only the Claude Design file is an entry point. Component previews, build
+// templates and hidden capture folders are inputs, as are the app's own files.
+if (fromRoot(SYSTEM) === PLACE && (claude || agents?.includes(reference) || isDir(root('design/claude-design')))) {
   const doc = lstatSync(root(reference), { throwIfNoEntry: false });
-  if (!doc?.isFile() || !doc.size) error('reference', reference, 'restore the design page using design/system/README.md');
+  if (!doc?.isFile() || !doc.size) error('reference', reference, 'restore the tracked Claude Design file');
   for (const path of walk('design', [])) {
-    if (path !== reference && path.endsWith('/index.html')) error('reference', path, 'keep only ' + reference + ' under design/');
+    const retired = claude && (path.startsWith('design/system/') || path.endsWith('/claude-design-brief.md')
+      || ['design/README.md', base + '/make/site.mjs', PLACE + '/README.md', PLACE + '/page.json', PLACE + '/components/README.md'].includes(path));
+    if (path !== reference && (retired || path.endsWith('/index.html'))) error('reference', path, 'keep only ' + reference + ' under design/');
   }
 }
 
@@ -366,6 +372,25 @@ function expand(g) {
 }
 const matcher = p => { const m = /^\/(.+)\/([a-z]*)$/.exec(p); if (m) { const re = new RegExp(m[1], m[2].replace('g', '')); return t => { const r = re.exec(t); return r ? r.index : -1; }; } return t => t.indexOf(p); };
 const rules = [];
+if (claude) {
+  const file = 'rules.json';
+  const string = s => typeof s === 'string' && s.trim();
+  try {
+    const spec = JSON.parse(readIf(sys(file)));
+    if (!Array.isArray(spec?.signature) || !spec.signature.length || !spec.signature.every(string)) throw Error('missing signature');
+    if (!Array.isArray(spec.rules) || !spec.rules.length) throw Error('missing product rules');
+    for (const rule of spec.rules) {
+      if (!/^[a-z0-9][a-z0-9-]*$/.test(rule.id ?? '') || !string(rule.text)) throw Error('each rule needs an id and text');
+      const checks = (rule.checks ?? []).map(c => {
+        if (!['require', 'forbid'].includes(c.verb) || !string(c.pattern) || !string(c.glob) || (c.except != null && !string(c.except))) {
+          throw Error(rule.id + ' has an invalid check');
+        }
+        return { ...c, find: matcher(c.pattern) };
+      });
+      rules.push({ id: rule.id, file, checks });
+    }
+  } catch (e) { error('rules', file, e.message); }
+}
 for (const { file, text } of [{ file: 'README.md', text: readme }, ...cards]) {
   const body = section(text, 'Rules');
   if (body == null) continue;
@@ -382,7 +407,7 @@ for (const { file, text } of [{ file: 'README.md', text: readme }, ...cards]) {
   }
 }
 const ids = rules.map(r => r.id), twice = [...new Set(ids.filter((x, i) => ids.indexOf(x) !== i))];
-if (twice.length) error('rule-ids', 'README.md', `ids used twice: ${twice.join(' ')}`);
+if (twice.length) error('rule-ids', claude ? 'rules.json' : 'README.md', `ids used twice: ${twice.join(' ')}`);
 const exceptOf = c => c.except ? globRe(c.except) : null;
 for (const r of rules) for (const c of r.checks) {
   const skip = exceptOf(c), files = expand(c.glob).filter(f => !skip?.test(f));

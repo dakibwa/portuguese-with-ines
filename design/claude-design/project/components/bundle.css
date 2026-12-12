@@ -1,5 +1,5 @@
 /* The site's own stylesheets, in the order its pages load them, then the framing rules
-   for isolated examples. design/system/make/assets.mjs copies the stylesheets into site/;
+   for isolated examples. design/claude-design/make/assets.mjs copies the stylesheets into site/;
    with --check it says whether a copy is behind the site. Never edit a copy: change the
    site's stylesheet and run the script. The page gives a preview only the tokens the site
    writes as variables, and the site's own stylesheets define those too. */

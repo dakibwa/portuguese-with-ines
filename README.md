@@ -31,8 +31,7 @@ lessons, later repeating lessons and past lessons without introducing a second
 `My lessons` tab.
 
 [Claude Design](./design/claude-design/index.html) is the single offline visual reference.
-The [design source files](./design/system/project/README.md) define visual and
-interaction rules. [Design notes](./design/README.md) record the history and asset policy.
+Use `npm run design-system` to refresh it from the site.
 
 ## Asset weight
 
@@ -101,9 +100,7 @@ request only competes with the fonts for no gain.
   this repository is backed up by GitHub. The split exists because Git
   repositories never live inside `Documents`, not because the work is
   separate.
-- [The design system](./design/system/project/README.md) defines the visual
-  and interaction rules. Update it alongside changes to the site and verify
-  the published result. [Design notes](./design/README.md) give the background.
+- Refresh Claude Design alongside visual changes and check the published result.
 - **Who the tutor is lives in one record**, [tutors/ines/tutor.json](./tutors/ines/tutor.json):
   name, pronouns, brand, the language taught and its phrases, city, clock,
   currency, domain, sender address, booking reference prefix and calendar UID
