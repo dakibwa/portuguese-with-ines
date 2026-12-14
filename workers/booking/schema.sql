@@ -351,6 +351,11 @@ CREATE TABLE IF NOT EXISTS email_log (
   next_retry_at TEXT
 );
 
+-- Meet follow-ups for individual and series confirmations (migration 0042).
+CREATE INDEX IF NOT EXISTS idx_email_log_meeting_notices
+  ON email_log (created_at, booking_id, dedupe_key, kind)
+  WHERE kind IN ('student_booked', 'student_rescheduled', 'student_series_booked', 'student_series_moved');
+
 -- Lightweight D1 lease preventing overlapping 1-minute cron sweeps (migration 0040).
 CREATE TABLE IF NOT EXISTS sweep_leases (
   name TEXT PRIMARY KEY,

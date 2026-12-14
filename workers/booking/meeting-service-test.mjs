@@ -164,10 +164,13 @@ try {
     // One they were told of, whose confirmation went without its link.
     await prepareMeeting(env, at("told-far", 8 * 24));
     db.prepare("INSERT INTO email_log (booking_id, kind, recipient, dedupe_key, status, created_at) VALUES ('told-far','student_booked','ana@example.invalid','student:booked:told-far:0','sent',?)").run(iso(0));
+    // A move can be the first time the student hears about a lesson.
+    await prepareMeeting(env, at("moved-far", 9 * 24));
+    db.prepare("INSERT INTO email_log (booking_id, kind, recipient, dedupe_key, status, created_at) VALUES ('moved-far','student_rescheduled','ana@example.invalid','student:rescheduled:moved-far:1','sent',?)").run(iso(0));
     try {
       const sent = [];
       await syncPendingMeetings(env, async booking => { sent.push(booking.id); return true; }, { leadHours: 24, quietHours: 36 });
-      assert.deepEqual(sent.sort(), ["held-near", "told-far"], "a link email for every week at once, after a welcome, was a dozen emails");
+      assert.deepEqual(sent.sort(), ["held-near", "moved-far", "told-far"], "a link email for every week at once, after a welcome, was a dozen emails");
       assert.equal(row("held-far").meeting_notified_at, null, "its reminder carries the link, and marks it sent then");
     } finally {
       db.prepare("DELETE FROM email_log").run();
@@ -386,6 +389,7 @@ try {
     db.prepare("INSERT INTO students (id, email, name, password_hash, role, awaiting_welcome, created_at) VALUES ('waiting', 'waiting@example.invalid', 'Wanda', '', 'student', 1, ?)").run(iso(0));
     await prepareMeeting(env, addBooking("held-welcome", { student_email: "waiting@example.invalid" }));
     await prepareMeeting(env, addBooking("held-no-email", { student_email: "no-email:held" }));
+    await prepareMeeting(env, addBooking("held-erased", { student_email: "erased:former" }));
     await syncPendingMeetings(env, async booking => { throw new Error(`${booking.id} is held, so it is not picked`); });
   });
   await test("first OAuth setup creates one visible app calendar and reconnect reuses it", async () => {
