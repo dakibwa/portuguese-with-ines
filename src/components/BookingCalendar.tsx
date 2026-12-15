@@ -157,8 +157,9 @@ function WeekChoice({ verb, everyWeek, lessonClosed = false, disabled, name, onC
 
 type Step = "day" | "time" | "details";
 
-/** A lesson at a price Inês set to €0 says so beside its length and place (16 October 2026). */
-const freeMark = (paymentStatus?: string) => (paymentStatus === "free" ? " · Free" : "");
+/** Each booked date has its own price, including within a weekly run. */
+const bookedPrice = (lesson: Pick<MyBooking, "status" | "lessonType" | "paymentStatus">) =>
+  lesson.status === "confirmed" ? ` · ${formatPriceCents(lesson.paymentStatus === "free" ? 0 : lesson.lessonType.priceCents)}` : "";
 type BookingIntent = "choose" | "book" | "lessons";
 type BookingKind = "" | "trial" | "once" | "recurring";
 /** One selected week, or the paged view of four weeks at a time. */
@@ -3321,7 +3322,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
         <h2 id="lesson-manage-heading">Manage this lesson</h2>
         <div className="lesson-manage-dialog__lesson">
           <strong className="lesson-when"><span>{formatLongDate(preview.startAt, zoneOf(preview))}</span><span className="visually-hidden">, </span><span className="lesson-when__time">{lessonTime(preview.startAt, zoneOf(preview))}</span></strong>
-          <span>{formatBookedLessonLabel(preview.lessonType)} · {preview.location === "porto" ? IN_PERSON : "Online"}{freeMark(preview.paymentStatus)}</span>
+          <span>{formatBookedLessonLabel(preview.lessonType)} · {preview.location === "porto" ? IN_PERSON : "Online"}{bookedPrice(preview)}</span>
           {manageMode === "view" ? <MeetingLink meetingUrl={preview.meetingUrl} location={preview.location} status={preview.status} /> : null}
         </div>
         {preview.changeLocked && preview.status === "confirmed" ? (
@@ -3818,7 +3819,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
           lessons={(bookingsByDate[bookingPromptDate] ?? []).map((booking) => ({
             key: booking.reference,
             title: lessonTime(booking.startAt, zoneOf(booking)),
-            detail: `${formatBookedLessonLabel(booking.lessonType)} · ${booking.location === "porto" ? IN_PERSON : "Online"}${isWeeklyLesson(booking) ? " · Weekly" : ""}${freeMark(booking.paymentStatus)}`,
+            detail: `${formatBookedLessonLabel(booking.lessonType)} · ${booking.location === "porto" ? IN_PERSON : "Online"}${isWeeklyLesson(booking) ? " · Weekly" : ""}${bookedPrice(booking)}`,
             mark: (
               <LessonMark
                 className="lesson-calendar__mark"
@@ -3980,7 +3981,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                   {manageMode === "confirm-cancel" && cancelEveryWeek && weeklyRun ? null : (
                     <div className="lesson-manage-dialog__lesson">
                       <strong className="lesson-when"><span>{formatLongDate(managed.booking.startAt, zoneOf(managed.booking))}</span><span className="visually-hidden">, </span><span className="lesson-when__time">{lessonTime(managed.booking.startAt, zoneOf(managed.booking))}</span></strong>
-                      <span>{formatBookedLessonLabel(managed.booking.lessonType)} · {managed.booking.location === "porto" ? IN_PERSON : "Online"}{freeMark(managed.booking.paymentStatus)}</span>
+                      <span>{formatBookedLessonLabel(managed.booking.lessonType)} · {managed.booking.location === "porto" ? IN_PERSON : "Online"}{bookedPrice(managed.booking)}</span>
                       {/* Joining belongs to the lesson itself, not to a decision about it. */}
                       {manageMode === "view" ? (
                         <MeetingLink meetingUrl={managed.booking.meetingUrl} location={managed.booking.location} status={managed.booking.status} />
@@ -4590,8 +4591,8 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                         />
                       </strong>
                       <span>
-                        {formatBookedLessonLabel(nextLesson.lessonType)} · {nextLesson.location === "porto" ? IN_PERSON : "Online"}{freeMark(nextLesson.paymentStatus)}
-                        {isWeeklyLesson(nextLesson) ? " · Weekly" : ""}
+                        {formatBookedLessonLabel(nextLesson.lessonType)} · {nextLesson.location === "porto" ? IN_PERSON : "Online"}
+                        {isWeeklyLesson(nextLesson) ? " · Weekly" : ""}{bookedPrice(nextLesson)}
                       </span>
                     </button>
                     <MeetingLink meetingUrl={nextLesson.meetingUrl} location={nextLesson.location} status={nextLesson.status} />
@@ -4849,8 +4850,8 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                                 ) : null}
                                 <strong>{lessons.length > 1 ? null : `${formatLongDate(booking.startAt, zoneOf(booking))}, `}{lessonTime(booking.startAt, zoneOf(booking))}</strong>
                                 <span>
-                                  {formatBookedLessonLabel(booking.lessonType)} · {booking.location === "porto" ? IN_PERSON : "Online"}{freeMark(booking.paymentStatus)}
-                                  {isWeeklyLesson(booking) ? " · Weekly" : ""}
+                                  {formatBookedLessonLabel(booking.lessonType)} · {booking.location === "porto" ? IN_PERSON : "Online"}
+                                  {isWeeklyLesson(booking) ? " · Weekly" : ""}{bookedPrice(booking)}
                                 </span>
                               </span>
                             ))}
@@ -5272,7 +5273,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                           </span>
                           <strong>{formatTimeIn(booking.startAt, zoneOf(booking))}</strong>
                           <span>
-                            {formatBookedLessonLabel(booking.lessonType)} · {booking.location === "porto" ? IN_PERSON : "Online"}{freeMark(booking.paymentStatus)}
+                            {formatBookedLessonLabel(booking.lessonType)} · {booking.location === "porto" ? IN_PERSON : "Online"}{bookedPrice(booking)}
                           </span>
                         </span>
                         <ChevronRight aria-hidden="true" size={20} />

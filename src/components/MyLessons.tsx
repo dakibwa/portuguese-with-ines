@@ -623,6 +623,9 @@ export function MyLessons({
 
   // A repeating schedule counts once, however many of its dates are booked.
   const activeSeriesIds = new Set(series.map((entry) => entry.id));
+  const unpaidAdded = bookings.some((booking) =>
+    Date.parse(booking.endAt) > clock && booking.status === "confirmed" && booking.addedByTeacher && booking.paymentStatus === "not_required" && !booking.paidByHand
+  );
   const upcomingCount = new Set(
     bookings
       .filter((booking) => Date.parse(booking.endAt) > clock && booking.status === "confirmed")
@@ -924,7 +927,7 @@ export function MyLessons({
               says which kind is saved (12 October 2026, Dan). A student Inês
               made free at every length has nothing to add one for, unless one
               is already saved (16 October 2026). */}
-          {cardsAccepted && hasStudentSide(student) && !(rates?.[60] === 0 && rates?.[90] === 0 && !student.hasCard) ? (
+          {cardsAccepted && hasStudentSide(student) && !(rates?.[60] === 0 && rates?.[90] === 0 && !student.hasCard && !unpaidAdded) ? (
             <div className="my-lessons__fact" data-field="card">
               <span className="my-lessons__fact-label">Card</span>
               {openField === "card" ? (
@@ -1209,9 +1212,6 @@ export function MyLessons({
 
   // On Your lessons the calendar card carries the account; only a failure to
   // read it, or lessons Inês added that no card covers yet, need saying here.
-  const unpaidAdded = bookings.filter((booking) =>
-    Date.parse(booking.endAt) > clock && booking.status === "confirmed" && booking.addedByTeacher && booking.paymentStatus === "not_required" && !booking.paidByHand
-  ).length;
   const cardSaved = cardAdded && student.hasCard === true && student.cardForAllLessons === true;
   const cardNote = cardAdded ? (
     <div className="booking-outcome card-added" role="status">
@@ -1220,7 +1220,7 @@ export function MyLessons({
     </div>
   ) : null;
   const askForCard = !cardSaved && !cardChecking && cardsAccepted && hasStudentSide(student) &&
-    student.cardForAllLessons === false && unpaidAdded > 0;
+    student.cardForAllLessons === false && unpaidAdded;
   // Lessons they have had that are still owed, asked of every student while
   // cards are taken, a saved card or not (11 November 2026, Dan: "even if they
   // are already a user too"), except those they left out this visit. Back
@@ -1307,9 +1307,10 @@ export function MyLessons({
       const run = booking.seriesId ? series.find((entry) => entry.id === booking.seriesId) : undefined;
       const key = run ? `series:${run.id}` : `booking:${booking.reference}`;
       const known = upcomingAdded.find((entry) => entry.key === key);
-      if (known) { known.startAts.push(booking.startAt); continue; }
+      const lesson = { startAt: booking.startAt, amountCents: booking.lessonType.priceCents };
+      if (known) { known.lessons.push(lesson); continue; }
       upcomingAdded.push({
-        key, weekly: Boolean(run), startAts: [booking.startAt], amountCents: booking.lessonType.priceCents,
+        key, weekly: Boolean(run), lessons: [lesson],
         when: run ? `Every ${WEEKDAYS[run.weekday]}, ${formatSlotTime(booking.startAt)}` : `${formatShortDay(booking.startAt)}, ${formatSlotTime(booking.startAt)}`
       });
     }

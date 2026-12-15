@@ -676,8 +676,9 @@ const reviewsHomework = (student: AdminStudent) => tutor.features.homework && Bo
 /** A past lesson counts too; her students do not need a future booking to stay set up. */
 export const hasLessons = (student: AdminStudent) => Boolean(student.hasLessons || student.nextLessonAt || student.upcoming || student.weekly);
 
-/** Every length free: nothing to pay, so no card to ask for. */
-export const paysNothing = (student: AdminStudent) => student.prices?.[60] === 0 && student.prices?.[90] === 0;
+/** A priced lesson can still be open even after both usual lengths become free. */
+export const paysNothing = (student: AdminStudent) =>
+  student.prices?.[60] === 0 && student.prices?.[90] === 0 && !student.unpaidUpcoming && !student.unpaidPast;
 
 /** Whose move it is: hers, theirs (a link is out), or nobody's. */
 export type StudentStage = "todo" | "waiting" | "set";

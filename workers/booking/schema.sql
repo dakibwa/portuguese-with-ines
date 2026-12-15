@@ -235,6 +235,8 @@ CREATE TABLE IF NOT EXISTS bookings (
   -- charged, chased, receipted or moved onto a card (16 October 2026).
   payment_status    TEXT NOT NULL DEFAULT 'not_required',
   amount_cents      INTEGER,
+  -- The teacher fixed this one lesson's amount at its current length.
+  price_override    INTEGER NOT NULL DEFAULT 0 CHECK (price_override IN (0, 1)),
   stripe_session_id TEXT,
   stripe_payment_intent TEXT,
   hold_expires_at   TEXT,

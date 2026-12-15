@@ -80,7 +80,7 @@ async function fixture(width, options = {}) {
         ...lesson("now", "Alex", "2026-09-07T10:00:00Z"),
         same_day_fee_cents: 300, same_day_fee_status: "paid", agreed_no_show_fee_cents: 250,
       },
-      lesson("next", "Sam", "2026-09-08T13:00:00Z", "porto", 90),
+      { ...lesson("next", "Sam", "2026-09-08T13:00:00Z", "porto", 90), amount_cents: 3500 },
     ],
     // Her students; Sam has two past lessons not marked paid, and Nora was set
     // up from a name alone and has no email yet.
@@ -432,10 +432,15 @@ async function fixture(width, options = {}) {
       return route.fulfill({ json: { lessons: [unpaid(opened, "2026-09-08T13:00:00.000Z"), unpaid("earlier-unpaid", "2026-09-01T13:00:00.000Z")] } });
     }
     const match = path.match(
-      /^\/admin\/bookings\/([^/]+)\/(reschedule|change|cancel|restore|no-show|paid|refund-by-hand)$/,
+      /^\/admin\/bookings\/([^/]+)\/(reschedule|change|cancel|restore|no-show|paid|price|refund-by-hand)$/,
     );
     if (match) {
       const booking = state.bookings.find((entry) => entry.id === match[1]);
+      if (match[2] === "price") {
+        booking.amount_cents = data.amountCents;
+        if (!data.amountCents) booking.payment_status = "free";
+        return route.fulfill({ json: { id: booking.id, amountCents: booking.amount_cents } });
+      }
       if (match[2] === "paid") {
         booking.payment_consent_version = data.paid ? "paid-by-hand" : null;
         if (data.paid) booking.amount_cents ??= 2400;
@@ -626,6 +631,37 @@ async function lessonLocation(page, name, location) {
 }
 
 try {
+  // The same pencil in the timetable panel and phone dialog. Cancelling
+  // restores focus, and saving posts only this date at its displayed price.
+  for (const width of [1280, 390]) {
+    const { page, state } = await fixture(width);
+    if (width === 390) await page.getByRole("button", { name: "Tuesday 8 September, show lessons" }).click();
+    const sam = page.getByRole("button", { name: /^Sam,.*View lesson$/ });
+    await sam.click();
+    const details = inspector(page);
+    const edit = details.getByRole("button", { name: "Change price for this lesson" });
+    const field = details.getByLabel("Price for this lesson in euros");
+    await edit.click();
+    await expect(field).toBeFocused();
+    await field.press("Escape");
+    await expect(edit).toBeFocused();
+    await edit.click();
+    await expect(field).toHaveValue("35");
+    await expect(details.getByRole("button", { name: "Save lesson price" })).toBeDisabled();
+    await field.fill("17,50");
+    await expect(details.getByRole("checkbox", { name: "Already paid" })).toBeDisabled();
+    await noOverflow(page);
+    await field.press("Enter");
+    await expect(details).toHaveCount(0);
+    assert.deepEqual(state.writes, [{ path: "/admin/bookings/next/price", data: {
+      expectedPriceCents: 3500, amountCents: 1750, startAt: "2026-09-08T13:00:00Z", endAt: "2026-09-08T14:30:00.000Z",
+    } }]);
+    await sam.click();
+    await expect(edit).toHaveText("€17.50");
+    assert.deepEqual(state.errors, []);
+    await page.close();
+  }
+
   // Online only & time off from unified Edit hours -> This week (preserving
   // online-only overrides while keeping normal Timetable day headers clean),
   // with auto-save + 5-second Undo.
@@ -1774,11 +1810,12 @@ try {
     const detailTick = details.getByRole("checkbox", { name: "Already paid", exact: true });
     await expect(detailTick).toHaveAttribute("aria-checked", "false");
     await detailTick.click();
-    await expect.poll(() => state.writes.at(-1)).toEqual({ path: "/admin/bookings/next/paid", data: { paid: true } });
+    await expect.poll(() => state.writes.at(-1)).toEqual({ path: "/admin/bookings/next/paid", data: { paid: true, expectedPriceCents: 2500 } });
     await expect(details).toHaveCount(0);
     await openSam();
     await expect(detailTick).toHaveAttribute("aria-checked", "true");
     await expect(details).toContainText(/paid to you by hand/i);
+    await expect(details.getByRole("button", { name: "Change price for this lesson" })).toHaveCount(0);
     await expect(details.getByRole("button", { name: "Mark no-show", exact: true })).toHaveCount(0);
     await details.getByRole("button", { name: "Cancel lesson", exact: true }).click();
     await expect(details).toContainText("Refund Sam directly for the payment made by hand");

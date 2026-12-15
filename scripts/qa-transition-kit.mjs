@@ -123,7 +123,7 @@ try {
         if (endpoint === "/auth/email-link/confirm") return { json: { student: { ...student, hasCard: true }, session: "qa-combined-session" } };
         if (endpoint === "/me/card/preview") return { json: { booking: approvedBookings[0], bookings: approvedBookings, savedCardKey: "qa-saved-card", sameDayFeeCents: 500, minimumNoticeHours: 14 } };
         if (endpoint === "/me" && combinedAuthorised) return { json: { student: { ...student, hasCard: true, cardForAllLessons: true }, bookings: [added], series: [], cardsAccepted: true } };
-        if (endpoint === "/me") return { json: { student: { ...student, hasCard: true }, bookings: [added, weekly, { ...weekly, reference: "PT-WEEKLY2", startAt: "2026-11-10T17:00:00.000Z", endAt: "2026-11-10T18:00:00.000Z" }], series: [weeklyRun], sameDayFeeCents: 500, cardsAccepted: true } };
+        if (endpoint === "/me") return { json: { student: { ...student, hasCard: true }, bookings: [added, weekly, { ...weekly, reference: "PT-WEEKLY2", startAt: "2026-11-10T17:00:00.000Z", endAt: "2026-11-10T18:00:00.000Z", lessonType: { ...weekly.lessonType, priceCents: 750 } }], series: [weeklyRun], sameDayFeeCents: 500, cardsAccepted: true } };
         if (endpoint === "/me/card") { combinedAuthorised = true; return { json: { authorised: true } }; }
         return null;
       }
@@ -137,7 +137,9 @@ try {
     // What is charged now is the total; over the agreement, three dabs: when
     // the lessons to come are charged, then the fee's two.
     await expect(approval.locator(".card-terms__total")).toHaveText("Charged now€30");
-    await expect(approval.locator(".card-terms__lessons--then")).toHaveText("Every Tuesday, 17:00€15");
+    await expect(approval.locator(".card-terms__lessons--then")).toHaveText("Every Tuesday, 17:00€7.50–€15");
+    assert.ok(await approval.locator(".card-terms__lesson--then .card-terms__when").evaluate(node => node.scrollWidth <= node.clientWidth + 1),
+      "The price range must leave the weekly time readable");
     await expect(approval.locator(".card-terms__consent .booking-payment-facts li")).toHaveText(["Future lessons are charged at the end of each lesson", "Free to change or cancel a lesson up to 14 hours before", "€5 to move or cancel later, or if you don’t show up"]);
     assert.deepEqual(combined.posts.find(post => post.endpoint === "/me/card/preview")?.body, { bookingIds: ["approved-older-lesson", "approved-past-lesson"] });
     await combined.page.reload();

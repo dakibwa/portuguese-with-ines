@@ -1204,7 +1204,7 @@ const nextLessonText = ((await accountPage.locator(".lesson-overview__next").tex
 if (
   !nextLessonText.includes("Next lesson") ||
   !nextLessonText.includes(formatQaTime(qaStart)) ||
-  !nextLessonText.includes("60 mins · Online · Weekly")
+  !nextLessonText.includes("60 mins · Online · Weekly · €25")
 ) {
   throw new Error(`The lessons calendar should lead with the next lesson: ${nextLessonText}.`);
 }
@@ -1249,7 +1249,7 @@ try {
   throw new Error(`A booked calendar day did not open its lesson. Dialog: ${dialogText}`);
 }
 await upcomingManageDialog.getByText("Weekly lesson", { exact: true }).waitFor();
-await upcomingManageDialog.getByText("60 mins · Online", { exact: true }).waitFor();
+await upcomingManageDialog.getByText("60 mins · Online · €25", { exact: true }).waitFor();
 await upcomingManageDialog.locator(".lesson-manage-dialog__series").waitFor();
 await upcomingManageDialog.getByRole("button", { name: "Change", exact: true }).waitFor();
 await upcomingManageDialog.getByRole("button", { name: "Cancel", exact: true }).waitFor();
@@ -1338,9 +1338,9 @@ const promptLessonDetails = await promptLessons.evaluateAll((buttons) =>
 if (
   promptLessonDetails.length !== 2 ||
   !promptLessonDetails[0].title.startsWith(formatQaTime(qaStart)) ||
-  promptLessonDetails[0].detail !== "60 mins · Online · Weekly" ||
+  promptLessonDetails[0].detail !== "60 mins · Online · Weekly · €25" ||
   !promptLessonDetails[1].title.startsWith(formatQaTime(qaSecondStart)) ||
-  promptLessonDetails[1].detail !== "60 mins · Online"
+  promptLessonDetails[1].detail !== "60 mins · Online · €25"
 ) {
   throw new Error(`A two-lesson day should list both lessons to open: ${JSON.stringify(promptLessonDetails)}.`);
 }

@@ -341,6 +341,7 @@ try {
     lessonType, isPast: false, sameDayFeeApplies: false, seriesId: null, manageToken: reference.toLowerCase()
   });
   const abroadLessons = [abroadLesson("ABROAD-ONLINE", "online", "2026-09-09T16:00:00Z"), abroadLesson("ABROAD-PORTO", "porto", "2026-09-16T09:00:00Z")];
+  abroadLessons[0].lessonType = { ...lessonType, priceCents: 1250 };
   await abroad.route("**/me/expressions", route => route.fulfill({ json: { expression: null, canPick: false, hasPublished: false, shuffleLabels: [] } }));
   await abroad.route("**/me/homework", route => route.fulfill({ json: { homework: [] } }));
   await abroad.route("**/me", route => route.fulfill({
@@ -373,11 +374,11 @@ try {
   await day("2026-09-09").hover();
   const onlineTip = abroadPage.locator("#lesson-tip-2026-09-09");
   await onlineTip.waitFor({ state: "visible" });
-  assert.match((await onlineTip.textContent()).replace(/\s+/g, " "), /^Next lesson ?Wednesday,? 9 September 2026, 09:00 Los Angeles time ?60 mins · Online$/);
+  assert.match((await onlineTip.textContent()).replace(/\s+/g, " "), /^Next lesson ?Wednesday,? 9 September 2026, 09:00 Los Angeles time ?60 mins · Online · €12\.50$/);
   await day("2026-09-16").hover();
   const portoTip = abroadPage.locator("#lesson-tip-2026-09-16");
   await portoTip.waitFor({ state: "visible" });
-  assert.match((await portoTip.textContent()).replace(/\s+/g, " "), /^Wednesday,? 16 September 2026, 10:00 Porto time ?60 mins · In Porto$/);
+  assert.match((await portoTip.textContent()).replace(/\s+/g, " "), /^Wednesday,? 16 September 2026, 10:00 Porto time ?60 mins · In Porto · €25$/);
   await abroadPage.waitForFunction(() => getComputedStyle(document.querySelector(".calendar-zone__porto")).opacity === "1");
   assert.equal(await shownClock(), "Porto time");
   await abroadPage.mouse.move(1, 1);

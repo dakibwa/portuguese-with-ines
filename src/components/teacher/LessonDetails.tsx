@@ -47,6 +47,7 @@ import { EditActions, EditValue } from "@/components/teacher/EditControls";
 import { PaidTick } from "@/components/teacher/PaidTick";
 import { CardApprovalLink } from "@/components/teacher/CardApprovalLink";
 import { priceFor, standardTrialPrice } from "@/components/teacher/StudentPrice";
+import { LessonPrice } from "@/components/teacher/LessonPrice";
 import { putBackMessage } from "@/components/teacher/PutBack";
 
 type Props = {
@@ -246,6 +247,7 @@ export function LessonDetails({
   const [privateNote, setPrivateNote] = useState(booking.teacher_note ?? "");
   const [noteDraft, setNoteDraft] = useState(booking.teacher_note ?? "");
   const [editingNote, setEditingNote] = useState(false);
+  const [priceDraft, setPriceDraft] = useState<string | null>(null);
   const [savingNote, setSavingNote] = useState(false);
   const [noteSavedTick, setNoteSavedTick] = useState(false);
   const [snippets, setSnippets] = useState<TeacherSnippet[] | null>(null);
@@ -372,6 +374,14 @@ export function LessonDetails({
   const cents = booking.amount_cents ?? (!recorded ? null
     : booking.lesson_type_id === "trial" ? trialPrice : priceFor(student, minutes >= 90 ? 90 : 60));
   const ticked = paidByHand(booking);
+  const canEditPrice = toCome && !ticked && !noShow && !locked &&
+    cents != null && cents > 0 &&
+    ["scheduled", "not_required"].includes(booking.payment_status) &&
+    booking.charge_started_at == null && booking.charge_request == null && booking.stripe_payment_intent == null &&
+    booking.charged_cents == null && !booking.refunded_cents;
+  const editingPrice = canEditPrice && priceDraft !== null;
+  const priceAtLength = (minutes: 60 | 90) =>
+    minutes === (ownLength === "long" ? 90 : 60) && cents != null ? cents : priceFor(student, minutes);
   const canRecordRefund = booking.status === "cancelled" && ticked && booking.payment_status !== "refunded";
   const puttable = canPutBack(booking, now.getTime());
   const paid = ticked && booking.payment_status !== "refunded" ? "paid to you by hand" : {
@@ -851,12 +861,12 @@ export function LessonDetails({
         <PaidTick
           plain={inline}
           checked={ticked}
-          disabled={busy || locked}
+          disabled={busy || locked || editingPrice}
           onChange={async (next) => {
             setBusy(true);
             setError("");
             try {
-              const { booking: updated } = await setLessonPaid(token, booking.id, next);
+              const { booking: updated } = await setLessonPaid(token, booking, next);
               changed.current = true;
               onChanged(next
                 ? "Marked as already paid. It won’t be charged, and it’s in Receipts as paid by hand."
@@ -901,13 +911,13 @@ export function LessonDetails({
   ) : null;
   const approvalBlock = !ticked && addedByTeacher(booking) && booking.status === "confirmed" &&
     (booking.payment_status === "not_required" || recorded) && !noShow && !locked && !booking.charge_started_at && Boolean(cents && cents > 0) ? (
-    <CardApprovalLink booking={booking} token={token} busy={busy} onBusy={setBusy} onError={setError} quiet={inline} />
+    <CardApprovalLink booking={booking} token={token} busy={busy || editingPrice} onBusy={setBusy} onError={setError} quiet={inline} />
   ) : null;
   // The default actions, rendered once: in the inline header beside the date,
   // and in the timetable modal beneath what happened. Both are the quiet chip
   // at their own width (10 November 2026, Dan: one way for each thing); the
   // modal's one filled button is its call.
-  const homeworkTrigger = HOMEWORK && booking.student_id ? <button className="teacher-quiet teacher-lesson-homework" type="button" disabled={busy} onClick={() => setAction("homework")}>Homework</button> : null;
+  const homeworkTrigger = HOMEWORK && booking.student_id ? <button className="teacher-quiet teacher-lesson-homework" type="button" disabled={busy || editingPrice} onClick={() => setAction("homework")}>Homework</button> : null;
   const extraBillingActions = (
     <>
       {canUndoNoShow ? (
@@ -936,7 +946,7 @@ export function LessonDetails({
         aria-label="Change lesson"
         className="teacher-quiet"
         type="button"
-        disabled={busy || locked}
+        disabled={busy || locked || editingPrice}
         onClick={() => {
           setFollowing(false);
           setDate(dateKey(new Date(booking.starts_at)));
@@ -952,7 +962,7 @@ export function LessonDetails({
         aria-label="Cancel lesson"
         className="teacher-quiet"
         type="button"
-        disabled={busy || locked}
+        disabled={busy || locked || editingPrice}
         onClick={() => {
           setCancelScope("one");
           setAction("cancel");
@@ -997,7 +1007,25 @@ export function LessonDetails({
           <ul className="booking-payment-facts teacher-lesson-facts">
             <li>{booking.location === "porto" ? IN_PERSON : "Online"}</li>
             <li>{formatBookedLessonLabel({ id: booking.lesson_type_id ?? "", name: booking.lesson_name, durationMinutes: minutes })}</li>
-            {money ? <li>{money}</li> : null}
+            {canEditPrice ? (
+              <li>
+                <LessonPrice
+                  booking={booking}
+                  busy={busy}
+                  cents={cents}
+                  disabled={editingNote || savingNote}
+                  draft={priceDraft}
+                  onDraft={setPriceDraft}
+                  onBusy={setBusy}
+                  onSaved={(amount) => {
+                    changed.current = true;
+                    onChanged(amount === 0 ? "This lesson is now free." : `This lesson now costs ${formatPriceCents(amount)}.`);
+                  }}
+                  payment={paid}
+                  token={token}
+                />
+              </li>
+            ) : money ? <li>{money}</li> : null}
             {booking.reschedule_count > 0 ? <li>Moved {booking.reschedule_count === 1 ? "once" : `${booking.reschedule_count} times`}</li> : null}
             {inline && booking.same_day_fee_status === "scheduled" ? <li>Change fee scheduled</li>
               : inline && booking.same_day_fee_status === "processing" ? <li>Change fee processing</li> : null}
@@ -1138,7 +1166,7 @@ export function LessonDetails({
             ) : (
               <span className="my-lessons__fact-value">
                 <EditValue
-                  disabled={busy}
+                  disabled={busy || editingPrice}
                   empty={!privateNote}
                   field="private-note"
                   label={privateNote ? "Edit private note" : "Add private note"}
@@ -1249,7 +1277,7 @@ export function LessonDetails({
                     {([["single", 60], ["long", 90]] as const).map(([value, mins]) => (
                       <label className={length === value ? "is-active" : ""} key={value}>
                         <input
-                          aria-label={`${mins} mins, ${formatPriceCents(priceFor(student, mins))}`}
+                          aria-label={`${mins} mins, ${formatPriceCents(priceAtLength(mins))}`}
                           checked={length === value}
                           disabled={busy}
                           name={`teacher-lesson-length-${ids}`}
@@ -1258,7 +1286,7 @@ export function LessonDetails({
                           value={value}
                         />
                         <span>{mins} mins</span>
-                        <span className="teacher-manual-price">{formatPriceCents(priceFor(student, mins))}</span>
+                        <span className="teacher-manual-price">{formatPriceCents(priceAtLength(mins))}</span>
                       </label>
                     ))}
                   </div>

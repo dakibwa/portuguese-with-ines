@@ -1319,6 +1319,17 @@
 .teacher-lesson-dialog:not(.teacher-lesson-dialog--inline) .teacher-lesson-facts li:nth-child(n + 3) {
   flex-basis: 100%;
 }
+.teacher-lesson-price .teacher-edit {
+  margin-block: -0.625rem;
+  vertical-align: baseline;
+  font-weight: 600;
+}
+.teacher-lesson-facts li:has(.teacher-price__row) {
+  flex-basis: 100%;
+}
+.teacher-lesson-facts .teacher-price__hint {
+  margin-top: 0.35rem;
+}
 .teacher-lesson-dialog .teacher-lesson-note {
   margin: 0;
   font-size: 0.82rem;

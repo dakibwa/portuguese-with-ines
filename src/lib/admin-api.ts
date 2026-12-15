@@ -285,6 +285,7 @@ export type AdminBooking = {
   payment_consent_version?: string | null;
   /** Set once its card charge has begun; it can no longer be ticked paid. */
   charge_started_at?: string | null;
+  charge_request?: string | null;
   /** 1 when no confirmed lesson of the student's comes before this one. */
   first_lesson?: number;
   /** When the student last changed the lesson themselves; empty after she moves it (migration 0028). */
@@ -880,6 +881,15 @@ export function changeLesson(token: string, bookingId: string, change: {
   });
 }
 
+/** Only this occurrence, and only at the time and price shown in the timetable. */
+export async function setLessonPrice(token: string, booking: AdminBooking, amountCents: number) {
+  const data = await adminRequest<{ id: string; amountCents: number }>(token, `/admin/bookings/${encodeURIComponent(booking.id)}/price`, {
+    method: "POST",
+    body: JSON.stringify({ amountCents, expectedPriceCents: booking.amount_cents, startAt: booking.starts_at, endAt: booking.ends_at }),
+  });
+  if (data.id !== booking.id || data.amountCents !== amountCents) throw new Error(BOOKING_REPLY_ERROR);
+}
+
 /** Cancel a weekly lesson and every later week of its run; the run stops there. */
 export function cancelFollowingAs(token: string, bookingId: string, message?: string) {
   return adminRequest<{ cancelled: string[]; kept: KeptLesson[]; emailed?: boolean }>(token, `/admin/bookings/${encodeURIComponent(bookingId)}/cancel`, {
@@ -991,10 +1001,11 @@ export function createCardApprovalLink(token: string, target: CardApprovalTarget
  * Ticks or unticks "Already paid" on one lesson. Ticked, it is never billed
  * and is in Receipts as paid by hand; unticked, it is billed as it would be now.
  */
-export function setLessonPaid(token: string, bookingId: string, paid: boolean) {
+export function setLessonPaid(token: string, booking: AdminBooking, paid: boolean) {
+  const bookingId = booking.id;
   return adminRequest<{ booking: AdminBooking }>(token, `/admin/bookings/${bookingId}/paid`, {
     method: "POST",
-    body: JSON.stringify({ paid }),
+    body: JSON.stringify({ paid, expectedPriceCents: booking.amount_cents }),
   }).then((data) => {
     if (!isApiRecord(data.booking) || data.booking.id !== bookingId || paidByHand(data.booking) !== paid) {
       throw new Error(BOOKING_REPLY_ERROR);
