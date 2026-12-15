@@ -8,7 +8,7 @@ import { LANGUAGE } from "@/lib/tutor";
 
 export const metadata: Metadata = pageMetadata({
   title: `How I teach ${LANGUAGE}`,
-  description: "We talk about what matters to you. I’ll help you find the words, correct mistakes and explain the grammar as we go.",
+  description: "We practise speaking and work through grammar as we go.",
   path: "/approach/"
 });
 

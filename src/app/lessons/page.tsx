@@ -5,11 +5,10 @@ import { AssetMark } from "@/components/BrandMarks";
 import { LessonsProgramme } from "@/components/LessonsProgramme";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
-import { TUTOR_CITY } from "@/lib/tutor";
 
 export const metadata: Metadata = pageMetadata({
   title: "Lessons and prices",
-  description: `Compare the trial lesson and regular sessions, online or in ${TUTOR_CITY}. Book one at a time or keep the same time each week.`,
+  description: "Book a trial, a single lesson or a weekly slot.",
   path: "/lessons/"
 });
 
