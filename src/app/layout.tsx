@@ -7,7 +7,7 @@ import {
   AkibwaProjectBanner
 } from "@/components/AkibwaProjectBanner";
 import { shareImage, SITE_URL } from "@/lib/page-metadata";
-import { BRAND, LANGUAGE_VARIETY, TUTOR_CITY, TUTOR_NAME } from "@/lib/tutor";
+import { BRAND, LANGUAGE, LANGUAGE_VARIETY, TUTOR_CITY, TUTOR_NAME } from "@/lib/tutor";
 import { publicAssetPath, publicAssetUrl } from "@/lib/paths";
 import "./globals.css";
 
@@ -39,8 +39,8 @@ const montserrat = Montserrat({
 // og:image against localhost and the preview comes back blank. This is the
 // canonical production domain — the Portuguese-spelling domain redirects to it.
 const homeTitle = `${LANGUAGE_VARIETY} lessons with ${TUTOR_NAME}`;
-const shareTitle = `${LANGUAGE_VARIETY} lessons`;
-const shareDescription = `One to one with ${TUTOR_NAME}, online or in ${TUTOR_CITY}.`;
+const shareTitle = `${LANGUAGE} lessons at your pace`;
+const shareDescription = `I teach ${LANGUAGE_VARIETY} one to one, here in ${TUTOR_CITY} and online.`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

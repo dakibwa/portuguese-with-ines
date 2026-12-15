@@ -8,7 +8,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 
 export const metadata: Metadata = pageMetadata({
   title: "Lessons and prices",
-  description: "Book a trial, a single lesson or a weekly slot.",
+  description: "We can start with a trial lesson and see how we get on.",
   path: "/lessons/"
 });
 

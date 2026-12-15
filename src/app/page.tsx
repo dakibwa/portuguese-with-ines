@@ -8,7 +8,7 @@ import { BRAND, LANGUAGE, TUTOR_CITY, TUTOR_NAME } from "@/lib/tutor";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
-  description: `Practise one to one, online or in ${TUTOR_CITY}.`
+  description: `One to one, here in ${TUTOR_CITY} or online. We’ll go at your pace.`
 };
 
 const principles = [
