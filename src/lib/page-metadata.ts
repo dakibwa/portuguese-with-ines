@@ -8,7 +8,7 @@ export const shareImage = {
   width: 1200,
   height: 630,
   type: "image/png",
-  alt: `${BRAND} in cream script, centred on deep blue. Lavender splats with coral strokes come in from the top right and bottom left corners.`
+  alt: `${BRAND} in cream lettering on blue, framed by lavender flowers.`
 };
 
 /**

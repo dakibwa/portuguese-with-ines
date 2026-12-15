@@ -4,11 +4,11 @@ import { AssetMark } from "@/components/BrandMarks";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SITE_URL } from "@/lib/page-metadata";
-import { BRAND, LANGUAGE, LANGUAGE_VARIETY, TUTOR_NAME } from "@/lib/tutor";
+import { BRAND, LANGUAGE, TUTOR_CITY, TUTOR_NAME } from "@/lib/tutor";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
-  description: `Practise ${LANGUAGE_VARIETY} one to one. We’ll start with what you can say and work on the conversations you’d like to have.`
+  description: `Practise one to one, online or in ${TUTOR_CITY}.`
 };
 
 const principles = [

@@ -10,7 +10,7 @@ import { HOMEWORK } from "@/lib/tutor";
 
 export const metadata: Metadata = pageMetadata({
   title: "Questions before booking?",
-  description: "Answers for anyone nervous about speaking, plus levels, booking, payment and changing a lesson.",
+  description: "Levels, payment and how to reschedule a lesson.",
   path: "/faq/"
 });
 
