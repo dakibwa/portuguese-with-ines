@@ -62,26 +62,26 @@ export function priceDraft(student?: Pick<AdminStudent, "prices" | "ownPrices"> 
 export function pricesFromDraft(draft: PriceDraft, { keepEmpty }: { keepEmpty: boolean }): StudentPrices | null {
   const prices: StudentPrices = {};
   for (const minutes of LENGTHS) {
-    const text = draft[minutes].trim().replace(",", ".").replace(/^€\s*/, "");
-    if (!text) {
+    if (!draft[minutes].trim()) {
       if (keepEmpty) prices[minutes] = null;
       continue;
     }
-    if (!/^\d{1,3}(\.\d{1,2})?$/.test(text)) return null;
-    const cents = Math.round(Number(text) * 100);
-    if (cents !== 0 && (cents < 100 || cents > 10000)) return null;
+    const cents = typedCents(draft[minutes]);
+    if (cents === null) return null;
     prices[minutes] = cents;
   }
   return prices;
 }
 
 /** What a typed price reads as in cents, or null. */
-function typedCents(text: string) {
+export function typedCents(text: string) {
   const value = text.trim().replace(",", ".").replace(/^€\s*/, "");
-  return /^\d{1,3}(\.\d{1,2})?$/.test(value) ? Math.round(Number(value) * 100) : null;
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(value)) return null;
+  const cents = Math.round(Number(value) * 100);
+  return cents === 0 || (cents >= 100 && cents <= 10000) ? cents : null;
 }
 
-const euroText = (cents: number) => (cents / 100).toFixed(cents % 100 ? 2 : 0);
+export const euroText = (cents: number) => (cents / 100).toFixed(cents % 100 ? 2 : 0);
 
 /**
  * Two fields side by side, the standard price showing until she types her

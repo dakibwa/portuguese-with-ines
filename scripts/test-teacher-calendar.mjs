@@ -508,6 +508,7 @@ test("each student has three checks and one next step, grouped by whose move it 
   // With cards switched off, or free at every length, there is no card or debt to chase.
   assert.deepEqual(step({ signedIn: true, unpaidPast: 2, unpaidPastCents: 5000 }, false), [true, null, 0, 0, null, "set", null]);
   assert.deepEqual(step({ signedIn: true, prices: { 60: 0, 90: 0 } }), [true, null, 0, 0, null, "set", null]);
+  assert.deepEqual(step({ signedIn: true, prices: { 60: 0, 90: 0 }, unpaidUpcoming: 1 }), [true, false, 0, 0, null, "todo", "card"]);
 
   const ready = (id, extra = {}) => student(id, { signedIn: true, hasCard: true, cardForAllLessons: true, ...extra });
   const workspaceStudents = [

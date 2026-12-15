@@ -68,6 +68,7 @@ Inês on /schedule                     (her own account, role=teacher)
   → GET/POST /admin/dormant-email                    the default each come-back email starts from
   → POST /admin/students/:id/dormant-email           send one dormant student theirs, at most once a day
   → POST /admin/bookings/:id/reschedule | /cancel
+  → POST /admin/bookings/:id/price                   set the price of this upcoming lesson only
   → POST /admin/bookings/:id/cancel { following }    this lesson and every later week of its run; the run stops
   → POST /admin/bookings/:id/restore                 put back a lesson she cancelled, as it was; one email
   → POST /admin/bookings/:id/change                  time, length and place together, for this lesson or
@@ -227,8 +228,9 @@ card is not a Needs you notice: the student's row says `Card saved`.
 **Already paid.** Any lesson, past or to come, can be
 ticked as paid to her by hand: as she adds it (`paid: true` on `POST
 /admin/bookings`) or later from its dialog (`POST /admin/bookings/:id/paid`,
-`{ paid: true | false }`, teacher only like every `/admin/` route; nothing is
-emailed). It reuses the existing paid-by-hand mark, `payment_consent_version =
+`{ paid: true | false, expectedPriceCents? }`, teacher only). The timetable
+and student history send the price they read. A changed amount refuses the
+tick or untick. Nothing is emailed. It reuses the paid-by-hand mark, `payment_consent_version =
 'paid-by-hand'` (`PAID_BY_HAND_MARK` in `policy.mjs`), rather than a new
 status:
 
@@ -255,8 +257,9 @@ status:
   lesson booked on the earlier lesson-day terms never comes back on stricter
   ones. Unticked after it happened, a lesson of hers is open again as it
   stood, `not_required` at its own price and off the card, as a record is: one
-  already had goes on a card only when an approval names it. Its price is the student's current one,
-  never above what they agreed at checkout, and €0 makes it free.
+  already had goes on a card only when an approval names it. A lesson to come
+  keeps a price set on that lesson. Otherwise it takes the student's current
+  price, never above what they agreed at checkout, and €0 makes it free.
 - Offered only where nothing is settled by card: `scheduled` or
   `not_required` with no charge started, or `recorded`. A free lesson has
   nothing to pay (409, and no tick); `paid`, `payment_due` and `processing`
@@ -528,6 +531,41 @@ heading while the timetable reloads; a failed read retains that position and
 offers its existing reload action. Reloading never moves focus from a control
 Inês selects while it is pending.
 
+### Changing one lesson's price
+
+Inês opens an upcoming lesson in Timetable and presses its price or the
+pencil beside it. The same lesson details open from Students. **This lesson
+only** accepts a euro amount from €1 to €100, including cents with a comma or
+point. For half of €25 she types `12,50`. The tick or Enter saves, and the
+cross or Escape cancels. Typing `0` makes the lesson **Free** once saved.
+It stays free. There is no charge, payment link, paid tick or receipt for
+that lesson. A price edit sends no email or calendar invitation.
+
+`POST /admin/bookings/:id/price` takes `{ amountCents, expectedPriceCents,
+startAt, endAt }` and acknowledges `{ id, amountCents }`. The write checks
+her authority, the exact slot and the old price. Only a confirmed lesson
+that has yet to start with attendance expected and a positive, unsettled
+price (`scheduled` or `not_required`) qualifies. A payment by hand, a card
+charge or an attempt already under way prevents the edit. A price agreed at
+checkout can only go down. Direct payment and the standing agreement from
+the student's account allow a correction either way. An invalid amount
+returns 400. A changed or ineligible lesson returns 409.
+
+Migration `0043-lesson-price.sql` adds `bookings.price_override`, default 0.
+An edit sets it to 1 alongside `amount_cents`. It changes neither the
+student's rates nor a weekly run or its future weeks. A new personal price
+or code skips the override. Changes of time or place and ticking or unticking
+**Already paid** keep it. Choosing a different length replaces it with the
+reviewed price for that length and clears the override. A free lesson can
+still change only to another free length.
+
+Your lessons and the lesson's own link show its booked price. The payment
+link, charge at `ends_at`, receipts and monthly statement use that amount,
+subject to the usual separate late fee and no-show rules. Making a lesson
+free clears its payment agreement. An earlier fee remains separate.
+
+### Timetable changes and hours
+
 When Inês cancels a lesson, `Add a message to the email` takes an optional
 message of up to 1,000 characters. It appears as **Message from Inês** in the
 student's cancellation email and in her own copy, with line
@@ -683,8 +721,9 @@ that ends), a lesson on its own is one bullet (`Tuesday 20 October, 17:00` over
 is named (`Trial lesson · In Porto · …`). Dates leave the year out: every
 lesson here is still to come. A lesson belongs to its run while it still sits
 on the run's own Porto slot, length (lesson type) and place, and keeps its time
-on the student's own clock; one that was moved, lengthened or put elsewhere
-reads as the lesson it now is, never as a second run. A run never hides a week
+on the student's own clock. A lesson moved, lengthened, put elsewhere or
+given its own price has its own dated bullet, including when it is free.
+A run never hides a week
 it has no lesson: for a student she set up, the welcome is the only email they
 will have, because the emails about a skipped week (her day off) or a cancelled
 one were held. So a run names the weeks between its first and last lesson that
@@ -2535,7 +2574,9 @@ card lesson.
   €0, with no charge started or payment on it and attendance as expected,
   whose student account exists and has no standing agreement, while cards are
   taken (`postpay` and Stripe ready). `everyWeek` says its weekly run is
-  hers, active and not yet `automatic_payment`. `replacesCard` says the
+  hers, active and not yet `automatic_payment`. A lesson priced individually
+  offers just that date. A run with different amounts still to go on a card
+  also offers one date at a time. `replacesCard` says the
   student already has a card saved.
 - **Never beside a standing agreement.** A card saved from the account was
   saved signed in and pays for every lesson Inês adds. A link proves less, so
@@ -2608,7 +2649,8 @@ can change it at any time: her price replaces a code's. Their welcome email
 lists their price, so they are on it with no code to type.
 
 When a price is set or a code is added, their lessons still to come at that
-length follow it, provided nothing is settled on them: status `confirmed`,
+length follow it, except for a price set on one lesson in Timetable
+(`price_override = 1`). The others follow only while nothing is settled on them: status `confirmed`,
 `payment_status` `scheduled` or `not_required`, no charge started, and not
 marked paid by hand. Paid, processing, due, refunded and pending-checkout
 lessons keep their amount. A lesson the student agreed to at checkout
@@ -2649,7 +2691,8 @@ card. Stripe refuses a €0 charge, so none is ever attempted:
   from), so emails and the reminder ask for the usual 14 hours' notice instead
   of naming €5. It is a real lesson: the booking, calendar, Meet and day-before
   reminder emails go as for any other, their price row reading `Free`.
-- Her welcome to a student free at both lengths asks for no card (`card:
+- Her welcome to a student free at both lengths with no individually priced
+  lesson left to pay asks for no card (`card:
   false`, one step), lists `60 minutes: Free` under `Your price`, and her setup
   checklist drops its Card step. Their account hides the Card row unless a card
   is already saved, and lists their prices as `Free`.
@@ -2853,6 +2896,11 @@ Worker that reads it deploys (so before merging): execute its file directly, as
 `schema.sql` is below. The `d1_migrations` ledger is empty, so
 `wrangler d1 migrations apply` would re-run every migration. Do not replay the
 full schema or older migrations against an existing database.
+
+For `0043-lesson-price.sql`, first check that `bookings.price_override`
+is absent. The single `ALTER TABLE` preserves existing amounts and lets the
+previous Worker continue writing. Verify the non-null integer default of
+0 on each database. The new Worker's health check requires the column.
 
 ```bash
 npx wrangler d1 create ines-booking          # put the id in wrangler.jsonc
@@ -3138,7 +3186,8 @@ link charges and agrees to nothing, and the ticked ids it names are unchanged.
 
 After signing in, the student reviews each lesson's date, time and price and
 their total, and sees the lessons still to come that Inês added (each weekly
-run once) that the same agreement then pays for, then actively agrees to those lessons and standing automatic
+run once, with a price range when its amounts differ) that the same agreement
+then pays for, then actively agrees to those lessons and standing automatic
 payment for future lessons. Previewing is read-only (`POST /me/card/preview`
 with `bookingIds`); a lesson Inês has since marked paid, cancelled or taken
 off is left out, so the student agrees only to what is shown. `POST /me/card`

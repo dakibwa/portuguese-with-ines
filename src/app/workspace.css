@@ -6871,6 +6871,10 @@ p.lesson-when > span {
   border-style: dashed;
   background: transparent;
 }
+/* A weekly price range can take the room the time used to fit in. */
+.card-terms__lesson--then .card-terms__when {
+  white-space: normal;
+}
 .card-terms__then-mark {
   display: grid;
   width: 36px;

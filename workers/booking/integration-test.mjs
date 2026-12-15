@@ -7585,6 +7585,111 @@ const lessonCardState = (id) => ({
   student: { ...db.prepare("SELECT * FROM students WHERE id=?").get(id) }
 });
 
+const editPrice = (lesson, amountCents, user = "teacher") => call(`/admin/bookings/${lesson.id}/price`, {
+  user, body: { amountCents, expectedPriceCents: lesson.amount_cents, startAt: lesson.starts_at, endAt: lesson.ends_at }
+});
+
+await testWithTeachingWeek("one week's price survives a rate change, payment tick and checkout, right through to the charge and receipts", async () => {
+  const id = "one-week-price";
+  db.prepare("INSERT OR REPLACE INTO settings VALUES ('payment_mode','postpay')").run();
+  try {
+    const [first, second] = await handSetUpStudent(id, "2026-10-07T10:00:00.000Z", 4);
+    const rows = () => lessonCardState(id).bookings;
+    const manage = await token(first.id);
+    const paid = (value, expectedPriceCents = 1250) => call(`/admin/bookings/${first.id}/paid`, { user: "teacher", body: { paid: value, expectedPriceCents } });
+    const receipts = async () => (await (await call("/admin/receipts?month=2026-10", { method: "GET", user: "teacher" })).json())
+      .receipts.filter(line => line.studentId === id).map(line => [line.bookingId, line.amountCents, line.method]);
+    assert.equal((await editPrice(first, 1250, "alice")).status, 401);
+    for (const invalid of [-1, 1, 1250.5, 10001, null, "0"]) assert.equal((await editPrice(first, invalid)).status, 400);
+    assert.equal((await editPrice(first, 1250)).status, 200);
+    assert.deepEqual(rows().map(row => row.amount_cents), [1250, 2500, 2500, 2500]);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM student_recurring_rates WHERE student_id=?").get(id).n, 0);
+    assert.equal((await editPrice(first, 1000)).status, 409, "a stale price cannot overwrite her edit");
+    assert.equal((await call(`/admin/students/${id}/prices`, { user: "teacher", body: { prices: { 60: 2200 } } })).status, 200);
+    assert.deepEqual(rows().map(row => row.amount_cents), [1250, 2200, 2200, 2200]);
+    assert.equal((await paid(true, 2500)).status, 409, "a stale tick cannot record another amount");
+    assert.equal((await paid(true)).status, 200);
+    assert.equal((await editPrice(rows()[0], 500)).status, 409);
+    assert.deepEqual(await receipts(), [[first.id, 1250, "by hand"]]);
+    assert.equal((await paid(false)).status, 200);
+    assert.deepEqual(await cardOfferOf(manage), { priceCents: 1250, everyWeek: false, replacesCard: false });
+    assert.equal((await cardOfferOf(await token(second.id))).everyWeek, false, "the usual rate cannot be offered for the mixed run either");
+    const link = await (await call(`/admin/bookings/${first.id}/card-link`, { user: "teacher", method: "GET" })).json();
+    assert.equal(link.lessons.find(lesson => lesson.id === first.id).amountCents, 1250);
+    assert.equal((await lessonCardStart(manage, "lesson", 2500)).status, 409);
+    assert.equal((await lessonCardStart(manage, "lesson", 1250)).status, 200);
+    const event = lessonCardCompleted(id, { customer: "cus_one_week" });
+    assert.equal(event.data.object.metadata.amount_cents, "1250");
+    assert.equal((await webhook(event)).status, 200);
+    assert.equal((await editPrice(rows()[0], 1500)).status, 409, "a checkout agreement cannot be raised");
+    assert.equal((await editPrice(rows()[0], 1125)).status, 200);
+    const auth = await createSession(id, env.BOOKING_TOKEN_SECRET);
+    const me = await (await call("/me", { method: "GET", token: auth })).json();
+    assert.equal(me.bookings.find(row => row.reference === first.reference).lessonType.priceCents, 1125);
+    const amounts = () => charges.filter(charge => charge.key.includes(first.id)).map(charge => charge.amount);
+    await chargeDueLessons(env, new Date(Date.parse(first.ends_at) - 1));
+    assert.deepEqual(amounts(), []);
+    await chargeDueLessons(env, new Date(first.ends_at));
+    assert.deepEqual(amounts(), [1125]);
+    assert.equal((await editPrice(rows()[0], 500)).status, 409);
+    assert.deepEqual(await receipts(), [[first.id, 1125, "card"]]);
+    const statement = await (await call("/student/statement?month=2026-10", { method: "GET", token: auth })).json();
+    assert.equal(statement.totals.netPaidCents, 1125);
+    assert.equal((await editPrice(rows()[1], 2700)).status, 200, "a direct payment can be corrected upwards");
+    assert.equal((await call(`/admin/bookings/${second.id}/change`, { user: "teacher", body: { location: "porto" } })).status, 200);
+    assert.deepEqual([rows()[1].amount_cents, rows()[1].price_override], [2700, 1], "the same length keeps its price");
+    assert.equal((await call(`/admin/bookings/${second.id}/change`, { user: "teacher", body: { lessonType: "long", expectedPriceCents: 3300 } })).status, 200);
+    assert.deepEqual([rows()[1].amount_cents, rows()[1].price_override], [3300, 0], "a new length takes its own quoted rate");
+  } finally {
+    await drain();
+    forgetLessonCardLimits();
+    forgetStudent(`${id}@example.invalid`);
+  }
+});
+
+await test("the timetable refuses started, settled and charging lessons, and a free edit retires the scheduled charge", async () => {
+  const owner = "price-safety";
+  student(owner);
+  try {
+    const id = linkedBooking("price-safety", { owner });
+    const row = () => db.prepare("SELECT * FROM bookings WHERE id=?").get(id);
+    const lesson = row();
+    const paid = `/admin/bookings/${id}/paid`;
+    beforeRun = sql => {
+      if (!sql.includes("price_override = 1")) return;
+      beforeRun = null;
+      db.prepare("UPDATE bookings SET payment_consent_version='paid-by-hand', payment_status='not_required' WHERE id=?").run(id);
+    };
+    assert.equal((await editPrice(lesson, 750)).status, 409, "a payment tick wins at the write");
+    assert.equal(row().amount_cents, 1500);
+    db.prepare("UPDATE bookings SET payment_consent_version=NULL, payment_status='scheduled' WHERE id=?").run(id);
+    for (const patch of [
+      "status='cancelled'", "payment_status='processing'", "payment_status='payment_due'", "payment_status='paid'",
+      "charge_started_at=created_at", "charged_cents=1500", "stripe_payment_intent='pi_paid'", "charge_request='{}'",
+      "starts_at='2026-09-05T10:00:00.000Z'", "starts_at='2026-09-01T10:00:00.000Z', ends_at='2026-09-01T11:00:00.000Z'"
+    ]) {
+      db.exec("SAVEPOINT blocked_price");
+      db.prepare(`UPDATE bookings SET ${patch} WHERE id=?`).run(id);
+      const before = row();
+      assert.equal((await editPrice(before, 500)).status, 409, patch);
+      assert.deepEqual(row(), before);
+      db.exec("ROLLBACK TO blocked_price; RELEASE blocked_price");
+    }
+    db.prepare("UPDATE bookings SET payment_consent_at=created_at, payment_consent_version='2026-09-21-fourteen-hours-v1' WHERE id=?").run(id);
+    assert.equal((await editPrice(lesson, 0)).status, 200);
+    const free = row();
+    assert.deepEqual([free.amount_cents, free.payment_status, free.payment_consent_at, free.payment_consent_version], [0, "free", null, null]);
+    assert.equal((await editPrice(free, 500)).status, 409);
+    assert.equal((await call(paid, { user: "teacher", body: { paid: true } })).status, 409);
+    assert.equal(await cardOfferOf(await token(id)), undefined);
+    await chargeDueLessons(env, new Date(lesson.ends_at));
+    assert.ok(!charges.some(charge => charge.key.includes(id)));
+    assert.equal(row().charge_request, null);
+  } finally {
+    forgetStudent(`${owner}@example.invalid`);
+  }
+});
+
 await testWithTeachingWeek("the first Checkout email becomes the contact and sign-in address from either card setup route", async () => {
   db.prepare("INSERT OR REPLACE INTO settings VALUES ('payment_mode','postpay')").run();
   for (const route of ["account", "lesson"]) {

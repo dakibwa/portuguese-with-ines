@@ -2159,6 +2159,17 @@ await test("a welcome tells a weekly run as one line, its gaps and a changed les
   assert.deepEqual(lines[0].value.split("\n"), ["Online · 60 minutes · €20 a lesson", "From 1 October to 12 November", "No lesson on 5 November"]);
   assert.equal(lines[1].value, "Trial lesson · In Porto · 60 minutes · €20");
   assert.equal(lines[3].value, "Online · 90 minutes · €30", "a lesson that changed length shows its own price");
+  const special = welcomeLessonLines(porto, [
+    { ...base, starts_at: at(1), price_override: 1, amount_cents: 1250 },
+    { ...base, starts_at: at(8) },
+    { ...base, starts_at: at(15), price_override: 1, amount_cents: 0, payment_status: "free" },
+    { ...base, starts_at: at(22) }
+  ]).slice(1);
+  assert.deepEqual(special.map(line => line.value), [
+    "Online · 60 minutes · €12.50",
+    "Online · 60 minutes · €20 a lesson\nFrom 8 October to 22 October",
+    "Online · 60 minutes · Free"
+  ], "a custom week has its own date and price and is never a gap or the whole run’s price");
   // Past the limit, the rest are counted, never silently dropped.
   const few = welcomeLessonLines(porto, lessons, 2);
   assert.equal(few.length, 4);

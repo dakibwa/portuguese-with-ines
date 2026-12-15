@@ -1438,8 +1438,8 @@ function paidTickProblem(row) {
  * be booked now. Her lesson goes on the card if the student's standing
  * agreement covers it, otherwise it is paid to her by hand; a lesson the
  * student booked goes back on their card only if it was on one when ticked.
- * Its price is the student's current one (no higher than they agreed at
- * checkout), and a price of €0 makes it free.
+ * A price set on this lesson stays. Otherwise use the student's current
+ * price (no higher than they agreed at checkout), with €0 making it free.
  */
 async function untickedTerms(env, row) {
   const [student, lessonType, settings] = await Promise.all([
@@ -1447,8 +1447,8 @@ async function untickedTerms(env, row) {
     env.DB.prepare("SELECT * FROM lesson_types WHERE id = ?").bind(row.lesson_type_id).first(),
     loadSettings(env)
   ]);
-  const current = (await studentLessonType(env, row.student_id, lessonType)).price_cents;
-  const priceSnapshot = lessonPriceSnapshot(row.student_id, { ...lessonType, price_cents: current });
+  const current = row.price_override ? row.amount_cents : (await studentLessonType(env, row.student_id, lessonType)).price_cents;
+  const priceSnapshot = row.price_override ? null : lessonPriceSnapshot(row.student_id, { ...lessonType, price_cents: current });
   const teacher = Boolean(row.added_by_teacher);
   const amount = teacher ? current : Math.min(current, row.amount_cents ?? current);
   if (amount === 0) return { status: FREE, amount: 0, consentAt: null, version: null, priceSnapshot };
@@ -1469,10 +1469,16 @@ async function untickedTerms(env, row) {
   return { status: "not_required", amount, consentAt: null, version: null, priceSnapshot };
 }
 
-/** A student whose every lesson length costs nothing has no card to add. */
+/** Free standard lengths can still have an earlier, individually priced lesson. */
 async function paysNothing(env, studentId) {
   const rates = await studentRates(env, studentId).catch(() => ({}));
-  return rates[60] === 0 && rates[90] === 0;
+  if (rates[60] !== 0 || rates[90] !== 0) return false;
+  const outstanding = await env.DB.prepare(
+    `SELECT 1 FROM bookings WHERE student_id = ? AND price_override = 1 AND status = 'confirmed'
+       AND amount_cents > 0 AND payment_status = 'not_required' AND ends_at > ?
+       AND COALESCE(payment_consent_version, '') != ? LIMIT 1`
+  ).bind(studentId, new Date().toISOString(), PAID_BY_HAND_MARK).first();
+  return !outstanding;
 }
 
 
@@ -1513,7 +1519,7 @@ export function welcomeLessonLines(student, lessons, limit = WELCOME_LESSON_LINE
     .map((lesson) => `${lesson.series_id}|${slotOf(new Date(lesson.starts_at)).dateKey}`));
   for (const lesson of lessons) {
     const slot = lesson.series_id ? slotOf(new Date(lesson.starts_at)) : null;
-    const asRun = slot && slot.weekday === lesson.series_weekday && slot.minuteOfDay === lesson.series_minute &&
+    const asRun = slot && !lesson.price_override && slot.weekday === lesson.series_weekday && slot.minuteOfDay === lesson.series_minute &&
       (lesson.series_lesson_type == null || lesson.lesson_type_id === lesson.series_lesson_type) &&
       (lesson.series_location == null || lesson.location === lesson.series_location);
     if (asRun) {
@@ -1597,7 +1603,7 @@ export function welcomeLessonLines(student, lessons, limit = WELCOME_LESSON_LINE
 async function welcomeLessons(env, studentId) {
   const { results } = await env.DB.prepare(
     `SELECT b.starts_at, b.location, b.student_timezone, b.lesson_type_id, b.payment_status, b.payment_consent_version, b.series_id,
-       COALESCE(b.amount_cents, l.price_cents) AS amount_cents, l.duration_minutes,
+       COALESCE(b.amount_cents, l.price_cents) AS amount_cents, b.price_override, l.duration_minutes,
        s.weekday AS series_weekday, s.minute_of_day AS series_minute, s.occurrences AS series_occurrences, s.status AS series_status,
        s.lesson_type_id AS series_lesson_type, s.location AS series_location
      FROM bookings b JOIN lesson_types l ON l.id = b.lesson_type_id LEFT JOIN booking_series s ON s.id = b.series_id
@@ -1631,7 +1637,7 @@ async function sendWelcome(env, { student, settings, welcome, lessons = [], dedu
       fact: `${minutes} minutes: ${prices[minutes] === 0 ? FREE_LABEL : formatEuros(prices[minutes])}`
     })));
   }
-  const free = prices[60] === 0 && prices[90] === 0;
+  const free = prices[60] === 0 && prices[90] === 0 && !lessons.some(lesson => lesson.amount_cents > 0);
   const { subject, content } = welcomeTemplate({ tutor: tutorOf(env), first, welcome, book, free, rows });
   return deliver(env, {
     to: student.email,
@@ -3773,7 +3779,7 @@ async function handleHealth(request, env) {
     // lease, opt-out and erasure schema (0040), and self-serve/QoL adds notes,
     // waivers, policy snapshots, pause, waitlist, calendar feed and snippets (0041).
     await env.DB.prepare("SELECT nif, email_verified_at, residence_country, residence_set_by, dormant_unsubscribed_at, erased_at, calendar_feed_token FROM students LIMIT 0").first();
-    await env.DB.prepare("SELECT refunded_cents, same_day_fee_refunded_cents, teacher_note, unpaid_followup_sent_at, waived_at, same_day_fee_waived_at, notice_hours, agreed_same_day_fee_cents, agreed_no_show_fee_cents, no_show_undone_at FROM bookings LIMIT 0").first();
+    await env.DB.prepare("SELECT price_override, refunded_cents, same_day_fee_refunded_cents, teacher_note, unpaid_followup_sent_at, waived_at, same_day_fee_waived_at, notice_hours, agreed_same_day_fee_cents, agreed_no_show_fee_cents, no_show_undone_at FROM bookings LIMIT 0").first();
     await env.DB.prepare("SELECT paused_at, paused_until FROM booking_series LIMIT 0").first();
     await env.DB.prepare("SELECT stretch_id FROM availability_exceptions LIMIT 0").first();
     await env.DB.prepare("SELECT attempts, next_retry_at FROM email_log LIMIT 0").first();
@@ -5062,6 +5068,7 @@ async function handleRescheduleSeries(request, env, ctx, seriesId) {
      )
      UPDATE bookings
      SET lesson_type_id = ?, location = ?, previous_starts_at = starts_at,
+         price_override = CASE WHEN lesson_type_id = ? THEN price_override ELSE 0 END,
          starts_at = (SELECT new_start FROM proposed WHERE id = bookings.id),
          ends_at = (SELECT new_end FROM proposed WHERE id = bookings.id),
          amount_cents = (SELECT new_amount FROM proposed WHERE id = bookings.id),
@@ -5103,6 +5110,7 @@ async function handleRescheduleSeries(request, env, ctx, seriesId) {
     proposed,
     lessonType.id,
     location,
+    lessonType.id,
     nowIso,
     seriesId,
     nowIso,
@@ -5357,6 +5365,7 @@ async function handleReschedule(request, env, ctx, token) {
    */
   const moved = await env.DB.prepare(
     `UPDATE bookings SET lesson_type_id = ?, location = ?, starts_at = ?, ends_at = ?, previous_starts_at = ?,
+       price_override = CASE WHEN lesson_type_id = ? THEN price_override ELSE 0 END,
        amount_cents = ?, sequence = sequence + 1, reschedule_count = reschedule_count + 1,
        ${FREE_ON_ZERO("?")},
        same_day_change = ?,
@@ -5391,6 +5400,7 @@ async function handleReschedule(request, env, ctx, token) {
       startsAt,
       endsAt,
       row.starts_at,
+      lessonType.id,
       amountCents,
       amountCents, amountCents, amountCents,
       sameDay,
@@ -5981,9 +5991,12 @@ async function lessonCardOffer(env, row, settings, now = new Date()) {
   if (row.charge_started_at || row.stripe_payment_intent || row.attendance_status !== "expected" || !row.student_id) return null;
   const student = await env.DB.prepare(`SELECT * FROM students WHERE id = ? AND ${studentLikeSql()}`).bind(row.student_id).first();
   if (!student || student.card_consent_at) return null;
-  const series = row.series_id
-    ? await env.DB.prepare(`SELECT * FROM booking_series s WHERE s.id = ? AND s.student_id = ? AND ${LINK_CARD_RUN_TERMS}`)
-      .bind(row.series_id, row.student_id).first()
+  // A single week's special price never offers that amount for a whole run.
+  const series = row.series_id && !row.price_override
+    ? await env.DB.prepare(`SELECT * FROM booking_series s WHERE s.id = ? AND s.student_id = ? AND ${LINK_CARD_RUN_TERMS}
+        AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.series_id = s.id AND ${LINK_CARD_LESSON_TERMS}
+          AND b.starts_at > ? AND b.amount_cents != ?)`)
+      .bind(row.series_id, row.student_id, now.toISOString(), row.amount_cents).first()
     : null;
   return { priceCents: row.amount_cents, everyWeek: Boolean(series), replacesCard: Boolean(student.stripe_payment_method), student, series };
 }
@@ -6075,7 +6088,7 @@ async function confirmLessonCard(env, session) {
   const marker = `lesson-card-confirm:${crypto.randomUUID()}`;
   const opened = `EXISTS (SELECT 1 FROM bookings b WHERE b.id = ? AND b.student_id = ? AND ${LINK_CARD_LESSON_TERMS}
       AND b.starts_at > ? AND b.starts_at = ? AND b.ends_at = ? AND b.amount_cents = ?
-      ${run ? `AND b.series_id = ? AND EXISTS (SELECT 1 FROM booking_series s WHERE s.id = b.series_id AND s.student_id = b.student_id AND ${LINK_CARD_RUN_TERMS})` : ""})`;
+      ${run ? `AND b.price_override = 0 AND b.series_id = ? AND EXISTS (SELECT 1 FROM booking_series s WHERE s.id = b.series_id AND s.student_id = b.student_id AND ${LINK_CARD_RUN_TERMS})` : ""})`;
   const openedValues = [row.id, agreed.studentId, now, agreed.startAt, agreed.endAt, agreed.amountCents, ...(run ? [agreed.seriesId] : [])];
   const marked = "EXISTS (SELECT 1 FROM request_limits WHERE key = ?)";
   const [saved] = await env.DB.batch([
@@ -8191,6 +8204,7 @@ function repriceLessons(env, studentId, minutes, cents, now, sessionIdentity = n
   return env.DB.prepare(
     `UPDATE bookings SET amount_cents = COALESCE(?, ${standard}), ${FREE_ON_ZERO("?")}, updated_at = ?
      WHERE student_id = ? AND status = 'confirmed' AND starts_at > ? AND charge_started_at IS NULL
+       AND price_override = 0
        AND lesson_type_id IN (SELECT id FROM lesson_types WHERE duration_minutes = ? AND id != 'trial')
        AND payment_status IN ('scheduled', 'not_required')
        AND COALESCE(payment_consent_version, '') != '${PAID_BY_HAND_MARK}'
@@ -8669,7 +8683,7 @@ async function teacherChangeLength(request, env, ctx, bookingId, body, authoriza
      )
      UPDATE bookings
      SET lesson_type_id = ?, ends_at = (SELECT end_at FROM proposed WHERE id = bookings.id),
-       amount_cents = ?, ${FREE_ON_ZERO("?")}, sequence = sequence + 1, same_day_change = 0, updated_at = ?
+       price_override = 0, amount_cents = ?, ${FREE_ON_ZERO("?")}, sequence = sequence + 1, same_day_change = 0, updated_at = ?
        ${past ? PAST_MEET_HOLD : ""}
      WHERE id IN (SELECT id FROM proposed)
        AND (SELECT COUNT(*) FROM bookings current JOIN proposed p ON p.id = current.id
@@ -8911,6 +8925,7 @@ async function teacherChangeLesson(request, env, ctx, bookingId, body, authoriza
      SET starts_at = (SELECT start_at FROM proposed WHERE id = bookings.id),
        ends_at = (SELECT end_at FROM proposed WHERE id = bookings.id),
        lesson_type_id = (SELECT lesson_type FROM proposed WHERE id = bookings.id),
+       price_override = CASE WHEN (SELECT length_changes FROM proposed WHERE id = bookings.id) THEN 0 ELSE price_override END,
        location = (SELECT location FROM proposed WHERE id = bookings.id),
        amount_cents = (SELECT amount FROM proposed WHERE id = bookings.id),
        payment_status = CASE WHEN payment_status != '${RECORDED}' AND (SELECT length_changes = 1 AND amount = 0 FROM proposed WHERE id = bookings.id) THEN '${FREE}' ELSE payment_status END,
@@ -10474,6 +10489,43 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     return json({ booking: withRealEmail(updated) }, 200, request, env);
   }
 
+  // A price is for this occurrence alone. It never moves the lesson, changes
+  // the weekly recipe, sends a calendar update or grants permission to pay.
+  const adminPrice = path.match(/^\/admin\/bookings\/([^/]+)\/price$/);
+  if (adminPrice && request.method === "POST") {
+    const { expectedPriceCents, startAt, endAt } = adminBody;
+    const cents = teacherRate(adminBody.amountCents);
+    if (cents == null) return fail("Enter 0 for free or a price between €1 and €100.", 400, request, env);
+    if (!Number.isSafeInteger(expectedPriceCents) || typeof startAt !== "string" || typeof endAt !== "string") {
+      return fail("Please reload and check the lesson and its price.", 400, request, env);
+    }
+    const id = adminPrice[1];
+    const now = new Date().toISOString();
+    // Recheck the exact slot, price, teacher and settlement state in the
+    // write. A checkout (including older terms) can only get cheaper.
+    const changed = await env.DB.prepare(
+      `UPDATE bookings SET price_override = 1, amount_cents = ?, ${FREE_ON_ZERO("?")}, updated_at = ?
+       WHERE id = ? AND status = 'confirmed' AND starts_at = ? AND ends_at = ? AND starts_at > ? AND ends_at > ?
+         AND amount_cents = ? AND amount_cents > 0 AND amount_cents != ?
+         AND payment_status IN ('not_required', 'scheduled') AND attendance_status = 'expected'
+         AND charge_started_at IS NULL AND charge_request IS NULL AND stripe_payment_intent IS NULL
+         AND charged_cents IS NULL AND refunded_cents = 0
+         AND COALESCE(payment_consent_version, '') != ?
+         AND (amount_cents > ? OR payment_consent_version = ? OR (payment_status = 'not_required' AND payment_consent_version IS NULL))
+         AND (${authorization.sql})`
+    ).bind(cents, cents, cents, cents, now, id, startAt, endAt, now, now, expectedPriceCents, cents,
+      PAID_BY_HAND_MARK, cents, STUDENT_CARD_CONSENT_VERSION, ...authorization.values).run();
+    if (!changed.meta.changes) {
+      const row = await env.DB.prepare("SELECT payment_status, payment_consent_version, amount_cents FROM bookings WHERE id = ?").bind(id).first();
+      if (!row) return fail("That booking couldn’t be found.", 404, request, env);
+      if (row.payment_status === "scheduled" && row.payment_consent_version !== STUDENT_CARD_CONSENT_VERSION && cents > row.amount_cents) {
+        return fail("The student agreed to this price at checkout. You can only lower it.", 409, request, env);
+      }
+      return fail("This lesson or its payment has changed. Please reload and check it.", 409, request, env);
+    }
+    return json({ id, amountCents: cents }, 200, request, env);
+  }
+
   /*
    * "Already paid" on any lesson (16 October 2026, Dan). Ticked, it is never
    * charged, linked or chased, never moved onto a card, and is in Receipts as
@@ -10488,6 +10540,9 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     if (!row) return fail("That booking couldn’t be found.", 404, request, env);
     const body = adminBody;
     if (typeof body.paid !== "boolean") return fail("Say whether it is paid.", 400, request, env);
+    if (body.expectedPriceCents !== undefined && body.expectedPriceCents !== row.amount_cents) {
+      return fail("The lesson price has changed. Please reload and check it.", 409, request, env);
+    }
     const problem = paidTickProblem(row);
     if (problem) return fail(problem, 409, request, env);
     const ticked = row.payment_consent_version === PAID_BY_HAND_MARK;
@@ -10507,8 +10562,8 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
            amount_cents = ?, payment_consent_version = ?, updated_at = ?
          WHERE id = ? AND status = 'confirmed' AND charge_started_at IS NULL AND sequence = ?
            AND payment_status IN ('scheduled', 'not_required', '${RECORDED}')
-           AND COALESCE(payment_consent_version, '') != ? AND (${authorization.sql})`
-      ).bind(price, PAID_BY_HAND_MARK, now, row.id, row.sequence, PAID_BY_HAND_MARK, ...authorization.values).run();
+           AND amount_cents IS ? AND COALESCE(payment_consent_version, '') != ? AND (${authorization.sql})`
+      ).bind(price, PAID_BY_HAND_MARK, now, row.id, row.sequence, row.amount_cents, PAID_BY_HAND_MARK, ...authorization.values).run();
     } else if (!body.paid && ticked) {
       // A lesson of hers already had is open again as it stood, at its own
       // price and off the card, as a record is: one already had goes on a card
@@ -10523,11 +10578,11 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
       changed = await env.DB.prepare(
         `UPDATE bookings SET payment_status = ?, amount_cents = ?, payment_consent_at = ?, payment_consent_version = ?, updated_at = ?
          WHERE id = ? AND status = 'confirmed' AND sequence = ? AND payment_status IN ('not_required', '${RECORDED}')
-           AND payment_consent_version = ?
+           AND payment_consent_version = ? AND amount_cents IS ?
            ${terms.priceSnapshot ? `AND ${lessonPriceSnapshotSql()}` : ""}
            ${terms.standingCardStudent ? `AND ${standingCardSnapshotSql()}` : ""}
            AND (${authorization.sql})`
-      ).bind(terms.status, terms.amount, terms.consentAt, terms.version, now, row.id, row.sequence, PAID_BY_HAND_MARK,
+      ).bind(terms.status, terms.amount, terms.consentAt, terms.version, now, row.id, row.sequence, PAID_BY_HAND_MARK, row.amount_cents,
         ...(terms.priceSnapshot ?? []),
         ...(terms.standingCardStudent ? standingCardSnapshotValues(terms.standingCardStudent) : []), ...authorization.values).run();
     }

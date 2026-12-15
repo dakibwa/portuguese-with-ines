@@ -230,7 +230,7 @@ export function StudentLessons({ bookings, series = [], notes, level, error, now
     setPaying(booking.id);
     setPaidError(null);
     try {
-      const { booking: updated } = await setLessonPaid(token, booking.id, paid);
+      const { booking: updated } = await setLessonPaid(token, booking, paid);
       onPaid?.(updated);
     } catch (caught) {
       setPaidError({ id: booking.id, message: caught instanceof Error ? caught.message : "This lesson couldn’t be updated." });

@@ -18,7 +18,7 @@ const LESSON_MARKS = [
 ];
 
 /** Lessons still to come that the agreement will pay for: one weekly run, or one lesson, with the starts it covers. */
-export type CardUpcoming = { key: string; when: string; amountCents: number; weekly: boolean; startAts: string[] };
+export type CardUpcoming = { key: string; when: string; weekly: boolean; lessons: { startAt: string; amountCents: number }[] };
 
 /**
  * Saving a card from the account (12 October 2026, Dan): how a student Inês
@@ -87,7 +87,14 @@ export function CardTerms({ change = false, setup = false, onCancel, onSkip, boo
   const dueNowCents = ended.reduce((sum, lesson) => sum + lesson.amountCents, 0);
   // A future lesson the link names is paid now, so it is not listed again.
   const paidNow = new Set(lessons.map(lesson => lesson.startAt));
-  const then = upcoming.filter(entry => entry.startAts.some(start => !paidNow.has(start))).slice(0, 3);
+  const then = upcoming.flatMap(entry => {
+    const amounts = entry.lessons.filter(lesson => !paidNow.has(lesson.startAt)).map(lesson => lesson.amountCents);
+    if (!amounts.length) return [];
+    const low = Math.min(...amounts);
+    const high = Math.max(...amounts);
+    const price = low === high ? formatMoneyCents(low) : `${formatMoneyCents(low)}–${formatMoneyCents(high)}`;
+    return [{ ...entry, price }];
+  }).slice(0, 3);
   // One card whether or not Inês ticked lessons (2 November 2026, Dan: "just
   // have it as one single thing"): only changing a saved card keeps the list.
   const approval = Boolean(bookingId) || setup;
@@ -244,7 +251,7 @@ export function CardTerms({ change = false, setup = false, onCancel, onSkip, boo
                     <div className="booking-selection-summary card-terms__lesson card-terms__lesson--then">
                       <span aria-hidden="true" className="card-terms__then-mark">{lesson.weekly ? <Repeat size={16} strokeWidth={2.4} /> : <CreditCard size={16} />}</span>
                       <strong className="card-terms__when">{lesson.when}</strong>
-                      <b className="card-terms__price">{formatMoneyCents(lesson.amountCents)}</b>
+                      <b className="card-terms__price">{lesson.price}</b>
                     </div>
                   </li>
                 ))}
