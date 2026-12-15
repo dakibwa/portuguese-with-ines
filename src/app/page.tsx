@@ -4,9 +4,12 @@ import { AssetMark } from "@/components/BrandMarks";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SITE_URL } from "@/lib/page-metadata";
-import { BRAND } from "@/lib/tutor";
+import { BRAND, LANGUAGE, LANGUAGE_VARIETY, TUTOR_NAME } from "@/lib/tutor";
 
-export const metadata: Metadata = { alternates: { canonical: "/" } };
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+  description: `Practise ${LANGUAGE_VARIETY} one to one. We’ll start with what you can say and work on the conversations you’d like to have.`
+};
 
 const principles = [
   {
@@ -33,6 +36,7 @@ export default function Home() {
 
       <main className="home-page" id="main-content" itemScope itemType="https://schema.org/WebSite">
         <meta itemProp="name" content={BRAND} />
+        <meta itemProp="alternateName" content={`${LANGUAGE} with ${TUTOR_NAME}`} />
         <link itemProp="url" href={SITE_URL + "/"} />
         <section className="home-hero" aria-labelledby="home-title">
           <div className="home-hero__copy">
