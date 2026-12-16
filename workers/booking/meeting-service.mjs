@@ -206,7 +206,7 @@ export async function prepareMeeting(env, input) {
       const ready = meeting.status === "ready";
       if (!ready) console.warn("google-calendar-sync", row.reference, "meeting_pending", meeting.conference ?? "unknown");
       // Pending far-off rooms back off up to 15m so they cannot starve the
-      // 6-row sweep; lessons starting within 24h stay at 1m for quick delivery.
+      // 6-row sweep; lessons starting within 24h retry on the next 5m sweep.
       const pendingDelay = Date.parse(row.starts_at) - now.getTime() <= NEAR_LESSON_MS ? 60000 : retryDelayMs(row.meeting_attempts);
       // Persist provider identity even if the student changed/cancelled while
       // Google worked; the next sweep then reconciles the same event.

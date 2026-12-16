@@ -77,7 +77,7 @@ date and a **Review homework** button to
 `/schedule/?student=…&homework=…`, which opens that lesson's review once she is
 signed in. It never contains answers, the answer key or any automatic mark.
 It is sent after marking finishes, or, if marking was interrupted, by the
-every-minute cron after the 90-second hand-off. Before sending, the Worker
+5-minute cron after the 90-second hand-off. Before sending, the Worker
 claims `homework_progress.notified_submission_id` for that submission (migration
 0030) and the email log dedupes on `teacher:homework-submitted:<submission id>`,
 so retried submits and the sweep never send twice. An interrupted claim expires

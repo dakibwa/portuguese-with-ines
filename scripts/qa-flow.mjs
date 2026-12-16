@@ -346,7 +346,7 @@ const expectedApproachUrl = new URL(`${base}/approach/`).href;
 // footer no longer repeats them. Opening the menu is now part of the journey
 // rather than a detail of it.
 await page.locator(".nav-toggle").click();
-await page.waitForTimeout(400);
+await page.locator("#site-nav-mobile a", { hasText: "Approach" }).first().waitFor({ state: "visible", timeout: 5_000 });
 await page.locator("#site-nav-mobile a", { hasText: "Approach" }).first().click();
 await page.waitForURL(expectedApproachUrl, { timeout: 10_000 });
 await page.waitForFunction(() => !window.__qaPageTurns || window.__qaPageTurns.some((turn) => turn.durations), null, { timeout: 5_000 });
@@ -541,20 +541,18 @@ if (bookingCalendar) {
 
   // The mobile menu replaces the inline nav below 820px; both must work.
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.waitForTimeout(300);
   const toggle = page.locator(".nav-toggle");
-  if (!(await toggle.isVisible())) throw new Error("The mobile menu toggle is missing below 820px.");
-  if (await page.locator(".site-nav").isVisible()) throw new Error("The inline nav is still shown below 820px.");
+  await toggle.waitFor({ state: "visible", timeout: 5_000 });
+  await page.locator(".site-nav").waitFor({ state: "hidden", timeout: 5_000 });
   await toggle.click();
-  await page.waitForTimeout(400);
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") throw new Error("The mobile menu did not open.");
-  const lockedOverflow = await page.evaluate(() => ({
-    body: getComputedStyle(document.body).overflow,
-    html: getComputedStyle(document.documentElement).overflow
-  }));
-  if (lockedOverflow.body !== "hidden" || lockedOverflow.html !== "hidden") {
-    throw new Error(`The mobile menu should lock both scroll roots: ${JSON.stringify(lockedOverflow)}.`);
-  }
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".nav-toggle")?.getAttribute("aria-expanded") === "true" &&
+      getComputedStyle(document.body).overflow === "hidden" &&
+      getComputedStyle(document.documentElement).overflow === "hidden",
+    null,
+    { timeout: 5_000 },
+  );
   // The four places once each, then Sign in, which closes every menu's list
   // for anyone not signed in (11 November 2026).
   const menuRows = page.locator("#site-nav-mobile .nav-mobile__links .nav-mobile__link");
@@ -564,14 +562,13 @@ if (bookingCalendar) {
     throw new Error("A visitor's menu should hold the four places once each, then Sign in opening Your lessons.");
   }
   await page.getByRole("button", { name: "Close menu", exact: true }).click();
-  await page.waitForTimeout(250);
-  const restoredOverflow = await page.evaluate(() => ({
-    body: getComputedStyle(document.body).overflow,
-    html: getComputedStyle(document.documentElement).overflow
-  }));
-  if (restoredOverflow.body === "hidden" || restoredOverflow.html === "hidden") {
-    throw new Error(`The mobile menu did not restore page scrolling: ${JSON.stringify(restoredOverflow)}.`);
-  }
+  await page.waitForFunction(
+    () =>
+      getComputedStyle(document.body).overflow !== "hidden" &&
+      getComputedStyle(document.documentElement).overflow !== "hidden",
+    null,
+    { timeout: 5_000 },
+  );
   await page.setViewportSize({ width: 1440, height: 1000 });
 }
 

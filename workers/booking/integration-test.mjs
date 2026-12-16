@@ -4452,7 +4452,7 @@ await testWithTeachingWeek("the nightly top-up keeps Inês’s early weekly time
     // Its cleanup keeps a current hourly limit and drops a day-old one.
     assert.ok(await takeRateLimit(env, "nightly-hour", 3, 3600));
     db.prepare("INSERT INTO request_limits VALUES ('nightly-stale', ?, 1)").run(Math.floor(Date.now() / 1000) - 90000);
-    await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.parse("2026-09-06T03:10:00.000Z") }, env, ctx);
+    await worker.scheduled({ cron: "*/5 * * * *", scheduledTime: Date.parse("2026-09-06T03:10:00.000Z") }, env, ctx);
     await drain();
     assert.deepEqual(db.prepare("SELECT key FROM request_limits WHERE key LIKE 'nightly-%'").all().map((row) => row.key), ["nightly-hour"]);
     assert.equal(db.prepare("SELECT status FROM email_log WHERE dedupe_key='student:reminder:tick-reminder:0'").get()?.status, "dry-run", "the minute tick sends it");
@@ -4493,7 +4493,7 @@ await testWithTeachingWeek("a student’s weekly run moved by the teacher keeps 
   booking("placed-2", { series: "placed-run", payment: "not_required", start: "2026-09-21T09:00:00.000Z", end: "2026-09-21T10:00:00.000Z" });
   const weeks = () => db.prepare("SELECT starts_at, added_by_teacher FROM bookings WHERE series_id='placed-run' AND status='confirmed' ORDER BY starts_at").all();
   const placed = () => JSON.parse(db.prepare("SELECT value FROM settings WHERE key='teacher_placed_runs'").get()?.value ?? "[]");
-  const nightly = async () => { await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.parse("2026-09-06T03:10:00.000Z") }, env, ctx); await drain(); };
+  const nightly = async () => { await worker.scheduled({ cron: "*/5 * * * *", scheduledTime: Date.parse("2026-09-06T03:10:00.000Z") }, env, ctx); await drain(); };
   try {
     // She moves every week to Saturdays at 09:00, when she publishes no hours.
     const moved = await call("/admin/bookings/placed-1/change", { user: "teacher", body: { startAt: "2026-09-19T08:00:00.000Z", following: true } });
@@ -5614,7 +5614,7 @@ await test("a student Inês made free books and is booked with no card, no Strip
     db.prepare("DELETE FROM bookings WHERE series_id=? AND starts_at>=?").run(run, last.starts_at);
     const filledTo = db.prepare("SELECT filled_to FROM booking_series WHERE id=?").get(run).filled_to;
     db.prepare("UPDATE booking_series SET filled_to=? WHERE id=?").run(new Date(Date.parse(`${filledTo}T00:00:00Z`) - 14 * 86400000).toISOString().slice(0, 10), run);
-    await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.parse("2026-09-06T03:10:00.000Z") }, env, ctx);
+    await worker.scheduled({ cron: "*/5 * * * *", scheduledTime: Date.parse("2026-09-06T03:10:00.000Z") }, env, ctx);
     await drain();
     const regrown = db.prepare("SELECT payment_status, amount_cents FROM bookings WHERE series_id=? AND starts_at=?").get(run, last.starts_at);
     assert.deepEqual({ ...regrown }, { payment_status: "scheduled", amount_cents: 2000 });
@@ -6692,7 +6692,7 @@ await test("homework notice: Inês is emailed once per submission, with a link a
       assert.ok(!email.html.includes(secret) && !email.text.includes(secret), `no answers, answer key or marks: ${secret}`);
     }
     assert.equal((await call(`/me/homework/${id}/submit`, { body: answers })).status, 200, "a retried submit");
-    await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.now() }, env, ctx);
+    await worker.scheduled({ cron: "*/5 * * * *", scheduledTime: Date.now() }, env, ctx);
     await drain();
     assert.equal(notices().length, 1, "a retry or the sweep never sends a second notice");
 
@@ -6704,13 +6704,13 @@ await test("homework notice: Inês is emailed once per submission, with a link a
     resendDown = false;
     assert.equal(notices().length, 1);
     assert.equal(db.prepare("SELECT notified_submission_id FROM homework_progress WHERE booking_id = ?").get(failing).notified_submission_id, null);
-    await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.now() }, env, ctx);
+    await worker.scheduled({ cron: "*/5 * * * *", scheduledTime: Date.now() }, env, ctx);
     await drain();
     assert.equal(notices().length, 1, "failed homework notice waits for its 5-minute backoff");
     const clockBeforeBackoff = clock;
     clock += 5 * 60000;
     try {
-      await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.now() }, env, ctx);
+      await worker.scheduled({ cron: "*/5 * * * *", scheduledTime: Date.now() }, env, ctx);
       await drain();
     } finally { clock = clockBeforeBackoff; }
     assert.equal(notices().length, 2);
@@ -6738,13 +6738,13 @@ await test("homework notice: Inês is emailed once per submission, with a link a
     const calls = attempts.length;
     db.prepare("UPDATE homework_progress SET notified_at = ? WHERE booking_id = ?")
       .run(new Date(Date.now() - 121000).toISOString(), interrupted);
-    await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.now() }, env, ctx); await drain();
+    await worker.scheduled({ cron: "*/5 * * * *", scheduledTime: Date.now() }, env, ctx); await drain();
     assert.equal(attempts.length, calls, "an active provider lease cannot be sent again");
     assert.equal(db.prepare("SELECT notified_submission_id FROM homework_progress WHERE booking_id = ?").get(interrupted).notified_submission_id, null,
       "pending is not mistaken for successful notification");
     db.prepare("UPDATE email_log SET send_claim_until = ? WHERE dedupe_key = ?").run(new Date(Date.now() - 1).toISOString(), key);
     db.prepare("UPDATE bookings SET student_name = 'Changed after first send' WHERE id = ?").run(interrupted);
-    await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.now() }, env, ctx); await drain();
+    await worker.scheduled({ cron: "*/5 * * * *", scheduledTime: Date.now() }, env, ctx); await drain();
     assert.equal(attempts.length, calls + 1);
     assert.equal(notices().length, 3, "Resend replays the original result, never another email");
     const recovered = db.prepare("SELECT * FROM email_log WHERE dedupe_key = ?").get(key);
@@ -6752,7 +6752,7 @@ await test("homework notice: Inês is emailed once per submission, with a link a
     assert.equal(recovered.first_attempt_at, pending.first_attempt_at);
     assert.equal(recovered.request_json, null, "delivered messages retain no sensitive body");
     db.prepare("UPDATE homework_progress SET notified_submission_id = NULL, notified_at = NULL WHERE booking_id = ?").run(interrupted);
-    await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.now() }, env, ctx); await drain();
+    await worker.scheduled({ cron: "*/5 * * * *", scheduledTime: Date.now() }, env, ctx); await drain();
     assert.equal(attempts.length, calls + 1, "a lost homework marker reconciles confirmed delivery without contacting the provider");
     assert.ok(db.prepare("SELECT notified_submission_id FROM homework_progress WHERE booking_id = ?").get(interrupted).notified_submission_id);
 
@@ -6763,7 +6763,7 @@ await test("homework notice: Inês is emailed once per submission, with a link a
     db.prepare(`INSERT INTO homework_progress(booking_id, student_id, answers_json, submission_json, completed_at, updated_at, notified_submission_id, notified_at)
       VALUES (?, 'alice', ?, ?, ?, ?, ?, ?)`)
       .run(unstarted, snapshot.answers_json, JSON.stringify(submission), snapshot.completed_at, snapshot.updated_at, submission.id, new Date(Date.now() - 121000).toISOString());
-    await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.now() }, env, ctx); await drain();
+    await worker.scheduled({ cron: "*/5 * * * *", scheduledTime: Date.now() }, env, ctx); await drain();
     assert.equal(notices().length, 4, "an interrupted homework claim does not suppress its first send");
 
     // After the safe replay window, never risk a duplicate. Purge the body
@@ -6784,7 +6784,7 @@ await test("homework notice: Inês is emailed once per submission, with a link a
       VALUES ('student_series_booked', 'ana@example.invalid', ?, 'failed', ?, ?)`)
       .run(legacyLifecycleKey, new Date().toISOString(), pending.request_json);
     const beforeExpiry = attempts.length;
-    await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.now() }, env, ctx); await drain();
+    await worker.scheduled({ cron: "*/5 * * * *", scheduledTime: Date.now() }, env, ctx); await drain();
     assert.equal(attempts.length, beforeExpiry);
     assert.deepEqual({ ...db.prepare("SELECT status, request_json FROM email_log WHERE dedupe_key = ?").get(expiredKey) },
       { status: "unconfirmed", request_json: null });
@@ -6798,11 +6798,11 @@ await test("homework notice: Inês is emailed once per submission, with a link a
     const attempt = state => JSON.stringify({ id: crypto.randomUUID(), answers: answers.answers, marks: {}, submittedAt: new Date(Date.now() - state.ago).toISOString(), returnedAt: null, state: "marking", markingNote: "" });
     db.prepare("INSERT INTO homework_progress(booking_id, student_id, answers_json, submission_json, completed_at, updated_at) VALUES (?, 'alice', ?, ?, ?, ?)")
       .run(stalled, JSON.stringify(answers.answers), attempt({ ago: 30000 }), new Date().toISOString(), new Date().toISOString());
-    await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.now() }, env, ctx);
+    await worker.scheduled({ cron: "*/5 * * * *", scheduledTime: Date.now() }, env, ctx);
     await drain();
     assert.equal(notices().length, 4, "not while marking may still finish");
     db.prepare("UPDATE homework_progress SET submission_json = ? WHERE booking_id = ?").run(attempt({ ago: 120000 }), stalled);
-    await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.now() }, env, ctx);
+    await worker.scheduled({ cron: "*/5 * * * *", scheduledTime: Date.now() }, env, ctx);
     await drain();
     assert.equal(notices().length, 5);
     assert.equal(JSON.parse(db.prepare("SELECT submission_json FROM homework_progress WHERE booking_id = ?").get(stalled).submission_json).state, "submitted");
@@ -8509,12 +8509,12 @@ await test("money sweeps isolate per-row failures and cron sweep lease blocks ov
     // While lease is held, worker.scheduled skips charging a newly due fee.
     const leasedFee = linkedBooking(`${id}-leased-fee`, { owner: id, start: "2026-09-04T18:00:00.000Z", end: "2026-09-04T19:00:00.000Z" });
     db.prepare("UPDATE bookings SET same_day_fee_status='scheduled', same_day_fee_cents=500 WHERE id=?").run(leasedFee);
-    await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.now() }, env, ctx);
+    await worker.scheduled({ cron: "*/5 * * * *", scheduledTime: Date.now() }, env, ctx);
     await drain();
     assert.equal(db.prepare("SELECT same_day_fee_status FROM bookings WHERE id=?").get(leasedFee).same_day_fee_status, "scheduled", "scheduled tick skipped while lease is held");
     // After release (or TTL expiry), the next tick acquires and processes it.
     await releaseSweepLease(env, "minute", owner1);
-    await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.now() }, env, ctx);
+    await worker.scheduled({ cron: "*/5 * * * *", scheduledTime: Date.now() }, env, ctx);
     await drain();
     assert.equal(db.prepare("SELECT same_day_fee_status FROM bookings WHERE id=?").get(leasedFee).same_day_fee_status, "paid", "next tick runs once lease is released");
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sweep_leases WHERE name='minute'").get().n, 0, "completed tick releases lease");

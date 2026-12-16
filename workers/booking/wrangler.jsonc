@@ -3,10 +3,10 @@
   "name": "ines-booking",
   "main": "index.mjs",
   "compatibility_date": "2026-08-31",
-  // Every minute for end-of-lesson charges; the 03:10 UTC tick also performs the
-  // nightly open-ended-series extension sweep.
+  // Every 5 minutes for end-of-lesson charges, reminders and retries; the 03:10 UTC
+  // tick also performs the nightly open-ended-series extension and pruning sweep.
   "triggers": {
-    "crons": ["* * * * *"]
+    "crons": ["*/5 * * * *"]
   },
   "observability": {
     "enabled": true,
@@ -78,8 +78,10 @@
     // them. The public site never points here; local QA does so explicitly.
     "staging": {
       "name": "ines-booking-staging",
+      // Staging is an isolated proving ground with no live users; pass an empty array
+      // explicitly so Wrangler clears any deployed cron instead of inheriting top-level.
       "triggers": {
-        "crons": ["* * * * *"]
+        "crons": []
       },
       "d1_databases": [
         {

@@ -4,6 +4,16 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened]
+    # Skip non-site docs and separate deployables, while keeping AGENTS.md and
+    # design/**/*.md active so check:design still runs on design-doc PRs.
+    paths-ignore:
+      - "README.md"
+      - "CLAUDE.md"
+      - "docs-booking-system.md"
+      - "docs/**"
+      - "workers/**"
+      - "email/**"
+      - "redirects/**"
 
 permissions:
   contents: read
@@ -15,8 +25,9 @@ concurrency:
 jobs:
   build:
     # Forks never receive a preview deployment or Cloudflare credentials.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       NEXT_PUBLIC_BOOKING_API_BASE_URL: ${{ vars.NEXT_PUBLIC_BOOKING_API_BASE_URL }}
       NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY }}
@@ -31,9 +42,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      # The brief can drift on Markdown-only changes, which skip the main release.
+      - run: npm run check:bloat
       - run: npm run check:design
-      - run: npm ci
+      - run: npm ci --no-audit --no-fund
       # Build only. No Worker deployment, release probes or D1 commands.
       - run: npm run build
       - uses: actions/upload-artifact@v4
@@ -47,6 +58,7 @@ jobs:
   publish:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: write
