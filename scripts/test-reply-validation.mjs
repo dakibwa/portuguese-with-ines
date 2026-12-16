@@ -310,14 +310,16 @@ test("anti-bloat budget gate passes on this repository and fails on synthetic bl
     assert.match(joined, /faster than every 5 minutes/);
     assert.match(joined, /unparseable cron/);
 
-    // Verify omitting env.staging.triggers OR non-daily 03:10 UTC (e.g. Mondays only) is caught.
+    // Verify omitting env.staging.triggers OR non-daily 03:10 UTC (e.g. Mondays only) is caught,
+    // while nonconsecutive-hour schedules like `0,59 3 * * *` (59m gap) are not falsely flagged.
     writeFileSync(
       join(fake, "workers/booking/wrangler.jsonc"),
-      '{ "triggers": { "crons": ["10 3 * * 1"] }, "env": { "staging": { "name": "ines-booking-staging" } } }\n',
+      '{ "triggers": { "crons": ["10 3 * * 1", "0,59 3 * * *"] }, "env": { "staging": { "name": "ines-booking-staging" } } }\n',
     );
     const cronGuard = checkBloat(fake, { maxTestFiles: 10, maxTestLoc: 100 });
     assert.match(cronGuard.errors.join("\n"), /env\.staging/);
     assert.match(cronGuard.errors.join("\n"), /03:10 UTC daily/);
+    assert.doesNotMatch(cronGuard.errors.join("\n"), /0,59 3 \* \* \*/);
   } finally {
     rmSync(fake, { recursive: true, force: true });
   }
