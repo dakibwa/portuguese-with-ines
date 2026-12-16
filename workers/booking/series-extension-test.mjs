@@ -68,8 +68,8 @@ function fixture() {
   const tasks = [];
   const ctx = { waitUntil(promise) { tasks.push(promise); } };
   async function drain() { while (tasks.length) await Promise.all(tasks.splice(0)); }
-  async function tick() {
-    await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.parse("2026-10-03T03:10:00.000Z") }, env, ctx);
+  async function tick(scheduledTime = Date.parse("2026-10-03T03:10:00.000Z")) {
+    await worker.scheduled({ cron: "*/5 * * * *", scheduledTime }, env, ctx);
     await drain();
   }
   async function request(path, body, user = "alice") {
@@ -279,7 +279,7 @@ try {
     const oldTick = f.tick(); await gate.arrival;
     // While the active lease is held, an overlapping tick skips cleanly.
     const skipped = [];
-    await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.parse("2026-10-03T03:10:00Z") }, f.env,
+    await worker.scheduled({ cron: "*/5 * * * *", scheduledTime: Date.parse("2026-10-03T03:10:00Z") }, f.env,
       { waitUntil(promise) { skipped.push(promise); } });
     await Promise.all(skipped);
     assert.equal(f.lessons().length, 1, "active sweep lease prevents overlapping nightly fan-out");
@@ -287,7 +287,7 @@ try {
     // isolate is paused, the stale job still cannot duplicate lessons or rewind the bookmark.
     f.db.prepare("UPDATE sweep_leases SET leased_until = '2020-01-01T00:00:00.000Z'").run();
     const tasks = [];
-    await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.parse("2026-10-03T03:10:00Z") }, f.env,
+    await worker.scheduled({ cron: "*/5 * * * *", scheduledTime: Date.parse("2026-10-03T03:10:00Z") }, f.env,
       { waitUntil(promise) { tasks.push(promise); } });
     await Promise.all(tasks);
     const before = f.lessons(); const recipe = { ...f.series() };
@@ -402,6 +402,14 @@ try {
     f.db.prepare("UPDATE booking_series SET paused_at=NULL, paused_until=NULL WHERE id='series'").run();
     await f.tick();
     assert.ok(f.lessons().length > before.length, "resumed series extends normally on next sweep");
+  });
+
+  await test("the 5-minute cron runs nightly series extension at 03:10 UTC and skips non-03:10 ticks", async f => {
+    const before = f.lessons();
+    await f.tick(Date.parse("2026-10-03T03:15:00.000Z"));
+    assert.deepEqual(f.lessons(), before, "03:15 UTC tick must not trigger nightly series extension");
+    await f.tick(Date.parse("2026-10-03T03:10:00.000Z"));
+    assert.ok(f.lessons().length > before.length, "03:10 UTC tick on */5 cron must trigger nightly series extension");
   });
 
   assert.ok(passed, "Choose an existing QA_SERIES_CASE or run the full suite");

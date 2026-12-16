@@ -772,7 +772,7 @@ transaction as accepting the card, both from an account and from a lesson's
 link. An existing address is never overwritten, an address already belonging
 to another account is not adopted, and authentication/verification and payment
 consent fields are unchanged. Checkout does not verify ownership of a mailbox.
-The minute sweep also recovers addresses discarded by older card setups from
+The 5-minute sweep also recovers addresses discarded by older card setups from
 completed Checkout sessions belonging to that student and their current Stripe
 Customer and account/card versions. It checks at most ten students per tick,
 retries a missing/conflicting address or provider failure at most hourly, and
@@ -1350,7 +1350,7 @@ while validation runs. Inês's own future bookings and changes also check the sa
   stranger reaching in and taking a slot months out; a student keeping their own
   standing time is the case it is meant to allow. Even at 84 days,
   a run starting a few weeks out would otherwise quietly lose its last weeks.
-- **A recipe is never swept while it is being written.** The minute sweep's
+- **A recipe is never swept while it is being written.** The 5-minute sweep's
   housekeeping removes a recipe with no lessons (an abandoned card
   setup's, once its 35-minute holds lapse) only when it is more than ten
   minutes old: a recipe is written a moment before its first lesson is tied
@@ -1504,7 +1504,7 @@ while validation runs. Inês's own future bookings and changes also check the sa
 - **A run saves a card once and charges each lesson after it.** Stripe Checkout
   runs in setup mode, so no money is taken while the run is booked. The whole
   run is held until its webhook proves a reusable card exists, then every
-  occurrence becomes `scheduled`. The minute cron charges an occurrence
+  occurrence becomes `scheduled`. The 5-minute cron charges an occurrence
   when it ends, on the first sweep at or after `ends_at` (see
   *The no-show policy*). Open-ended top-ups inherit the same consent
   and scheduled state. A declined charge marks the row `payment_due` and emails
@@ -1892,7 +1892,7 @@ and [Resend's delivered-message guidance](https://resend.com/docs/knowledge-base
   - The footer names the exact time free changes end: the start less the
     minimum notice, on the same clock. There is no price, no calendar file and
     nothing to Inês.
-- The minute cron (`sendLessonReminders`) sends it, at most six a minute, only
+- The 5-minute cron (`sendLessonReminders`) sends it, at most six per sweep, only
   while the lesson is within 24 hours and its own notice window has yet to
   start. A longer notice period for new bookings cannot suppress this reminder.
   That way the free change it mentions is always still open.
@@ -1975,7 +1975,7 @@ uncharged scheduled lesson to a genuinely different time clears its old no-show;
 a same-time edit and already committed payment retain attendance evidence.
 
 - **Expected attendance** charges the booked lesson price at `ends_at`, on
-  the first minute sweep at or after it.
+  the first 5-minute sweep at or after it.
 - **No-show** charges `settings.no_show_fee_cents` (default €5, configured
   independently of `same_day_change_fee_cents`) at the same point, instead of
   the booked lesson price.
@@ -2369,8 +2369,8 @@ and Refunds write access, plus Setup Intents read access. Its test-mode
 `checkout.session.completed` webhook targets the staging Worker on API version
 `2026-08-26.dahlia`. Stripe objects do not cross environments: a student's
 saved-card references from another Stripe environment must be cleared. The
-staging database, dry-run emails and paused teacher notifications are separate
-from production.
+staging database, dry-run emails, paused teacher notifications and disabled cron
+triggers (`"crons": []`) are separate from production.
 
 The source-level `STRIPE_UI_MODE=embedded` setting maps to Stripe API
 2026-08-26.dahlia's `ui_mode=embedded_page`. Stripe.js mounts the returned
@@ -3051,7 +3051,7 @@ permission. The Google sign-in client is separate.
   record for it, it starts more than the reminder's 24 hours away, and it was
   made at least 36 hours before it starts). One too near for a reminder gets
   its link by itself. A student just welcomed to a weekly slot is therefore
-  not sent a link email for every week at once. The minute sweep also fills
+  not sent a link email for every week at once. The 5-minute sweep also fills
   existing future lessons after connection.
 - Moving a lesson updates the same event. Changing to Porto removes the event’s
   conference; changing to online requests one. Cancelling cancels that event.
@@ -3126,7 +3126,7 @@ calendar-create response is lost, the persisted creation-attempt flag prevents
 creating duplicates. An operator must locate the app calendar in Inês’s Google
 Calendar and restore its ID after verifying ownership; reset the flag only after
 confirming no calendar was created. Never reset it as a blind retry. After a
-confirmed recovery clears the creation-attempt flag, the minute sweep resumes
+confirmed recovery clears the creation-attempt flag, the 5-minute sweep resumes
 setup with the saved grant, without another OAuth login. Calendar creation has
 a 30-second timeout; failed attempts log only fixed error codes and HTTP status,
 never provider payloads or credentials. Failures before sending calendar creation

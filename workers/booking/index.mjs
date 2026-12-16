@@ -710,7 +710,7 @@ function reminderEmail({ tutor, row, lessonType, settings, manageUrl, meetingLin
 }
 
 /**
- * Minute sweep. Which lessons qualify is read from existing columns only, so
+ * 5-minute sweep. Which lessons qualify is read from existing columns only, so
  * nothing needs a migration, and "already sent" is the email log's own unique
  * key, written before the send (see deliver in email.mjs).
  *
@@ -720,7 +720,7 @@ function reminderEmail({ tutor, row, lessonType, settings, manageUrl, meetingLin
  * weeks from the lesson it began from on, so only those count as announced:
  * an earlier week it never touched keeps its reminder. Also left out:
  * a student still waiting for their welcome, so held lessons can't fill the
- * batch every minute; and a student set up without an email, who has nowhere
+ * batch every sweep; and a student set up without an email, who has nowhere
  * to receive it.
  */
 export async function sendLessonReminders(env, now = new Date()) {
@@ -2718,13 +2718,13 @@ const worker = {
   }
 };
 
-const SWEEP_LEASE_MS = 90_000;
+const SWEEP_LEASE_MS = 6 * 60_000;
 const NIGHTLY_LEASE_MS = 5 * 60_000;
 const TOKEN_PRUNE_GRACE_MS = 2 * 3600000;
 
 /**
- * Lightweight D1 lease preventing overlapping 1-minute cron fan-out when a
- * slow sweep outlasts 60 seconds. Released immediately in `finally`, and
+ * Lightweight D1 lease preventing overlapping cron fan-out when a slow sweep
+ * outlasts the trigger interval. Released immediately in `finally`, and
  * self-healing after `ttlMs` if an isolate is terminated mid-sweep.
  */
 export async function acquireSweepLease(env, name = "minute", ttlMs = SWEEP_LEASE_MS, now = new Date()) {
@@ -2803,11 +2803,11 @@ async function runNightlySweep(env) {
   }
 }
 
-/** One tutor's share of the minute and nightly work. */
+/** One tutor's share of the 5-minute and nightly work. */
 function sweep(event, env, ctx) {
   ctx.waitUntil(runMinuteSweep(env));
 
-  // The account has a finite trigger allowance. One per-minute trigger owns
+  // The account has a finite trigger allowance. One 5-minute trigger owns
   // prompt money work, and only its 03:10 UTC tick runs the larger nightly
   // calendar extension and expired-token pruning queries under their own lease.
   const scheduledAt = new Date(event?.scheduledTime ?? Date.now());
@@ -2822,7 +2822,7 @@ function sweep(event, env, ctx) {
  * lesson's end): until then Inês may still record a no-show, which changes the
  * amount. All instants are stored in UTC after being resolved from Porto
  * wall-clock time, so a 17:00–18:00 lesson is due at 18:00 Porto time across
- * both winter and summer time, on the first minute sweep after it.
+ * both winter and summer time, on the first 5-minute sweep after it.
  *
  * A decline is a fact of card networks, not an exception: the lesson stays
  * confirmed, the student gets a pay-now link, Inês gets a note, and the row
@@ -6635,7 +6635,7 @@ async function confirmCardSetup(env, session, anchor) {
 const EMPTY_SERIES_GRACE_MINUTES = 10;
 
 /**
- * Releases slots whose checkout was abandoned, in the minute sweep.
+ * Releases slots whose checkout was abandoned, in the 5-minute sweep.
  * Availability already ignores an expired hold, so this is only housekeeping
  * to stop the table filling with dead rows; it once ran, unawaited, on every
  * look at the calendar.

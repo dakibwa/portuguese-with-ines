@@ -8,8 +8,12 @@
 // Run with: node --test scripts/test-reply-validation.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { checkBloat } from "./check-bloat.mjs";
 
 // The modules are the site's TypeScript, importing each other as "@/lib/…"
 // and the tutor's record as JSON. Node reads the TypeScript directly.
@@ -229,4 +233,94 @@ test("an interrupted time-off save fails the same way whether refused, lost or u
 test("an email change or confirmation with an unreadable reply changes nothing", async () => {
   await refused(() => requestEmailChange("session", "updated@example.invalid"), { ok: true, pending: { invalid: true } });
   await refused(() => confirmEmailChange("session", "isolated"), { student: { ...student, email: "verified@example.invalid" }, session: { invalid: true } });
+});
+
+test("anti-bloat budget gate passes on this repository and fails on synthetic bloat", () => {
+  const repoRoot = fileURLToPath(new URL("..", import.meta.url));
+  const clean = checkBloat(repoRoot);
+  assert.equal(clean.ok, true, clean.errors.join("\n"));
+
+  const fake = mkdtempSync(join(tmpdir(), "pwi-bloat-"));
+  try {
+    mkdirSync(join(fake, "scripts"), { recursive: true });
+    mkdirSync(join(fake, "src"), { recursive: true });
+    mkdirSync(join(fake, ".github/workflows"), { recursive: true });
+    mkdirSync(join(fake, "workers/booking"), { recursive: true });
+    // Include quote/slash regex, if (...) /`/ regex, postfix ++ division, and JSX tags before waitForTimeout(.
+    writeFileSync(
+      join(fake, "src/component.tsx"),
+      [
+        "const re = /['\"/*]/g;",
+        "if (ok) /`/.test(s);",
+        "let v = a++ / 2 + b / 3;",
+        "export const C = () => <div><span>A</span><Icon size={16} />{() => page.waitForTimeout(400)}</div>;",
+        "",
+      ].join("\n"),
+    );
+    writeFileSync(join(fake, "scripts/qa-one.mjs"), "await page.waitForTimeout(400);\n".repeat(12));
+    writeFileSync(join(fake, "scripts/qa-two.mjs"), "export {};\n");
+    writeFileSync(
+      join(fake, ".github/workflows/deploy-pages.yml"),
+      [
+        "on:",
+        "  push:",
+        "jobs: # comment",
+        "  journeys: # comment",
+        "    runs-on: ubuntu-latest",
+        "    steps:",
+        "    - id: playwright-old",
+        "      uses: actions/cache@v4",
+        "    - if: steps.playwright.outputs.cache-hit != 'true'",
+        "      timeout-minutes: 5",
+        "      run: npx playwright install chromium",
+        "",
+      ].join("\n"),
+    );
+    writeFileSync(
+      join(fake, ".github/workflows/preview.yml"),
+      [
+        "on:",
+        "  pull_request:",
+        "concurrency:",
+        "  group: preview",
+        "  cancel-in-progress: false",
+        "jobs:",
+        "  build:",
+        "    runs-on: ubuntu-latest",
+        "    steps:",
+        "      - run: npm run build",
+        "",
+      ].join("\n"),
+    );
+    writeFileSync(
+      join(fake, "workers/booking/wrangler.jsonc"),
+      '{ /* trailing */ "triggers": { "crons": ["*/2 * * * *", "0, * * * *"], }, "env": { "staging": { "triggers": { "crons": ["* * * * *"] } } } }\n',
+    );
+    const bad = checkBloat(fake, { maxTestFiles: 1, maxTestLoc: 10 });
+    assert.equal(bad.ok, false);
+    const joined = bad.errors.join("\n");
+    assert.match(joined, /Test\/QA file budget exceeded/);
+    assert.match(joined, /Test\/QA LOC budget exceeded/);
+    assert.match(joined, /src\/component\.tsx:4/);
+    assert.match(joined, /job-level timeout-minutes/);
+    assert.match(joined, /exact id "playwright"/);
+    assert.match(joined, /paths-ignore/);
+    assert.match(joined, /cancel-in-progress: false/);
+    assert.match(joined, /env\.staging/);
+    assert.match(joined, /faster than every 5 minutes/);
+    assert.match(joined, /unparseable cron/);
+
+    // Verify omitting env.staging.triggers OR non-daily 03:10 UTC (e.g. Mondays only) is caught,
+    // while nonconsecutive-hour schedules like `0,59 3 * * *` (59m gap) are not falsely flagged.
+    writeFileSync(
+      join(fake, "workers/booking/wrangler.jsonc"),
+      '{ "triggers": { "crons": ["10 3 * * 1", "0,59 3 * * *"] }, "env": { "staging": { "name": "ines-booking-staging" } } }\n',
+    );
+    const cronGuard = checkBloat(fake, { maxTestFiles: 10, maxTestLoc: 100 });
+    assert.match(cronGuard.errors.join("\n"), /env\.staging/);
+    assert.match(cronGuard.errors.join("\n"), /03:10 UTC daily/);
+    assert.doesNotMatch(cronGuard.errors.join("\n"), /0,59 3 \* \* \*/);
+  } finally {
+    rmSync(fake, { recursive: true, force: true });
+  }
 });

@@ -918,7 +918,15 @@ try {
   );
   await page.getByLabel("Wednesday window 1, finish time").fill("09:00");
   await expect(page.locator(".teacher-hours-invalid")).toBeVisible();
-  await page.waitForTimeout(550);
+  await assert.rejects(
+    () =>
+      page.waitForRequest(
+        (req) => new URL(req.url()).pathname.endsWith("/admin/availability") && req.method() !== "GET",
+        { timeout: 600 },
+      ),
+    /Timeout/,
+    "Invalid hours must not auto-save",
+  );
   assert.equal(state.writes.length, writesBeforeInvalid, "Invalid hours must not auto-save");
   await page.getByLabel("Wednesday window 1, finish time").fill("11:45");
   await expect(page.locator(".teacher-hours-invalid")).toHaveCount(0);

@@ -85,6 +85,7 @@ jobs:
   # needs a migration still has it applied by hand before merging.
   worker:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Skip unless Worker deploys are enabled
         if: vars.DEPLOY_WORKER != 'true'
@@ -134,6 +135,7 @@ jobs:
   # site, so they run beside both, and the publish waits for them all the same.
   checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -162,6 +164,7 @@ jobs:
   # Worker (the pages call it from the browser), so it does not wait for it.
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       site_key: ${{ steps.key.outputs.name }}
       proved: ${{ steps.proved.outputs.cache-hit }}
@@ -225,6 +228,7 @@ jobs:
   booking:
     name: Check the live booking Worker
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     needs: worker
     steps:
       - name: Checkout
@@ -254,6 +258,7 @@ jobs:
   # lighter line. A journey that is on no line is never run.
   journeys:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [worker, build]
     strategy:
       # Every share runs to its end, so one release shows everything broken.
@@ -291,12 +296,13 @@ jobs:
         if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund
 
-      # Kept between releases, so most only confirm the browser is there.
+      # Kept between releases, so cache hits skip the Playwright install completely.
       - name: Cache the Playwright browser
+        id: playwright
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
 
       # The browser alone, from Playwright's own store. `--with-deps` asked
       # Ubuntu's servers for nine fallback font packages and nothing else: the
@@ -304,6 +310,7 @@ jobs:
       # with its own bundled fonts. On 11 November 2026 five releases in a row
       # failed at that step when the runner could not resolve those servers.
       - name: Install Playwright Chromium
+        if: steps.playwright.outputs.cache-hit != 'true'
         run: npx playwright install chromium
 
       - name: Download build
@@ -351,6 +358,7 @@ jobs:
   publish-cloudflare:
     name: Publish to Cloudflare Pages (live)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: [checks, build, booking, journeys]
     steps:
       - name: Check Cloudflare credentials are configured

@@ -40,10 +40,7 @@ Keep the component checks and assets with that file.
   customer path (`QA_BASE_URL=http://localhost:3000 node scripts/qa-<journey>.mjs` against
   `npm run dev`, or the export served by `python3 scripts/serve-qa.py`). `npm run check:fast`
   combines types, lint, booking and redirect tests for changes that span them.
-- Keep tests lean. A test earns its place only by protecting a student, Inês or money in a way no
-  other check does. Prove logic once, at the lowest layer; a browser journey covers only the path
-  through the UI, at one desktop and one phone width. Extend an existing check before adding one,
-  and delete checks that only repeat others.
+- **As small as it needs to be to achieve the outcome:** question every test, check, workflow, cron, and asset from first principles—keep only what protects a student, Inês or money in a way nothing else does, prove logic once at the lowest layer (UI journeys at one desktop and one phone width), consolidate or delete before adding, and treat slow CI or wasteful crons as a bug. `npm run check:bloat` (in `check:site`, `check:fast` and CI) enforces the test/QA budgets, bans `waitForTimeout(`, guards job `timeout-minutes`, cache-gated Playwright installs and `preview.yml` `paths-ignore`, keeps `env.staging` crons `[]`, and keeps production crons `>= 5m` hitting `03:10 UTC` daily.
 - When you rename a selector a journey guards, update its script (such as `scripts/qa-flow.mjs`)
   in the same change; CI runs the journeys against the built export. Add a new journey to the
   matrix in `.github/workflows/deploy-pages.yml`; one that depends on the live Worker also joins
