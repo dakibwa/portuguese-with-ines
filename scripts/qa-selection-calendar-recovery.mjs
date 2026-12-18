@@ -666,8 +666,8 @@ try {
         const { page } = state;
         await page.goto(`${base}/schedule/`);
         await page.getByRole("tab", { name: /^Students/ }).click();
-        const rui = page.locator(".teacher-setup").filter({ hasText: "Rui" });
-        await rui.getByRole("button", { name: "Open Rui’s profile", exact: true }).click();
+        await page.getByRole("button", { name: "Open Rui’s profile", exact: true }).click();
+        const rui = page.locator('.teacher-setup[data-student-id="rui"]');
         await rui.getByRole("button", { name: "Add a lesson for Rui", exact: true }).click();
         // A student not yet signed in adds their lesson in their own card.
         const form = rui.getByRole("region", { name: "Rui’s profile", exact: true }).locator(".teacher-manual-form");
