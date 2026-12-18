@@ -3,29 +3,30 @@ import Link from "next/link";
 import { AssetMark } from "@/components/BrandMarks";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { TrialLink } from "@/components/LessonsProgramme";
 import { SITE_URL } from "@/lib/page-metadata";
-import { BRAND, LANGUAGE, TUTOR_CITY, TUTOR_NAME } from "@/lib/tutor";
+import { BRAND, LANGUAGE, LANGUAGE_CODE, LANGUAGE_VARIETY, LESSON_AREA, TUTOR_NAME } from "@/lib/tutor";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
-  description: `One to one, here in ${TUTOR_CITY} or online. We’ll go at your pace.`
+  description: `One-to-one ${LANGUAGE_VARIETY} lessons in ${LESSON_AREA} or online. We’ll go at your pace.`
 };
 
 const principles = [
   {
-    title: "Just you",
-    body: "No class to keep up with. We spend the hour on whatever you need most.",
-    asset: "/visuals/v2-splats/one-to-one-splat-v2.svg"
+    title: "Talk first",
+    body: "We’ll start with a bit of everyday life, like ordering a coffee or chatting to a neighbour.",
+    asset: "/visuals/v2-splats/real-life-splat-v2.svg"
   },
   {
     title: "Slow is fine",
-    body: "Repeat things. Ask the obvious question. Build up confidence.",
+    body: "Ask me to say it again. We can switch to English whenever you like.",
     asset: "/visuals/v2-splats/build-confidence-splat-generated-v2.webp"
   },
   {
-    title: "Portuguese you’ll use",
-    body: "Expand your vocabulary and learn the grammar through practice.",
-    asset: "/visuals/v2-splats/real-life-splat-v2.svg"
+    title: "Just you",
+    body: "No class to keep up with. We can spend the whole hour on what you need.",
+    asset: "/visuals/v2-splats/one-to-one-splat-v2.svg"
   }
 ];
 
@@ -40,20 +41,15 @@ export default function Home() {
         <link itemProp="url" href={SITE_URL + "/"} />
         <section className="home-hero" aria-labelledby="home-title">
           <div className="home-hero__copy">
-            <h1 id="home-title">
-              <span>Portuguese</span>
-              <span className="home-title__script">Lessons</span>
+            <h1 id="home-title" lang={LANGUAGE_CODE}>
+              <span>Olá, sou</span>
+              <span className="home-title__script">a {TUTOR_NAME}.</span>
             </h1>
             <div className="editorial-rule" aria-hidden="true" />
-            <p>One to one, at your pace.<br />Online or in person.</p>
+            <p>I teach {LANGUAGE_VARIETY} one to one, online or in {LESSON_AREA}.</p>
             <div className="home-hero__actions">
-              <Link className="button button--coral" href="/book/?view=book" prefetch={false}>
-                Book a lesson
-              </Link>
-              <nav className="home-hero__links" aria-label="Learn more about lessons">
-                <Link className="button button--outline-light button--compact" href="/approach">How I teach</Link>
-                <Link className="button button--outline-light button--compact" href="/lessons">Lessons and prices</Link>
-              </nav>
+              <TrialLink />
+              <Link className="button button--outline-light button--compact" href="/lessons">All prices</Link>
             </div>
           </div>
 
@@ -71,6 +67,10 @@ export default function Home() {
               );
             })}
           </section>
+        </section>
+        <section className="try-speaking">
+          <h2>What would we talk about?</h2>
+          <Link className="button button--outline" href="/approach#coffee">Try a minute in {LANGUAGE} →</Link>
         </section>
       </main>
 

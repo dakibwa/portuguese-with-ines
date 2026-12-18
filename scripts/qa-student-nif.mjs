@@ -248,7 +248,7 @@ try {
     await schedule.page.getByRole("tab", { name: "Receipts", exact: true }).click();
     await expect(schedule.page.locator('[data-receipt-id="with-nif:lesson"]')).toContainText("123456789");
     await expect(schedule.page.locator('[data-receipt-id="without-nif:lesson"]')).toContainText("Consumidor final");
-    await expect(schedule.page.locator(".teacher-receipts")).toContainText("4 receipts to issue · €100");
+    await expect(schedule.page.locator(".teacher-receipts")).toContainText("4 ready €100");
     // Each receipt's VAT, from where the lesson was and where the student lives.
     await expect(schedule.page.locator('[data-receipt-id="with-nif:lesson"] td[data-label="VAT"]')).toHaveText("M07");
     await expect(schedule.page.locator('[data-receipt-id="in-the-us:lesson"] td[data-label="VAT"]')).toHaveText("M44Online · United States");
@@ -256,7 +256,7 @@ try {
     await expect(schedule.page.locator(".teacher-receipts__summary")).toContainText("1 to check with your accountant first");
     await expect(schedule.page.locator(".teacher-receipts__summary")).toContainText("2026 so far: €8,240 taxed in Portugal, of your €15,000 limit · €310 from students abroad, which doesn’t count");
     assert.ok(await noOverflow(schedule.page), "Receipts fit the phone");
-    await schedule.page.getByRole("tab", { name: "Timetable", exact: true }).click();
+    await schedule.page.getByRole("tab", { name: /^(Timetable|Today)$/ }).click();
     await schedule.page.getByRole("button", { name: /^Carla, .*View lesson$/ }).click();
     await schedule.page.getByRole("button", { name: "Change lesson", exact: true }).click();
     const newDate = schedule.page.getByRole("dialog").getByLabel("Date", { exact: true });

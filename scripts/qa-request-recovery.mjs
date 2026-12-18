@@ -137,18 +137,18 @@ try {
       await nextLessonOpener(page).click();
       const dialog = page.locator(".lesson-manage-dialog");
       await expect(dialog.locator(".meeting-link")).toBeVisible();
-      await expect(dialog.getByRole("button", { name: "Change", exact: true })).toBeVisible();
-      await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
+      await expect(dialog.getByRole("button", { name: "Move lesson", exact: true })).toBeVisible();
+      await expect(dialog.getByRole("button", { name: "Cancel lesson", exact: true })).toBeVisible();
       await expect(dialog).toContainText("Changing or cancelling now costs €5, as the lesson has already started.");
-      await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+      await dialog.getByRole("button", { name: "Cancel lesson", exact: true }).click();
       await expect(dialog).toContainText("Your saved card is charged the €5 late change fee, and nothing for the lesson");
       await dialog.getByRole("button", { name: "Keep lesson", exact: true }).click();
       // Beneath the calendar, a lesson joins Past lessons once it has ended.
       await expect(page.locator("#account-past-lessons .past-lesson")).toHaveCount(0);
       await expect(page.locator(".account-menu__places button").first()).toHaveText(/Your lessons\s*1/);
       await page.clock.fastForward(31 * 60_000);
-      await expect(dialog.getByRole("button", { name: "Change", exact: true })).toHaveCount(0);
-      await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toHaveCount(0);
+      await expect(dialog.getByRole("button", { name: "Move lesson", exact: true })).toHaveCount(0);
+      await expect(dialog.getByRole("button", { name: "Cancel lesson", exact: true })).toHaveCount(0);
       await page.getByRole("button", { name: "Close lesson management", exact: true }).click();
       await expect(page.locator("#account-past-lessons .past-lesson")).toHaveCount(1);
       await expect(page.locator(".account-menu__places button").first()).toHaveText("Your lessons");
@@ -206,11 +206,11 @@ try {
         await state.page.keyboard.press("Tab");
         await expect(dialog.getByRole("button", { name: "Close lesson management" })).toBeFocused();
         await state.page.keyboard.press("Shift+Tab");
-        await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
+        await expect(dialog.getByRole("button", { name: "Cancel lesson", exact: true })).toBeFocused();
 
         // Each decision replaces the clicked control. Focus must move to
         // the new dialog content rather than falling back to the page body.
-        await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+        await dialog.getByRole("button", { name: "Cancel lesson", exact: true }).click();
         await expect(dialog.getByRole("heading", { name: "Cancel this lesson?" })).toBeVisible();
         await expect(dialog).toBeFocused();
         await state.page.keyboard.press("Tab");
@@ -308,7 +308,7 @@ try {
       });
       try {
         await state.page.goto(`${base}/`);
-        await state.page.getByRole("link", { name: "Book a lesson", exact: true }).click();
+        await state.page.locator(".home-hero").getByRole("link", { name: /^Try an hour/ }).click();
         await openLessonsFromBooking(state.page);
         await nextLessonOpener(state.page).click();
         await state.page.getByRole("button", { name: "Pay €25 securely", exact: true }).click();
@@ -357,7 +357,7 @@ try {
       try {
         await state.page.goto(`${base}/book/?manage=next`);
         const dialog = state.page.getByRole("dialog");
-        await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+        await dialog.getByRole("button", { name: "Cancel lesson", exact: true }).click();
         await dialog.getByRole("button", { name: "Yes, cancel it", exact: true }).click();
         await started.promise;
         await replaceSession(state.page, null);
@@ -545,6 +545,7 @@ try {
       ));
       try {
         await state.page.goto(`${base}/schedule/`);
+        if (width <= 820) await state.page.locator(".teacher-more").click();
         await state.page.getByRole("tab", { name: "Settings", exact: true }).click();
         await state.page.getByRole("button", { name: "Connect Google Meet", exact: true }).click();
         await started.promise;

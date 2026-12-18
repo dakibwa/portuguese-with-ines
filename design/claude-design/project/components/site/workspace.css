@@ -891,12 +891,8 @@ main.book-page .booking-composition {
   }
 }
 
-/* On a phone a chosen day's times take the calendar's place. */
+/* Keep the date grid above the times while comparing days. */
 @container booking (max-width: 699.98px) {
-  .calendar-panel.unified-calendar__grid--date-chosen {
-    display: none;
-  }
-
   /* "Thu 24 Sept 2026" leaves room for Change on the same row. */
   .unified-calendar__panel-head .unified-calendar__date-long {
     position: absolute;
@@ -1296,9 +1292,10 @@ main.book-page .booking-composition {
 }
 
 .past-lessons__retry {
-  min-height: 0;
-  padding: 0.2rem 0.3rem;
-  text-decoration: underline;
+  min-height: 40px;
+  padding: 0.2rem .85rem;
+  background: var(--lavender-soft);
+  border-radius: var(--squiggle-chip);
 }
 
 .unified-calendar__expand {
@@ -1426,8 +1423,7 @@ main.book-page .booking-composition {
 
 .lesson-overview__next-open:hover strong,
 .lesson-overview__next-open:focus-visible strong {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+  color: var(--coral-action);
 }
 
 .lesson-overview__empty-row {
@@ -4893,8 +4889,7 @@ p.lesson-when > span {
 
 .booking-payment-facts a {
   color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  font-weight: 700;
   white-space: nowrap;
 }
 
@@ -4960,13 +4955,12 @@ p.lesson-when > span {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  color: var(--blue-deep);
+  font-weight: 700;
 }
 
 .booking-agreement__control > a:hover {
-  text-decoration-thickness: 2px;
+  color: var(--coral-action);
 }
 
 /* The whole capsule toggles agreement; the link keeps its separate action. */
@@ -4998,8 +4992,7 @@ p.lesson-when > span {
   min-height: 44px;
   color: var(--coral-action);
   font-size: 0.82rem;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  font-weight: 700;
 }
 
 .booking-agreement__button:focus-visible {
@@ -7263,3 +7256,14 @@ dialog.monthly-receipt-dialog::backdrop {
 }
 
 
+
+.unified-calendar .calendar-week button small.calendar-count { font-size: .68rem; font-weight: 550; line-height: 1.25; }
+.calendar-count i { font-style: normal; }
+@container booking (max-width: 900px) { .calendar-count i { display: none; } }
+.calendar-week button.has-availability:not(.is-selected, .has-booking):hover,
+.slot-grid button:not(.is-selected):hover { background: var(--lavender-soft); color: var(--ink); }
+.lesson-overview__next-open .lesson-manage-link { font-weight: 700; color: var(--blue-deep); }
+.weekly-dates .booking-skipped { display: grid; padding: .35rem; margin: 0; color: var(--coral-pressed); }
+
+.booking-bar__group .booking-area { font: 650 .8rem/1.2 var(--body); text-transform: none; letter-spacing: normal; text-align: center; white-space: normal; }
+.booking-confirmation-main .auth-panel .asset-mark { display: none; }

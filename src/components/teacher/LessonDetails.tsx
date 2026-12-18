@@ -1,6 +1,7 @@
 "use client";
 
-import { HOMEWORK, IN_PERSON, TUTOR_CITY } from "@/lib/tutor";
+import { readSession } from "@/lib/auth-api";
+import { LESSON_AREA, HOMEWORK, IN_PERSON, TUTOR_CITY } from "@/lib/tutor";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { X, ArrowLeft, ArrowUpRight, Check, CheckCircle2, CircleX, Lock, Mail, MessageCircle, Phone, Plus, Trash2, UserX } from "lucide-react";
 import {
@@ -12,6 +13,8 @@ import {
   createSnippet,
   deleteSnippet,
   fetchBookingNote,
+  fetchStudentNotes,
+  type StudentNotes,
   fetchSnippets,
   rescheduleBookingAs,
   paidByHand,
@@ -28,7 +31,7 @@ import {
   type KeptLesson,
   type TeacherSnippet,
 } from "@/lib/admin-api";
-import { formatBookedLessonLabel, formatMoneyCents, formatPriceCents, formatShortDay, formatSlotTime, portoTimeToUtc } from "@/lib/booking-api";
+import { fetchAvailability, formatBookedLessonLabel, formatMoneyCents, formatPriceCents, formatShortDay, formatSlotTime, portoTimeToUtc } from "@/lib/booking-api";
 import { NO_SHOW_FEE_CENTS, NO_SHOW_WINDOW_HOURS_AFTER } from "@/lib/config";
 import { useLiveSiteConfig } from "@/lib/live-config";
 
@@ -304,6 +307,32 @@ export function LessonDetails({
   const upcomingRun = booking.series_id ? (weekly ?? [])
     .filter(lesson => lesson.series_id === booking.series_id && lesson.status === "confirmed" && Date.parse(lesson.starts_at) > now.getTime())
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at)) : [];
+  const [prep, setPrep] = useState<StudentNotes | null>(null);
+  const [suggestions, setSuggestions] = useState<string[] | null>(null);
+  const type = booking.lesson_type_id === "trial" ? "trial" : length;
+  useEffect(() => {
+    const id = booking.student_id;
+    if (!toCome || !id || action !== "view") return;
+    let active = true;
+    void fetchStudentNotes(token, id).then((result) => {
+      if (active && readSession() === token) setPrep(result);
+    }).catch(() => { if (active) setPrep(null); });
+    return () => { active = false; };
+  }, [booking.student_id, action, toCome, token]);
+  const previousNote = prep?.lessons.filter((lesson) => lesson.notes && lesson.lessonAt < booking.starts_at)
+    .sort((a, b) => b.lessonAt.localeCompare(a.lessonAt))[0];
+  useEffect(() => {
+    if (!date || !toCome || action !== "change") return;
+    const controller = new AbortController();
+    setSuggestions(null);
+    void fetchAvailability(type, date, date, controller.signal, { session: token, teacher: true, location: place })
+      .then((reply) => {
+        if (controller.signal.aborted || readSession() !== token) return;
+        const times = (reply.slotsByDate[date] ?? []).map((slot) => formatSlotTime(slot.startAt));
+        setSuggestions(times);
+      }).catch(() => { if (!controller.signal.aborted) setSuggestions(null); });
+    return () => controller.abort();
+  }, [date, place, type, token, toCome, action]);
   const earlier = toCome ? upcomingRun.filter(lesson => lesson.starts_at < booking.starts_at) : [];
   const later = booking.series_id ? (weekly ?? [])
     .filter(lesson => lesson.series_id === booking.series_id && lesson.status === "confirmed" && lesson.starts_at >= booking.starts_at)
@@ -1034,6 +1063,12 @@ export function LessonDetails({
           {inline ? null : recordBlock}
         </>
       ) : null}
+      {action === "view" && toCome && (prep?.plan || previousNote) && (
+        <div className="teacher-prep">
+          {prep?.plan && <p><b>Teaching plan</b>{prep.plan}</p>}
+          {previousNote && <p><b>Last note · {dateLabel(dateKey(new Date(previousNote.lessonAt)), { day: "numeric", month: "short" })}</b>{previousNote.notes}</p>}
+        </div>
+      )}
       {action === "view" && booking.notes ? (
         <p className="teacher-history-lesson__note teacher-lesson-note"><span>Their note</span> {booking.notes}</p>
       ) : null}
@@ -1268,6 +1303,11 @@ export function LessonDetails({
                   onChange={(event) => setTime(event.target.value)}
                 />
               </label>
+              {toCome && date && suggestions && <div className="teacher-suggested" aria-label="Suggested times">
+                <b>{suggestions.length ? "Free times on this date" : "No other times showing"}</b>
+                {suggestions.map((value) => <button key={value} disabled={busy} type="button"
+                  aria-pressed={time === value} onClick={() => setTime(value)}>{value}</button>)}
+              </div>}
               {lengthOffered ? (
                 // Each length with what this student pays for it, as her lesson form shows them.
                 <fieldset className="teacher-manual-choice">
@@ -1314,6 +1354,10 @@ export function LessonDetails({
                 </fieldset>
               ) : null}
               <ul className="booking-payment-facts teacher-confirm-facts">
+                {toCome && date && time && changing.length > 0 && <li>
+                  {dateLabel(date, { weekday: "short", day: "numeric", month: "short" })} · {time} · {place === "online" ? "Online" : LESSON_AREA} · {lengthOffered ? lengthMinutes : Math.round((Date.parse(booking.ends_at) - Date.parse(booking.starts_at)) / 60000)} mins
+                  {!everyWeek && (lengthChanges || cents != null) && ` · ${formatPriceCents(lengthChanges ? lengthCents : cents!)}`}
+                </li>}
                 {past && pastReason ? <>
                   <li>Length and place stay: {pastReason}</li>
                   <li>{recorded ? "No email is sent" : awaiting ? `${firstName} isn’t emailed until ${emailedOnce}` : `${firstName} gets an email with the new time`}</li>

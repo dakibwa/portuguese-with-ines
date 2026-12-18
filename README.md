@@ -286,9 +286,8 @@ body text on lavender.
 Pages turn into one another with view transitions. Next.js remounts
 `src/app/template.tsx` on every navigation, and its React `<ViewTransition>`
 gives the page being left an exit and the arriving page an enter, which
-`globals.css` animates: the old page recedes out of focus in about 220 ms while
-the new one focuses in over about 420 ms, drifting into place over 620 ms on
-desktop and 520 ms on phones. The header, the portfolio banner and an open phone
+`globals.css` animates with a short crossfade and 4–5 px of movement. The
+arrival takes 175 ms. Text stays sharp throughout. The header, the portfolio banner and an open phone
 menu carry their own `view-transition-name`s, so the header holds still and the
 menu recedes with its page. `PageTurn` sets `data-page-turn`
 (`forward`, `back` or `settle`) on the root while the new page commits, from the
@@ -302,7 +301,7 @@ animate nothing, and a slow CI browser once stopped drawing the arriving page
 while it waited on one. Navigation itself
 starts immediately and `::view-transition { pointer-events: none; }` keeps the
 arriving page clickable; only the named header skips clicks for the moment of
-the turn. Browsers without view transitions keep the 190–240 ms dissolve. The
+the turn. Browsers without view transitions keep the 175 ms dissolve. The
 journey test counts the turns, and checks that reduced motion animates none.
 A turn changes the address a moment before the page being left unmounts, and
 the unmount is what retires the booking flow's requests, so a new booking and a
@@ -341,7 +340,7 @@ left on `--motion-pen`, starting when they are inserted. A page turn or a newly
 chosen FAQ section therefore draws its rules again, and the principles' short
 rules borrow their splats' `--land-order` so each draws as its mark settles.
 
-Booking decisions use a 220–260 ms same-document surface transition
+Booking decisions use a 155–285 ms same-document surface transition
 where supported. The account, lesson choice, calendar, detail, and confirmation
 surfaces each keep their place while their own geometry and content change, so
 the page no longer dissolves as one oversized snapshot. Older browsers keep the
@@ -355,7 +354,7 @@ not as browser errors.
 
 The little splats are the one decorative motion: each lands once, like a dab
 of paint, in under a second, blooming out from its middle as a widening radial
-mask while a blur sharpens and the soft spring settles its scale and turn.
+mask while the soft spring settles its scale and turn.
 `AssetMark`'s `lands` prop opts a mark in. Marks
 in the first screen land from CSS alone as the page arrives; `SplatArrivals`,
 in the route template, holds those further down until the reader reaches them,
@@ -367,7 +366,7 @@ leaves the mark showing. A Lessons card turns its mark's box, not the picture,
 a few degrees on hover or focus, so the two motions never meet. A confirmed
 booking's `.booking-success` lands the lesson's own `LessonMark` in its top
 corner, larger and slower than the small marks, cropped by the card's own
-hand-cut edge as the Lessons cards crop theirs. The card clips its overflow, so
+hand-cut edge. Lesson cards give the mark its own space beside the price. The card clips its overflow, so
 the mark never widens a narrow phone (an earlier `clip-path` on a box reaching
 past the card hid it but still widened the page), and it sits beneath the
 card's text inside an isolated stacking context.

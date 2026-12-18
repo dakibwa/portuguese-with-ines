@@ -78,14 +78,13 @@ export function PageTurn() {
 
     if (!arrived || !("startViewTransition" in document) || inViewTransition()) return;
     if (!window.matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
-    const blur = window.matchMedia("(max-width: 820px)").matches ? "3px" : "10px";
     for (const part of document.querySelectorAll<HTMLElement>(".route-fade > main, .route-fade > .site-footer")) {
       part.animate(
         [
-          { opacity: 0, filter: `blur(${blur})`, translate: "0 20px" },
-          { opacity: 1, filter: "blur(0)", translate: "0 0" }
+          { opacity: 0.45, translate: "0 4px" },
+          { opacity: 1, translate: "0 0" }
         ],
-        { duration: 520, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }
+        { duration: 175, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }
       );
     }
   }, [pathname]);

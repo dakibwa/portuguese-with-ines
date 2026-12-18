@@ -53,8 +53,8 @@ function When({ start, zone, timeOnly, nameZone }: {
   );
 }
 
-export const WeeklyDates = memo(function WeeklyDates({ starts, zone, booked = false, ongoing }: {
-  starts: string[]; zone: string; booked?: boolean; ongoing: boolean;
+export const WeeklyDates = memo(function WeeklyDates({ starts, zone, skipped = [], booked = false, ongoing }: {
+  starts: string[]; zone: string; skipped?: string[]; booked?: boolean; ongoing: boolean;
 }) {
   const count = `${starts.length} ${starts.length === 1 ? "lesson" : "lessons"}`;
   return (
@@ -63,7 +63,10 @@ export const WeeklyDates = memo(function WeeklyDates({ starts, zone, booked = fa
       heading={`${count}${booked ? " booked" : ""}${ongoing ? " so far" : ""} · ${timeZoneName(zone)}`}
       label={`Lesson dates, ${timeZoneName(zone)}`}
     >
-      {starts.map(start => <li key={start}><When start={start} zone={zone} /></li>)}
+      {[...starts, ...skipped].sort().map((start) => skipped.includes(start)
+        ? <li className="booking-skipped" key={start}><span>{formatShortDay(start, zone)}</span><b>Not included</b></li>
+        : <li key={start}><When start={start} zone={zone} /></li>)}
+
     </DateList>
   );
 });

@@ -115,10 +115,10 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .teacher-tools-panel[data-tab-slide="forward"] > * {
-    animation: account-slide-forward 360ms var(--motion-ease) both;
+    animation: account-slide-forward 185ms var(--motion-ease) both;
   }
   .teacher-tools-panel[data-tab-slide="back"] > * {
-    animation: account-slide-back 360ms var(--motion-ease) both;
+    animation: account-slide-back 185ms var(--motion-ease) both;
   }
 }
 .teacher-tools-panel:focus-visible {
@@ -668,7 +668,6 @@
   color: var(--blue-deep);
   font: 700 0.58rem/1 var(--ui);
   letter-spacing: 0.06em;
-  text-decoration: none;
   text-transform: uppercase;
   transition: background-color var(--motion-surface) var(--motion-ease), color var(--motion-surface) var(--motion-ease);
 }
@@ -1472,7 +1471,6 @@
   color: var(--paper-light);
   font: 600 0.72rem/1.15 var(--ui);
   letter-spacing: 0.16em;
-  text-decoration: none;
   text-transform: uppercase;
   transition: background 200ms ease, box-shadow 320ms var(--motion-ease-out), transform 420ms var(--motion-spring-firm);
 }
@@ -1976,8 +1974,7 @@
 }
 .teacher-next__lesson:hover strong,
 .teacher-next__lesson:focus-visible strong {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  color: var(--coral-action);
 }
 .teacher-next__place {
   display: inline-flex;
@@ -2005,7 +2002,6 @@
   color: var(--blue-deep);
   font: 700 0.78rem/1 var(--ui);
   letter-spacing: 0.12em;
-  text-decoration: none;
   text-transform: uppercase;
   transition: background-color var(--motion-surface) var(--motion-ease), color var(--motion-surface) var(--motion-ease);
 }
@@ -3487,6 +3483,14 @@
   .teacher-lesson-dialog--inline .meeting-link--compact { min-height: 44px; }
   .teacher-lesson-dialog--inline .meeting-link--compact::after { inset: 0; }
 }
+@container lessons (max-width: 26rem) {
+  .teacher-lesson-dialog--inline .teacher-lesson-inline__head .teacher-dialog-actions:has(> :nth-child(4)) > :is(.meeting-link--compact, .teacher-quiet) {
+    flex: 1 1 calc(50% - .4rem);
+    justify-content: center;
+    min-height: 44px;
+    padding-inline: .4rem;
+  }
+}
 .teacher-lesson-dialog--inline > .teacher-lesson-facts { margin: 0; }
 /* Paid, no-show and Create payment link join the toolbar: the record group
    sizes to its contents, the initial payment trigger is a plain flex item, and
@@ -3692,25 +3696,38 @@
   }
 }
 
-/* Clickable student name in Receipts table -> jumps straight to Student Details. */
+/* The time opens the lesson, the name the student and the pencil their details. */
 .teacher-receipts__student-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  max-width: 100%;
+  min-height: 26px;
   border: 0;
+  border-radius: var(--squiggle-chip);
   padding: 0;
-  background: none;
-  color: var(--ink);
+  background: transparent;
+  color: inherit;
   cursor: pointer;
   font: inherit;
-  font-weight: 600;
   text-align: left;
-  text-decoration: underline;
-  text-decoration-color: var(--rule);
-  text-underline-offset: 0.2em;
-  transition: color var(--motion-surface) var(--motion-ease), text-decoration-color var(--motion-surface) var(--motion-ease);
+  overflow-wrap: anywhere;
+  transition: color var(--motion-surface) var(--motion-ease);
+}
+.teacher-receipts__student-link svg { flex: none; }
+.teacher-receipts__table td[data-label="Student"] {
+  font-weight: 700;
+  color: var(--blue-deep);
+}
+@media (max-width: 820px) {
+  .teacher-receipts__table tr { row-gap: .12rem; align-items: center; }
+  .teacher-receipts__table td[data-label="Lesson"] { font-size: .76rem; white-space: normal; font-weight: 550; }
+  .teacher-receipts__table td[data-label="Student"] { font-size: .91rem; }
+  .teacher-receipts__table td[data-label="Amount"] { font-size: .94rem; }
 }
 .teacher-receipts__student-link:hover,
 .teacher-receipts__student-link:focus-visible {
   color: var(--coral-action);
-  text-decoration-color: var(--coral-action);
 }
 
 /* Teacher self-serve Settings tab: uses the shared details-are-rows pattern. */
@@ -4063,10 +4080,7 @@
   cursor: pointer;
   font: inherit;
   text-align: left;
-  text-decoration: underline;
-  text-decoration-color: var(--rule);
-  text-underline-offset: 0.18em;
-  transition: color var(--motion-surface) var(--motion-ease), text-decoration-color var(--motion-surface) var(--motion-ease);
+  transition: color var(--motion-surface) var(--motion-ease);
 }
 .teacher-student-jump svg {
   flex: none;
@@ -4075,7 +4089,6 @@
 @media (hover: hover) {
   .teacher-student-jump:hover {
     color: var(--coral-action);
-    text-decoration-color: var(--coral-action);
   }
   .teacher-student-jump:hover svg {
     color: var(--coral-action);
@@ -4097,24 +4110,18 @@
   cursor: pointer;
   font: inherit;
   text-align: left;
-  text-decoration: underline;
-  text-decoration-color: var(--rule);
-  text-underline-offset: 0.18em;
-  transition: color var(--motion-surface) var(--motion-ease), text-decoration-color var(--motion-surface) var(--motion-ease);
+  transition: color var(--motion-surface) var(--motion-ease);
 }
 .teacher-next.is-live .teacher-next__student {
   color: var(--paper-light);
-  text-decoration-color: var(--lavender);
 }
 @media (hover: hover) {
   .teacher-next__student:hover,
   .teacher-student-inline-link:hover {
     color: var(--coral-action);
-    text-decoration-color: var(--coral-action);
   }
-  .teacher-next.is-live .teacher-next__student:hover {
-    color: var(--paper-light);
-    text-decoration-color: var(--paper-light);
+  .teacher-next.is-live .teacher-next__student:hover, .teacher-next.is-live .teacher-next__lesson:hover strong {
+    color: var(--lavender);
   }
 }
 
@@ -4139,7 +4146,6 @@
   background: var(--raised);
   color: var(--blue-deep);
   font: 600 0.74rem/1.2 var(--ui);
-  text-decoration: none;
   transition: background-color var(--motion-surface) var(--motion-ease), border-color var(--motion-surface) var(--motion-ease);
 }
 @media (hover: hover) {
@@ -4156,14 +4162,11 @@
 }
 .teacher-fact__link {
   color: var(--blue-deep);
-  text-decoration: underline;
-  text-decoration-color: var(--rule);
-  text-underline-offset: 0.16em;
+  font-weight: 650;
 }
 @media (hover: hover) {
   .teacher-fact__link:hover {
     color: var(--coral-action);
-    text-decoration-color: var(--coral-action);
   }
 }
 
@@ -4708,3 +4711,216 @@
     transition: none;
   }
 }
+
+/* Student overview. Keep lesson actions next to the lesson and money next to the balance. */
+.teacher-more, .teacher-tabs button svg, .teacher-tab-today-label, .teacher-agenda { display: none; }
+.profile-tools, .profile-line, .profile-tools button, .profile-balance summary {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  color: var(--ink);
+  font: 650 .91rem/1.45 var(--body);
+  background: none;
+  border: none;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.profile-tools { justify-content: space-between; }
+.profile-tools button, .profile-line, .profile-balance summary { cursor: pointer; min-height: 44px; padding: .5rem 0; }
+.profile-tools button { min-width: 0; font-size: .86rem; color: var(--blue-deep); }
+.profile-line, .profile-balance summary { list-style: none; }
+.profile-line::-webkit-details-marker, .profile-balance summary::-webkit-details-marker { display: none; }
+.profile-line {
+  width: 100%;
+  padding-block: 1rem;
+  text-align: left;
+  gap: .9rem;
+  border-bottom: 1px solid var(--rule-soft);
+  overflow-wrap: anywhere;
+}
+@media (hover: hover) { .profile-line:hover, .profile-tools button:hover { color: var(--coral-pressed); } }
+.profile-line svg { flex: none; }
+.profile-line > :last-child { margin-left: auto; }
+.profile-section[open] > summary svg:last-child, .profile-balance details[open] > summary svg { rotate: 90deg; }
+.profile-section[open] > :nth-child(2) { margin-top: .75rem; }
+.profile-next { border-block: 1px solid var(--rule-soft); }
+.profile-next > span:first-child {
+  display: grid;
+  min-width: 46px;
+  padding: .35rem;
+  background: var(--paper-light);
+  text-align: center;
+  border-radius: var(--squiggle-thumb);
+  font: 700 .65rem/1.5 var(--ui);
+  text-transform: uppercase;
+}
+.profile-next > span:first-child b { font-size: 1.1rem; }
+.profile-next > span:nth-child(2), .teacher-agenda small { font-weight: 500; font-size: .83rem; }
+.profile-next b, .teacher-agenda small, .teacher-prep b { display: block; }
+.profile-next b { font-size: .97rem; }
+.profile-balance {
+  grid-column: 1 / -1;
+  background: var(--lavender-soft);
+  padding: 1.3rem;
+  font-size: .95rem;
+  font-weight: 650;
+  border-radius: var(--squiggle-thumb);
+}
+.profile-balance > div > strong { font-size: 1.65rem; margin-right: .2rem; }
+.profile-balance > p { margin: .1rem 0 1rem; font-size: .85rem; font-weight: 500; }
+.teacher-decline {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 1.1rem;
+  border-radius: var(--squiggle-field);
+  background: var(--lavender-soft);
+  font: 500 .86rem/1.55 var(--body);
+}
+.teacher-decline__amount { display: flex; flex-wrap: wrap; gap: .55rem; align-items: baseline; font-size: .97rem; font-weight: 700; }
+.teacher-decline__amount strong { font-size: 1.65rem; }
+.teacher-decline__sent { margin-top: .25rem; display: flex; align-items: center; gap: .4rem; }
+.teacher-decline__sent span { margin-left: auto; font-size: .75rem; color: var(--lavender-ink); }
+.teacher-decline__actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
+.teacher-decline__actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  color: var(--ink);
+  border: none;
+  background: transparent;
+  padding: .5rem 1rem;
+  cursor: pointer;
+  font: 650 .9rem var(--body);
+  border-radius: var(--squiggle-button);
+  min-height: 48px;
+}
+.teacher-decline__actions button:first-child { flex: 1; background: var(--blue); color: var(--paper-light); }
+@media (hover: hover) {
+  .teacher-decline__actions button:hover { background: var(--paper-light); color: var(--ink); }
+}
+.profile-balance summary {
+  background: var(--blue);
+  color: var(--paper-light);
+  justify-content: center;
+  min-height: 49px;
+  border-radius: var(--squiggle-button);
+}
+.profile-balance .teacher-student__next { margin-top: .85rem; }
+.teacher-prep, .teacher-suggested { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.teacher-prep p { margin: .5rem 0; font-size: .88rem; white-space: pre-line; }
+.teacher-suggested { display: flex; gap: .4rem; flex-wrap: wrap; max-height: 10rem; overflow: auto; }
+.teacher-suggested b { width: 100%; font-size: .82rem; }
+.teacher-suggested button, .receipt-filters button {
+  background: var(--raised);
+  min-height: 44px;
+  border: 1px solid var(--rule);
+  border-radius: var(--squiggle-thumb);
+  padding: .45rem .75rem;
+  font: 600 .86rem/1.5 var(--body);
+  color: var(--ink);
+  cursor: pointer;
+}
+.receipt-filters { display: flex; gap: .55rem; flex-wrap: wrap; margin-block: 1rem; }
+.receipt-filters button { flex: 1; min-width: 5rem; }
+.receipt-filters strong { display: block; font-size: 1.14rem; }
+.receipt-filters button[aria-pressed=true], .teacher-suggested button[aria-pressed=true] { background: var(--blue); color: var(--paper-light); }
+@media (min-width: 960px) {
+  .teacher-dashboard__about > .profile-section > summary { display: none; }
+  .teacher-dashboard__about > .profile-section > .teacher-facts { margin: 0; }
+}
+@media (max-width: 959px) {
+  .teacher-students__open .teacher-setup:has(.profile-head) {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    container-type: normal;
+  }
+  .teacher-setup__header.profile-head { display: block; }
+  .profile-head .teacher-setup__profile { width: 100%; gap: 1.1rem; padding: 1rem 0 1.25rem; }
+  .profile-head .teacher-setup__profile > :first-child { width: 50px; height: 50px; flex: none; }
+  .profile-head .teacher-setup__identity strong { font: 400 clamp(1.75rem, 8vw, 2.65rem)/1.35 var(--display); }
+  .profile-head .teacher-student__taught { font-size: .84rem; }
+  .teacher-setup:has(.profile-head) .teacher-setup__body { border-top: 0; padding-top: 0; }
+  .teacher-setup .teacher-dashboard { grid-template-columns: minmax(0, 1fr); }
+  .teacher-dashboard .teacher-history { grid-column: 1; }
+  .profile-head ~ .teacher-setup__attention .teacher-decline:only-child,
+  .profile-balance { margin-inline: calc(-1 * var(--page-pad)); border-radius: 0; padding-inline: var(--page-pad); }
+  .teacher-agenda { display: block; }
+  .teacher-agenda h3 { margin: 0; }
+  .teacher-agenda .profile-line { padding-block: .65rem; }
+  .teacher-agenda a { display: inline-flex; min-height: 44px; align-items: center; }
+}
+@media (max-width: 820px) {
+  .teacher-main { padding-block: .75rem calc(6rem + env(safe-area-inset-bottom)); }
+  .teacher-tools-header { margin: 0; }
+  .teacher-tabs-scroll {
+    position: fixed;
+    inset: auto 0 0;
+    margin: 0;
+    padding: 0 0 env(safe-area-inset-bottom);
+    z-index: 12;
+    display: flex;
+    overflow: visible;
+    border-top: 1px solid var(--rule-soft);
+    background: var(--raised);
+  }
+  .teacher-tabs-scroll .teacher-tabs {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    padding: 0;
+    gap: 0;
+    position: static;
+    border: none;
+    border-radius: 0;
+    background: none;
+  }
+  .teacher-tabs .teacher-tabs__thumb, .teacher-tabs .teacher-tab-week-label { display: none; }
+  .teacher-tabs .teacher-tab-today-label, .teacher-tabs button svg { display: block; }
+  .teacher-tabs-scroll .teacher-tabs button, .teacher-tabs-scroll .teacher-more {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .35rem;
+    min-width: 0;
+    min-height: 67px;
+    padding: .38rem 0;
+    color: var(--lavender-ink);
+    font: 620 .74rem/1.2 var(--body);
+    letter-spacing: 0;
+    text-transform: none;
+    border: 0;
+    background: none;
+  }
+  .teacher-tabs-scroll .teacher-more { flex: 0 0 25%; }
+  .teacher-tabs-scroll .teacher-tabs button[aria-selected=true],
+  .teacher-tabs-scroll .teacher-more:is([data-current=true], [aria-expanded=true]) {
+    font-weight: 750;
+    color: var(--coral-action);
+  }
+  .teacher-tabs .teacher-tab-count { position: absolute; top: 3px; right: 12%; }
+  #teacher-tab-week { order: -1; }
+  #teacher-tab-settings, #teacher-tab-expressions {
+    position: absolute;
+    bottom: 100%;
+    right: .7rem;
+    background: var(--raised);
+    width: 11rem;
+    display: none;
+    min-height: 50px;
+    border: 1px solid var(--rule);
+    border-radius: var(--squiggle-thumb);
+    box-shadow: var(--shadow-menu);
+  }
+  #teacher-tab-expressions { bottom: calc(100% + 50px); }
+  .is-more #teacher-tab-settings, .is-more #teacher-tab-expressions { display: flex; }
+  .teacher-page :is(button, input, a, summary) { scroll-margin-bottom: 85px; }
+}
+
+.profile-tools .button { font: 650 .86rem var(--body); letter-spacing: 0; text-transform: none; border: 0; }
+.profile-balance details[open] > summary { margin-bottom: .65rem; }
+.profile-balance details { font-size: .85rem; font-weight: 500; }

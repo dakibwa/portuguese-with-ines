@@ -340,7 +340,7 @@ try {
     // Its own dialog says it is free, beside its length and place.
     await page.locator('#lesson-calendar button[data-date-key="2026-09-14"]').click();
     const lessonDialog = page.getByRole("dialog");
-    await lessonDialog.getByRole("button", { name: "Change", exact: true }).waitFor();
+    await lessonDialog.getByRole("button", { name: "Move lesson", exact: true }).waitFor();
     await lessonDialog.getByText("60 mins · Online · Free", { exact: true }).waitFor();
     assert.doesNotMatch(await lessonDialog.innerText(), /€|card/i, "Nothing about money on a free lesson");
     assert.deepEqual(errors, []);

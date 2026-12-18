@@ -1,5 +1,7 @@
 "use client";
 
+import { saveDraft } from "@/lib/booking-draft";
+
 import { withBookingReadDeadline, type PrimedRead } from "@/lib/booking-read";
 import { BOOKING_API_BASE_URL } from "@/lib/config";
 import type { BookingStatus } from "@/lib/booking-api";
@@ -192,6 +194,7 @@ export function clearSession() {
     });
   }
   try {
+    saveDraft(null);
     window.localStorage.removeItem(SESSION_KEY);
     window.localStorage.removeItem(ACCOUNT_KEY);
     window.dispatchEvent(new Event(SESSION_CHANGE_EVENT));
@@ -210,6 +213,7 @@ export function forgetSession(expectedSession?: string) {
   try {
     const session = window.localStorage.getItem(SESSION_KEY);
     if (!session || (expectedSession !== undefined && session !== expectedSession)) return;
+    saveDraft(null);
     window.localStorage.removeItem(SESSION_KEY);
     window.localStorage.removeItem(ACCOUNT_KEY);
     window.dispatchEvent(new Event(SESSION_CHANGE_EVENT));

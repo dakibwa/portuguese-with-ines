@@ -1,5 +1,6 @@
 "use client";
 
+import { CalendarDays, Ellipsis, ReceiptText, Users } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
 const tabs = [
@@ -26,6 +27,8 @@ export function TeacherTabs({ current, held = false, hoursDirty, needsCount, onS
   needsCount: number;
   onSelect: (tab: TeacherTab) => void;
 }) {
+  const [more, setMore] = useState(false);
+  const moreRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [thumb, setThumb] = useState({ left: 0, width: 0 });
   const shown = useRef(current);
@@ -70,7 +73,14 @@ export function TeacherTabs({ current, held = false, hoursDirty, needsCount, onS
   }, [current, held, hoursDirty, needsCount]);
 
   return (
-    <div className="teacher-tabs-scroll">
+    <div className={`teacher-tabs-scroll${more ? " is-more" : ""}`}
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setMore(false); }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && more) {
+          setMore(false);
+          moreRef.current?.focus();
+        }
+      }}>
       <div
         aria-label="Teacher tools"
         className={`teacher-tabs${held ? " teacher-tabs--held" : ""}`}
@@ -88,26 +98,40 @@ export function TeacherTabs({ current, held = false, hoursDirty, needsCount, onS
             id={`teacher-tab-${tab.id}`}
             data-homework-exit
             key={tab.id}
-            onClick={() => onSelect(tab.id)}
+            onClick={() => {
+              onSelect(tab.id);
+              setMore(false);
+              if (index > 2 && moreRef.current?.offsetWidth) moreRef.current.focus();
+            }}
             onKeyDown={(event) => {
               const next = event.key === "ArrowRight" ? (index + 1) % tabs.length
                 : event.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length
                   : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : null;
               if (next === null) return;
               event.preventDefault();
+              if (moreRef.current?.offsetWidth) setMore(next > 2);
               onSelect(tabs[next].id);
-              listRef.current?.querySelector<HTMLButtonElement>(`#teacher-tab-${tabs[next].id}`)?.focus({ preventScroll: true });
+              requestAnimationFrame(() => listRef.current?.querySelector<HTMLButtonElement>(`#teacher-tab-${tabs[next].id}`)?.focus({ preventScroll: true }));
             }}
             role="tab"
-            tabIndex={current === tab.id ? 0 : -1}
+            tabIndex={current === tab.id || (more && index > 2) ? 0 : -1}
             type="button"
           >
-            {tab.label}
+            {tab.id === "week" ? <><CalendarDays aria-hidden size={19} /><span className="teacher-tab-week-label">Timetable</span><span className="teacher-tab-today-label">Today</span></>
+              : <>{tab.id === "students" ? <Users aria-hidden size={19} /> : tab.id === "receipts" ? <ReceiptText aria-hidden size={19} /> : null}{tab.label}</>}
             {tab.id === "week" && hoursDirty ? <span className="teacher-tab-dot" aria-label="unsaved changes" /> : null}
             {tab.id === "students" && needsCount > 0 ? <span className="teacher-tab-count" aria-label={`${needsCount} need attention`}>{needsCount}</span> : null}
           </button>
         ))}
       </div>
+      <button className="teacher-more" type="button" ref={moreRef} aria-expanded={more}
+        aria-controls="teacher-tab-expressions teacher-tab-settings" data-current={current === "expressions" || current === "settings"}
+        onClick={() => {
+          setMore(!more);
+          if (!more) requestAnimationFrame(() => listRef.current?.querySelector<HTMLButtonElement>("#teacher-tab-expressions")?.focus({ preventScroll: true }));
+        }}>
+        <Ellipsis size={19} aria-hidden />More
+      </button>
     </div>
   );
 }

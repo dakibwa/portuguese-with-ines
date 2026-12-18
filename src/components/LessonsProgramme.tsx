@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { saveDraft } from "@/lib/booking-draft";
 import { LessonMark } from "@/components/LessonMarks";
 import { formatPriceCents } from "@/lib/booking-api";
 import { lessonProducts } from "@/lib/lesson-products";
@@ -8,7 +9,7 @@ import { useLiveSiteConfig } from "@/lib/live-config";
 
 /**
  * Renders the three lesson cards with static defaults on first paint, then
- * hydrates live prices, durations and descriptions from `GET /lesson-types`
+ * hydrates live prices and durations from `GET /lesson-types`
  * without flash or layout shift.
  */
 export function LessonsProgramme() {
@@ -19,14 +20,14 @@ export function LessonsProgramme() {
     <div className="lesson-programme__grid">
       {lessonProducts.map((product) => {
         const live = byId.get(product.id);
-        const title = live?.name || product.title;
+        const title = product.title;
         const durationMinutes = live?.duration_minutes ?? product.durationMinutes;
         const price = live ? formatPriceCents(live.price_cents) : product.price;
         const duration = `${durationMinutes} mins`;
-        const description = live?.description?.trim() ? live.description : product.description;
+        const description = product.description;
         const bookingLabel = product.id === "trial"
           ? product.bookingLabel
-          : `Book a ${durationMinutes}-minute lesson`;
+          : `Choose ${durationMinutes} mins`;
 
         return (
           <article className={`lesson-product lesson-product--${product.id}`} key={product.id}>
@@ -41,7 +42,7 @@ export function LessonsProgramme() {
             </div>
             <div className="lesson-product__pricing">
               <p className="lesson-product__price">{price}</p>
-              {product.id === "trial" ? <p className="lesson-product__duration">{duration}</p> : null}
+              <p className="lesson-product__duration">{duration}</p>
             </div>
             <p className="lesson-product__description">{description}</p>
             <div className="lesson-product__action">
@@ -49,6 +50,7 @@ export function LessonsProgramme() {
               <Link
                 className={`button button--compact lesson-product__link ${product.id === "trial" ? "button--coral" : "button--outline"}`}
                 href={`/book/?lesson=${product.id}`}
+                onNavigate={() => saveDraft(null)}
                 prefetch={false}
               >
                 {bookingLabel}
@@ -58,5 +60,16 @@ export function LessonsProgramme() {
         );
       })}
     </div>
+  );
+}
+
+export function TrialLink() {
+  const { lessonTypes } = useLiveSiteConfig();
+  const trial = lessonTypes.find((type) => type.id === "trial");
+  if (!trial) return <Link className="button button--coral" href="/book/?view=book">Book a lesson</Link>;
+  return (
+    <Link className="button button--coral" href="/book/?lesson=trial" onNavigate={() => saveDraft(null)}>
+      {trial.duration_minutes === 60 ? "Try an hour" : `Try ${trial.duration_minutes} mins`} · {formatPriceCents(trial.price_cents)}
+    </Link>
   );
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/page-metadata";
+import { CoffeeConversation } from "@/components/CoffeeConversation";
 import Link from "next/link";
 import { AssetMark } from "@/components/BrandMarks";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -73,6 +74,8 @@ export default function ApproachPage() {
             ))}
           </div>
         </section>
+
+        <CoffeeConversation />
 
         <section className="teacher-band" aria-labelledby="teacher-title">
           <h2 id="teacher-title">Meet Inês</h2>

@@ -2,9 +2,9 @@ import { chromium } from "playwright";
 
 const base = (process.env.QA_BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 const routes = [
-  { id: "home", path: "/", heading: "Portuguese Lessons" },
+  { id: "home", path: "/", heading: "Olá, sou" },
   { id: "approach", path: "/approach", heading: "No class." },
-  { id: "lessons", path: "/lessons", heading: "Lessons, and" },
+  { id: "lessons", path: "/lessons", heading: "Lessons and prices" },
   { id: "faq", path: "/faq", heading: "Questions" },
   // A visitor without an account is here to book; a student sees Your Lessons.
   { id: "booking", path: "/book", heading: "Book a Lesson" }
@@ -133,6 +133,12 @@ for (const viewport of [
     }
   }
 }
+// Looking up a question must keep an unsubmitted time, even on a fast return.
+await localMotionPage.locator(".nav-toggle").click();
+await localMotionPage.locator(".nav-mobile").getByRole("link", { name: "FAQ" }).click();
+await localMotionPage.getByRole("searchbox").waitFor();
+await localMotionPage.goBack();
+await localMotionPage.locator(".booking-selection-stack").waitFor({ state: "visible" });
 await localMotionPage.close();
 
 // Calendar dates are wall-clock keys on the clock shown: the student's own for
@@ -411,6 +417,13 @@ await reducedMotionPage.close();
 
 await page.setViewportSize({ width: 1440, height: 1000 });
 await page.goto(`${base}/faq`, { waitUntil: "domcontentloaded" });
+await page.locator('.faq-index[data-ready="true"]').waitFor();
+const search = page.getByRole("searchbox", { name: "Search all questions" });
+for (const [term, answer] of [["where in porto", "Cedofeita"], ["cost", "€"], ["nervous", "English"]]) {
+  await search.fill(term);
+  await page.locator(".faq-row[open] .faq-row__answer").filter({ hasText: answer }).first().waitFor();
+}
+await search.clear();
 const firstFaq = page.locator(".faq-row").first();
 if (!(await firstFaq.evaluate((element) => element.hasAttribute("open")))) {
   throw new Error("The first booking question should be open by default.");
@@ -434,7 +447,7 @@ await firstFaq.evaluate(async element => {
 const faqScrollBefore = await page.evaluate(() => window.scrollY);
 // Dispatched directly: Playwright's own scroll-into-view before a click is not
 // the page moving, and on a slower runner it scrolled this link to centre.
-await page.locator(".faq-index").getByRole("link", { name: /Payment/ }).dispatchEvent("click");
+await page.locator(".faq-index").getByRole("link", { name: /Prices and payment/ }).dispatchEvent("click");
 await page.locator("#faq-payment:not([hidden])").waitFor();
 const faqAfterSwitch = await page.evaluate(() => ({
   scrollY: window.scrollY,
@@ -1248,8 +1261,8 @@ try {
 await upcomingManageDialog.getByText("Weekly lesson", { exact: true }).waitFor();
 await upcomingManageDialog.getByText("60 mins · Online · €25", { exact: true }).waitFor();
 await upcomingManageDialog.locator(".lesson-manage-dialog__series").waitFor();
-await upcomingManageDialog.getByRole("button", { name: "Change", exact: true }).waitFor();
-await upcomingManageDialog.getByRole("button", { name: "Cancel", exact: true }).waitFor();
+await upcomingManageDialog.getByRole("button", { name: "Move lesson", exact: true }).waitFor();
+await upcomingManageDialog.getByRole("button", { name: "Cancel lesson", exact: true }).waitFor();
 if (await accountPage.locator("#lesson-calendar.unified-calendar--managed-overlay").count()) {
   throw new Error("Opening a lesson should not rearrange the calendar into its change layout.");
 }
@@ -1375,16 +1388,16 @@ if (
     `Lesson management should use one compact, aligned control system: ${JSON.stringify(desktopManageControls)}.`
   );
 }
-await desktopManageDialog.getByRole("button", { name: "Cancel", exact: true }).click();
+await desktopManageDialog.getByRole("button", { name: "Cancel lesson", exact: true }).click();
 await accountPage.getByRole("dialog", { name: "Cancel this lesson?", exact: true }).waitFor();
 await accountPage.getByRole("button", { name: "Keep lesson", exact: true }).click();
 await desktopManageDialog.waitFor({ state: "visible" });
-await desktopManageDialog.getByRole("button", { name: "Change", exact: true }).evaluate((button) => {
+await desktopManageDialog.getByRole("button", { name: "Move lesson", exact: true }).evaluate((button) => {
   button.addEventListener("click", () => {
     document.documentElement.dataset.qaDesktopChangeScrollBefore = String(window.scrollY);
   }, { capture: true, once: true });
 });
-await desktopManageDialog.getByRole("button", { name: "Change", exact: true }).click();
+await desktopManageDialog.getByRole("button", { name: "Move lesson", exact: true }).click();
 const desktopChangeDialog = accountPage.getByRole("dialog", { name: "Change your lesson", exact: true });
 await desktopChangeDialog.waitFor({ state: "visible" });
 await desktopChangeDialog.getByRole("heading", { name: "Change your lesson", exact: true }).waitFor();
@@ -1418,7 +1431,7 @@ if (
 }
 await desktopManagePanel.getByRole("button", { name: "Keep current time", exact: true }).click();
 await desktopManageDialog.waitFor({ state: "visible" });
-await desktopManageDialog.getByRole("button", { name: "Change", exact: true }).click();
+await desktopManageDialog.getByRole("button", { name: "Move lesson", exact: true }).click();
 await desktopChangeDialog.waitFor({ state: "visible" });
 await ninetyMinuteChoice.check();
 await desktopManagePanel.getByRole("radio", { name: "In Porto", exact: true }).check();
@@ -1676,15 +1689,15 @@ if (
     `Mobile lesson actions should stay compact and right-aligned: ${JSON.stringify(mobileManageControls)}.`
   );
 }
-await mobileManageDialog.getByRole("button", { name: "Cancel", exact: true }).click();
+await mobileManageDialog.getByRole("button", { name: "Cancel lesson", exact: true }).click();
 await accountPage.getByRole("dialog", { name: "Cancel this lesson?", exact: true }).waitFor();
 await accountPage.getByRole("button", { name: "Keep lesson", exact: true }).click();
-await mobileManageDialog.getByRole("button", { name: "Change", exact: true }).evaluate((button) => {
+await mobileManageDialog.getByRole("button", { name: "Move lesson", exact: true }).evaluate((button) => {
   button.addEventListener("click", () => {
     document.documentElement.dataset.qaMobileChangeScrollBefore = String(window.scrollY);
   }, { capture: true, once: true });
 });
-await mobileManageDialog.getByRole("button", { name: "Change", exact: true }).click();
+await mobileManageDialog.getByRole("button", { name: "Move lesson", exact: true }).click();
 const mobileChangeDialog = accountPage.getByRole("dialog", { name: "Change your lesson", exact: true });
 await mobileChangeDialog.waitFor({ state: "visible" });
 await mobileChangeDialog.getByRole("heading", { name: "Change your lesson", exact: true }).waitFor();
@@ -1767,7 +1780,7 @@ await accountPage.getByRole("button", { name: /times free/ }).first().click();
 await accountPage.locator("#lesson-calendar .unified-calendar__availability .slot-grid button").first().click();
 await accountPage.getByRole("heading", { name: "Confirm your lessons", exact: true }).waitFor();
 await accountPage.getByText("Not included", { exact: false }).waitFor();
-if ((await accountPage.locator(".booking-confirmation-stage .booking-skipped li").count()) !== 1) {
+if ((await accountPage.locator(".booking-confirmation-stage li.booking-skipped").count()) !== 1) {
   throw new Error("Recurring confirmation should list the exact clashing week before booking.");
 }
 previewHasClash = false;
@@ -1851,8 +1864,8 @@ await accountPage.waitForFunction(
   null,
   { timeout: 2_000 }
 );
-if (await accountPage.locator("#lesson-calendar .unified-calendar__grid").isVisible()) {
-  throw new Error("On a phone, a chosen day's times should take the calendar's place.");
+if (!await accountPage.locator("#lesson-calendar .unified-calendar__grid").isVisible()) {
+  throw new Error("Keep the calendar visible above the times so a second day is one tap away.");
 }
 // A day's few times show together; only a day with loads of them shows one
 // part at a time, divided at 14:00. Either way they sit side by side in order
@@ -2075,7 +2088,7 @@ const openWeeklyLesson = async (wide) => {
   }
   // Its weekly choices wait for the account's read of the run.
   await seriesLessonDialog.getByText("Weekly lesson", { exact: true }).waitFor();
-  await seriesLessonDialog.getByRole("button", { name: "Change", exact: true }).waitFor();
+  await seriesLessonDialog.getByRole("button", { name: "Move lesson", exact: true }).waitFor();
   if (await seriesLessonDialog.getByRole("button", { name: /Manage weekly lessons|Stop repeating|Cancel \d+ lessons?/ }).count()) {
     throw new Error("A weekly lesson's own dialog should hold only its Change and Cancel.");
   }
@@ -2091,7 +2104,7 @@ for (const width of [1440, 390]) {
     // Every week, 90 minutes, same day and time: the price before the press
     // and the run's request after it.
     await openWeeklyLesson(width > 500);
-    await seriesLessonDialog.getByRole("button", { name: "Change", exact: true }).click();
+    await seriesLessonDialog.getByRole("button", { name: "Move lesson", exact: true }).click();
     const weeklyChange = accountPage.getByRole("dialog", { name: "Change your lesson", exact: true });
     await weeklyChange.waitFor({ state: "visible" });
     if (!(await weeklyChange.getByRole("radio", { name: "This lesson", exact: true }).isChecked())) {
@@ -2127,7 +2140,7 @@ for (const width of [1440, 390]) {
   } else {
     // Cancel, Every week: Stop repeating is the lesser choice in the same step.
     await openWeeklyLesson(width > 500);
-    await seriesLessonDialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await seriesLessonDialog.getByRole("button", { name: "Cancel lesson", exact: true }).click();
     await sequenceDialog.getByRole("button", { name: "Yes, cancel it", exact: true }).waitFor();
     await sequenceDialog.getByRole("radio", { name: "Every week", exact: true }).check();
     await sequenceDialog.getByRole("heading", { name: "Cancel weekly lessons?", exact: true }).waitFor();
@@ -2172,7 +2185,7 @@ for (const width of [1440, 390]) {
     repeatStopped = false;
     stopRepeatPayloads.length = 0;
     await openWeeklyLesson(width > 500);
-    await seriesLessonDialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await seriesLessonDialog.getByRole("button", { name: "Cancel lesson", exact: true }).click();
     await sequenceDialog.getByRole("radio", { name: "Every week", exact: true }).check();
     const cancelAllBooked = sequenceDialog.getByRole("button", { name: "Cancel 10 lessons", exact: true });
     await cancelAllBooked.waitFor();
@@ -2191,7 +2204,7 @@ for (const width of [1440, 390]) {
     }
     await sequenceDialog.getByRole("button", { name: "Back", exact: true }).click();
     if (stopRepeatPayloads.length !== 0) throw new Error("Keeping the lessons called the stop endpoint.");
-    await seriesLessonDialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await seriesLessonDialog.getByRole("button", { name: "Cancel lesson", exact: true }).click();
     // Cancel opens on This lesson each time.
     await sequenceDialog.getByRole("button", { name: "Yes, cancel it", exact: true }).waitFor();
     await sequenceDialog.getByRole("radio", { name: "Every week", exact: true }).check();

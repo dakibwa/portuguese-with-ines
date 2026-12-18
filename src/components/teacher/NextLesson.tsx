@@ -1,6 +1,6 @@
 "use client";
 
-import { IN_PERSON } from "@/lib/tutor";
+import { LESSON_AREA } from "@/lib/tutor";
 import { Globe, UserRound } from "lucide-react";
 import { type AdminBooking } from "@/lib/admin-api";
 import { formatSlotTime } from "@/lib/booking-api";
@@ -39,11 +39,13 @@ export function NextLesson({
       : day === shiftDate(today, 1)
         ? "Tomorrow"
         : dateLabel(day, { weekday: "long", day: "numeric", month: "long" });
-  const laterToday = day <= today ? ahead.slice(1).filter((booking) => dateKey(new Date(booking.starts_at)) === today).length : 0;
+  const later = ahead.slice(1).filter((booking) => dateKey(new Date(booking.starts_at)) === today);
+  const laterToday = later.length;
   const meet = meetingHref({ meetingUrl: next.meeting_url, location: next.location, status: next.status });
   const porto = next.location === "porto";
 
   return (
+    <>
     <section className={`teacher-next${live ? " is-live" : ""}`} aria-labelledby="teacher-next-title">
       <div className="teacher-next__text">
         <p className="teacher-eyebrow" id="teacher-next-title">
@@ -73,7 +75,7 @@ export function NextLesson({
               ) : (
                 <Globe size={14} strokeWidth={2.4} aria-hidden="true" />
               )}
-              {porto ? IN_PERSON : "Online"}
+              {porto ? LESSON_AREA : "Online"}
             </span>
             {shownAsAdded(next) ? <span className="teacher-next__added">Added by you</span> : null}
           </button>
@@ -96,5 +98,15 @@ export function NextLesson({
         <span className="teacher-next__waiting">Meet link on its way</span>
       ) : null}
     </section>
+    {laterToday > 0 && <section className="teacher-agenda" aria-label="Later today">
+      <h3 className="teacher-eyebrow">Later today</h3>
+      {later.map((lesson) => <button className="profile-line" type="button" key={lesson.id} onClick={() => onOpen(lesson)}>
+        <strong>{formatSlotTime(lesson.starts_at)}</strong>
+        <span>{lesson.student_name}<small>{lesson.location === "porto" ? LESSON_AREA : "Online"} · {Math.round((Date.parse(lesson.ends_at) - Date.parse(lesson.starts_at)) / 60000)} mins</small></span>
+        <span aria-hidden>›</span>
+      </button>)}
+      <a href="#teacher-week-title" className="teacher-quiet">See timetable ↓</a>
+    </section>}
+    </>
   );
 }

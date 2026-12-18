@@ -186,7 +186,7 @@ try {
   // yet: first-time booking links open on a single lesson instead.
   bookings = bookings.map(booking => ({ ...booking, status: "cancelled" }));
   await page.goto(`${base}/`);
-  await page.getByRole("link", { name: "Book a lesson", exact: true }).click();
+  await page.locator(".home-hero").getByRole("link", { name: /^Try an hour/ }).click();
   await page.getByRole("radio", { name: "Single", exact: true }).waitFor({ state: "attached" });
   assert.equal(await page.getByRole("radio", { name: "Trial", exact: true }).count(), 0, "A signed-in student is not offered the trial");
   assert.equal(await page.locator("#upcoming-lessons-heading").count(), 0);
@@ -261,7 +261,7 @@ try {
   await page.locator("#terms-privacy[open]").waitFor();
   assert.equal(page.url(), faqUrl, "Footer terms open over the current page");
   await page.getByRole("button", { name: "Close terms & privacy", exact: true }).click();
-  await page.getByRole("heading", { name: "Questions before booking?", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "Questions", exact: true }).waitFor();
   assert.equal(await page.locator("main").getAttribute("inert"), null);
 
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -378,7 +378,7 @@ try {
   await day("2026-09-16").hover();
   const portoTip = abroadPage.locator("#lesson-tip-2026-09-16");
   await portoTip.waitFor({ state: "visible" });
-  assert.match((await portoTip.textContent()).replace(/\s+/g, " "), /^Wednesday,? 16 September 2026, 10:00 Porto time ?60 mins · In Porto · €25$/);
+  assert.match((await portoTip.textContent()).replace(/\s+/g, " "), /^Wednesday,? 16 September 2026, 10:00 Porto time ?60 mins · Cedofeita, Porto · €25$/);
   await abroadPage.waitForFunction(() => getComputedStyle(document.querySelector(".calendar-zone__porto")).opacity === "1");
   assert.equal(await shownClock(), "Porto time");
   await abroadPage.mouse.move(1, 1);
