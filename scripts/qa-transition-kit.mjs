@@ -277,7 +277,7 @@ try {
 
       // Remove the welcome surface by returning to the account in a fresh
       // document. The newer session is retained by this tab.
-      await interrupted.page.goto(`${base}/book/?view=lessons`);
+      await interrupted.page.goto(`${base}/book/?view=lessons`, { waitUntil: "domcontentloaded" });
       const interruptedPrompt = interrupted.page.locator(".card-prompt");
       await interruptedPrompt.getByRole("button", { name: "I authorise card payments for my future lessons" }).click({ timeout: 15000 });
       await interruptedPrompt.getByRole("button", { name: "Agree & add card", exact: true }).click();
@@ -286,7 +286,7 @@ try {
       await expect.poll(() => new URL(interrupted.page.url()).pathname).toBe("/");
       const cardResponse = interrupted.page.waitForResponse("**/me/card");
       cardWaiting.resolve(); await cardResponse;
-      await interrupted.page.waitForLoadState("networkidle");
+      await interrupted.page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(null)))));
       assert.equal(new URL(interrupted.page.url()).pathname, "/");
       assert.deepEqual(interrupted.errors, []);
     } finally {

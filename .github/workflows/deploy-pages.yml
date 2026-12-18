@@ -297,6 +297,10 @@ jobs:
   # Mocked fixture journeys depend only on the built export (`build`), so they
   # start immediately without waiting for the Worker deploy. Skipped when the
   # exact built export already passed every fixture journey (`proved == 'true'`).
+  # Kept to 4 shards (+ 1 journeys-live = 5 runners total) so GitHub Actions
+  # provisions all 5 immediately without queueing a 6th runner. Teacher calendar
+  # and transition checks stay serial on their own shards; the 4th shard runs
+  # 3 isolated reduced-motion mocked lanes concurrently across the 4-vCPU runner.
   journeys-site:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -306,11 +310,10 @@ jobs:
       fail-fast: false
       matrix:
         checks:
-          - "qa-teacher-calendar:1/2 qa-request-recovery"
-          - "qa-teacher-calendar:2/2 qa-transition-kit check-portfolio-banner"
-          - "qa-selection-calendar-recovery qa-profile-rates"
-          - "qa-workspace-navigation qa-expression-translations qa-meet-links"
-          - "qa-booking-selection qa-auth-recovery qa-student-nif qa-payment-recovery"
+          - "qa-teacher-calendar:1/2 qa-meet-links"
+          - "qa-teacher-calendar:2/2 qa-auth-recovery"
+          - "qa-transition-kit qa-student-nif qa-payment-recovery"
+          - "qa-selection-calendar-recovery check-portfolio-banner | qa-request-recovery qa-workspace-navigation | qa-expression-translations qa-booking-selection qa-profile-rates"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -365,7 +368,7 @@ jobs:
           # the Origin, and the Worker's allow-list carries localhost:3000.
           python3 scripts/serve-qa.py > /dev/null 2>&1 &
           SERVER_PID=$!
-          trap 'kill $SERVER_PID' EXIT
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
           for _ in $(seq 1 40); do
             curl -sf http://localhost:3000/ > /dev/null && break
             sleep 0.2
@@ -374,24 +377,46 @@ jobs:
             echo "| Journey | Result | Seconds |"
             echo "| --- | --- | --- |"
           } >> "$GITHUB_STEP_SUMMARY"
-          failed=""
-          for check in $CHECKS; do
-            echo "::group::$check"
-            start=$SECONDS
-            script="${check%%:*}"
-            shard=""
-            [ "$script" != "$check" ] && shard="${check#*:}"
-            if QA_BASE_URL=http://localhost:3000 QA_SHARD="$shard" node "scripts/$script.mjs"; then
-              result="passed"
-            else
-              result="FAILED"
-              failed="$failed $check"
-            fi
-            echo "::endgroup::"
-            echo "$check $result in $((SECONDS - start))s"
-            echo "| $check | $result | $((SECONDS - start)) |" >> "$GITHUB_STEP_SUMMARY"
+          tmp_dir=$(mktemp -d)
+          IFS='|' read -r -a lanes <<< "$CHECKS"
+          pids=()
+          for idx in "${!lanes[@]}"; do
+            (
+              lane_log="$tmp_dir/lane-$idx.log"
+              lane_sum="$tmp_dir/lane-$idx.sum"
+              lane_fail="$tmp_dir/lane-$idx.fail"
+              for check in ${lanes[$idx]}; do
+                start=$SECONDS
+                script="${check%%:*}"
+                shard=""
+                [ "$script" != "$check" ] && shard="${check#*:}"
+                {
+                  echo "::group::$check"
+                  if QA_BASE_URL=http://localhost:3000 QA_SHARD="$shard" node "scripts/$script.mjs"; then
+                    result="passed"
+                  else
+                    result="FAILED"
+                    echo "$check" >> "$lane_fail"
+                  fi
+                  echo "::endgroup::"
+                  echo "$check $result in $((SECONDS - start))s"
+                } >> "$lane_log" 2>&1
+                echo "| $check | $result | $((SECONDS - start)) |" >> "$lane_sum"
+              done
+            ) &
+            pids+=("$!")
           done
-          if [ -n "$failed" ]; then
+          for pid in "${pids[@]}"; do
+            wait "$pid" || true
+          done
+          failed=""
+          for idx in "${!lanes[@]}"; do
+            [ -f "$tmp_dir/lane-$idx.log" ] && cat "$tmp_dir/lane-$idx.log"
+            [ -f "$tmp_dir/lane-$idx.sum" ] && cat "$tmp_dir/lane-$idx.sum" >> "$GITHUB_STEP_SUMMARY"
+            [ -f "$tmp_dir/lane-$idx.fail" ] && failed="$failed $(tr '\n' ' ' < "$tmp_dir/lane-$idx.fail")"
+          done
+          rm -rf "$tmp_dir"
+          if [ -n "${failed// /}" ]; then
             echo "::error::Failed:$failed. Each journey's output is in its group above."
             exit 1
           fi

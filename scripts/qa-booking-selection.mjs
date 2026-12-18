@@ -126,7 +126,7 @@ try {
     page.on("pageerror", error => errors.push(error.message));
     await page.clock.setFixedTime(new Date("2026-09-11T12:00:00Z"));
     async function start(recurring = false) {
-      await page.goto(`${base}/book/?view=book`);
+      await page.goto(`${base}/book/?view=book`, { waitUntil: "domcontentloaded" });
       await page.getByRole("radio", { name: recurring ? "Weekly" : "Single", exact: true }).press("Space");
     }
     async function choosePart(time) {
@@ -379,7 +379,7 @@ try {
     });
     const distantPage = await distant.newPage();
     await distantPage.clock.setFixedTime(new Date("2026-10-16T12:00:00Z"));
-    await distantPage.goto(`${base}/book/?view=book`);
+    await distantPage.goto(`${base}/book/?view=book`, { waitUntil: "domcontentloaded" });
     await distantPage.getByRole("radio", { name: "Weekly", exact: true }).press("Space");
     await distantPage.locator('button[data-date-key="2026-10-18"]').click();
     await distantPage.getByRole("button", { name: "23:00", exact: true }).click();

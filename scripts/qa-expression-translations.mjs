@@ -82,7 +82,7 @@ try {
     // A student paints their expression and opens its meaning: Inês's notes
     // and the other languages are among its facts, with nothing at the foot.
     async function openTranslations() {
-      await page.goto(`${base}/idioms/`);
+      await page.goto(`${base}/idioms/`, { waitUntil: "domcontentloaded" });
       await page.getByRole("button", { name: "Paint it", exact: true }).click();
       await page.getByRole("button", { name: "Show meaning", exact: true }).click();
       const card = page.locator(".expression-reading__text");
@@ -103,7 +103,7 @@ try {
 
     // Inês sees it waiting in her collection, and approves it.
     viewer = teacher;
-    await page.goto(`${base}/schedule/?tab=expressions`);
+    await page.goto(`${base}/schedule/?tab=expressions`, { waitUntil: "domcontentloaded" });
     const review = page.locator(".teacher-translations");
     await expect(review.locator(".teacher-translations__count")).toHaveText("1");
     const item = review.locator(".teacher-translation");
@@ -132,7 +132,7 @@ try {
     // throw away an expression she is still writing.
     viewer = teacher;
     collection = [expression, { ...expression, id: "original-2", expression: "Meter os pés pelas mãos" }];
-    await page.goto(`${base}/schedule/?tab=expressions`);
+    await page.goto(`${base}/schedule/?tab=expressions`, { waitUntil: "domcontentloaded" });
     const first = page.locator('[data-expression-id="original-1"]');
     await first.getByRole("button", { name: "Edit", exact: true }).click();
     const draftTitle = "Partir o coco a rir, com amigos";

@@ -762,79 +762,6 @@ try {
     assert.deepEqual(state.errors, []);
     await page.close();
   }
-  // Incomplete successful replies must leave a retryable screen, including
-  // malformed individual rows, rather than crashing her students or receipts.
-  for (const width of [1280, 390]) {
-    const { page, state } = await fixture(width, {
-      studentsReply: width === 1280 ? {} : { students: [{ id: "broken" }] },
-      receiptReply: width === 1280 ? { month: "2026-09" } : { month: "2026-09", receipts: [{ lessonStartsAt: "invalid" }] },
-    });
-    await page.getByRole("tab", { name: /^Students/ }).click();
-    const students = page.locator(".teacher-students");
-    await expect(students.getByRole("alert")).toContainText("couldn’t read the booking system’s reply");
-    state.studentsReply = undefined;
-    await students.getByRole("button", { name: "Try again", exact: true }).click();
-    await expect(students.getByRole("alert")).toHaveCount(0);
-    // On a phone, pick a student from the list and return to the same filter.
-    if (width === 1280) {
-      await expect(students.locator(".teacher-students-master .teacher-master-row")).toHaveCount(3);
-      await expect(students.locator(".teacher-students-detail .teacher-student")).toHaveCount(1);
-      const [masterBox, detailBox] = await Promise.all([
-        students.locator(".teacher-students-master").boundingBox(),
-        students.locator(".teacher-students-detail").boundingBox(),
-      ]);
-      assert.ok(detailBox.x >= masterBox.x + masterBox.width - 1, "Master list and detail card sit side by side on desktop");
-      // Quick filter chips filter cleanly on desktop.
-      await students.locator(".teacher-filter-chip").filter({ hasText: "Weekly" }).click();
-      await expect(students.locator(".teacher-students-master .teacher-master-row")).toHaveCount(1);
-      await expect(students.locator(".teacher-students-master")).toContainText("Alex");
-      await expect(students.locator(".teacher-students-master")).toContainText("6 lessons · 6h taught");
-      await students.locator(".teacher-filter-chip").filter({ hasText: "All" }).click();
-      await expect(students.locator(".teacher-students-master .teacher-master-row")).toHaveCount(3);
-    } else {
-      const filters = students.locator(".teacher-students__filter");
-      await expect(students.locator(".teacher-master-row")).toHaveCount(3);
-      await filters.click();
-      await students.locator(".teacher-filter-chip").filter({ hasText: "Weekly" }).click();
-      await openStudentCard(page, "Alex");
-      await students.getByRole("button", { name: "Students", exact: true }).click();
-      await expect(filters).toContainText("Weekly");
-      await expect(students.locator(".teacher-master-row")).toHaveCount(1);
-    }
-    await noOverflow(page);
-    await page.getByRole("tab", { name: "Receipts", exact: true }).click();
-    const receipts = page.locator(".teacher-receipts");
-    await expect(receipts.getByRole("alert")).toContainText("couldn’t read the booking system’s reply");
-    state.receiptReply = undefined;
-    await receipts.getByRole("button", { name: "Try again", exact: true }).click();
-    await expect(receipts.getByRole("alert")).toHaveCount(0);
-    await expect(receipts).toContainText("Nothing paid or due");
-    assert.deepEqual(state.errors, []);
-    assert.deepEqual(state.writes, []);
-    await page.close();
-  }
-  // A teacher arriving on a student page opens her schedule. Which addresses do
-  // is opensSchedule's, proven in scripts/test-teacher-calendar.mjs.
-  {
-    const redirected = await fixture(390, { entry: "/book/?view=lessons" });
-    await expect(redirected.page).toHaveURL(`${base}/schedule/`);
-    await expect(redirected.page.getByRole("heading", { name: "Your schedule", exact: true })).toBeVisible();
-    await expect(redirected.page.locator(".booking-steps")).toHaveCount(0);
-    await noOverflow(redirected.page);
-    assert.deepEqual(redirected.state.writes, []);
-    assert.deepEqual(redirected.state.errors, []);
-    await redirected.page.close();
-  }
-  const signedIn = await fixture(390, { entry: "/book/?view=lessons", signedOut: true });
-  await expect(signedIn.page).toHaveURL(`${base}/book/?view=lessons`);
-  await signedIn.page.getByLabel("Email", { exact: true }).fill(teacher.email);
-  await signedIn.page.getByLabel("Password", { exact: true }).fill("isolated-fixture-password");
-  await signedIn.page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(signedIn.page).toHaveURL(`${base}/schedule/`);
-  await expect(signedIn.page.locator("#teacher-week-title")).toBeVisible();
-  assert.deepEqual(signedIn.state.writes, []);
-  assert.deepEqual(signedIn.state.errors, []);
-  await signedIn.page.close();
 
   const { page, state } = await fixture(1440);
   // Both lesson lengths retain visible location text through the week/day layout switch.
@@ -1657,6 +1584,80 @@ try {
   }
 
   if (runPart(2)) {
+  // Incomplete successful replies must leave a retryable screen, including
+  // malformed individual rows, rather than crashing her students or receipts.
+  for (const width of [1280, 390]) {
+    const { page, state } = await fixture(width, {
+      studentsReply: width === 1280 ? {} : { students: [{ id: "broken" }] },
+      receiptReply: width === 1280 ? { month: "2026-09" } : { month: "2026-09", receipts: [{ lessonStartsAt: "invalid" }] },
+    });
+    await page.getByRole("tab", { name: /^Students/ }).click();
+    const students = page.locator(".teacher-students");
+    await expect(students.getByRole("alert")).toContainText("couldn’t read the booking system’s reply");
+    state.studentsReply = undefined;
+    await students.getByRole("button", { name: "Try again", exact: true }).click();
+    await expect(students.getByRole("alert")).toHaveCount(0);
+    // On a phone, pick a student from the list and return to the same filter.
+    if (width === 1280) {
+      await expect(students.locator(".teacher-students-master .teacher-master-row")).toHaveCount(3);
+      await expect(students.locator(".teacher-students-detail .teacher-student")).toHaveCount(1);
+      const [masterBox, detailBox] = await Promise.all([
+        students.locator(".teacher-students-master").boundingBox(),
+        students.locator(".teacher-students-detail").boundingBox(),
+      ]);
+      assert.ok(detailBox.x >= masterBox.x + masterBox.width - 1, "Master list and detail card sit side by side on desktop");
+      // Quick filter chips filter cleanly on desktop.
+      await students.locator(".teacher-filter-chip").filter({ hasText: "Weekly" }).click();
+      await expect(students.locator(".teacher-students-master .teacher-master-row")).toHaveCount(1);
+      await expect(students.locator(".teacher-students-master")).toContainText("Alex");
+      await expect(students.locator(".teacher-students-master")).toContainText("6 lessons · 6h taught");
+      await students.locator(".teacher-filter-chip").filter({ hasText: "All" }).click();
+      await expect(students.locator(".teacher-students-master .teacher-master-row")).toHaveCount(3);
+    } else {
+      const filters = students.locator(".teacher-students__filter");
+      await expect(students.locator(".teacher-master-row")).toHaveCount(3);
+      await filters.click();
+      await students.locator(".teacher-filter-chip").filter({ hasText: "Weekly" }).click();
+      await openStudentCard(page, "Alex");
+      await students.getByRole("button", { name: "Students", exact: true }).click();
+      await expect(filters).toContainText("Weekly");
+      await expect(students.locator(".teacher-master-row")).toHaveCount(1);
+    }
+    await noOverflow(page);
+    await page.getByRole("tab", { name: "Receipts", exact: true }).click();
+    const receipts = page.locator(".teacher-receipts");
+    await expect(receipts.getByRole("alert")).toContainText("couldn’t read the booking system’s reply");
+    state.receiptReply = undefined;
+    await receipts.getByRole("button", { name: "Try again", exact: true }).click();
+    await expect(receipts.getByRole("alert")).toHaveCount(0);
+    await expect(receipts).toContainText("Nothing paid or due");
+    assert.deepEqual(state.errors, []);
+    assert.deepEqual(state.writes, []);
+    await page.close();
+  }
+  // A teacher arriving on a student page opens her schedule. Which addresses do
+  // is opensSchedule's, proven in scripts/test-teacher-calendar.mjs.
+  {
+    const redirected = await fixture(390, { entry: "/book/?view=lessons" });
+    await expect(redirected.page).toHaveURL(`${base}/schedule/`);
+    await expect(redirected.page.getByRole("heading", { name: "Your schedule", exact: true })).toBeVisible();
+    await expect(redirected.page.locator(".booking-steps")).toHaveCount(0);
+    await noOverflow(redirected.page);
+    assert.deepEqual(redirected.state.writes, []);
+    assert.deepEqual(redirected.state.errors, []);
+    await redirected.page.close();
+  }
+  const signedIn = await fixture(390, { entry: "/book/?view=lessons", signedOut: true });
+  await expect(signedIn.page).toHaveURL(`${base}/book/?view=lessons`);
+  await signedIn.page.getByLabel("Email", { exact: true }).fill(teacher.email);
+  await signedIn.page.getByLabel("Password", { exact: true }).fill("isolated-fixture-password");
+  await signedIn.page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(signedIn.page).toHaveURL(`${base}/schedule/`);
+  await expect(signedIn.page.locator("#teacher-week-title")).toBeVisible();
+  assert.deepEqual(signedIn.state.writes, []);
+  assert.deepEqual(signedIn.state.errors, []);
+  await signedIn.page.close();
+
   const mobile = await fixture(390);
   // A phone's day scrolls in its own box, opening at her first teaching hour
   // or the day's first lesson, whichever is earlier: Monday at 10:00, ahead

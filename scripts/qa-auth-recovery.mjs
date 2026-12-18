@@ -117,7 +117,7 @@ async function settleNavigation(page) {
     await page.waitForLoadState("networkidle");
     return;
   }
-  await page.waitForLoadState("load");
+  await page.waitForLoadState("domcontentloaded");
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(null)))));
 }
 
@@ -134,7 +134,7 @@ try {
       return { status: 401, json: { error: "That Google sign-in could not be verified. Please try again." } };
     });
     try {
-      await state.page.goto(`${base}/book/?view=lessons`);
+      await state.page.goto(`${base}/book/?view=lessons`, { waitUntil: "domcontentloaded" });
       const panel = state.page.locator(".auth-panel");
       await expect(panel).toBeVisible();
       if (!await panel.locator(".google-signin").count()) continue;
@@ -159,7 +159,7 @@ try {
         ? { json: { student, session } } : null);
       await state.page.addInitScript(refuseSessionWrites);
       try {
-        await state.page.goto(`${base}/book/?view=lessons`);
+        await state.page.goto(`${base}/book/?view=lessons`, { waitUntil: "domcontentloaded" });
         const panel = state.page.locator(".auth-panel");
         await expect(panel).toBeVisible();
         if (action === "google") {
@@ -212,7 +212,7 @@ try {
       });
       await state.page.addInitScript(refuseSessionWrites, previous);
       try {
-        await state.page.goto(`${base}/book/?view=lessons&emailToken=isolated-email-proof`);
+        await state.page.goto(`${base}/book/?view=lessons&emailToken=isolated-email-proof`, { waitUntil: "domcontentloaded" });
         await expect(state.page.getByRole("alert").filter({ hasText: "Your email was changed" })).toContainText("sign in with your new email");
         assert.equal(confirmations, 1);
         assert.equal(new URL(state.page.url()).searchParams.has("emailToken"), false);
@@ -240,7 +240,7 @@ try {
         ? { json: { student, session: "isolated-unsaved-reset-session" } } : null);
       await state.page.addInitScript(refuseSessionWrites);
       try {
-        await state.page.goto(`${base}/reset-password/?token=isolated-reset-token`);
+        await state.page.goto(`${base}/reset-password/?token=isolated-reset-token`, { waitUntil: "domcontentloaded" });
         await state.page.locator(".auth-panel").getByLabel(/^New password(?!, again)/).fill("isolated-password");
         await state.page.locator(".auth-panel").getByLabel("New password, again", { exact: true }).fill("isolated-password");
         await state.page.getByRole("button", { name: "Save my new password", exact: true }).click();
@@ -260,7 +260,7 @@ try {
         ? { status: 401, json: { error: "The current session expired." } } : null);
       await state.page.addInitScript(() => localStorage.setItem("ines-student-session", "isolated-expired-session"));
       try {
-        await state.page.goto(`${base}${destination}`);
+        await state.page.goto(`${base}${destination}`, { waitUntil: "domcontentloaded" });
         await expect(state.page.locator(".auth-panel")).toBeVisible();
         assert.equal(await state.page.evaluate(() => localStorage.getItem("ines-student-session")), null);
         await expect(state.page.locator("#lesson-calendar")).toHaveCount(0);
@@ -284,7 +284,7 @@ try {
           : { status, json: { error: "The old sign-in request failed." } };
       });
       try {
-        await state.page.goto(`${base}/book/?view=lessons`);
+        await state.page.goto(`${base}/book/?view=lessons`, { waitUntil: "domcontentloaded" });
         const panel = state.page.locator(".auth-panel");
         await panel.getByLabel("Email", { exact: true }).fill(student.email);
         await panel.getByLabel("Password", { exact: true }).fill("isolated-password");
@@ -324,7 +324,7 @@ try {
           : { json: { student, session: "isolated-google-session" } };
       });
       try {
-        await state.page.goto(`${base}/book/?view=lessons`);
+        await state.page.goto(`${base}/book/?view=lessons`, { waitUntil: "domcontentloaded" });
         const panel = state.page.locator(".auth-panel");
         await expect(panel).toBeVisible();
         if (!await panel.locator(".google-signin").count()) continue;
@@ -362,7 +362,7 @@ try {
           : route.fulfill({ contentType: "application/javascript", body: `(${googleSdkFixture.toString()})();` });
       });
       try {
-        await state.page.goto(`${base}/book/?view=lessons`);
+        await state.page.goto(`${base}/book/?view=lessons`, { waitUntil: "domcontentloaded" });
         const panel = state.page.locator(".auth-panel");
         await expect(panel).toBeVisible();
         // The failed SDK removes its own button. The earlier successful fixture
@@ -392,7 +392,7 @@ try {
         return { json: { student, session: "isolated-late-reset-session" } };
       });
       try {
-        await state.page.goto(`${base}/reset-password/?token=isolated-reset-token`);
+        await state.page.goto(`${base}/reset-password/?token=isolated-reset-token`, { waitUntil: "domcontentloaded" });
         await state.page.locator(".auth-panel").getByLabel(/^New password(?!, again)/).fill("isolated-password");
         await state.page.locator(".auth-panel").getByLabel("New password, again", { exact: true }).fill("isolated-password");
         await state.page.getByRole("button", { name: "Save my new password", exact: true }).click();
@@ -425,7 +425,7 @@ try {
         return delayed ? { status: 503, json: { error: "An old reset request failed." } } : { json: { ok: true } };
       });
       try {
-        await state.page.goto(`${base}/book/?view=lessons`);
+        await state.page.goto(`${base}/book/?view=lessons`, { waitUntil: "domcontentloaded" });
         const panel = state.page.locator(".auth-panel");
         await panel.getByRole("button", { name: "Forgot password", exact: true }).click();
         await panel.getByLabel("Email", { exact: true }).fill(student.email);
@@ -452,13 +452,13 @@ try {
         ? reject ? { status: 400, json: { error: "That link has expired. Please request a new one." } }
           : { json: { student, session: "isolated-reset-session" } } : null);
       try {
-        await state.page.goto(`${base}/reset-password/`);
+        await state.page.goto(`${base}/reset-password/`, { waitUntil: "domcontentloaded" });
         await expect(state.page.getByRole("button", { name: "Save my new password", exact: true })).toBeDisabled();
         await expect(state.page.locator(".booking-alert")).toContainText("link from your reset email");
         // Complete this document's prefetches before another full navigation;
         // WebKit reports their cancellation as errors on the next document.
         await settleNavigation(state.page);
-        await state.page.goto(`${base}/reset-password/?token=isolated-reset-token`);
+        await state.page.goto(`${base}/reset-password/?token=isolated-reset-token`, { waitUntil: "domcontentloaded" });
         await expect.poll(() => new URL(state.page.url()).search).toBe("");
         await state.page.locator(".auth-panel").getByLabel(/^New password(?!, again)/).fill("isolated-password");
         await state.page.locator(".auth-panel").getByLabel("New password, again", { exact: true }).fill("different-password");

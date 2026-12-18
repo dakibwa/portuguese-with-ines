@@ -6,7 +6,7 @@ const base = (process.env.QA_BASE_URL ?? "http://localhost:3000").replace(/\/$/,
 const out = "tmp/qa/navigation";
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ headless: true });
-const context = await browser.newContext({ viewport: { width: 1920, height: 1100 }, timezoneId: "Europe/Lisbon" });
+const context = await browser.newContext({ viewport: { width: 1920, height: 1100 }, reducedMotion: "reduce", timezoneId: "Europe/Lisbon" });
 // The release's static server does not apply Pages rules. Honour its exact
 // redirects here too, so a rule that overwrites an old fragment fails locally.
 if (["localhost", "127.0.0.1"].includes(new URL(base).hostname)) {
@@ -77,6 +77,7 @@ async function accountAction(name) {
 function aligned(a, b, message) { assert.ok(Math.abs(a - b) <= 2, `${message}: ${a} / ${b}`); }
 
 async function openMenuWithStationaryHeader(label) {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   const toggle = page.getByRole("button", { name: "Open menu", exact: true });
   await toggle.scrollIntoViewIfNeeded();
   await settle();
@@ -98,11 +99,11 @@ async function openMenuWithStationaryHeader(label) {
 }
 
 try {
-  await page.goto(`${base}/book/`);
+  await page.goto(`${base}/book/`, { waitUntil: "domcontentloaded" });
   await page.locator("#upcoming-lessons-heading").waitFor();
   // The account panel opens with the account the page has just loaded.
   await page.locator("#account-menu-button").waitFor({ state: "attached" });
-  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(null)))));
   assert.equal(accountLoads, 1, "Arriving signed in should load the account once");
   const layouts = [];
   for (const width of [1920, 390]) {
@@ -185,12 +186,12 @@ try {
   // A signed-in student is never offered the trial, even with nothing booked
   // yet: first-time booking links open on a single lesson instead.
   bookings = bookings.map(booking => ({ ...booking, status: "cancelled" }));
-  await page.goto(`${base}/`);
+  await page.goto(`${base}/`, { waitUntil: "domcontentloaded" });
   await page.locator(".home-hero").getByRole("link", { name: /^Try an hour/ }).click();
   await page.getByRole("radio", { name: "Single", exact: true }).waitFor({ state: "attached" });
   assert.equal(await page.getByRole("radio", { name: "Trial", exact: true }).count(), 0, "A signed-in student is not offered the trial");
   assert.equal(await page.locator("#upcoming-lessons-heading").count(), 0);
-  await page.goto(`${base}/approach/`);
+  await page.goto(`${base}/approach/`, { waitUntil: "domcontentloaded" });
   await page.getByRole("link", { name: "Book a trial lesson", exact: true }).click();
   await page.getByRole("radio", { name: "Online", exact: true }).waitFor();
   assert.ok(page.url().includes("lesson=trial"));
@@ -198,7 +199,7 @@ try {
   assert.equal(await page.getByRole("radio", { name: "Trial", exact: true }).count(), 0);
 
   bookings = [{ ...bookings[0], status: "confirmed", isPast: false, startAt: "2026-09-14T16:00:00Z", endAt: "2026-09-14T17:00:00Z" }];
-  await page.goto(`${base}/book/?lesson=trial`);
+  await page.goto(`${base}/book/?lesson=trial`, { waitUntil: "domcontentloaded" });
   await page.getByRole("radio", { name: "Single", exact: true }).waitFor({ state: "attached" });
   await page.getByRole("radio", { name: "Trial", exact: true }).waitFor({ state: "detached" });
   assert.equal(await page.getByRole("radio", { name: "Single", exact: true }).isChecked(), true, "Returning students get eligible ordinary choices");
@@ -208,7 +209,7 @@ try {
     startAt: new Date(Date.UTC(2026, 8, 7 + index, 16)).toISOString(),
     endAt: new Date(Date.UTC(2026, 8, 7 + index, 17)).toISOString()
   }));
-  await page.goto(`${base}/book/`);
+  await page.goto(`${base}/book/`, { waitUntil: "domcontentloaded" });
   await page.locator("#upcoming-lessons-heading").waitFor();
   await settle();
   // Every booked day is marked on the calendar and the nearest one leads.
@@ -216,13 +217,14 @@ try {
   assert.match(await page.locator(".lesson-overview__next").innerText(), /Monday, 7 September 2026/);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`${base}/`);
+  await page.goto(`${base}/`, { waitUntil: "domcontentloaded" });
   await openMenuWithStationaryHeader("390px header");
   await page.keyboard.press("Escape");
   await settle();
+  await page.emulateMedia({ reducedMotion: "reduce" });
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`${base}/faq/`);
+  await page.goto(`${base}/faq/`, { waitUntil: "domcontentloaded" });
   await page.locator(".site-footer__menu").scrollIntoViewIfNeeded();
   await settle();
   const before = await page.evaluate(() => scrollY);
@@ -280,10 +282,11 @@ try {
   // Exercise full document navigation and legacy redirects with motion enabled.
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 390, height: 420 });
-  await page.goto(`${base}/faq/?from=akibwa`);
+  await page.goto(`${base}/faq/?from=akibwa`, { waitUntil: "domcontentloaded" });
   await openMenuWithStationaryHeader("Portfolio header");
   await menu.getByRole("link", { name: "Booking", exact: true }).click();
   await page.locator("#booking-title").waitFor();
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const bookingUrl = page.url();
   await page.locator('#terms-privacy[data-ready="true"]').waitFor({ state: "attached" });
   await page.locator(".site-footer__legal").getByRole("link", { name: "Terms & privacy", exact: true }).click();
@@ -305,7 +308,7 @@ try {
   // Old policy links, and the fragments emailed links carry, open the same
   // combined dialog inside booking; closing it leaves the address clean.
   for (const [oldPath, section] of [["booking-terms/", "booking"], ["privacy/", "privacy"], ["terms/#privacy", "privacy"], ["terms/", "terms-privacy"], ["book/#booking", "booking"], ["book/#change-booking", "change-booking"], ["book/#terms-privacy", "terms-privacy"], ["book/#privacy", "privacy"]]) {
-    await page.goto(`${base}/${oldPath}`);
+    await page.goto(`${base}/${oldPath}`, { waitUntil: "domcontentloaded" });
     await page.waitForURL(`**/book/#${section}`);
     await page.locator("#terms-privacy[open]").waitFor();
     const heading = page.locator(`.policy-dialog__content #${section === "terms-privacy" ? "booking" : section}`);
@@ -318,12 +321,12 @@ try {
     await page.waitForFunction(() => !window.location.hash);
   }
   // An old emailed management address lands on booking.
-  await page.goto(`${base}/booking`);
+  await page.goto(`${base}/booking`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.location.pathname === "/book/");
 
-  const legacy = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const legacy = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
   await calendarFixtures(legacy.context());
-  await legacy.goto(`${base}/my-lessons/`);
+  await legacy.goto(`${base}/my-lessons/`, { waitUntil: "domcontentloaded" });
   await legacy.getByRole("heading", { name: "Your account", exact: true }).waitFor();
   assert.ok(legacy.url().includes("/book/?view=lessons"));
   await legacy.close();
@@ -333,7 +336,7 @@ try {
   // row above the calendar to say it. The clock line names one clock at a
   // time, the next lesson's, and Porto's while a lesson there is hovered. A
   // narrow card keeps the row.
-  const abroad = await browser.newContext({ viewport: { width: 1440, height: 1000 }, timezoneId: "America/Los_Angeles" });
+  const abroad = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: "reduce", timezoneId: "America/Los_Angeles" });
   await calendarFixtures(abroad);
   await abroad.addInitScript(() => localStorage.setItem("ines-student-session", "navigation-abroad"));
   const abroadLesson = (reference, location, startAt) => ({
@@ -352,7 +355,7 @@ try {
   const abroadPage = await abroad.newPage();
   abroadPage.on("pageerror", error => errors.push(error.message));
   await abroadPage.clock.setFixedTime(new Date("2026-09-05T12:00:00Z"));
-  await abroadPage.goto(`${base}/book/`);
+  await abroadPage.goto(`${base}/book/`, { waitUntil: "domcontentloaded" });
   await abroadPage.locator("#upcoming-lessons-heading").waitFor({ state: "attached" });
   const clockLine = abroadPage.locator("#lesson-calendar .calendar-zone");
   await clockLine.waitFor();

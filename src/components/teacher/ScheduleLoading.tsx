@@ -54,14 +54,16 @@ export function WeekLoading({ weekStart }: { weekStart: string }) {
  * already answering, so a tab chosen now is the one she lands on), with the
  * held week beneath them, or a held card for any other tab.
  */
-export function ScheduleLoading({ current, onSelect, weekStart }: {
+export function ScheduleLoading({ current, more, onMoreChange, onSelect, weekStart }: {
   current: TeacherTab;
+  more?: boolean;
+  onMoreChange?: (open: boolean) => void;
   onSelect: (tab: TeacherTab) => void;
   weekStart: string;
 }) {
   return (
     <div aria-busy="true" className="teacher-workspace">
-      <TeacherTabs current={current} held hoursDirty={false} needsCount={0} onSelect={onSelect} />
+      <TeacherTabs current={current} held hoursDirty={false} more={more} needsCount={0} onMoreChange={onMoreChange} onSelect={onSelect} />
       <div aria-labelledby={`teacher-tab-${current}`} className="teacher-tools-panel" id="teacher-tools-panel" role="tabpanel">
         {current === "week" ? <WeekLoading weekStart={weekStart} /> : (
           <>
