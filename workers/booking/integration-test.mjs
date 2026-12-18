@@ -3784,7 +3784,7 @@ await test("the day-before reminder goes once per lesson version, on its own clo
     await sweep();
     const [off, ...offMore] = remindersFor("rem-nolink-off");
     assert.equal(offMore.length, 0);
-    assert.ok(off.text.includes("Olá Test, your lesson with Inês is coming up.\n"));
+    assert.ok(off.text.includes("Olá Test, see you soon!\n"));
     assert.ok(!off.text.includes("Google Meet") && !off.text.includes("ready yet"));
 
     Object.assign(env, google);
@@ -3840,14 +3840,15 @@ await test("the day-before reminder goes once per lesson version, on its own clo
       "Free to change or cancel until Mon 2 Nov, 19:00. €5 to move or cancel later."]) {
       assert.ok(meet.text.includes(part), part);
     }
-    assert.ok(meet.text.indexOf("Join Google Meet") < meet.text.indexOf("Change or cancel this lesson"), "joining is the button, changing the quiet link");
-    assert.ok(meet.html.includes("text-decoration:underline\">Change or cancel this lesson</a>"));
+    assert.ok(meet.text.indexOf("Join Google Meet") < meet.text.indexOf("Change or cancel this lesson"), "joining comes first, with changes available separately");
+    assert.match(meet.html, /class="pwi-btn pwi-secondary"[^>]*>Change or cancel this lesson<\/a>/);
+    assert.ok(!meet.html.includes("text-decoration:underline"));
     assert.equal(meet.attachments, undefined);
     assert.ok(db.prepare("SELECT meeting_notified_at FROM bookings WHERE id='rem-meet'").get().meeting_notified_at, "the link was delivered, so no second link email");
 
     const [coming, ...comingMore] = remindersFor("rem-nolink");
     assert.equal(comingMore.length, 0);
-    assert.ok(coming.text.includes("\nWe’ll email you its Google Meet link as soon as it’s ready\n"));
+    assert.ok(coming.text.includes("\nWe’ll send your Google Meet link as soon as it’s ready.\n"));
     assert.equal(coming.text.match(/Change or cancel this lesson/g).length, 1, "the button, with no quiet link beside it");
     assert.ok(!coming.text.includes("Join Google Meet"));
     // A lesson moved since is a new version, reminded at its own time.
@@ -6230,7 +6231,7 @@ await testWithTeachingWeek("her student list says who is in and who has a card, 
     const [mail] = sentEmails.filter((entry) => entry.to[0] === "alice@example.invalid");
     // With no lesson to come, they are asked to book one, card first.
     assert.equal(mail.subject, "Book your next lesson with Inês");
-    assert.ok(["Three quick steps", "2. Add your card.", "Choose a time"].every((line) => mail.text.includes(line)), mail.text);
+    assert.match(mail.text, /1\. Add your card\.\n2\. Choose a day and time for your next lesson\.[\s\S]+Choose a time:/);
     // The invitation keeps the account/payment mechanics in its numbered steps.
     assert.ok(!/password|Sign in and add card/i.test(`${mail.subject}\n${mail.text}`), mail.text);
     assert.ok(signInLinkIn(mail));

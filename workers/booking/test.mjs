@@ -1986,6 +1986,13 @@ await test("Meet email links are clickable, present in plain text, and reject ot
   assert.ok(!invalid.html.includes('href="https://meet.google.com.evil'));
   assert.ok(!invalid.html.includes("<script>"));
   assert.ok(!invalid.text.includes("evil.invalid"));
+  // A booking promotes a valid meeting once and keeps management available either way.
+  const booked = meetingUrl => templates.studentBooked({ meetingUrl, first: "Ana", lesson: "60 minutes", place: "Online", price: "€25", manageUrl: "https://x.invalid/m" }).content;
+  const online = booked(content.rows[0].url);
+  assert.equal(online.action.url, content.rows[0].url);
+  assert.equal(online.link.url, "https://x.invalid/m");
+  assert.equal(renderEmail(online).text.split(content.rows[0].url).length, 2);
+  assert.equal(booked("https://x.invalid/fake").action.url, "https://x.invalid/m");
   // The Meet mark sits only beside a real Meet link.
   assert.match(valid.html, /google-meet\.png/);
   assert.ok(!invalid.html.includes("google-meet.png"));
@@ -2016,7 +2023,7 @@ await test("an email's time reads as its date, then its time and clock, without 
   // One dab for the note and one per fact, the amount in coral, and the date the only panel.
   assert.equal(lesson.html.match(/dab-(blue|lavender|coral|ink)\.png/g).length, 3);
   assert.match(lesson.html, /color:#b43a26;white-space:nowrap">€5</);
-  assert.equal(lesson.html.split("background:#eeecf9").length - 1, 1);
+  assert.equal(lesson.html.match(/class="pwi-panel"/g).length, 1);
   // A date, a time and its clock, and a number and its word never break inside.
   assert.ok(lesson.html.includes("Wed&nbsp;14&nbsp;Oct,&nbsp;19:00."));
   assert.ok(lesson.html.includes("14&nbsp;October&nbsp;2026"));

@@ -633,7 +633,7 @@ try {
     await sendLessonReminders(mailEnv, new Date(clock));
     const connectedReminder = sentEmails.find(mail => mail.text.includes("Reference: rem-connected"));
     assert.ok(connectedReminder);
-    assert.ok(connectedReminder.text.includes("We’ll email you its Google Meet link as soon as it’s ready"));
+    assert.ok(connectedReminder.text.includes("We’ll send your Google Meet link as soon as it’s ready."));
 
     // Double 401 transitions status -> reconnect and emails Inês once.
     authFailCount = 2;

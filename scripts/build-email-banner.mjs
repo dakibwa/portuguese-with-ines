@@ -1,10 +1,8 @@
 /**
  * Renders the banner used at the top of every transactional email.
  *
- * A PNG, not the site's own assets referenced directly: the wordmark ships as
- * an alpha-only WebP applied as a CSS mask, which no email client will do, and
- * the splats are SVG, which several still refuse. Flattening both to one PNG at
- * 2x is the only version that renders the same in Gmail, Apple Mail and Outlook.
+ * Render the site's wordmark mask and paint together in one high-resolution
+ * PNG so email clients do not need to support WebP or CSS masks.
  *
  * Re-run with `npm run build:email-banner` after any change to the wordmark or
  * the brand colours. The output is committed, because the emails reference it
@@ -17,13 +15,13 @@ import path from "node:path";
 
 const root = process.cwd();
 const WIDTH = 560;
-const HEIGHT = 132;
+const HEIGHT = 108;
 
 const asDataUri = (file, mime) =>
   `data:${mime};base64,${readFileSync(path.join(root, "public", file)).toString("base64")}`;
 
 const wordmark = asDataUri("visuals/wordmark-cream.webp", "image/webp");
-const splat = asDataUri("visuals/v2-splats/built-around-you-splat-v2.svg", "image/svg+xml");
+const splat = asDataUri("visuals/generated-splats/open-centre-lavender-splat.webp", "image/webp");
 
 const html = `<!doctype html><meta charset="utf-8">
 <style>
@@ -35,7 +33,7 @@ const html = `<!doctype html><meta charset="utf-8">
     width: ${WIDTH}px;
     height: ${HEIGHT}px;
     align-items: center;
-    background: #203e82;
+    background: #1a3169;
     padding-left: 34px;
   }
   /* The wordmark carries no colour of its own — it is an alpha mask, exactly as
@@ -49,11 +47,11 @@ const html = `<!doctype html><meta charset="utf-8">
   }
   .splat {
     position: absolute;
-    top: -34px;
-    right: -26px;
-    width: 190px;
-    height: 190px;
-    opacity: 0.9;
+    top: 8px;
+    right: 30px;
+    width: 92px;
+    height: 92px;
+    object-fit: contain;
   }
 </style>
 <div class="banner">
