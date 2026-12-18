@@ -41,10 +41,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - run: npm run check:bloat
       - run: npm run check:design
-      - run: npm ci --no-audit --no-fund
+      - name: Restore installed dependencies
+        id: modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'scripts/harden-braces.mjs') }}
+      - name: Install dependencies
+        if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci --no-audit --no-fund
+      - name: Cache Next.js build
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: next-preview-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'next.config.ts') }}-${{ github.sha }}
+          restore-keys: |
+            next-preview-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'next.config.ts') }}-
       # Build only. No Worker deployment, release probes or D1 commands.
       - run: npm run build
       - uses: actions/upload-artifact@v4

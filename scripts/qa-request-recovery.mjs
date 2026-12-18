@@ -61,40 +61,49 @@ async function fixture(width, reply = async () => null) {
   const page = await context.newPage();
   page.setDefaultTimeout(7000);
   const errors = [], logouts = [];
+  let inflight = 0;
+  const idleWaiters = [];
+  const waitForRoutes = () => inflight === 0 ? Promise.resolve() : new Promise(done => idleWaiters.push(done));
   page.on("pageerror", error => errors.push(error.message));
   await page.clock.setFixedTime(new Date("2026-09-14T10:00:00Z"));
   await page.addInitScript(({ key, token }) => localStorage.setItem(key, token), { key: sessionKey, token: oldSession });
   await page.route(url => /^\/(me(?:\/|$)|auth\/|lesson-types$|availability$|bookings\/|admin\/)/.test(url.pathname), async route => {
-    const request = route.request(), pathname = new URL(request.url()).pathname;
-    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
-    const answer = await reply(pathname, request);
-    if (answer) return route.fulfill({ headers: cors, ...answer });
-    if (pathname === "/me/expressions") return route.fulfill({ json: { expression: null, canPick: false, hasPublished: false, shuffleLabels: [] } });
-    if (pathname === "/me/homework") return route.fulfill({ json: { homework: [] } });
-    if (pathname === "/me") {
-      const replacement = request.headers().authorization === `Bearer ${newSession}`;
-      return route.fulfill({ headers: cors, json: { student: replacement ? replacementStudent : student, bookings: replacement ? [] : [nextLesson], series: [], sameDayFeeCents: 500 } });
-    }
+    inflight += 1;
+    try {
+      const request = route.request(), pathname = new URL(request.url()).pathname;
+      if (request.method() === "OPTIONS") return await route.fulfill({ status: 204, headers: cors });
+      const answer = await reply(pathname, request);
+      if (answer) return await route.fulfill({ headers: cors, ...answer });
+      if (pathname === "/me/expressions") return await route.fulfill({ json: { expression: null, canPick: false, hasPublished: false, shuffleLabels: [] } });
+      if (pathname === "/me/homework") return await route.fulfill({ json: { homework: [] } });
+      if (pathname === "/me") {
+        const replacement = request.headers().authorization === `Bearer ${newSession}`;
+        return await route.fulfill({ headers: cors, json: { student: replacement ? replacementStudent : student, bookings: replacement ? [] : [nextLesson], series: [], sameDayFeeCents: 500 } });
+      }
 
-    if (pathname === "/me/recurring-rates") return route.fulfill({ headers: cors, json: { rates: {} } });
-    if (pathname === "/auth/logout") {
-      logouts.push(request.headers().authorization);
-      return route.fulfill({ headers: cors, json: { ok: true } });
+      if (pathname === "/me/recurring-rates") return await route.fulfill({ headers: cors, json: { rates: {} } });
+      if (pathname === "/auth/logout") {
+        logouts.push(request.headers().authorization);
+        return await route.fulfill({ headers: cors, json: { ok: true } });
+      }
+      if (pathname === "/lesson-types") return await route.fulfill({ headers: cors, json: { lessonTypes: types, postpay: false, paymentReady: true } });
+      if (pathname === "/availability" || pathname === "/admin/lesson-availability") return await route.fulfill({ headers: cors, json: { slotsByDate: {}, timeZone: "Europe/Lisbon", horizonDays: 84 } });
+      if (pathname === "/bookings/next") return await route.fulfill({ headers: cors, json: { booking: nextLesson, isPast: false, sameDayFeeApplies: false } });
+      if (pathname === "/admin/availability") return await route.fulfill({ headers: cors, json: { rules: [], exceptions: [] } });
+      if (pathname === "/admin/students") return await route.fulfill({ headers: cors, json: { students: [], cardsAccepted: false } });
+      if (pathname === "/admin/bookings") return await route.fulfill({ headers: cors, json: { bookings: [] } });
+      if (pathname === "/admin/google-calendar") return await route.fulfill({ headers: cors, json: { configured: false, connected: false, needsReconnect: false, pending: 0 } });
+      if (pathname === "/admin/exceptions/stretch") return await route.fulfill({ headers: cors, json: { stretches: [] } });
+      if (pathname === "/admin/waitlist") return await route.fulfill({ headers: cors, json: { entries: [] } });
+      if (pathname === "/admin/settings") return await route.fulfill({ headers: cors, json: { settings: {} } });
+      if (pathname === "/admin/lesson-types") return await route.fulfill({ headers: cors, json: { lessonTypes: [] } });
+      if (pathname === "/admin/snippets") return await route.fulfill({ headers: cors, json: { snippets: [], limit: 30 } });
+      errors.push(`Unexpected request: ${request.method()} ${pathname}`);
+      return await route.abort();
+    } finally {
+      inflight -= 1;
+      if (inflight === 0) while (idleWaiters.length) idleWaiters.shift()();
     }
-    if (pathname === "/lesson-types") return route.fulfill({ headers: cors, json: { lessonTypes: types, postpay: false, paymentReady: true } });
-    if (pathname === "/availability" || pathname === "/admin/lesson-availability") return route.fulfill({ headers: cors, json: { slotsByDate: {}, timeZone: "Europe/Lisbon", horizonDays: 84 } });
-    if (pathname === "/bookings/next") return route.fulfill({ headers: cors, json: { booking: nextLesson, isPast: false, sameDayFeeApplies: false } });
-    if (pathname === "/admin/availability") return route.fulfill({ headers: cors, json: { rules: [], exceptions: [] } });
-    if (pathname === "/admin/students") return route.fulfill({ headers: cors, json: { students: [], cardsAccepted: false } });
-    if (pathname === "/admin/bookings") return route.fulfill({ headers: cors, json: { bookings: [] } });
-    if (pathname === "/admin/google-calendar") return route.fulfill({ headers: cors, json: { configured: false, connected: false, needsReconnect: false, pending: 0 } });
-    if (pathname === "/admin/exceptions/stretch") return route.fulfill({ headers: cors, json: { stretches: [] } });
-    if (pathname === "/admin/waitlist") return route.fulfill({ headers: cors, json: { entries: [] } });
-    if (pathname === "/admin/settings") return route.fulfill({ headers: cors, json: { settings: {} } });
-    if (pathname === "/admin/lesson-types") return route.fulfill({ headers: cors, json: { lessonTypes: [] } });
-    if (pathname === "/admin/snippets") return route.fulfill({ headers: cors, json: { snippets: [], limit: 30 } });
-    errors.push(`Unexpected request: ${request.method()} ${pathname}`);
-    return route.abort();
   });
   // Google's sign-in script, stubbed as the other journey checks stub it.
   // Signed out, the page shows the sign-in panel; in CI, where the build has
@@ -103,7 +112,16 @@ async function fixture(width, reply = async () => null) {
   await page.route("https://accounts.google.com/gsi/client", route => route.fulfill({
     contentType: "application/javascript", body: "window.google={accounts:{id:{initialize(){},renderButton(){}}}};"
   }));
-  return { page, context, errors, logouts };
+  const settle = async () => {
+    if (engine === "webkit") {
+      await state.settle();
+      return;
+    }
+    await waitForRoutes();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(null)))));
+    await waitForRoutes();
+  };
+  return { page, context, errors, logouts, settle };
 }
 
 async function replaceSession(page, token) {
@@ -185,7 +203,7 @@ try {
         const response = page.waitForResponse("**/bookings/previous");
         waiting.resolve();
         await response;
-        await page.waitForLoadState("networkidle");
+        await state.settle();
         await expect(page.getByRole("dialog")).toHaveCount(0);
         await expect(page.getByText("An old lesson request failed.")).toHaveCount(0);
         assert.deepEqual(state.errors, []);
@@ -282,7 +300,7 @@ try {
           await expect(state.page.getByRole("dialog")).toHaveCount(0);
           const response = state.page.waitForResponse("**/bookings/next/payment");
           waiting.resolve(); await response;
-          await state.page.waitForLoadState("networkidle");
+          await state.settle();
           assert.equal(new URL(state.page.url()).origin, new URL(base).origin);
           assert.deepEqual(destinations, []);
           assert.deepEqual(payments, [{ purpose: "lesson" }]);
@@ -317,7 +335,7 @@ try {
         await expect.poll(() => new URL(state.page.url()).pathname).toBe("/");
         const response = state.page.waitForResponse("**/bookings/next/payment");
         waiting.resolve(); await response;
-        await state.page.waitForLoadState("networkidle");
+        await state.settle();
         assert.equal(new URL(state.page.url()).pathname, "/");
         assert.deepEqual(destinations, []);
         assert.equal(await currentSession(state.page), oldSession);
@@ -364,7 +382,7 @@ try {
         await expect(dialog).toHaveCount(0);
         const response = state.page.waitForResponse("**/bookings/next/cancel");
         waiting.resolve(); await response;
-        await state.page.waitForLoadState("networkidle");
+        await state.settle();
         await expect(dialog).toHaveCount(0);
         await expect(state.page.getByText(student.name, { exact: true })).toHaveCount(0);
         assert.deepEqual(state.errors, []);
@@ -384,7 +402,7 @@ try {
         // Let its first check (600 ms after arriving) and the next run, rather
         // than waiting for them on the wall clock.
         await state.page.clock.runFor(3_500);
-        await state.page.waitForLoadState("networkidle");
+        await state.settle();
         await expect(state.page.locator(".booking-card-return--confirmed")).toHaveCount(0);
         await expect(state.page.locator(".booking-card-return")).not.toContainText("Your confirmation email is on its way");
         assert.deepEqual(state.errors, []);
@@ -401,12 +419,16 @@ try {
         return { json: { booking: { ...nextLesson, status: confirmed ? "confirmed" : "pending_payment" }, isPast: false, sameDayFeeApplies: false } };
       });
       try {
+        await state.page.clock.install({ time: new Date("2026-09-14T10:00:00Z") });
+        await state.page.clock.resume();
         await state.page.goto(`${base}/book/?manage=next&view=lessons&card=saved`);
         await expect(state.page.locator(".booking-card-return--confirming")).toBeVisible();
+        await state.page.clock.runFor(3_500);
         await expect.poll(() => requests).toBeGreaterThanOrEqual(2);
-        await state.page.waitForLoadState("networkidle");
+        await state.settle();
         await expect(state.page.locator(".booking-card-return--confirmed")).toHaveCount(0);
         confirmed = true;
+        await state.page.clock.runFor(2_600);
         await expect(state.page.locator(".booking-card-return--confirmed")).toContainText("You’re booked in.");
         assert.equal(new URL(state.page.url()).searchParams.has("manage"), false);
         assert.equal(new URL(state.page.url()).searchParams.has("card"), false);
@@ -449,7 +471,7 @@ try {
         await expect(page.getByRole("dialog")).toContainText("Tuesday, 15 September 2026");
         const response = page.waitForResponse("**/bookings/previous");
         waiting.resolve(); await response;
-        await page.waitForLoadState("networkidle");
+        await state.settle();
         await expect(page.getByRole("dialog")).toContainText("Tuesday, 15 September 2026");
         await expect(page.getByRole("dialog")).not.toContainText("Wednesday, 16 September 2026");
         assert.deepEqual(state.errors, []);
@@ -477,7 +499,7 @@ try {
         await replaceSession(page, newSession);
         const response = page.waitForResponse(url => new URL(url.url()).pathname === endpoint);
         waiting.resolve(); await response;
-        await page.waitForLoadState("networkidle");
+        await state.settle();
         assert.equal(await currentSession(page), newSession, `${endpoint} must preserve the new session at ${width}px`);
         await expect(page.locator(".account-menu__name").first()).toHaveText(replacementStudent.name);
         assert.deepEqual(state.logouts, [], "An old refusal must never revoke the new session");
@@ -519,7 +541,7 @@ try {
         await expect(state.page.locator(".account-menu__name").first()).toHaveText(replacementStudent.name);
         const response = state.page.waitForResponse("**/me/email/confirm");
         waiting.resolve(); await response;
-        await state.page.waitForLoadState("networkidle");
+        await state.settle();
         assert.equal(await currentSession(state.page), newSession);
         await expect(state.page.locator(".account-menu__name").first()).toHaveText(replacementStudent.name);
         assert.deepEqual(state.errors, []);
@@ -553,7 +575,7 @@ try {
         await expect(state.page.locator(".teacher-workspace")).toHaveCount(0);
         const response = state.page.waitForResponse("**/admin/google-calendar/connect");
         waiting.resolve(); await response;
-        await state.page.waitForLoadState("networkidle");
+        await state.settle();
         assert.equal(new URL(state.page.url()).origin, new URL(base).origin);
         assert.deepEqual(state.errors, []);
       } finally { waiting.resolve(); await state.context.close(); }
@@ -575,7 +597,7 @@ try {
         await replaceSession(page, null);
         const response = page.waitForResponse("**/me");
         waiting.resolve(); await response;
-        await page.waitForLoadState("networkidle");
+        await state.settle();
         await expect(page.getByText(student.name, { exact: true })).toHaveCount(0);
         await expect(page.locator("#account-menu-button")).toHaveCount(0);
         assert.equal(await currentSession(page), null);
@@ -591,7 +613,7 @@ try {
       try {
         await state.page.goto(`${base}/book/`);
         await expect.poll(() => currentSession(state.page)).toBe(null);
-        await state.page.waitForLoadState("networkidle");
+        await state.settle();
         assert.deepEqual(state.logouts, []);
         assert.deepEqual(state.errors, []);
       } finally { await state.context.close(); }

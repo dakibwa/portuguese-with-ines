@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "../workspace.css";
 import { BookingFlow } from "@/components/BookingFlow";
+import { PolicyNoscriptFallback } from "@/components/PolicyInformationBody";
 
 export const metadata: Metadata = {
   title: "Your lesson · Português com a Inês",
@@ -13,5 +14,10 @@ export const metadata: Metadata = {
  * which immediately keeps the token and normalises the address to /book.
  */
 export default function ManageBookingPage() {
-  return <BookingFlow initialView="manage" />;
+  return (
+    <>
+      <BookingFlow initialView="manage" />
+      <PolicyNoscriptFallback />
+    </>
+  );
 }

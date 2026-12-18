@@ -51,15 +51,29 @@ export function countryName(code: string | undefined | null) {
   }
 }
 
+type CountryEntry = { code: string; name: string };
+let sortedCountries: CountryEntry[] | null = null;
+const countryCodeSet = new Set(COUNTRY_CODES);
+
+function allSortedCountries(): CountryEntry[] {
+  if (!sortedCountries) {
+    sortedCountries = COUNTRY_CODES
+      .map((code) => ({ code, name: countryName(code) }))
+      .sort((a, b) => a.name.localeCompare(b.name, "en-GB"));
+  }
+  return sortedCountries;
+}
+
 /**
  * The choices for where you live: Portugal first, then the country your
  * connection is in when that isn't Portugal (only a suggestion, since travel
  * and VPNs move it), then every other country by name.
  */
 export function countryChoices(suggested = "") {
-  const near = ["PT", ...(suggested && suggested !== "PT" && COUNTRY_CODES.includes(suggested) ? [suggested] : [])];
-  const rest = COUNTRY_CODES.filter((code) => !near.includes(code))
-    .map((code) => ({ code, name: countryName(code) }))
-    .sort((a, b) => a.name.localeCompare(b.name, "en-GB"));
-  return { near: near.map((code) => ({ code, name: countryName(code) })), rest };
+  const extra = suggested && suggested !== "PT" && countryCodeSet.has(suggested) ? suggested : "";
+  const near = extra
+    ? [{ code: "PT", name: countryName("PT") }, { code: extra, name: countryName(extra) }]
+    : [{ code: "PT", name: countryName("PT") }];
+  const rest = allSortedCountries().filter(({ code }) => code !== "PT" && code !== extra);
+  return { near, rest };
 }

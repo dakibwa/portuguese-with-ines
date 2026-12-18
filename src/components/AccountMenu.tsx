@@ -131,16 +131,21 @@ export function AccountMenu({
       return;
     }
     const card = menuRef.current?.closest<HTMLElement>(".account-card, .calendar-panel");
+    let slideTimer = 0;
     if (card) {
       card.dataset.accountSlide = numericPlace > from ? "forward" : "back";
-      window.setTimeout(() => { delete card.dataset.accountSlide; }, 480);
+      slideTimer = window.setTimeout(() => { delete card.dataset.accountSlide; }, 480);
     }
     // Two frames: the thumb is painted where it was before it moves.
     let second = 0;
     const first = requestAnimationFrame(() => {
       second = requestAnimationFrame(() => setShownPlace(numericPlace));
     });
-    return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); };
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+      if (slideTimer) window.clearTimeout(slideTimer);
+    };
   }, [numericPlace]);
 
   return (

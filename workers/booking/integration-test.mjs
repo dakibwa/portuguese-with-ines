@@ -127,16 +127,25 @@ const db = new DatabaseSync(":memory:");
 db.exec(readFileSync(new URL("./schema.sql", import.meta.url), "utf8"));
 db.exec(readFileSync(new URL("./seed.sql", import.meta.url), "utf8"));
 let beforeRun = null;
+const compiledStatements = new Map();
+const compiled = (sql) => {
+  let stmt = compiledStatements.get(sql);
+  if (!stmt) {
+    stmt = db.prepare(sql);
+    compiledStatements.set(sql, stmt);
+  }
+  return stmt;
+};
 const DB = {
   prepare(sql) {
     let values = [];
     const statement = {
       bind(...args) { values = args; return statement; },
-      first() { return db.prepare(sql).get(...values) ?? null; },
-      all() { return { results: db.prepare(sql).all(...values) }; },
+      first() { return compiled(sql).get(...values) ?? null; },
+      all() { return { results: compiled(sql).all(...values) }; },
       run() {
         beforeRun?.(sql, values);
-        const result = db.prepare(sql).run(...values);
+        const result = compiled(sql).run(...values);
         const outcome = { meta: { changes: Number(result.changes), last_row_id: Number(result.lastInsertRowid) } };
         // A promise, as D1's is (the email-change confirmation chains `.catch`
         // on one), still carrying `meta` for batch() below to read directly.

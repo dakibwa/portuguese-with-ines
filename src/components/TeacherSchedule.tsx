@@ -3,16 +3,12 @@
 import { IN_PERSON, TUTOR_NAME } from "@/lib/tutor";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Check, CheckCircle2, ChevronDown } from "lucide-react";
-import { AuthPanel } from "@/components/AuthPanel";
 import { WeeklyTimetable, type HoursMode } from "@/components/teacher/WeeklyTimetable";
 import { LessonDetails } from "@/components/teacher/LessonDetails";
 import { QuickAddLesson } from "@/components/teacher/QuickAddLesson";
 import { PutBackButton } from "@/components/teacher/PutBack";
-import { TeacherMeetConnection } from "@/components/teacher/TeacherMeetConnection";
-import { TeacherAccountProfile } from "@/components/teacher/TeacherAccountProfile";
-import { TeacherSettings } from "@/components/teacher/TeacherSettings";
 import { StudentPicker, type StudentPickerStart } from "@/components/teacher/StudentPicker";
-import { StudentList, type StudentOpenRequest } from "@/components/teacher/StudentList";
+import type { StudentOpenRequest } from "@/components/teacher/StudentList";
 import { NextLesson } from "@/components/teacher/NextLesson";
 import { NeedsYou } from "@/components/teacher/NeedsYou";
 import { MonthLabel, TeacherPager } from "@/components/teacher/TeacherPager";
@@ -79,10 +75,14 @@ import {
   shortDateLabel,
 } from "@/lib/teacher-calendar";
 
-// The timetable opens first. Fetch the receipts and expression editor only
-// when their tabs open, including the expression painter and translations.
-const { Component: ReceiptsTab } = deferred(() => import("@/components/teacher/ReceiptsTab").then((module) => module.ReceiptsTab), { waiting: "Loading…" });
-const { Component: ExpressionsTab } = deferred(() => import("@/components/teacher/ExpressionsTab").then((module) => module.ExpressionsTab), { waiting: "Loading…" });
+// The timetable opens first. Fetch non-initial tabs and sign-in only when needed.
+const { Component: AuthPanel } = deferred(() => import("@/components/AuthPanel").then((module) => module.AuthPanel), { waiting: "Loading…" });
+const { Component: StudentList, load: loadStudentList } = deferred(() => import("@/components/teacher/StudentList").then((module) => module.StudentList), { waiting: "Loading…" });
+const { Component: TeacherSettings, load: loadTeacherSettings } = deferred(() => import("@/components/teacher/TeacherSettings").then((module) => module.TeacherSettings), { waiting: "Loading…" });
+const { Component: TeacherAccountProfile, load: loadTeacherAccountProfile } = deferred(() => import("@/components/teacher/TeacherAccountProfile").then((module) => module.TeacherAccountProfile), { waiting: "Loading…" });
+const { Component: TeacherMeetConnection, load: loadTeacherMeetConnection } = deferred(() => import("@/components/teacher/TeacherMeetConnection").then((module) => module.TeacherMeetConnection), { waiting: "Loading…" });
+const { Component: ReceiptsTab, load: loadReceiptsTab } = deferred(() => import("@/components/teacher/ReceiptsTab").then((module) => module.ReceiptsTab), { waiting: "Loading…" });
+const { Component: ExpressionsTab, load: loadExpressionsTab } = deferred(() => import("@/components/teacher/ExpressionsTab").then((module) => module.ExpressionsTab), { waiting: "Loading…" });
 
 const emptyWeek = hoursFromRules([]);
 
@@ -132,6 +132,16 @@ export function TeacherSchedule() {
     sync();
     query.addEventListener("change", sync);
     return () => query.removeEventListener("change", sync);
+  }, []);
+  const warmTab = useCallback((tab: TeacherTab) => {
+    if (tab === "students") void loadStudentList().catch(() => {});
+    else if (tab === "receipts") void loadReceiptsTab().catch(() => {});
+    else if (tab === "expressions") void loadExpressionsTab().catch(() => {});
+    else if (tab === "settings") {
+      void loadTeacherSettings().catch(() => {});
+      void loadTeacherAccountProfile().catch(() => {});
+      void loadTeacherMeetConnection().catch(() => {});
+    }
   }, []);
   // Her Google Meet connection, read in Profile and listed in Needs you when it needs her.
   const [meet, setMeet] = useState<GoogleMeetConnection | null>(null);
@@ -1452,7 +1462,7 @@ export function TeacherSchedule() {
 
   return (
     <div className="teacher-workspace">
-      <TeacherTabs alsoStudent={me?.alsoStudent} current={activeTab} hoursDirty={hoursDirty} needsCount={studentWork.attentionCount} onSelect={tab => {
+      <TeacherTabs alsoStudent={me?.alsoStudent} current={activeTab} hoursDirty={hoursDirty} needsCount={studentWork.attentionCount} onIntent={warmTab} onSelect={tab => {
         if (activeTab === "week" && tab !== "week" && hoursMode === "weekly") flushWeeklyHoursSave();
         // A note about the days she had chosen means nothing on another tab; one that says a save failed stays.
         if (tab !== activeTab) { setStatus(""); setError(""); setDayNote(note => note?.error ? note : undefined); }

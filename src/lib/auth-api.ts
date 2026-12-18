@@ -6,6 +6,9 @@ import { withBookingReadDeadline, type PrimedRead } from "@/lib/booking-read";
 import { BOOKING_API_BASE_URL } from "@/lib/config";
 import type { BookingStatus } from "@/lib/booking-api";
 import { BOOKING_REPLY_ERROR, isApiLesson, isApiRecord, validBookingTerms } from "@/lib/api-response";
+import { readSession, SESSION_CHANGE_EVENT, SESSION_KEY, subscribeToSession } from "@/lib/session-store";
+
+export { readSession, SESSION_CHANGE_EVENT, subscribeToSession };
 
 export type Student = {
   id: string;
@@ -141,10 +144,8 @@ export type StudentStatement = {
   generatedAt: string;
 };
 
-const SESSION_KEY = "ines-student-session";
 // Outlives the session: a student with a booked lesson has signed in here.
 const RETURNING_KEY = "ines-returning-student";
-export const SESSION_CHANGE_EVENT = "ines:student-session-change";
 // The account as last read, so Your lessons opens at once on a return visit
 // while the page asks again (11 October 2026, at Dan's request: as near
 // instant as it can be). It belongs to the session that read it, lasts a
@@ -156,20 +157,6 @@ export class SessionStorageError extends Error {
   constructor(message = "Your browser couldn’t save your sign-in. Allow site storage, then try signing in again.") {
     super(message);
     this.name = "SessionStorageError";
-  }
-}
-
-/**
- * The session lives in localStorage rather than a cookie: the site and the
- * booking API are on different origins, so a cookie would have to be
- * SameSite=None and would be dropped by any browser blocking third-party
- * cookies. A bearer token sent explicitly avoids that entirely.
- */
-export function readSession() {
-  try {
-    return window.localStorage.getItem(SESSION_KEY) ?? "";
-  } catch {
-    return "";
   }
 }
 
@@ -243,16 +230,6 @@ export function isReturningDevice() {
   } catch {
     return false;
   }
-}
-
-/** For useSyncExternalStore: the session changed here or in another tab. */
-export function subscribeToSession(onChange: (event: Event) => void) {
-  window.addEventListener(SESSION_CHANGE_EVENT, onChange);
-  window.addEventListener("storage", onChange);
-  return () => {
-    window.removeEventListener(SESSION_CHANGE_EVENT, onChange);
-    window.removeEventListener("storage", onChange);
-  };
 }
 
 /** A refusal from the account endpoints, keeping its status so a form can offer the next step. */

@@ -2550,7 +2550,7 @@ async function answer(request, env, ctx) {
     }
     if (request.method === "GET" && path === "/lesson-types") {
       // The page adapts without a rebuild when saved-card charging or self-serve settings change.
-      const settings = await loadSettings(env);
+      const [settings, lessonTypes] = await Promise.all([loadSettings(env), listLessonTypes(env)]);
       const openExpressions = expressionsOpenToStudents(env, settings);
       const weeklyExpression =
         tutorOf(env).features?.expressions && openExpressions
@@ -2558,7 +2558,7 @@ async function answer(request, env, ctx) {
           : null;
       return json(
         {
-          lessonTypes: await listLessonTypes(env),
+          lessonTypes,
           paymentMode: settings.paymentMode,
           postpay: settings.paymentMode === "postpay" && stripeReady(env),
           paymentReady: settings.paymentMode !== "postpay" || stripeReady(env),
@@ -3839,14 +3839,56 @@ async function handleHealth(request, env) {
 
 async function handleAvailability(request, env, url, teacher = false) {
   const lessonTypeId = url.searchParams.get("lessonType") ?? "single";
-  const lessonType = await loadLessonType(env, lessonTypeId);
-  if (!lessonType) return fail("That lesson type is not available.", 400, request, env);
-
   const now = new Date();
-  const fromKey = url.searchParams.get("from") || dateKey(now, homeZone());
+  const todayKey = dateKey(now, homeZone());
+  const fromKey = url.searchParams.get("from") || todayKey;
   // With no explicit end date, return the full window allowed by the settings.
   const toKey = url.searchParams.get("to") || addDaysToKey(fromKey, MAX_BOOKING_HORIZON_DAYS);
-  if (!parseDateKey(fromKey) || !parseDateKey(toKey)) return fail("Invalid date range.", 400, request, env);
+  const validRange = Boolean(parseDateKey(fromKey) && parseDateKey(toKey));
+  const queryStart = validRange && fromKey < todayKey ? todayKey : fromKey;
+  const maxToKey = addDaysToKey(todayKey, MAX_BOOKING_HORIZON_DAYS);
+  const canPrefetch = validRange && queryStart <= toKey && toKey <= maxToKey;
+  const bookedWindow = canPrefetch
+    ? {
+        startMs: dayBounds(queryStart).start.getTime() - 86400000,
+        endMs: dayBounds(toKey).end.getTime() + 86400000
+      }
+    : null;
+
+  // Run the read-only D1 lookups together so a normal calendar load pays one
+  // database round trip instead of four serial ones.
+  const [lessonType, settings, student, ignoreBookingId, rules, exceptions, booked] = await Promise.all([
+    loadLessonType(env, lessonTypeId),
+    loadSettings(env),
+    teacher ? null : currentStudent(request, env),
+    teacher ? null : readManageToken(url.searchParams.get("manage") ?? "", env.BOOKING_TOKEN_SECRET),
+    canPrefetch
+      ? env.DB.prepare("SELECT weekday, start_minute, last_start_minute FROM availability_rules WHERE active = 1").all()
+      : null,
+    canPrefetch
+      ? env.DB.prepare(
+          `SELECT date, weekday, kind, start_minute, end_minute, note FROM availability_exceptions
+           WHERE (date BETWEEN ? AND ?) OR weekday IS NOT NULL`
+        )
+          .bind(queryStart, toKey)
+          .all()
+      : null,
+    canPrefetch
+      ? env.DB.prepare(
+          `SELECT id, series_id, student_id, status, starts_at, ends_at FROM bookings
+           WHERE ends_at > ? AND starts_at < ?
+             AND (status = 'confirmed' OR (status = 'pending_payment' AND hold_expires_at > ?))`
+        )
+          .bind(
+            new Date(bookedWindow.startMs).toISOString(),
+            new Date(bookedWindow.endMs).toISOString(),
+            now.toISOString()
+          )
+          .all()
+      : null
+  ]);
+  if (!lessonType) return fail("That lesson type is not available.", 400, request, env);
+  if (!validRange) return fail("Invalid date range.", 400, request, env);
 
   // A lesson being changed may reuse the time it occupies, so moving it by half
   // an hour or changing its length at the same start is offered. A valid manage
@@ -3854,27 +3896,28 @@ async function handleAvailability(request, env, url, teacher = false) {
   // owner's session. Anything else quietly gets the public answer. A signed-in
   // student's own unfinished card setup is not busy for them either, since
   // their next booking replaces it; everyone else still sees it held.
-  const student = teacher ? null : await currentStudent(request, env);
-  const ignoreBookingId = teacher ? null : await readManageToken(url.searchParams.get("manage") ?? "", env.BOOKING_TOKEN_SECRET);
-  let ignoreSeriesId = null;
   const seriesId = url.searchParams.get("series");
-  if (seriesId) {
-    const owned = student
-      ? await env.DB.prepare("SELECT id FROM booking_series WHERE id = ? AND student_id = ? AND status = 'active'")
+  const [ownedSeries, currentLesson] = await Promise.all([
+    seriesId && student
+      ? env.DB.prepare("SELECT id FROM booking_series WHERE id = ? AND student_id = ? AND status = 'active'")
           .bind(seriesId, student.id)
           .first()
-      : null;
-    ignoreSeriesId = owned?.id ?? null;
-  }
+      : null,
+    // The current time remains usable outside published hours for a place-only
+    // change, but an online lesson cannot become in person in an online-only span.
+    ignoreBookingId
+      ? env.DB.prepare("SELECT starts_at FROM bookings WHERE id = ?").bind(ignoreBookingId).first()
+      : null
+  ]);
+  const ignoreSeriesId = ownedSeries?.id ?? null;
 
-  const { slotsByDate, settings } = await computeAvailability(env, {
+  const { slotsByDate } = await computeAvailability(env, {
     fromKey, toKey, lessonType, now, ignoreBookingId, ignoreSeriesId, ignoreHoldsOf: student?.id ?? null, teacher,
-    location: normaliseLocation(url.searchParams.get("location"))
+    location: normaliseLocation(url.searchParams.get("location")),
+    preloaded: canPrefetch
+      ? { settings, rules, exceptions, exceptionsWindow: { fromKey: queryStart, toKey }, booked, bookedWindow }
+      : { settings }
   });
-  // The current time remains usable outside published hours for a place-only
-  // change, but an online lesson cannot become in person in an online-only span.
-  const currentLesson = ignoreBookingId
-    ? await env.DB.prepare("SELECT starts_at FROM bookings WHERE id = ?").bind(ignoreBookingId).first() : null;
   const currentSlotOnlineOnly = Boolean(currentLesson && onlineOnlyProblem(settings, currentLesson.starts_at,
     new Date(Date.parse(currentLesson.starts_at) + lessonType.duration_minutes * 60000), "porto"));
 
@@ -7342,29 +7385,39 @@ async function computeUsualSlot(env, student, bookingRows, now = new Date()) {
   const todayWeekday = weekdayOf(todayKey);
   const offset = (top.weekday - todayWeekday + 7) % 7;
   let candidateKey = addDaysToKey(todayKey, offset);
-  let nextStartAt = null;
-  let nextEndAt = null;
+  const candidates = [];
 
   for (let week = 0; week < 5; week += 1) {
     const parsed = parseDateKey(candidateKey);
     if (parsed) {
       const start = zonedToUtc(parsed.year, parsed.month, parsed.day, top.minuteOfDay, homeZone());
       if (start.getTime() > now.getTime()) {
-        const check = await isSlotBookable(env, {
-          startAt: start.toISOString(),
-          lessonType,
-          now,
-          ignoreHoldsOf: student.id,
-          location: top.location
-        });
-        if (check.ok) {
-          nextStartAt = start.toISOString();
-          nextEndAt = check.endAt.toISOString();
-          break;
-        }
+        candidates.push({ key: candidateKey, startIso: start.toISOString() });
       }
     }
     candidateKey = addDaysToKey(candidateKey, 7);
+  }
+
+  let nextStartAt = null;
+  let nextEndAt = null;
+  if (candidates.length) {
+    const { slotsByDate } = await computeAvailability(env, {
+      fromKey: candidates[0].key,
+      toKey: candidates[candidates.length - 1].key,
+      lessonType,
+      now,
+      ignoreHoldsOf: student.id,
+      location: top.location,
+      dates: new Set(candidates.map((candidate) => candidate.key))
+    });
+    for (const candidate of candidates) {
+      const match = (slotsByDate[candidate.key] ?? []).find((slot) => slot.startAt === candidate.startIso);
+      if (match) {
+        nextStartAt = match.startAt;
+        nextEndAt = match.endAt;
+        break;
+      }
+    }
   }
 
   return {
@@ -9322,7 +9375,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     const student = url.searchParams.get("student");
     // Each student's chosen splat travels with their lessons, so Inês sees it
     // beside their name.
-    const { results } = await env.DB.prepare(
+    const bookingsQuery = env.DB.prepare(
       `SELECT b.*, l.name AS lesson_name, COALESCE(s.nif, '') AS student_nif, COALESCE(s.mark, '') AS student_mark,
          (COALESCE(s.awaiting_welcome, 0) = 1 AND COALESCE(s.password_hash, '') = '' AND s.google_sub IS NULL AND s.last_login_at IS NULL) AS student_awaiting_welcome,
          -- Whether the student has ever come in, so a free lesson she added
@@ -9344,22 +9397,27 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     )
       .bind(from, ...(student ? [student, student] : []))
       .all();
-    // A lesson for a student with no email yet reads as having none, never as
-    // the key that stands in for it.
-    const bookings = (results ?? []).map(withRealEmail);
     // Payments to reconcile are her schedule's, not one student's history.
-    if (student) return json({ bookings }, 200, request, env);
+    if (student) {
+      const { results } = await bookingsQuery;
+      return json({ bookings: (results ?? []).map(withRealEmail) }, 200, request, env);
+    }
     const cutoff = new Date(Date.now() - 23 * 3600000).toISOString();
     // A refund Stripe failed stays until a new cancellation replaces it: the
     // money is back with her, and only she can settle it with the student.
-    const { results: reconciliation } = await env.DB.prepare(`SELECT id, reference, payment_status, same_day_fee_status, student_name, starts_at, stripe_payment_intent, same_day_fee_payment_intent FROM bookings
+    const [{ results }, { results: reconciliation }] = await Promise.all([
+      bookingsQuery,
+      env.DB.prepare(`SELECT id, reference, payment_status, same_day_fee_status, student_name, starts_at, stripe_payment_intent, same_day_fee_payment_intent FROM bookings
       WHERE (payment_status = 'processing' AND (charge_started_at IS NULL OR charge_started_at < ?))
          OR (same_day_fee_status = 'processing' AND (same_day_fee_started_at IS NULL OR same_day_fee_started_at < ?))
          OR payment_status = 'disputed'
          OR same_day_fee_status = 'disputed'
          OR EXISTS (SELECT 1 FROM booking_refunds WHERE booking_id = bookings.id AND status IN ('pending', 'failed'))`)
-      .bind(cutoff, cutoff).all();
-    return json({ bookings, manualPaymentReconciliation: reconciliation ?? [] }, 200, request, env);
+        .bind(cutoff, cutoff).all()
+    ]);
+    // A lesson for a student with no email yet reads as having none, never as
+    // the key that stands in for it.
+    return json({ bookings: (results ?? []).map(withRealEmail), manualPaymentReconciliation: reconciliation ?? [] }, 200, request, env);
   }
 
   if (request.method === "GET" && path === "/admin/availability") {

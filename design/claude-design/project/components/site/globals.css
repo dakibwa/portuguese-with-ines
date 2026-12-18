@@ -803,84 +803,156 @@ html[data-akibwa-project="true"] .akibwa-project-banner {
  * stay still. The one ambient motion on the site, kept to the two smallest
  * marks in it; pointing at the wordmark changes nothing.
  */
-@property --hat-hop {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
-@property --hat-side {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 1;
-}
-
-/* A hop is one arc, from 0 to 1: up and back, with the spring's give as it
-   lands; --hat-side picks which way it tips. Both are flat at 0 and 1, so the
-   side changes between hops without a mark. Without @property the hats simply
-   stay still. */
-.brand-wordmark__hat, .signature-hat {
-  --hat-lift: sin(var(--hat-hop) * 180deg);
-  translate: 0 calc(var(--hat-rise, -3px) * var(--hat-lift));
-  rotate: calc(var(--hat-turn) * var(--hat-side) * var(--hat-lift));
-}
-
-/* One bar of four seconds: hops of 380 ms, 260 ms apart, Português first. */
+/*
+ * Pure transform keyframes keep the four-second bar on the compositor thread
+ * instead of recalculating custom properties on the main thread every frame.
+ * Each hop is 380 ms (9.5% of the 4s bar), 260 ms apart, Português first,
+ * lifting to peak then settling through the soft spring's give, alternating
+ * which way it tips between hops.
+ */
 @keyframes wordmark-hat-idle-portugues {
   0% {
-    --hat-hop: 0;
-    --hat-side: 1;
-    animation-timing-function: var(--motion-spring);
+    transform: translateY(0) rotate(0deg);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  9.5% {
-    --hat-hop: 1;
-    --hat-side: 1;
-    animation-timing-function: step-end;
+  1.82% {
+    transform: translateY(-3px) rotate(-14deg);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.75, 0.7);
   }
 
+  4.37% {
+    transform: translateY(0) rotate(0deg);
+    animation-timing-function: ease-out;
+  }
+
+  5.84% {
+    transform: translateY(0.36px) rotate(1.67deg);
+    animation-timing-function: ease-in-out;
+  }
+
+  9.5%,
   13% {
-    --hat-hop: 0;
-    --hat-side: -1;
-    animation-timing-function: var(--motion-spring);
+    transform: translateY(0) rotate(0deg);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  14.82% {
+    transform: translateY(-3px) rotate(14deg);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.75, 0.7);
+  }
+
+  17.37% {
+    transform: translateY(0) rotate(0deg);
+    animation-timing-function: ease-out;
+  }
+
+  18.84% {
+    transform: translateY(0.36px) rotate(-1.67deg);
+    animation-timing-function: ease-in-out;
   }
 
   22.5%,
   100% {
-    --hat-hop: 1;
-    --hat-side: -1;
+    transform: translateY(0) rotate(0deg);
   }
 }
 
 @keyframes wordmark-hat-idle-ines {
-  0% {
-    --hat-hop: 0;
-    --hat-side: 1;
-    animation-timing-function: step-end;
-  }
-
+  0%,
   6.5% {
-    --hat-hop: 0;
-    --hat-side: 1;
-    animation-timing-function: var(--motion-spring);
+    transform: translateY(0) rotate(0deg);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  16% {
-    --hat-hop: 1;
-    --hat-side: 1;
-    animation-timing-function: step-end;
+  8.32% {
+    transform: translateY(-3px) rotate(12deg);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.75, 0.7);
   }
 
+  10.87% {
+    transform: translateY(0) rotate(0deg);
+    animation-timing-function: ease-out;
+  }
+
+  12.34% {
+    transform: translateY(0.36px) rotate(-1.43deg);
+    animation-timing-function: ease-in-out;
+  }
+
+  16%,
   19.5% {
-    --hat-hop: 0;
-    --hat-side: -1;
-    animation-timing-function: var(--motion-spring);
+    transform: translateY(0) rotate(0deg);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  21.32% {
+    transform: translateY(-3px) rotate(-12deg);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.75, 0.7);
+  }
+
+  23.87% {
+    transform: translateY(0) rotate(0deg);
+    animation-timing-function: ease-out;
+  }
+
+  25.34% {
+    transform: translateY(0.36px) rotate(1.43deg);
+    animation-timing-function: ease-in-out;
   }
 
   29%,
   100% {
-    --hat-hop: 1;
-    --hat-side: -1;
+    transform: translateY(0) rotate(0deg);
+  }
+}
+
+@keyframes wordmark-hat-idle-signature {
+  0%,
+  6.5% {
+    transform: translateY(0) rotate(0deg);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  8.32% {
+    transform: translateY(-0.16em) rotate(12deg);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.75, 0.7);
+  }
+
+  10.87% {
+    transform: translateY(0) rotate(0deg);
+    animation-timing-function: ease-out;
+  }
+
+  12.34% {
+    transform: translateY(0.019em) rotate(-1.43deg);
+    animation-timing-function: ease-in-out;
+  }
+
+  16%,
+  19.5% {
+    transform: translateY(0) rotate(0deg);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  21.32% {
+    transform: translateY(-0.16em) rotate(-12deg);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.75, 0.7);
+  }
+
+  23.87% {
+    transform: translateY(0) rotate(0deg);
+    animation-timing-function: ease-out;
+  }
+
+  25.34% {
+    transform: translateY(0.019em) rotate(1.43deg);
+    animation-timing-function: ease-in-out;
+  }
+
+  29%,
+  100% {
+    transform: translateY(0) rotate(0deg);
   }
 }
 
@@ -901,24 +973,16 @@ html[data-akibwa-project="true"] .akibwa-project-banner {
     inset: 0;
     clip-path: inset(-.5em -.5em .62em);
     transform-origin: .22em .27em;
-    --hat-rise: -.16em;
+    animation: wordmark-hat-idle-signature 4s linear infinite paused;
   }
   .signature-hat::before { content: "ê"; }
   .brand-wordmark__hat--portugues {
     animation: wordmark-hat-idle-portugues 4s linear infinite paused;
   }
 
-  .brand-wordmark__hat--ines, .signature-hat {
+  .brand-wordmark__hat--ines {
     animation: wordmark-hat-idle-ines 4s linear infinite paused;
   }
-}
-
-.brand-wordmark__hat--portugues {
-  --hat-turn: -14deg;
-}
-
-.brand-wordmark__hat--ines, .signature-hat {
-  --hat-turn: 12deg;
 }
 
 .site-nav {
@@ -2457,6 +2521,9 @@ html[data-akibwa-project="true"] .akibwa-project-banner {
 
 .faq-group {
   scroll-margin-top: calc(var(--header-height) + 20px);
+}
+
+.faq-index[data-ready] + .faq-groups .faq-group {
   animation: faq-group-in 240ms var(--motion-ease);
 }
 
@@ -3932,18 +3999,31 @@ dialog[open]::backdrop {
 .faq-search input { background: transparent; border: 0; width: 100%; min-width: 0; font: inherit; color: inherit; }
 .faq-search input::placeholder { color: var(--lavender-ink); font-size: .85rem; }
 .faq-picker { display: none; }
+/* Without JS, search and picker stay hidden and every topic remains visible.
+   With JS, the pre-paint script marks the document ready so the final topic
+   and phone picker lay out on the first frame without shifting. */
+:root:not([data-faq-ready]) .faq-index:not([data-ready]) :is(.faq-search, .faq-picker) { display: none; }
+:root[data-faq-ready] .faq-index:not([data-ready]) + .faq-groups .faq-group { display: none; }
+:root[data-faq-active="quick"] .faq-index:not([data-ready]) + .faq-groups #faq-quick,
+:root[data-faq-active="nerves"] .faq-index:not([data-ready]) + .faq-groups #faq-nerves,
+:root[data-faq-active="lessons"] .faq-index:not([data-ready]) + .faq-groups #faq-lessons,
+:root[data-faq-active="levels"] .faq-index:not([data-ready]) + .faq-groups #faq-levels,
+:root[data-faq-active="location"] .faq-index:not([data-ready]) + .faq-groups #faq-location,
+:root[data-faq-active="booking"] .faq-index:not([data-ready]) + .faq-groups #faq-booking,
+:root[data-faq-active="payment"] .faq-index:not([data-ready]) + .faq-groups #faq-payment,
+:root[data-faq-active="rescheduling"] .faq-index:not([data-ready]) + .faq-groups #faq-rescheduling { display: block; }
 .faq-index a { text-transform: none; letter-spacing: normal; font-size: .91rem; min-height: 48px; font-weight: 600; }
 .faq-index a span { width: 2rem; }
 .faq-row[open] summary { font-weight: 700; }
 @media (max-width: 820px) {
-  .faq-index[data-ready] { padding-block: 1.25rem .5rem; }
-  .faq-index[data-ready] .faq-index__sticky {
+  :is(.faq-index[data-ready], :root[data-faq-ready] .faq-index) { padding-block: 1.25rem .5rem; }
+  :is(.faq-index[data-ready], :root[data-faq-ready] .faq-index) .faq-index__sticky {
     display: grid;
     align-items: start;
     grid-template-columns: minmax(0, 1fr);
     gap: .8rem;
   }
-  .faq-picker {
+  :is(.faq-index[data-ready], :root[data-faq-ready] .faq-index) .faq-picker {
     display: flex;
     justify-content: space-between;
     background: var(--lavender-soft);
@@ -3955,8 +4035,8 @@ dialog[open]::backdrop {
   .faq-picker svg { flex: none; }
   .faq-picker[aria-expanded=true] { background: var(--blue-deep); color: var(--paper-light); }
   .faq-picker[aria-expanded=true] svg { transform: rotate(180deg); }
-  .faq-picker[aria-expanded=false] ~ ol, .faq-hero h1 span { display: none; }
-  .faq-index[data-ready] ol {
+  :is(.faq-index[data-ready], :root[data-faq-ready] .faq-index) .faq-picker[aria-expanded=false] ~ ol, .faq-hero h1 span { display: none; }
+  :is(.faq-index[data-ready], :root[data-faq-ready] .faq-index) ol {
     grid-column: 1 / -1;
     gap: .25rem .6rem;
     padding: .45rem;
@@ -3964,15 +4044,15 @@ dialog[open]::backdrop {
     border-radius: var(--squiggle-field);
     background: var(--paper-light);
   }
-  .faq-index[data-ready] #faq-topics li { border: 0; padding: 0; }
-  .faq-index[data-ready] a { border-radius: var(--squiggle-pill); padding: .5rem .75rem; }
-  .faq-index[data-ready] a[aria-current] { color: var(--ink); background: var(--lavender-soft); }
-  .faq-index[data-ready] a span { display: none; }
+  :is(.faq-index[data-ready], :root[data-faq-ready] .faq-index) #faq-topics li { border: 0; padding: 0; }
+  :is(.faq-index[data-ready], :root[data-faq-ready] .faq-index) a { border-radius: var(--squiggle-pill); padding: .5rem .75rem; }
+  :is(.faq-index[data-ready], :root[data-faq-ready] .faq-index) a[aria-current] { color: var(--ink); background: var(--lavender-soft); }
+  :is(.faq-index[data-ready], :root[data-faq-ready] .faq-index) a span { display: none; }
   @media (max-width: 539px) {
-    .faq-index[data-ready] ol { grid-template-columns: minmax(0, 1fr); }
+    :is(.faq-index[data-ready], :root[data-faq-ready] .faq-index) ol { grid-template-columns: minmax(0, 1fr); }
   }
   @media (min-width: 640px) {
-    .faq-index[data-ready] .faq-index__sticky { grid-template-columns: minmax(0, 1fr) 17.25rem; }
+    :is(.faq-index[data-ready], :root[data-faq-ready] .faq-index) .faq-index__sticky { grid-template-columns: minmax(0, 1fr) 17.25rem; }
   }
   .faq-hero h1 { font-size: clamp(2rem, 8.8vw, 3.25rem); }
   .faq-group__header h2 { font-size: clamp(1.65rem, 6.6vw, 2.25rem); }
@@ -3999,5 +4079,5 @@ dialog[open]::backdrop {
     text-transform: none;
     letter-spacing: normal;
   }
-  .faq-index[data-ready] + .faq-groups .faq-group__header { position: absolute; overflow: hidden; width: 1px; height: 1px; padding: 0; clip-path: inset(50%); }
+  :is(.faq-index[data-ready], :root[data-faq-ready] .faq-index) + .faq-groups .faq-group__header { position: absolute; overflow: hidden; width: 1px; height: 1px; padding: 0; clip-path: inset(50%); }
 }

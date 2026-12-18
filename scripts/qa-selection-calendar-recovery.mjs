@@ -39,54 +39,70 @@ async function fixture(width, reply = async () => null, signed = true) {
     }
   });
   const errors = [];
+  let inflight = 0;
+  const idleWaiters = [];
+  const waitForRoutes = () => inflight === 0 ? Promise.resolve() : new Promise(done => idleWaiters.push(done));
   await context.route(url => /^\/(me(?:\/|$)|auth\/|lesson-types$|availability$|bookings(?:\/|$)|series\/|admin\/)/.test(url.pathname), async route => {
-    const request = route.request(), path = new URL(request.url()).pathname;
-    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
-    const answer = await reply(path, request);
-    if (answer?.abort) return route.abort();
-    if (answer) return route.fulfill({ headers: cors, ...answer });
-    if (request.method() === "GET") {
-      if (path === "/me/expressions") return route.fulfill({ json: { expression: null, canPick: false, hasPublished: false, shuffleLabels: [] } });
-      if (path === "/me/homework") return route.fulfill({ json: { homework: [] } });
-      if (path === "/me") return route.fulfill({ headers: cors, json: { student, bookings: [lesson], series: [], sameDayFeeCents: 500 } });
-      if (path === "/me/recurring-rates") return route.fulfill({ headers: cors, json: { rates: {} } });
-      if (path === "/lesson-types") return route.fulfill({ headers: cors, json: { lessonTypes: types, postpay: false, paymentReady: true } });
-      if (path === "/availability" || path === "/admin/lesson-availability") return route.fulfill({ headers: cors, json: { slotsByDate: {}, horizonDays: 84, timeZone: "Europe/Lisbon" } });
-      if (path === "/bookings/fixture") return route.fulfill({ headers: cors, json: { booking: lesson, isPast: false, sameDayFeeApplies: false } });
-      if (path === "/admin/availability") return route.fulfill({ headers: cors, json: { rules: [], exceptions: [] } });
-      // Her add-a-lesson form asks for her students when she reaches the email.
-      if (path === "/admin/students") return route.fulfill({ headers: cors, json: { students: [], cardsAccepted: false } });
-      // An open student card is their dashboard, and reads their plan and notes.
-      if (/^\/admin\/students\/[^/]+\/notes$/.test(path)) return route.fulfill({ headers: cors, json: { plan: "", planUpdatedAt: null, lessons: [] } });
-      if (path === "/admin/bookings") return route.fulfill({ headers: cors, json: { bookings: [] } });
-      if (path === "/admin/google-calendar") return route.fulfill({ headers: cors, json: { configured: false, connected: false, needsReconnect: false, pending: 0 } });
-      if (path === "/admin/exceptions/stretch") return route.fulfill({ headers: cors, json: { stretches: [] } });
-      if (path === "/admin/waitlist") return route.fulfill({ headers: cors, json: { entries: [] } });
-      if (path === "/admin/settings") return route.fulfill({ headers: cors, json: { settings: {} } });
-      if (path === "/admin/lesson-types") return route.fulfill({ headers: cors, json: { lessonTypes: [] } });
-      if (path === "/admin/snippets") return route.fulfill({ headers: cors, json: { snippets: [], limit: 30 } });
-      if (path === "/admin/series") return route.fulfill({ headers: cors, json: { series: [] } });
+    inflight += 1;
+    try {
+      const request = route.request(), path = new URL(request.url()).pathname;
+      if (request.method() === "OPTIONS") return await route.fulfill({ status: 204, headers: cors });
+      const answer = await reply(path, request);
+      if (answer?.abort) return await route.abort();
+      if (answer) return await route.fulfill({ headers: cors, ...answer });
+      if (request.method() === "GET") {
+        if (path === "/me/expressions") return await route.fulfill({ json: { expression: null, canPick: false, hasPublished: false, shuffleLabels: [] } });
+        if (path === "/me/homework") return await route.fulfill({ json: { homework: [] } });
+        if (path === "/me") return await route.fulfill({ headers: cors, json: { student, bookings: [lesson], series: [], sameDayFeeCents: 500 } });
+        if (path === "/me/recurring-rates") return await route.fulfill({ headers: cors, json: { rates: {} } });
+        if (path === "/lesson-types") return await route.fulfill({ headers: cors, json: { lessonTypes: types, postpay: false, paymentReady: true } });
+        if (path === "/availability" || path === "/admin/lesson-availability") return await route.fulfill({ headers: cors, json: { slotsByDate: {}, horizonDays: 84, timeZone: "Europe/Lisbon" } });
+        if (path === "/bookings/fixture") return await route.fulfill({ headers: cors, json: { booking: lesson, isPast: false, sameDayFeeApplies: false } });
+        if (path === "/admin/availability") return await route.fulfill({ headers: cors, json: { rules: [], exceptions: [] } });
+        // Her add-a-lesson form asks for her students when she reaches the email.
+        if (path === "/admin/students") return await route.fulfill({ headers: cors, json: { students: [], cardsAccepted: false } });
+        // An open student card is their dashboard, and reads their plan and notes.
+        if (/^\/admin\/students\/[^/]+\/notes$/.test(path)) return await route.fulfill({ headers: cors, json: { plan: "", planUpdatedAt: null, lessons: [] } });
+        if (path === "/admin/bookings") return await route.fulfill({ headers: cors, json: { bookings: [] } });
+        if (path === "/admin/google-calendar") return await route.fulfill({ headers: cors, json: { configured: false, connected: false, needsReconnect: false, pending: 0 } });
+        if (path === "/admin/exceptions/stretch") return await route.fulfill({ headers: cors, json: { stretches: [] } });
+        if (path === "/admin/waitlist") return await route.fulfill({ headers: cors, json: { entries: [] } });
+        if (path === "/admin/settings") return await route.fulfill({ headers: cors, json: { settings: {} } });
+        if (path === "/admin/lesson-types") return await route.fulfill({ headers: cors, json: { lessonTypes: [] } });
+        if (path === "/admin/snippets") return await route.fulfill({ headers: cors, json: { snippets: [], limit: 30 } });
+        if (path === "/admin/series") return await route.fulfill({ headers: cors, json: { series: [] } });
+      }
+      errors.push(`Unexpected ${request.method()} ${path}`);
+      return await route.abort();
+    } finally {
+      inflight -= 1;
+      if (inflight === 0) while (idleWaiters.length) idleWaiters.shift()();
     }
-    errors.push(`Unexpected ${request.method()} ${path}`);
-    return route.abort();
   });
   const page = await context.newPage();
   page.setDefaultTimeout(7000);
   page.on("pageerror", error => errors.push(error.message));
   await page.clock.setFixedTime(new Date("2026-10-02T10:00:00Z"));
-  return { page, context, errors };
+  return { page, context, errors, waitForRoutes };
 }
 
 async function check(state) {
-  await state.page.waitForLoadState("networkidle");
-  // Next schedules link prefetch during browser idle time. Settle that work
-  // before a hard reload, which otherwise interrupts it in WebKit.
-  await state.page.evaluate(() => new Promise(resolve => {
-    const finish = () => requestAnimationFrame(() => resolve(null));
-    if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(finish);
-    else finish();
-  }));
-  await state.page.waitForLoadState("networkidle");
+  if (engine === "webkit") {
+    await state.page.waitForLoadState("networkidle");
+    // Next schedules link prefetch during browser idle time. Settle that work
+    // before a hard reload, which otherwise interrupts it in WebKit.
+    await state.page.evaluate(() => new Promise(resolve => {
+      const finish = () => requestAnimationFrame(() => resolve(null));
+      if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(finish);
+      else finish();
+    }));
+    await state.page.waitForLoadState("networkidle");
+  } else {
+    await state.page.waitForLoadState("load");
+    await state.waitForRoutes();
+    await state.page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(null)))));
+    await state.waitForRoutes();
+  }
   assert.deepEqual(state.errors, []);
   const layout = await state.page.evaluate(() => ({
     width: innerWidth,

@@ -5,11 +5,16 @@ import {
   BOOKING_CONFIGURED,
   BOOKING_HORIZON_DAYS_FALLBACK,
   CONTACT_WHATSAPP_NUMBER,
+  DEFAULT_CONTACT_EMAIL,
+  DEFAULT_PORTO_ADDRESS,
   NO_SHOW_FEE_CENTS,
   NOTICE_HOURS,
   SAME_DAY_RESCHEDULE_FEE_CENTS,
+  whatsappUrlFor,
 } from "@/lib/config";
-import { listLessonTypes, type BookingTerms, type ExpressionOfTheWeek, type LessonType, type LessonTypesResponse } from "@/lib/booking-api";
+
+export { whatsappUrlFor };
+import { listLessonTypes, type BookingTerms, type ExpressionOfTheWeek, type LessonType, type LessonTypesResponse } from "@/lib/lesson-types-api";
 import { staticLessonTypes } from "@/lib/lesson-products";
 import type { AdminLessonType, AdminSettings } from "@/lib/admin-api";
 
@@ -27,9 +32,6 @@ export type LiveSiteConfig = {
   expressionsOpenToStudents?: boolean;
   expressionOfTheWeek?: ExpressionOfTheWeek | null;
 };
-
-const DEFAULT_CONTACT_EMAIL = "aprenderportugues.ines@gmail.com";
-const DEFAULT_PORTO_ADDRESS = "Época, Rua do Rosário, 22, Porto, Portugal";
 
 export const STATIC_SITE_CONFIG: LiveSiteConfig = {
   lessonTypes: staticLessonTypes,
@@ -159,11 +161,6 @@ export function useLiveSiteConfig(enabled = true): LiveSiteConfig {
     void loadLiveLessonTypes().catch(() => {});
   }, [enabled]);
   return snapshot;
-}
-
-export function whatsappUrlFor(phone: string) {
-  const digits = phone.replace(/\D/g, "");
-  return digits ? `https://wa.me/${digits}` : `https://wa.me/${CONTACT_WHATSAPP_NUMBER.replace(/\D/g, "")}`;
 }
 
 const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];

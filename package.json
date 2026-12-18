@@ -21,7 +21,7 @@
     "worker:dry-run": "wrangler deploy --config workers/booking/wrangler.jsonc --dry-run",
     "worker:deploy": "wrangler deploy --config workers/booking/wrangler.jsonc",
     "worker:tail": "wrangler tail --config workers/booking/wrangler.jsonc",
-    "test:booking": "node workers/booking/test.mjs && node workers/booking/integration-test.mjs && node workers/booking/series-extension-test.mjs && node workers/booking/google-calendar-test.mjs && node workers/booking/meeting-service-test.mjs && node workers/booking/tenancy-test.mjs",
+    "test:booking": "node -e 'import(\"node:child_process\").then(async ({ spawn }) => { const files = [\"test.mjs\", \"integration-test.mjs\", \"series-extension-test.mjs\", \"google-calendar-test.mjs\", \"meeting-service-test.mjs\", \"tenancy-test.mjs\"]; const runs = await Promise.all(files.map((f) => new Promise((resolve) => { const p = spawn(process.execPath, [\"workers/booking/\" + f], { stdio: [\"ignore\", \"pipe\", \"pipe\"] }); let out = \"\", err = \"\"; p.stdout.on(\"data\", (d) => out += d); p.stderr.on(\"data\", (d) => err += d); p.on(\"close\", (code) => resolve({ f, code: code ?? 1, out, err })); }))); for (const r of runs) { if (r.out) process.stdout.write(r.out); if (r.err) process.stderr.write(r.err); } process.exit(runs.some((r) => r.code !== 0) ? 1 : 0); })'",
     "worker:www:dry-run": "wrangler deploy --config workers/www-redirect/wrangler.jsonc --dry-run",
     "worker:www:deploy": "wrangler deploy --config workers/www-redirect/wrangler.jsonc",
     "test:www-redirect": "node workers/www-redirect/test.mjs",
