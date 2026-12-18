@@ -259,27 +259,6 @@ jobs:
           include-hidden-files: true
           retention-days: 1
 
-  # The live Worker, once this release's own has shipped: it answers, has
-  # lessons to offer, sends real email, and its Stripe mode matches the key the
-  # site was built with. The script uses nothing but Node, so nothing is
-  # installed.
-  booking:
-    name: Check the live booking Worker
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    needs: worker
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Check the booking Worker is healthy
-        run: npm run check:booking
-
   # The customer journeys, against the built export this release publishes and
   # the Worker it will talk to. They once ran only locally and rotted silently,
   # so a broken journey blocks the release. Kept lean (13 October 2026, Dan:
@@ -288,19 +267,14 @@ jobs:
   # one phone width. Money, clashes and clock changes are proven by the Worker
   # and calendar unit tests, not repeated here.
   #
-  # Each line below is one machine's share, run one after another on a machine
-  # of its own, so the journeys keep the quiet conditions they were written
-  # for. (Run side by side on one machine, the teacher's journey lost a race
-  # with itself.) The shares are balanced by how long each journey takes, which
-  # every run lists on its summary page: when one grows, move a journey to a
-  # lighter line. A journey that is on no line is never run.
   # Mocked fixture journeys depend only on the built export (`build`), so they
   # start immediately without waiting for the Worker deploy. Skipped when the
   # exact built export already passed every fixture journey (`proved == 'true'`).
   # Kept to 4 shards (+ 1 journeys-live = 5 runners total) so GitHub Actions
-  # provisions all 5 immediately without queueing a 6th runner. Teacher calendar
-  # and transition checks stay serial on their own shards; the 4th shard runs
-  # 3 isolated reduced-motion mocked lanes concurrently across the 4-vCPU runner.
+  # provisions all 5 immediately without queueing a 6th runner. `;` separates
+  # sequential stages (so teacher calendar and transition journeys run solo in
+  # quiet conditions) and `|` runs at most 2 isolated reduced-motion mocked
+  # lanes concurrently across the 4-vCPU runner (2 vCPUs per Chromium).
   journeys-site:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -310,10 +284,10 @@ jobs:
       fail-fast: false
       matrix:
         checks:
-          - "qa-teacher-calendar:1/2 qa-meet-links"
-          - "qa-teacher-calendar:2/2 qa-auth-recovery"
-          - "qa-transition-kit qa-student-nif qa-payment-recovery"
-          - "qa-selection-calendar-recovery check-portfolio-banner | qa-request-recovery qa-workspace-navigation | qa-expression-translations qa-booking-selection qa-profile-rates"
+          - "qa-teacher-calendar:1/2 ; qa-meet-links | qa-profile-rates check-portfolio-banner"
+          - "qa-teacher-calendar:2/2 ; qa-booking-selection | qa-auth-recovery"
+          - "qa-transition-kit ; qa-workspace-navigation | qa-student-nif qa-payment-recovery"
+          - "qa-selection-calendar-recovery | qa-request-recovery qa-expression-translations"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -378,42 +352,45 @@ jobs:
             echo "| --- | --- | --- |"
           } >> "$GITHUB_STEP_SUMMARY"
           tmp_dir=$(mktemp -d)
-          IFS='|' read -r -a lanes <<< "$CHECKS"
-          pids=()
-          for idx in "${!lanes[@]}"; do
-            (
-              lane_log="$tmp_dir/lane-$idx.log"
-              lane_sum="$tmp_dir/lane-$idx.sum"
-              lane_fail="$tmp_dir/lane-$idx.fail"
-              for check in ${lanes[$idx]}; do
-                start=$SECONDS
-                script="${check%%:*}"
-                shard=""
-                [ "$script" != "$check" ] && shard="${check#*:}"
-                {
-                  echo "::group::$check"
-                  if QA_BASE_URL=http://localhost:3000 QA_SHARD="$shard" node "scripts/$script.mjs"; then
-                    result="passed"
-                  else
-                    result="FAILED"
-                    echo "$check" >> "$lane_fail"
-                  fi
-                  echo "::endgroup::"
-                  echo "$check $result in $((SECONDS - start))s"
-                } >> "$lane_log" 2>&1
-                echo "| $check | $result | $((SECONDS - start)) |" >> "$lane_sum"
-              done
-            ) &
-            pids+=("$!")
-          done
-          for pid in "${pids[@]}"; do
-            wait "$pid" || true
-          done
           failed=""
-          for idx in "${!lanes[@]}"; do
-            [ -f "$tmp_dir/lane-$idx.log" ] && cat "$tmp_dir/lane-$idx.log"
-            [ -f "$tmp_dir/lane-$idx.sum" ] && cat "$tmp_dir/lane-$idx.sum" >> "$GITHUB_STEP_SUMMARY"
-            [ -f "$tmp_dir/lane-$idx.fail" ] && failed="$failed $(tr '\n' ' ' < "$tmp_dir/lane-$idx.fail")"
+          IFS=';' read -r -a stages <<< "$CHECKS"
+          for sidx in "${!stages[@]}"; do
+            IFS='|' read -r -a lanes <<< "${stages[$sidx]}"
+            pids=()
+            for lidx in "${!lanes[@]}"; do
+              (
+                lane_log="$tmp_dir/s${sidx}-l${lidx}.log"
+                lane_sum="$tmp_dir/s${sidx}-l${lidx}.sum"
+                lane_fail="$tmp_dir/s${sidx}-l${lidx}.fail"
+                for check in ${lanes[$lidx]}; do
+                  start=$SECONDS
+                  script="${check%%:*}"
+                  shard=""
+                  [ "$script" != "$check" ] && shard="${check#*:}"
+                  {
+                    echo "::group::$check"
+                    if QA_BASE_URL=http://localhost:3000 QA_SHARD="$shard" node "scripts/$script.mjs"; then
+                      result="passed"
+                    else
+                      result="FAILED"
+                      echo "$check" >> "$lane_fail"
+                    fi
+                    echo "::endgroup::"
+                    echo "$check $result in $((SECONDS - start))s"
+                  } >> "$lane_log" 2>&1
+                  echo "| $check | $result | $((SECONDS - start)) |" >> "$lane_sum"
+                done
+              ) &
+              pids+=("$!")
+            done
+            for pid in "${pids[@]}"; do
+              wait "$pid" || true
+            done
+            for lidx in "${!lanes[@]}"; do
+              [ -f "$tmp_dir/s${sidx}-l${lidx}.log" ] && cat "$tmp_dir/s${sidx}-l${lidx}.log"
+              [ -f "$tmp_dir/s${sidx}-l${lidx}.sum" ] && cat "$tmp_dir/s${sidx}-l${lidx}.sum" >> "$GITHUB_STEP_SUMMARY"
+              [ -f "$tmp_dir/s${sidx}-l${lidx}.fail" ] && failed="$failed $(tr '\n' ' ' < "$tmp_dir/s${sidx}-l${lidx}.fail")"
+            done
           done
           rm -rf "$tmp_dir"
           if [ -n "${failed// /}" ]; then
@@ -421,8 +398,9 @@ jobs:
             exit 1
           fi
 
-  # qa-flow also talks to the deployed Worker, so it runs on every release once
-  # both the Worker and the built export are ready.
+  # The live Worker health probe and qa-flow run together on every release once
+  # both the Worker and the built export are ready, keeping total concurrent
+  # journey runners at 5 so no shard waits in queue.
   journeys-live:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -438,6 +416,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Check the booking Worker is healthy
+        run: npm run check:booking
 
       - name: Restore installed dependencies
         id: modules
@@ -491,12 +472,11 @@ jobs:
     name: Publish to Cloudflare Pages (live)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [checks, build, booking, journeys-site, journeys-live]
+    needs: [checks, build, journeys-site, journeys-live]
     if: >-
       ${{ !failure() && !cancelled()
         && needs.checks.result == 'success'
         && needs.build.result == 'success'
-        && needs.booking.result == 'success'
         && needs.journeys-live.result == 'success'
         && (needs.journeys-site.result == 'success' || (needs.journeys-site.result == 'skipped' && needs.build.outputs.proved == 'true')) }}
     steps:
