@@ -2082,8 +2082,7 @@ html:active-view-transition-type(document)::view-transition-new(root) {
 }
 
 .lesson-product__pricing,
-.lesson-product__description,
-.lesson-product__action {
+.lesson-product__description {
   position: relative;
   z-index: 1;
 }
@@ -2092,6 +2091,7 @@ html:active-view-transition-type(document)::view-transition-new(root) {
    the button, answers the hover. */
 .lesson-product__link::after {
   position: absolute;
+  z-index: 2;
   inset: 0;
   content: "";
 }
@@ -3271,11 +3271,11 @@ dialog[open]::backdrop {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
-  border: 1px solid rgba(245, 236, 217, 0.45);
-  border-radius: var(--squiggle-thumb);
+  border: 0;
+  border-radius: var(--squiggle-button);
   padding: 0 1rem;
-  background: rgba(245, 236, 217, 0.06);
-  color: inherit;
+  background: var(--paper-light);
+  color: var(--blue-deep);
   cursor: pointer;
   gap: 0.4rem;
   font-family: var(--ui);
@@ -3283,13 +3283,13 @@ dialog[open]::backdrop {
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  transition: background var(--motion-surface) var(--motion-ease), border-color var(--motion-surface) var(--motion-ease);
+  transition: background var(--motion-surface) var(--motion-ease), border-radius var(--motion-surface) var(--motion-ease);
 }
 
 .site-footer__menu:hover,
 .site-footer__menu:focus-visible {
-  border-color: var(--paper);
-  background: rgba(245, 236, 217, 0.16);
+  background: var(--lavender-soft);
+  border-radius: var(--squiggle-button-shift);
 }
 
 @media (max-width: 599px) {

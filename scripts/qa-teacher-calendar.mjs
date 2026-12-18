@@ -767,7 +767,7 @@ try {
     state.studentsReply = undefined;
     await students.getByRole("button", { name: "Try again", exact: true }).click();
     await expect(students.getByRole("alert")).toHaveCount(0);
-    // Desktop shows side-by-side master-detail split; phone shows clean stacked cards.
+    // On a phone, pick a student from the list and return to the same filter.
     if (width === 1280) {
       await expect(students.locator(".teacher-students-master .teacher-master-row")).toHaveCount(3);
       await expect(students.locator(".teacher-students-detail .teacher-student")).toHaveCount(1);
@@ -784,9 +784,14 @@ try {
       await students.locator(".teacher-filter-chip").filter({ hasText: "All" }).click();
       await expect(students.locator(".teacher-students-master .teacher-master-row")).toHaveCount(3);
     } else {
-      await expect(students.locator(".teacher-students__stacked .teacher-student")).toHaveCount(3);
-      await expect(studentRow(page, "Alex")).toBeVisible();
-      await expect(studentRow(page, "Sam Known")).toContainText("4 lessons · 4.5h taught");
+      const filters = students.locator(".teacher-students__filter");
+      await expect(students.locator(".teacher-master-row")).toHaveCount(3);
+      await filters.click();
+      await students.locator(".teacher-filter-chip").filter({ hasText: "Weekly" }).click();
+      await openStudentCard(page, "Alex");
+      await students.getByRole("button", { name: "Students", exact: true }).click();
+      await expect(filters).toContainText("Weekly");
+      await expect(students.locator(".teacher-master-row")).toHaveCount(1);
     }
     await noOverflow(page);
     await page.getByRole("tab", { name: "Receipts", exact: true }).click();

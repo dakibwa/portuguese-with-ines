@@ -3299,15 +3299,15 @@ p.lesson-when > span {
   display: flex;
   overflow: hidden;
   justify-content: center;
-  min-height: 56px;
+  min-height: 46px;
   align-items: center;
-  border: 2px solid var(--coral-action);
-  /* A gentler hand than the coral buttons take. The frame holds a rectangle
-     drawn by Google, and the full button squiggle around a straight edge reads
-     as a mistake rather than a choice. */
   border-radius: var(--squiggle-thumb);
-  padding: 3px;
-  background: #fff;
+  background: white;
+}
+
+.google-signin__frame:focus-within {
+  outline: 2px solid var(--blue-deep);
+  outline-offset: 3px;
 }
 
 .google-signin__divider {
@@ -5405,7 +5405,7 @@ p.lesson-when > span {
   }
 
   .booking-provider {
-    padding-top: 1.75rem;
+    padding-top: 1rem;
   }
 
   .manage-booking__actions .button {
@@ -5429,6 +5429,56 @@ p.lesson-when > span {
   .slot-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+/* Booking on a phone is one continuous choice of lesson, day and time.
+   Keep booked days in Your lessons tall enough for their times. */
+@container booking (max-width: 699.98px) {
+  .booking-confirmation-summary,
+  .unified-calendar.unified-calendar--booking {
+    background: var(--sheet);
+    border-radius: var(--squiggle-panel);
+    padding: var(--pad-card);
+    row-gap: .85rem;
+  }
+  .booking-confirmation-summary > .booking-bar--review,
+  .unified-calendar--booking > :is(.booking-bar, .calendar-panel, .unified-calendar__panel) {
+    padding: 0;
+    border: 0;
+    background: none;
+    border-radius: 0;
+    overflow: visible;
+  }
+  .booking-confirmation-summary .booking-selection-summary {
+    border: 0;
+    padding: .55rem .3rem;
+    background: var(--raised);
+    gap: .55rem;
+  }
+  .booking-confirmation-summary .booking-add-lesson {
+    min-height: 46px;
+    grid-template-columns: auto auto;
+    justify-content: center;
+    padding: .45rem .8rem;
+    font: 650 .88rem/1.25 var(--ui);
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .booking-confirmation-summary .booking-add-lesson__mark { width: auto; height: auto; background: none; }
+  .unified-calendar--booking > .calendar-panel,
+  .unified-calendar--booking > .unified-calendar__panel {
+    border-top: 1px solid var(--rule-soft);
+    padding-top: .7rem;
+  }
+  .unified-calendar--booking .calendar-week + .calendar-week { margin-top: .24rem; }
+  .unified-calendar--booking .calendar-week button:not(.has-booking) { min-height: 48px; }
+  .unified-calendar--booking .unified-calendar__panel-head { margin-bottom: .5rem; }
+  .unified-calendar--booking .unified-calendar__availability { border: 0; padding-top: 0; }
+  .unified-calendar--booking .slot-grid {
+    margin-top: 0;
+    grid-template-columns: repeat(auto-fill, minmax(4.45rem, 1fr));
+  }
+  .unified-calendar--booking .unified-calendar__change-date { background: var(--raised); }
 }
 
 /* A phone turned sideways is short, so the banner keeps the wide screens' one

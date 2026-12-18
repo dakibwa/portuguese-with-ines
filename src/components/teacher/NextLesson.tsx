@@ -1,7 +1,7 @@
 "use client";
 
 import { LESSON_AREA } from "@/lib/tutor";
-import { Globe, UserRound } from "lucide-react";
+import { ChevronRight, Globe, UserRound } from "lucide-react";
 import { type AdminBooking } from "@/lib/admin-api";
 import { formatSlotTime } from "@/lib/booking-api";
 import { meetingHref } from "@/components/MeetingLink";
@@ -51,6 +51,7 @@ export function NextLesson({
         <p className="teacher-eyebrow" id="teacher-next-title">
           {live ? "Happening now" : "Next lesson"}
           {laterToday ? <span className="teacher-next__more"> · {laterToday} more today</span> : null}
+          {shownAsAdded(next) ? <span className="teacher-next__added">Added by you</span> : null}
         </p>
         <div className="teacher-next__row">
           {onOpenStudent && next.student_id ? (
@@ -77,7 +78,6 @@ export function NextLesson({
               )}
               {porto ? LESSON_AREA : "Online"}
             </span>
-            {shownAsAdded(next) ? <span className="teacher-next__added">Added by you</span> : null}
           </button>
         </div>
       </div>
@@ -99,13 +99,15 @@ export function NextLesson({
       ) : null}
     </section>
     {laterToday > 0 && <section className="teacher-agenda" aria-label="Later today">
-      <h3 className="teacher-eyebrow">Later today</h3>
+      <div className="teacher-agenda__heading">
+        <h3 className="teacher-eyebrow">Later today</h3>
+        <a href="#teacher-week-title" className="teacher-quiet">See timetable</a>
+      </div>
       {later.map((lesson) => <button className="profile-line" type="button" key={lesson.id} onClick={() => onOpen(lesson)}>
         <strong>{formatSlotTime(lesson.starts_at)}</strong>
         <span>{lesson.student_name}<small>{lesson.location === "porto" ? LESSON_AREA : "Online"} · {Math.round((Date.parse(lesson.ends_at) - Date.parse(lesson.starts_at)) / 60000)} mins</small></span>
-        <span aria-hidden>›</span>
+        <ChevronRight size={17} aria-hidden />
       </button>)}
-      <a href="#teacher-week-title" className="teacher-quiet">See timetable ↓</a>
     </section>}
     </>
   );

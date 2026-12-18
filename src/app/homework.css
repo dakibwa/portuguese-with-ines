@@ -157,7 +157,7 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
 .homework-option {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 48px; padding: 0.55rem 1.15rem; border: 0;
   border-radius: var(--squiggle-button-alt); background: var(--raised); color: var(--ink); cursor: pointer;
-  font: 700 0.76rem/1.2 var(--ui); letter-spacing: 0.08em; text-transform: uppercase; transition: background 140ms ease, color 140ms ease, transform 140ms ease;
+  font: 700 0.76rem/1.2 var(--ui); letter-spacing: 0.08em; text-transform: uppercase; transition: background 140ms ease, color 140ms ease, border-radius var(--motion-surface) var(--motion-ease);
 }
 .homework-option:has(:focus-visible) { outline: 2px solid var(--coral); outline-offset: 5px; box-shadow: 0 0 0 2px var(--paper-light), 0 0 0 5px var(--blue-deep); }
 .homework-option:has(input:disabled) { opacity: 0.55; cursor: default; }
@@ -168,14 +168,14 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
 .homework-choices--wide button { font-size: 0.98rem; white-space: nowrap; }
 .homework-choices button {
   min-height: 60px; padding: 0.5rem; border: 1px solid transparent; border-radius: var(--squiggle-chip); background: var(--raised); color: var(--ink); cursor: pointer;
-  font: 700 1.05rem/1.2 var(--ui); font-variant-numeric: tabular-nums; transition: background 120ms ease, color 120ms ease, transform 120ms ease;
+  font: 700 1.05rem/1.2 var(--ui); font-variant-numeric: tabular-nums; transition: background 120ms ease, color 120ms ease, border-radius var(--motion-surface) var(--motion-ease);
 }
 .homework-choices button:nth-child(even) { border-radius: var(--squiggle-button-alt); }
 /* Pointing washes a blob lilac; only the chosen one is blue, and a phone's
    last tap never leaves a second blob looking chosen. */
 @media (hover: hover) {
-  .homework-choices button:hover { background: var(--lavender-soft); transform: translateY(-1px); }
-  .homework-option:hover { background: var(--blue-deep); color: var(--paper-light); transform: translateY(-1px); }
+  .homework-choices button:hover { background: var(--lavender); border-radius: var(--squiggle-button-shift); }
+  .homework-option:hover { background: var(--blue-deep); color: var(--paper-light); border-radius: var(--squiggle-button-alt-shift); }
 }
 .homework-choices button.is-selected, .homework-choices button.is-selected:hover { background: var(--blue-deep); color: var(--paper-light); }
 .homework-choices--small { display: flex; flex-wrap: wrap; align-items: center; justify-self: start; width: auto; gap: 0.4rem; }
@@ -551,7 +551,7 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .homework-back svg { transition: none; }
+  .homework-back svg, .homework-choices button, .homework-option { transition: none; }
   .homework-back:hover:not(:disabled) svg { transform: none; }
 }
 

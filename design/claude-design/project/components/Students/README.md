@@ -1,17 +1,15 @@
 # Students
 
-Inês's Students tab: find a student, filter by chip (`All`, `Active`, `Weekly`, `Needs attention`, `Dormant`), add one, see how many are all set, and work side by side on desktop in a master-detail split (or stacked cards on a phone).
+Use one list of students. On desktop it sits beside the open profile. On phones, tap a row to see the profile and use Students to return to the same list and filter.
 
-**Markup:** `<section class="teacher-students">`: the search field and coral `Add a student`, `.teacher-filter-chips`, the progress line (`1 of 3 students are all set` over a coral bar), then `.teacher-students-split` pairing `.teacher-students-master` (`.teacher-master-row` compact rows showing avatar, name, tags and taught glance line) with `.teacher-students-detail` holding the open `li.teacher-student` card. On `< 960px`, `.teacher-students__stacked` stacks full-width student cards.
-
-- Each student row and open card shows the compact taught glance line (`X lessons · Yh taught`) once they have completed lessons.
-- Filter chips (`All`, `Active`, `Weekly`, `Needs attention`, plus `Dormant` when any exist) sit on `raised` (`squiggle-chip`) and fill `blue-deep` with `paper-light` text when active.
-- Cards are `sheet` with 1px `rule`, `squiggle-panel`, flat with no shadows.
-- The Students badge counts only real to-dos; a student with no email is set up, not unfinished.
+- Lead with search and Add a student. On smaller screens the filled filter button reveals the groups and their counts. The setup bar stays beside it.
+- Show All, Active, Weekly and Needs attention. Include Dormant if needed and offer the default come-back email in that filter.
+- Use the splat, name, relevant status and regular lesson pattern. A phone row prioritises a change, first lesson or payment over the hours taught. Put the full checks, notes and actions in the open profile.
+- The Students badge counts tasks. The progress bar shows account setup.
 
 ## Write
 
-Inês’s Students tab: `StudentList` (`src/components/teacher/StudentList.tsx`), rendering `StudentSetupRow` for each student, in `TeacherSchedule`. Change it there.
+`StudentList` renders the same rows at each width and mounts `StudentSetupRow` for the selected profile.
 
 ## Source
 

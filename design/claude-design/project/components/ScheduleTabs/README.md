@@ -5,8 +5,9 @@ The five tabs of Inês's schedule on one cream track, the chosen tab a blue thum
 **Markup:** `<div class="teacher-tabs" role="tablist" style="--tab-left:198px;--tab-width:197px"><span class="teacher-tabs__thumb"></span><button role="tab" aria-selected="true">Timetable</button>…</div>` inside `.teacher-tools-header`.
 
 - Track: `raised`, 1px `blue-deep` edge, `squiggle-tabs`, 4px inset; the thumb `blue-deep` cut `squiggle-thumb`, sliding 260ms on `motion-ease` to the measured tab.
-- Order: Students, Timetable, Receipts, Expressions, Settings; days and hours off are set on the Timetable. Tab names are one word, in the capitals of a student's places (`tab-label`: Montserrat 700, 0.7rem, 0.12em; tightening on a phone so all five stay on one row), `ink`; chosen, `paper-light`. The thumb is placed only once measured, so it never glides in from the edge as the page wakes, and the panel below slides in from the side of the tab chosen.
-- A badge counts only real to-dos (a coral count on Students). On a phone all five tabs keep one single row at 44px height rather than wrapping 3 + 2.
+- On desktop show Students, Timetable, Receipts, Expressions and Settings. Teachers who also take lessons can switch to My lessons alongside the tabs.
+- On a phone keep Today, Students, Receipts and More within thumb reach. Highlight the current tab with colour. Group Expressions, Settings and the optional My lessons switch in the same More menu.
+- The coral Students badge counts outstanding tasks.
 
 ## Write
 

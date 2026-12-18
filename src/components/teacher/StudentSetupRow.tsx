@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, CalendarPlus, Check, Euro, FileText, KeyRound, Mail, MessageCircle, Phone, Repeat, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, CalendarPlus, Check, Euro, FileText, KeyRound, Mail, MessageCircle, Phone, Trash2, X } from "lucide-react";
 import { AccountAvatar } from "@/components/AccountMenu";
 import { MonthlyReceiptModal } from "@/components/MonthlyReceiptModal";
 import { ComeBackEmail, firstName } from "@/components/teacher/DormantEmail";
@@ -291,7 +291,7 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
     : progress.next === "pay" ? { panel: "invite", label: "Ask to pay", tone: "coral" }
     : progress.next === "card" ? { panel: "invite", label: "Ask for card", tone: "coral" } : null;
   const nextTone = confirmingDelete && next?.tone === "coral" ? "outline" : next?.tone;
-  const nextButton = next && (!step || step === "history") ? <button
+  const nextButton = next && step === "history" ? <button
     aria-controls={paneId}
     aria-expanded={false}
     className={`button button--${nextTone} button--compact teacher-student__next`}
@@ -460,17 +460,8 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
       </div> : null}
       {overview ? null : step ? <div className="teacher-setup__action teacher-setup__close">
         <button className="teacher-dialog-close" aria-label="Close" aria-controls={paneId} disabled={disabled} onClick={close} type="button"><X size={20} aria-hidden="true" /></button>
-      </div> : student.weekly ? <div className="teacher-setup__action">
-        {/* Their weekly run, in the card's top right corner (27 October 2026, Dan). */}
-        <span className="teacher-student__weekly"><Repeat size={12} strokeWidth={2.4} aria-hidden="true" />Weekly</span>
       </div> : null}
     </div>
-    {/* Closed, their checks and the one next step sit beneath their name. A
-        dormant student's checks wait until they come back. */}
-    {!step && (!student.dormant || nextButton) ? <div className="teacher-student__progress">
-      {checks}
-      {nextButton}
-    </div> : null}
     {attention ? <div className="teacher-setup__attention">{attention}</div> : null}
     {HOMEWORK && student.homeworkToReview?.length ? <div className="teacher-homework-return">
       <button type="button" data-homework-exit disabled={disabled} onClick={() => onHomework?.(student.homeworkToReview![0].bookingId)}>
