@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { ArrowRight, Search } from "lucide-react";
 import { searchAnswers, topics } from "@/lib/questions";
 import { useLiveSiteConfig, whatsappUrlFor } from "@/lib/live-config";
 
@@ -72,6 +72,13 @@ export function FaqSections() {
     if (event && (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
     event?.preventDefault();
     const index = event?.currentTarget.closest(".faq-index");
+    const area = index?.parentElement;
+    if (area) {
+      // At the bottom of the page a shorter topic would clamp scrollY.
+      // Reserve only the space needed to keep the reader in place.
+      const below = document.documentElement.scrollHeight - window.scrollY - window.innerHeight;
+      area.style.setProperty("--topic-height", `${Math.max(0, area.offsetHeight - below)}px`);
+    }
     setQuery("");
     setActive(id);
     window.history.replaceState({ ...window.history.state, faqQuery: "" }, "", `#faq-${id}`);
@@ -137,7 +144,12 @@ export function FaqSections() {
             <header className="faq-group__header">
               <h2 id={`faq-${section.id}-title`} tabIndex={-1}>{section.title}</h2>
             </header>
-            {!section.questions.length && <p>I couldn’t find that one. <LiveWhatsAppAction className="faq-ask">Message me on WhatsApp</LiveWhatsAppAction> or try another word.</p>}
+            {!section.questions.length && <>
+              <p>Try another word, or send me your question.</p>
+              <LiveWhatsAppAction className="button answer-action">
+                Message me on WhatsApp<ArrowRight size={17} aria-hidden />
+              </LiveWhatsAppAction>
+            </>}
             {section.questions.map((item, questionIndex) => (
               <details className="faq-row" key={item.id} open={questionIndex === 0}>
                 <summary>
@@ -148,7 +160,9 @@ export function FaqSections() {
                   {item.answer.split("|").map((paragraph) => (
                     <p key={paragraph}>{paragraph}</p>
                   ))}
-                  {item.link && <Link href={item.link.href}>{item.link.label} →</Link>}
+                  {item.link && <Link className="button answer-action" href={item.link.href}>
+                    {item.link.label}<ArrowRight size={17} aria-hidden />
+                  </Link>}
                 </div>
               </details>
             ))}

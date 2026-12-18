@@ -1416,7 +1416,7 @@ main.book-page .booking-composition {
   font-size: 0.98rem;
 }
 
-.lesson-overview__next-open > span:last-child {
+.lesson-overview__next-open > span:not(.eyebrow, .lesson-manage-link) {
   color: var(--lavender-ink);
   font-size: 0.85rem;
 }
@@ -1447,6 +1447,9 @@ main.book-page .booking-composition {
   /* Booking keeps the calendar's top right on a phone: a short visible label
      rather than the full-width button phones use elsewhere. */
   .lesson-overview__header .lesson-overview__book {
+    font: 700 .89rem/1.3 var(--body);
+    text-transform: none;
+    letter-spacing: normal;
     width: auto;
     min-height: 44px;
     margin-left: auto;
@@ -1474,6 +1477,11 @@ main.book-page .booking-composition {
     grid-column: 2;
   }
 
+}
+
+@media (min-width: 440px) and (max-width: 560px) {
+  .lesson-overview__header .lesson-overview__book { gap: .28em; }
+  .lesson-overview__book-more { position: static; width: auto; height: auto; clip-path: none; }
 }
 
 /* Four weeks at a time, with arrows to the rest of the booking window. */
@@ -2119,6 +2127,9 @@ p.lesson-when > span {
 }
 
 .lesson-manage-dialog__actions .button {
+  font: 700 .9rem/1.35 var(--body);
+  text-transform: none;
+  letter-spacing: normal;
   min-height: 48px;
   padding: 0.72rem 0.8rem;
 }
@@ -3162,12 +3173,6 @@ p.lesson-when > span {
   flex-direction: column;
   min-width: 0;
   margin: 0;
-}
-
-.booking-confirmation-residence select {
-  min-height: 2.95rem;
-  padding-top: 0.6rem;
-  padding-bottom: 0.6rem;
 }
 
 .booking-confirmation-residence > small {
@@ -4319,7 +4324,7 @@ p.lesson-when > span {
   gap: 0.5rem;
 }
 
-.my-lessons__edit > :is(input, select) {
+.my-lessons__edit > :is(input, .country-picker) {
   flex: 1 1 11rem;
   width: auto;
   min-width: 0;
@@ -4398,7 +4403,7 @@ p.lesson-when > span {
     grid-row: 1;
   }
 
-  .my-lessons__edit > :is(input, select) {
+  .my-lessons__edit > :is(input, .country-picker) {
     max-width: none;
   }
 }
@@ -6295,8 +6300,7 @@ p.lesson-when > span {
    address's place. */
 /* Open, its address takes the card's whole width beneath the line, as a
    card's terms do, never a column indented under the icon. */
-.email-prompt .email-prompt__form,
-.residence-prompt .email-prompt__form {
+.email-prompt .email-prompt__form {
   grid-column: 1 / -1;
   margin-top: 0.85rem;
   display: flex;
@@ -6304,6 +6308,124 @@ p.lesson-when > span {
   gap: 0.5rem;
   width: 100%;
 }
+
+.residence-prompt.card-prompt {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: .22rem .85rem;
+}
+.residence-prompt .email-prompt__form {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .6rem;
+  margin-top: .75rem;
+  align-items: center;
+}
+.residence-prompt .email-prompt__form .button {
+  min-height: 48px;
+  padding: .6rem 1.2rem;
+  font: 700 .91rem var(--body);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.residence-prompt .email-prompt__form .button:disabled {
+  background: var(--lavender-soft);
+  color: var(--lavender-ink);
+  border-color: transparent;
+  opacity: .85;
+}
+@container booking (min-width: 840px) {
+  .residence-prompt.card-prompt { grid-template-columns: auto minmax(0, 1fr) clamp(22rem, 38%, 30rem); align-items: center; }
+  .residence-prompt .email-prompt__form { grid-column: 3; grid-row: 1 / 3; margin: 0; }
+}
+@container booking (max-width: 335px) {
+  .residence-prompt .email-prompt__form { grid-template-columns: minmax(0, 1fr); }
+  .residence-prompt .email-prompt__form .button { width: 100%; }
+}
+
+.country-picker, .student-details-form label > .country-picker {
+  display: block;
+  position: relative;
+  min-width: 0;
+  text-transform: none;
+  letter-spacing: normal;
+  margin: 0;
+}
+.country-picker > input[role=combobox] {
+  width: 100%;
+  height: 48px;
+  border: 1px solid var(--rule);
+  border-radius: var(--squiggle-field);
+  padding: 0 2.35rem 0 1rem;
+  background: var(--raised);
+  color: var(--ink);
+  font: 550 1rem/1.35 var(--body);
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.country-picker > input[role=combobox]::placeholder { color: var(--lavender-ink); opacity: 1; font-weight: 500; }
+.country-picker > input[role=combobox]:focus {
+  border: 2px solid var(--blue-deep);
+  outline: none;
+  box-shadow: none;
+  padding-left: calc(1rem - 1px);
+  cursor: text;
+}
+.country-picker > svg {
+  position: absolute;
+  right: .85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--blue-deep);
+}
+.country-options {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  border: 1px solid var(--rule);
+  border-radius: 1.3rem 1rem 1.45rem .92rem;
+  box-shadow: 0 10px 28px rgba(26, 49, 105, .15);
+  background: var(--paper-light);
+  padding: .4rem;
+  z-index: 25;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font: 550 .91rem/1.3 var(--body);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+}
+.country-options [role=option] {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-height: 46px;
+  padding: .4rem .7rem;
+  border-radius: var(--squiggle-chip);
+  cursor: pointer;
+}
+.country-options [role=option] > span {
+  color: var(--lavender-ink);
+  font: 700 .72rem var(--ui);
+  letter-spacing: .06em;
+  min-width: 1.95rem;
+  text-align: center;
+}
+.country-options [data-suggested=true] > span {
+  background: var(--lavender-soft);
+  border-radius: var(--squiggle-chip);
+  padding-block: .35rem;
+}
+.country-options [data-active=true] > span { color: var(--blue-deep); }
+.country-options [role=option] > svg { margin-left: auto; flex-shrink: 0; }
+.country-options [aria-selected=true] { color: var(--blue-deep); font-weight: 700; }
+.country-options [data-active=true] { background: var(--lavender-soft); }
+@media (hover: hover) {
+  .country-options [role=option]:hover { background: var(--blue-deep); color: var(--paper-light); }
+  .country-options [role=option]:hover > span { color: var(--lavender); background: transparent; }
+}
+.country-empty { display: block; padding: .9rem; color: var(--lavender-ink); }
 
 .email-prompt__form label {
   flex: 1 1 14rem;
@@ -7262,7 +7384,14 @@ dialog.monthly-receipt-dialog::backdrop {
 @container booking (max-width: 900px) { .calendar-count i { display: none; } }
 .calendar-week button.has-availability:not(.is-selected, .has-booking):hover,
 .slot-grid button:not(.is-selected):hover { background: var(--lavender-soft); color: var(--ink); }
-.lesson-overview__next-open .lesson-manage-link { font-weight: 700; color: var(--blue-deep); }
+.lesson-overview__next-open .lesson-manage-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  font: 680 .88rem/1.5 var(--body);
+  color: var(--blue-deep);
+  margin-top: .25rem;
+}
 .weekly-dates .booking-skipped { display: grid; padding: .35rem; margin: 0; color: var(--coral-pressed); }
 
 .booking-bar__group .booking-area { font: 650 .8rem/1.2 var(--body); text-transform: none; letter-spacing: normal; text-align: center; white-space: normal; }

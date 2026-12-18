@@ -201,9 +201,15 @@ try {
     // and their connection's country come first, and booking waits for it.
     const residence = page.getByRole("combobox", { name: "Where you live" });
     await expect(residence).toHaveValue("");
-    assert.deepEqual(await residence.locator("option").evaluateAll(options => options.slice(1, 3).map(option => option.value)), ["PT", "US"]);
+    await residence.click();
+    const options = page.getByRole("listbox", { name: "Countries" }).getByRole("option");
+    await expect(options.first()).toHaveAccessibleName("Portugal");
+    await expect(options.nth(1)).toHaveAccessibleName("United States");
     await expect(page.getByRole("button", { name: "Book lesson & agree to pay", exact: true })).toBeDisabled();
-    await residence.selectOption("US");
+    await residence.fill("USA");
+    await residence.press("Enter");
+    await expect(residence).toHaveValue("United States");
+    assert.equal(requests.length, 0, "Choosing a country must never submit a booking");
     await checkOverflow();
     await page.getByRole("button", { name: "Book lesson & agree to pay", exact: true }).click();
     await page.getByRole("heading", { name: "You’re booked in.", exact: true }).waitFor();

@@ -167,6 +167,6 @@ export function searchAnswers(all: Answer[], query: string) {
     return { item, score: score + count * 4, count };
   });
   const best = Math.max(0, ...results.map((result) => result.count));
-  return results.filter(({ count }) => count >= Math.max(1, best - 1))
+  return results.filter(({ count }) => count >= Math.max(1, best === terms.length ? best : best - 1))
     .sort((a, b) => b.score - a.score).map(({ item }) => item);
 }

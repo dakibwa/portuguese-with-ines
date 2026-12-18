@@ -1413,13 +1413,7 @@ html:active-view-transition-type(document)::view-transition-new(root) {
   background: var(--lavender);
 }
 
-/*
- * The rules under the headings are drawn, once, from their left end at a
- * pen's pace as their page arrives: the hero rules a moment after the heading
- * shows, each principle's short rule as its splat settles, and an FAQ
- * section's rule each time the section is chosen. The heading itself never
- * waits or moves; reduced motion and print show every rule drawn.
- */
+/* Decorative rules arrive with the hero and its marks. */
 @keyframes rule-draw {
   from {
     transform: scaleX(0);
@@ -1428,8 +1422,7 @@ html:active-view-transition-type(document)::view-transition-new(root) {
 
 @media screen and (prefers-reduced-motion: no-preference) {
   .editorial-rule,
-  .short-rule,
-  .faq-group__header::after {
+  .short-rule {
     transform-origin: left center;
     animation: rule-draw var(--rule-duration, 820ms) var(--motion-pen) var(--rule-delay, 240ms) backwards;
   }
@@ -1439,10 +1432,6 @@ html:active-view-transition-type(document)::view-transition-new(root) {
     --rule-delay: calc(var(--land-start, 25ms) + var(--land-order, 0) * var(--land-step, 42ms) + 60ms);
   }
 
-  .faq-group__header::after {
-    --rule-duration: 700ms;
-    --rule-delay: 60ms;
-  }
 }
 
 .asset-mark {
@@ -2539,6 +2528,7 @@ html:active-view-transition-type(document)::view-transition-new(root) {
 }
 
 @media (min-width: 821px) {
+  .faq-reference { min-height: var(--topic-height, 0px); }
   .faq-index__sticky {
     position: sticky;
     top: 2rem;
@@ -2630,23 +2620,8 @@ html:active-view-transition-type(document)::view-transition-new(root) {
   outline: none;
 }
 
-/* The index numbers the sections, so the heading needs no number of its own.
-   Its rule is a line of its own rather than a border, so it can be drawn. */
 .faq-group__header {
-  position: relative;
-  display: flex;
-  align-items: baseline;
-  padding: 1.3rem 0 calc(0.9rem + 2px);
-}
-
-.faq-group__header::after {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 2px;
-  background: var(--blue);
-  content: "";
+  padding: 1.3rem 0 .5rem;
 }
 
 .faq-group__header h2 {
@@ -3930,11 +3905,27 @@ dialog[open]::backdrop {
 .coffee-lines h3 { margin: .6rem 0; font: 400 clamp(1.4rem, 2vw, 2.25rem)/1.5 var(--display); }
 .coffee-lines p { margin: .5rem 0 1.25rem; }
 .coffee-lines .eyebrow { margin: 0; color: var(--lavender-ink); }
-.coffee-translation, .faq-row__answer a, .faq-ask { font-weight: 700; }
-.faq-row__answer a, .faq-ask { color: var(--coral-action); }
-.coffee-translation::after { content: ""; display: inline-block; width: .45em; height: .45em; margin: 0 0 .2em .65em; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+/* Secondary actions inside an answer or the practice conversation. */
+.button.answer-action {
+  width: fit-content;
+  max-width: 100%;
+  min-height: 44px;
+  margin-top: .9rem;
+  gap: .65rem;
+  border-radius: var(--squiggle-button);
+  padding: .65rem 1.1rem;
+  background: var(--lavender-soft);
+  color: var(--blue-deep);
+  font: 680 .92rem/1.35 var(--body);
+  text-transform: none;
+  letter-spacing: normal;
+  text-decoration: none;
+}
+.button.answer-action svg { flex: none; }
+.button.coffee-translation { margin: 0; background: var(--paper-light); }
+.button.answer-action:is(:hover, :focus-visible) { background: var(--blue-deep); color: var(--paper-light); }
+.coffee-translation::after { content: ""; display: inline-block; width: .45em; height: .45em; margin: 0 0 .2em; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
 .coffee-translation[aria-expanded=true]::after { transform: translateY(.2em) rotate(225deg); }
-.coffee-translation { color: var(--ink); min-height: 44px; padding: 0; border: none; background: transparent; cursor: pointer; }
 .coffee-choices { flex-wrap: wrap; margin: 1rem 0; gap: .6rem; }
 .coffee-choices .button { flex: 1; white-space: nowrap; padding-inline: .75rem; }
 .coffee-choices [aria-pressed=true] { color: var(--paper-light); background: var(--blue); }
@@ -3984,7 +3975,6 @@ dialog[open]::backdrop {
 .faq-picker { display: none; }
 .faq-index a { text-transform: none; letter-spacing: normal; font-size: .91rem; min-height: 48px; font-weight: 600; }
 .faq-index a span { width: 2rem; }
-.faq-row__answer a { display: inline-block; margin-block: .65rem; }
 .faq-row[open] summary { font-weight: 700; }
 .faq-hero { background-color: var(--lavender-soft); }
 @media (max-width: 820px) {
@@ -4006,7 +3996,6 @@ dialog[open]::backdrop {
 .principle h2 { color: var(--ink); margin-bottom: .55rem; }
 .faq-search:focus-within { outline: 2px solid var(--blue); outline-offset: 3px; }
 .faq-search input:focus-visible { outline: 0; box-shadow: none; }
-.faq-row__answer a { color: var(--coral-action); font-size: .9rem; }
 .coffee > div > h2 { margin-bottom: 1rem; }
 .coffee-lines .button { text-transform: none; letter-spacing: 0; font-size: .9rem; }
 @media (max-width: 820px) {

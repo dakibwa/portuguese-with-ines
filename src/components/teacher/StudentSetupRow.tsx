@@ -87,7 +87,7 @@ function DetailsEdit({ student, onSave, onClose, onBusy }: { student: AdminStude
     {field("nif", "NIF", { inputMode: "numeric", placeholder: "For receipts" })}
     {student.residence !== undefined ? <label>
       <span>Lives in</span>
-      <ResidenceSelect disabled={busy} onChange={code => setDraft({ ...draft, residence: code })} required={false} value={draft.residence} />
+      <ResidenceSelect ariaLabel="Lives in" disabled={busy} onChange={code => setDraft({ ...draft, residence: code })} required={false} value={draft.residence} />
     </label> : null}
     <EditActions busy={busy} onCancel={onClose} saveLabel="Save details" />
     {error ? <p className="teacher-inline-error" role="alert">{error}</p> : null}

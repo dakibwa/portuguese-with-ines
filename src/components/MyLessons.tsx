@@ -87,8 +87,8 @@ function ResidencePrompt({ suggested, saving, onSave }: { suggested: string; sav
         <MapPin size={20} />
       </span>
       <div className="card-prompt__body">
-        <h3 id="residence-prompt-heading">Where do you live?</h3>
-        <p>Your receipts for online lessons depend on it: the country you usually live in, not where you are for a lesson.</p>
+        <h3 id="residence-prompt-heading">Where do you usually live?</h3>
+        <p id="residence-help">I’ll use this for your online lesson receipts.</p>
         <form
           className="email-prompt__form"
           onSubmit={(event) => {
@@ -96,10 +96,7 @@ function ResidencePrompt({ suggested, saving, onSave }: { suggested: string; sav
             if (!saving && code) onSave(code);
           }}
         >
-          <label>
-            <span className="visually-hidden">Where you live</span>
-            <ResidenceSelect disabled={saving} onChange={setCode} suggested={suggested} value={code} />
-          </label>
+          <ResidenceSelect ariaDescribedBy="residence-help" disabled={saving} onChange={setCode} suggested={suggested} value={code} />
           <button className="button button--blue button--compact" disabled={saving || !code} type="submit">
             {saving ? "Saving…" : "Save"}
           </button>
@@ -1293,7 +1290,7 @@ export function MyLessons({
   ) : residenceSaved && student.residence ? (
     <div className="booking-outcome residence-saved" role="status">
       <CheckCircle2 size={20} aria-hidden="true" />
-      <p>Saved. Your receipts follow where you live: {countryName(student.residence)}. You can change it under Edit details.</p>
+      <p>{countryName(student.residence)} saved for your receipts. You can change it in Edit details.</p>
     </div>
   ) : null;
   // What agreeing goes on to pay for (2 November 2026, Dan: make it obvious
