@@ -388,6 +388,14 @@ if (mobileNavigation.pageTurns === null ? !pageDissolved : !pageTurned) {
   throw new Error(`Route navigation should turn the destination in without delaying the click: ${JSON.stringify(mobileNavigation)}.`);
 }
 
+const coffee = page.locator("#coffee");
+if (await coffee.locator(".coffee-choices").isVisible()) throw new Error("Wait for the opening line before offering replies.");
+await coffee.getByRole("button", { name: "See my reply" }).click();
+await coffee.getByRole("button", { name: "Para levar" }).click();
+await coffee.getByText("Para levar, por favor.", { exact: true }).waitFor();
+await coffee.getByRole("button", { name: "Start again" }).click();
+await coffee.getByRole("button", { name: "See my reply" }).waitFor();
+
 const reducedMotionPage = await browser.newPage({ viewport: { width: 375, height: 667 }, timezoneId: "Europe/Lisbon" });
 await reducedMotionPage.addInitScript(watchPageTurns);
 await reducedMotionPage.emulateMedia({ reducedMotion: "reduce" });
@@ -492,6 +500,16 @@ await page.locator("#site-nav-mobile").getByRole("link", { name: "FAQ", exact: t
 await page.waitForFunction(() => document.activeElement?.classList.contains("nav-toggle"), null, { timeout: 3000 });
 await page.setViewportSize(beforeMenuViewport);
 
+// At a tablet width the main links fit in one row. The topic list still folds away.
+await page.setViewportSize({ width: 660, height: 844 });
+await page.locator(".site-nav a[aria-current=page]").waitFor();
+const topicButton = page.getByRole("button", { name: /^Choose a topic/ });
+await topicButton.click();
+await page.locator(".faq-index").getByRole("link", { name: /In a lesson/ }).click();
+await page.locator("#faq-lessons:not([hidden])").waitFor();
+if (await topicButton.getAttribute("aria-expanded") !== "false") throw new Error("The chosen topic must close the picker");
+await page.setViewportSize(beforeMenuViewport);
+
 // Public navigation and FAQ answers remain usable before any enhancement.
 const plainPage = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
 await plainPage.goto(`${base}/book/`, { waitUntil: "domcontentloaded" });
@@ -552,7 +570,7 @@ if (bookingCalendar) {
     throw new Error("The unified calendar still has a redundant visible heading.");
   }
 
-  // The mobile menu replaces the inline nav below 820px; both must work.
+  // On a phone the menu replaces the inline nav.
   await page.setViewportSize({ width: 390, height: 844 });
   const toggle = page.locator(".nav-toggle");
   await toggle.waitFor({ state: "visible", timeout: 5_000 });

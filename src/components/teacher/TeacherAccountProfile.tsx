@@ -123,12 +123,7 @@ export function TeacherAccountProfile({ token, student, disabled, onBusyChange, 
   const at = student.email.indexOf("@");
   return (
     <section className="teacher-account my-lessons__details" aria-labelledby="teacher-account-title" ref={card}>
-      {/* Her sign-in details are a student's Your details (9 November 2026,
-          Dan: one way for each thing): a short list of what is saved, each
-          value its own button with a small pencil; a detail opens in the
-          value's place with its action and a cross; good news and failures
-          are the site's own panels. Sign out waits at the top right (27
-          October 2026, Dan). */}
+      {/* Use the same editable rows as student account details. */}
       <div className="teacher-account__heading">
         <div>
           <h2 id="teacher-account-title">Your profile</h2>

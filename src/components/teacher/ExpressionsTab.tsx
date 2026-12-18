@@ -4,7 +4,6 @@ import { LANGUAGE_CODE } from "@/lib/tutor";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
-import { EditPencil } from "@/components/teacher/EditControls";
 import { ExpressionCard } from "@/components/expressions/ExpressionCard";
 import { TeacherExpressionTryOut } from "@/components/expressions/TeacherExpressionTryOut";
 import { ExpressionEditor } from "@/components/teacher/ExpressionEditor";
@@ -30,7 +29,7 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
   const [theme, setTheme] = useState("");
   /** The one card open for editing where it stands: an expression's id, or "new" at the head of the list. */
   const [editing, setEditing] = useState<string | null>(null);
-  /** Where focus goes once the card closes: its pencil, or Add an expression. */
+  /** Where focus goes once the card closes: its Edit button, or Add an expression. */
   const [refocus, setRefocus] = useState<string | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -58,8 +57,8 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
 
   useLayoutEffect(() => {
     if (!refocus || editing) return;
-    const pencil = list.current?.querySelector<HTMLElement>(`[data-expression-id="${CSS.escape(refocus)}"] [data-edit="expression"]`);
-    (pencil ?? addButton.current)?.focus();
+    const editButton = list.current?.querySelector<HTMLElement>(`[data-expression-id="${CSS.escape(refocus)}"] [data-edit="expression"]`);
+    (editButton ?? addButton.current)?.focus();
     setRefocus(null);
   }, [refocus, editing, expressions]);
 
@@ -174,7 +173,7 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
                   <button className="teacher-icon-button" type="button" disabled={busy || filtered || index === rows.length - 1} aria-label={`Move ${item.expression} down`} onClick={() => void change(() => move(index, 1))}><ArrowDown size={18} aria-hidden="true" /></button>
                 </div>
               </div>
-              <ExpressionCard expression={item} edit={<EditPencil field="expression" label="Edit" disabled={busy || editing !== null} onEdit={() => open(item.id)} />} />
+              <ExpressionCard expression={item} edit={<button type="button" className="teacher-quiet" data-edit="expression" disabled={busy || editing !== null} onClick={() => open(item.id)}>Edit</button>} />
             </div>
           );
         })}

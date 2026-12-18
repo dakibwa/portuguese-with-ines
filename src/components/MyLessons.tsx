@@ -796,12 +796,7 @@ export function MyLessons({
             Sign out
           </button>
         )}
-        {/* One list, in the order it is read. Each detail is a raised row
-            and its own button, a small pencil at the row's end; pressed, it
-            lies flat and its field opens in the value's place with a tick
-            and a cross, its name staying where it was (10 October and 10
-            November 2026, at Dan's request; the rows 10 December 2026, Dan:
-            "the loose text doesn't feel high quality"). */}
+        {/* Each editable row opens in place and keeps its field name visible. */}
         <div className="my-lessons__facts">
           {student.mark !== undefined ? (
             <div className="my-lessons__fact" data-field="mark">

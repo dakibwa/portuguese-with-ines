@@ -34,7 +34,7 @@ export default function FAQPage() {
             <LiveWhatsAppAction className="button button--coral button--compact">
               Message on WhatsApp<span className="visually-hidden"> (opens in a new tab)</span>
             </LiveWhatsAppAction>
-            <Link className="button button--outline button--compact" href="/book/?view=book" prefetch={false}>
+            <Link className="button button--blue button--compact" href="/book/?view=book" prefetch={false}>
               Book a lesson
             </Link>
           </div>

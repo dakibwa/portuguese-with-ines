@@ -60,7 +60,6 @@ export default function Home() {
                   <AssetMark asset={principle.asset} lands />
                   <div>
                     <h2>{principle.title}</h2>
-                    <span className="short-rule" aria-hidden="true" />
                     <p>{principle.body}</p>
                   </div>
                 </article>
@@ -70,7 +69,7 @@ export default function Home() {
         </section>
         <section className="try-speaking">
           <h2>What would we talk about?</h2>
-          <Link className="button button--outline" href="/approach#coffee">Try a minute in {LANGUAGE} →</Link>
+          <Link className="button button--blue" href="/approach#coffee">Try a minute in {LANGUAGE}</Link>
         </section>
       </main>
 

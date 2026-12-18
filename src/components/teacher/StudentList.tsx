@@ -156,7 +156,8 @@ export function StudentList({
   // silentFocus keeps keyboard focus on the tab strip / search bar.
   useEffect(() => {
     if (!active || !isDesktopSplit || explicitlyClosed.current || expanded || !filteredRows.length) return;
-    setExpanded({ studentId: filteredRows[0].student.id, panel: "history", silentFocus: true });
+    // A receipt or a timetable link can queue its selection in this same render.
+    setExpanded(current => current ?? { studentId: filteredRows[0].student.id, panel: "history", silentFocus: true });
   }, [active, isDesktopSplit, expanded, filteredRows]);
 
   const openId = expanded?.studentId ?? "";
@@ -295,6 +296,20 @@ export function StudentList({
               <span className="teacher-students__add-full" aria-hidden="true">Add a student</span>
               <span className="teacher-students__add-short" aria-hidden="true">Add</span>
             </button>
+            {dormantCount && !editingDefault ? (
+              <button
+                className="teacher-quiet teacher-dormant-default-btn"
+                disabled={Boolean(busyStudent)}
+                onClick={() => {
+                  setDefaultSaved(false);
+                  setEditingDefault(true);
+                }}
+                type="button"
+              >
+                <Mail size={14} aria-hidden="true" />
+                Default come-back email
+              </button>
+            ) : null}
           </div>
 
           {students?.length ? (
@@ -314,19 +329,15 @@ export function StudentList({
                   </button>
                 ))}
               </div>
-              {dormantCount && !editingDefault ? (
-                <button
-                  className="teacher-quiet teacher-dormant-default-btn"
-                  disabled={Boolean(busyStudent)}
-                  onClick={() => {
-                    setDefaultSaved(false);
-                    setEditingDefault(true);
-                  }}
-                  type="button"
-                >
-                  <Mail size={14} aria-hidden="true" />
-                  Default come-back email
-                </button>
+              {total ? (
+                <div className="teacher-students__progress">
+                  <p>
+                    <strong>{done} of {total}</strong> {total === 1 ? "student is" : "students are"} all set
+                  </p>
+                  <span className="teacher-students__meter" aria-hidden="true">
+                    <i style={{ width: `${Math.round((done / total) * 100)}%` }} />
+                  </span>
+                </div>
               ) : null}
             </div>
           ) : null}
@@ -347,17 +358,6 @@ export function StudentList({
               <Check size={15} aria-hidden="true" />
               Saved. Each come-back email now starts from it.
             </p>
-          ) : null}
-
-          {students?.length && total ? (
-            <div className="teacher-students__progress">
-              <p>
-                <strong>{done} of {total}</strong> {total === 1 ? "student is" : "students are"} all set
-              </p>
-              <span className="teacher-students__meter" aria-hidden="true">
-                <i style={{ width: `${Math.round((done / total) * 100)}%` }} />
-              </span>
-            </div>
           ) : null}
 
           <NeedsYou {...noticeProps} heading="Check first" items={workspace.general} />

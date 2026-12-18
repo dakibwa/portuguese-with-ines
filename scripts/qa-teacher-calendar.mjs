@@ -631,7 +631,7 @@ async function lessonLocation(page, name, location) {
 }
 
 try {
-  // The same pencil in the timetable panel and phone dialog. Cancelling
+  // Edit a price from the timetable panel or phone dialog. Cancelling
   // restores focus, and saving posts only this date at its displayed price.
   for (const width of [1280, 390]) {
     const { page, state } = await fixture(width);
@@ -1422,7 +1422,7 @@ try {
   for (const action of ["Sign-in link for Alex", "Add a lesson for Alex", "Mark as dormant"])
     await expect(alex.getByRole("button", { name: action, exact: true })).toHaveCount(1);
   await expect(profile.getByRole("button", { name: /^(Sign-in link|Add a lesson|Mark as)/ })).toHaveCount(0);
-  // Two pencils: Details and Price (Plan is now a click-straight-in textarea).
+  // Details and Price edit in place. Plan is a textarea.
   const alexCard = page.locator('.teacher-students .teacher-student[data-student-id="alex"]');
   await expect(alexCard.locator("[data-edit]")).toHaveCount(2);
   await alex.getByRole("button", { name: "Change details for Alex", exact: true }).click();
@@ -1474,7 +1474,7 @@ try {
     await openStudentCard(page, "Nora Lima");
     await nora.getByRole("button", { name: `${tool} for Nora Lima`, exact: true }).click();
   };
-  // Both prices open from the one pencil by Price, on the first field.
+  // The price row opens both fields, focused on the first.
   await openNora("Change price");
   await expect(noraProfile.getByLabel("Price for 60 minutes, in euros", { exact: true })).toBeFocused();
   await noraProfile.getByLabel("Price for 60 minutes, in euros", { exact: true }).fill("24");
@@ -1747,7 +1747,7 @@ try {
     await page.getByRole("tab", { name: /^Students/ }).click();
     const alex = await openStudentCard(page, "Alex");
     const pane = alex.getByRole("region", { name: "Alex’s profile", exact: true });
-    // The pencil by Price opens both fields; Cancel puts focus back on it.
+    // The price row opens both fields and regains focus after Cancel.
     await pane.getByRole("button", { name: "Change price for Alex", exact: true }).click();
     await expect(pane.getByLabel("Price for 60 minutes, in euros", { exact: true })).toBeFocused();
     await pane.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -2017,14 +2017,14 @@ try {
     await expect(history.getByRole("heading", { name: "Past & cancelled · 5" })).toBeVisible();
     await expect(history).not.toContainText("Happening now");
     // Their details open together from the one pencil by Details, where they
-    // read (10 November 2026, Dan); Escape puts them back, focus on the pencil.
-    const detailsPencil = history.getByRole("button", { name: "Change details for Sam Known", exact: true });
-    await detailsPencil.click();
+    // read (10 November 2026, Dan); Escape puts them back, focus on the row.
+    const detailsButton = history.getByRole("button", { name: "Change details for Sam Known", exact: true });
+    await detailsButton.click();
     await expect(history.getByLabel("Name", { exact: true })).toBeFocused();
     await history.getByLabel("Phone", { exact: true }).press("Escape");
-    await expect(detailsPencil).toBeFocused();
+    await expect(detailsButton).toBeFocused();
     assert.equal(await open.locator("button").count(), 0, "The name's button holds no other button");
-    await detailsPencil.click();
+    await detailsButton.click();
     // The student chooses their splat elsewhere while this unrelated editor
     // still holds its older account snapshot. Saving a phone sends the phone
     // alone, so nothing they have saved since (a splat, a NIF) is put back.
@@ -2034,10 +2034,10 @@ try {
     await expect.poll(() => state.writes.at(-1)?.path).toBe("/admin/students/sam/details");
     assert.deepEqual(state.writes.at(-1).data, { phone: "+351 922 222 222" });
     assert.equal(state.students.find(student => student.id === "sam").mark, "bloom");
-    // Saved, the lines read again with focus on the pencil; closing returns her to their name in the list.
+    // Saved, the lines read again with focus on the row; closing returns her to their name in the list.
     await expect(samRow.locator(".teacher-setup__notice")).toHaveText("Their details are saved.");
     await expect(history).toContainText("+351 922 222 222");
-    await expect(detailsPencil).toBeFocused();
+    await expect(detailsButton).toBeFocused();
     const samMaster = page.locator('.teacher-students-master [data-student-id="sam"] .teacher-master-row__button');
     await samRow.getByRole("button", { name: "Close", exact: true }).click();
     await expect(history).toHaveCount(0);
@@ -2239,6 +2239,11 @@ try {
     const width = 1280;
     const tabs = await fixture(width);
     const { page } = tabs;
+    // On the first visit from Receipts the default desktop selection must not take over.
+    Object.assign(tabs.state.bookings[0], { payment_consent_version: "paid-by-hand", student_id: "alex", amount_cents: 2500 });
+    await page.getByRole("tab", { name: "Receipts", exact: true }).click();
+    await page.locator(".teacher-receipts").getByRole("button", { name: "Alex", exact: true }).click();
+    await expect(studentRow(page, "Alex")).toBeVisible();
     // One tab holds the week and her time off (11 November 2026): an old
     // link to the Time off tab lands on Timetable.
     await page.goto(`${base}/schedule/?tab=time-off`);
