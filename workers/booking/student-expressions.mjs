@@ -1,4 +1,4 @@
-import { ExpressionProblem, publishedExpression } from "./expressions.mjs";
+import { EXPRESSION_SELECT_PREFIXED, ExpressionProblem, unpackExpression } from "./expressions.mjs";
 import { dateKey, homeZone, parseDateKey } from "./time.mjs";
 
 const DAY_MS = 86400000;
@@ -22,24 +22,11 @@ export function pickExpressionOfTheWeek(published, now = new Date(), timeZone = 
   return published[index] ?? null;
 }
 
-/**
- * Quiet weekly Portuguese expression for booking confirmation and lesson
- * reminders. Only published expressions are eligible, ordered stably by
- * `sort_order, id`; returns `null` when none are published.
- */
-export async function expressionOfTheWeek(db, now = new Date(), timeZone = homeZone()) {
-  let rows;
-  try {
-    const result = await db.prepare(
-      `SELECT id, expression, meaning_pt AS meaningPt, meaning_en AS meaningEn, literal_en AS literalEn
-         FROM expressions WHERE published = 1 ORDER BY sort_order, id`
-    ).all();
-    rows = result?.results ?? [];
-  } catch (error) {
-    if (/no such table/i.test(String(error?.message ?? error))) return null;
-    throw error;
-  }
-  const picked = pickExpressionOfTheWeek(rows, now, timeZone);
+export const PUBLISHED_EXPRESSIONS_SQL = `SELECT id, expression, meaning_pt AS meaningPt, meaning_en AS meaningEn, literal_en AS literalEn
+  FROM expressions WHERE published = 1 ORDER BY sort_order, id`;
+
+export function formatExpressionOfTheWeek(rows, now = new Date(), timeZone = homeZone()) {
+  const picked = pickExpressionOfTheWeek(rows ?? [], now, timeZone);
   if (!picked) return null;
   return {
     id: picked.id,
@@ -48,6 +35,23 @@ export async function expressionOfTheWeek(db, now = new Date(), timeZone = homeZ
     meaningEn: picked.meaningEn ?? "",
     literalEn: picked.literalEn ?? ""
   };
+}
+
+/**
+ * Quiet weekly Portuguese expression for booking confirmation and lesson
+ * reminders. Only published expressions are eligible, ordered stably by
+ * `sort_order, id`; returns `null` when none are published.
+ */
+export async function expressionOfTheWeek(db, now = new Date(), timeZone = homeZone()) {
+  let rows;
+  try {
+    const result = await db.prepare(PUBLISHED_EXPRESSIONS_SQL).all();
+    rows = result?.results ?? [];
+  } catch (error) {
+    if (/no such table/i.test(String(error?.message ?? error))) return null;
+    throw error;
+  }
+  return formatExpressionOfTheWeek(rows, now, timeZone);
 }
 
 /**
@@ -65,20 +69,25 @@ export const closedExpressions = () => ({ expression: null, canPick: false, hasP
 // The handler resolves studentId from the session. Clients never choose an
 // expression ID, reset their history, or supply another student's identity.
 export async function studentExpressions(db, studentId, requestId) {
-  const [picked, { results: unseen }, available] = await Promise.all([
-    db.prepare(`SELECT p.expression_id FROM expression_picks p
+  // Read the latest picked expression (full row), unseen draw labels, and
+  // published presence in one D1 batch round-trip instead of four queries.
+  const [pickedRes, unseenRes, availableRes] = await db.batch([
+    db.prepare(`SELECT ${EXPRESSION_SELECT_PREFIXED} FROM expression_picks p
       JOIN expressions e ON e.id = p.expression_id AND e.published = 1
       WHERE p.student_id = ? ${requestId ? "AND p.request_id = ?" : ""}
-      ORDER BY p.id DESC LIMIT 1`).bind(studentId, ...(requestId ? [requestId] : [])).first(),
+      ORDER BY p.id DESC LIMIT 1`).bind(studentId, ...(requestId ? [requestId] : [])),
     db.prepare(`SELECT e.expression FROM expressions e WHERE e.published = 1
       AND NOT EXISTS (SELECT 1 FROM expression_picks p WHERE p.student_id = ? AND p.expression_id = e.id)
-      ORDER BY random() LIMIT 8`).bind(studentId).all(),
-    db.prepare("SELECT EXISTS(SELECT 1 FROM expressions WHERE published = 1) AS available").first(),
+      ORDER BY random() LIMIT 8`).bind(studentId),
+    db.prepare("SELECT EXISTS(SELECT 1 FROM expressions WHERE published = 1) AS available"),
   ]);
+  const picked = pickedRes?.results?.[0] ?? null;
+  const unseen = unseenRes?.results ?? [];
+  const available = availableRes?.results?.[0] ?? null;
   return {
-    expression: picked ? await publishedExpression(db, picked.expression_id) : null,
+    expression: picked ? unpackExpression(picked) : null,
     canPick: unseen.length > 0,
-    hasPublished: Boolean(available.available),
+    hasPublished: Boolean(available?.available),
     shuffleLabels: unseen.map((row) => row.expression),
   };
 }

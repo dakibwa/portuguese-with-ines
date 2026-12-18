@@ -32,9 +32,7 @@ import {
 import { AssetMark } from "@/components/BrandMarks";
 import { AccountMenu, AccountSignature, type AccountSection } from "@/components/AccountMenu";
 import { CalendarBookingPrompt } from "@/components/CalendarBookingPrompt";
-import { PastLessons } from "@/components/PastLessons";
 import { CHARGED_EACH, CHARGED_IT, FeeFacts } from "@/components/FeeFacts";
-import { ResidenceSelect } from "@/components/ResidenceSelect";
 import { deferred } from "@/lib/deferred";
 import { loadStripeJs } from "@/lib/stripe-js";
 /*
@@ -48,9 +46,14 @@ import { loadStripeJs } from "@/lib/stripe-js";
  */
 const { Component: AuthPanel, load: loadAuthPanel } = deferred(() => import("@/components/AuthPanel").then((m) => m.AuthPanel), { waiting: "Loading…", reveal: transitionBooking });
 const { Component: AccountControls, load: loadAccountControls } = deferred(() => import("@/components/MyLessons").then((m) => m.MyLessons), { reveal: transitionBooking });
+const { Component: PastLessons, load: loadPastLessons } = deferred(() => import("@/components/PastLessons").then((m) => m.PastLessons));
+const { Component: ResidenceSelect, load: loadResidenceSelect } = deferred(() => import("@/components/ResidenceSelect").then((m) => m.ResidenceSelect), { waiting: "Loading…" });
 // A chunk that fails here is asked for again, with its own Try again, when
 // the account shows.
-if (typeof window !== "undefined" && readSession()) loadAccountControls().catch(() => {});
+if (typeof window !== "undefined" && readSession()) {
+  loadAccountControls().catch(() => {});
+  loadPastLessons().catch(() => {});
+}
 /*
  * Expressions, with their painter, come only with a student's lessons. They
  * draw nothing while the Worker keeps them closed to students, so a visitor
@@ -1882,6 +1885,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
       // A chunk that fails here is asked for again, with its own Try again,
       // when the sign-in shows.
       if (signedOut) loadAuthPanel().catch(() => {});
+      if (student && !student.residence) loadResidenceSelect().catch(() => {});
     };
     const idle = window.requestIdleCallback ? window.requestIdleCallback(run, { timeout: 2000 }) : window.setTimeout(run, 400);
     return () => {

@@ -139,7 +139,9 @@ const compiled = (sql) => {
 const DB = {
   prepare(sql) {
     let values = [];
+    const isRead = /^\s*SELECT\b/i.test(sql);
     const statement = {
+      isRead,
       bind(...args) { values = args; return statement; },
       first() { return compiled(sql).get(...values) ?? null; },
       all() { return { results: compiled(sql).all(...values) }; },
@@ -155,8 +157,13 @@ const DB = {
     return statement;
   },
   async batch(statements) {
+    if (statements.every((statement) => statement.isRead)) {
+      const results = [];
+      for (const statement of statements) results.push(await statement.all());
+      return results;
+    }
     db.exec("BEGIN");
-    try { const results = statements.map((statement) => statement.run()); db.exec("COMMIT"); return results; }
+    try { const results = statements.map((statement) => statement.isRead ? statement.all() : statement.run()); db.exec("COMMIT"); return results; }
     catch (error) { db.exec("ROLLBACK"); throw error; }
   }
 };
@@ -6088,9 +6095,11 @@ await test("expression picks stay closed until EXPRESSIONS_FOR_STUDENTS is \"1\"
       } else {
         DB.prepare = sql => {
           const statement = originalPrepare(sql);
-          if (sql.startsWith("SELECT p.expression_id")) {
+          if (sql.includes("FROM expression_picks p") && sql.includes("ORDER BY p.id DESC")) {
             DB.prepare = originalPrepare;
+            const all = statement.all.bind(statement);
             const first = statement.first.bind(statement);
+            statement.all = () => { endSession(); return all(); };
             statement.first = () => { endSession(); return first(); };
           }
           return statement;

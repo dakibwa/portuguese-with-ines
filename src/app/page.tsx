@@ -50,7 +50,7 @@ export default function Home() {
             <p>I teach {LANGUAGE_VARIETY} one to one, online or in {LESSON_AREA}.</p>
             <div className="home-hero__actions">
               <TrialLink />
-              <Link className="button button--outline-light button--compact" href="/lessons">All prices</Link>
+              <Link className="button button--outline-light button--compact" href="/lessons" prefetch={false}>All prices</Link>
             </div>
           </div>
 
@@ -70,7 +70,7 @@ export default function Home() {
         </section>
         <section className="try-speaking">
           <h2>What would we talk about?</h2>
-          <Link className="button button--blue" href="/approach#coffee">Try a minute in {LANGUAGE}</Link>
+          <Link className="button button--blue" href="/approach#coffee" prefetch={false}>Try a minute in {LANGUAGE}</Link>
         </section>
       </main>
 

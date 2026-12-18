@@ -11,9 +11,9 @@ export function SiteFooter() {
       </div>
       <div className="site-footer__actions">
         <nav className="site-footer__nav" aria-label="Footer navigation">
-          <Link href="/approach">Approach</Link>
-          <Link href="/lessons">Lessons</Link>
-          <Link href="/faq">FAQ</Link>
+          <Link href="/approach" prefetch={false}>Approach</Link>
+          <Link href="/lessons" prefetch={false}>Lessons</Link>
+          <Link href="/faq" prefetch={false}>FAQ</Link>
           <a href={publicAssetPath("/book/")}>Booking</a>
         </nav>
         <nav className="site-footer__legal" aria-label="Terms & privacy">

@@ -2,11 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AlertCircle, ChevronLeft, ChevronRight, Printer, X } from "lucide-react";
-import {
-  fetchAdminStudentStatement,
-  fetchAdminStudentStatementHtml,
-  type MonthlyStatement,
-} from "@/lib/admin-api";
+import type { MonthlyStatement } from "@/lib/admin-api";
 import {
   fetchStudentStatement,
   fetchStudentStatementHtml,
@@ -73,7 +69,7 @@ export function MonthlyReceiptModal({
     setLoading(true);
     setError("");
     const load = mode === "admin" && studentId
-      ? fetchAdminStudentStatement(token, studentId, month)
+      ? import("@/lib/admin-api").then(({ fetchAdminStudentStatement }) => fetchAdminStudentStatement(token, studentId, month))
       : fetchStudentStatement(token, month);
     load
       .then((data) => {
@@ -99,7 +95,7 @@ export function MonthlyReceiptModal({
     setError("");
     try {
       const html = mode === "admin" && studentId
-        ? await fetchAdminStudentStatementHtml(token, studentId, month)
+        ? await import("@/lib/admin-api").then(({ fetchAdminStudentStatementHtml }) => fetchAdminStudentStatementHtml(token, studentId, month))
         : await fetchStudentStatementHtml(token, month);
       if (readSession() !== token) return;
 

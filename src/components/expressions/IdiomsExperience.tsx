@@ -3,35 +3,20 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ArrowLeft } from "lucide-react";
 import { AccountAvatar } from "@/components/AccountMenu";
-import { AuthPanel } from "@/components/AuthPanel";
 import { StudentExpressions } from "@/components/expressions/StudentExpressions";
-import { TeacherExpressionTryOut } from "@/components/expressions/TeacherExpressionTryOut";
-import { fetchExpressions } from "@/lib/admin-api";
+import { deferred } from "@/lib/deferred";
 import { fetchMe, readSession, subscribeToSession, type Student } from "@/lib/auth-api";
 import { BOOKING_CONFIGURED } from "@/lib/config";
-import type { Expression } from "@/lib/expressions";
 import { publicAssetPath } from "@/lib/paths";
 
-function TeacherPainting({ account, token }: { account: Student; token: string }) {
-  const [rows, setRows] = useState<Expression[] | null>(null);
-  const [error, setError] = useState("");
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let current = true;
-    setRows(null);
-    setError("");
-    fetchExpressions(token).then((collection) => {
-      if (current && readSession() === token) setRows(collection.expressions);
-    }).catch((caught) => {
-      if (current && readSession() === token) setError(caught instanceof Error ? caught.message : "Expressions couldn’t be loaded.");
-    });
-    return () => { current = false; };
-  }, [token, attempt]);
-  if (error) return <div className="idioms-state" role="alert"><p>{error}</p><button className="button button--outline button--compact" onClick={() => setAttempt((value) => value + 1)} type="button">Try again</button></div>;
-  if (!rows) return <p className="idioms-state" role="status">Loading expressions…</p>;
-  if (!rows.length) return <p className="idioms-state" role="status">Add an expression in your collection to start painting.</p>;
-  return <TeacherExpressionTryOut accountId={account.id} fullPage rows={rows} token={token} />;
-}
+const { Component: AuthPanel, load: loadAuthPanel } = deferred(
+  () => import("@/components/AuthPanel").then((module) => module.AuthPanel),
+  { waiting: "Loading…" },
+);
+const { Component: TeacherPainting } = deferred(
+  () => import("@/components/expressions/TeacherPainting").then((module) => module.TeacherPainting),
+  { waiting: "Loading expressions…" },
+);
 
 /** The same painting, with the same account and Worker access rules, at its own address. */
 export function IdiomsExperience() {
@@ -42,6 +27,9 @@ export function IdiomsExperience() {
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   useEffect(() => { setReady(true); }, []);
+  useEffect(() => {
+    if (ready && !token) void loadAuthPanel().catch(() => {});
+  }, [ready, token]);
   useEffect(() => {
     // A native return or reload can follow the painting page's React turn.
     // As with the teacher account handoff, chaining those turns can hold

@@ -188,7 +188,7 @@ export function FaqSections() {
                       <p key={paragraph}>{paragraph}</p>
                     ))}
                   </div>
-                  {item.link && <Link className="button answer-action" href={item.link.href} prefetch={item.link.href.startsWith("/book") ? false : undefined}>
+                  {item.link && <Link className="button answer-action" href={item.link.href} prefetch={false}>
                     {item.link.label}
                   </Link>}
                 </div>

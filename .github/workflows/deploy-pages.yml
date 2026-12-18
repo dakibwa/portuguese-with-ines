@@ -156,13 +156,15 @@ jobs:
         if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund
 
-      - name: Cache ESLint
+      - name: Cache ESLint and TypeScript incremental build
         uses: actions/cache@v4
         with:
-          path: .next/cache/eslint
-          key: eslint-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'eslint.config.*') }}-${{ github.sha }}
+          path: |
+            .next/cache/eslint
+            tsconfig.tsbuildinfo
+          key: lint-tsc-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'eslint.config.*', 'tsconfig.json') }}-${{ github.sha }}
           restore-keys: |
-            eslint-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'eslint.config.*') }}-
+            lint-tsc-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'eslint.config.*', 'tsconfig.json') }}-
 
       # The worker job runs the booking tests when it deploys; without it, run them here.
       - name: Run fast check
@@ -176,6 +178,7 @@ jobs:
     outputs:
       site_key: ${{ steps.key.outputs.name }}
       proved: ${{ steps.proved.outputs.cache-hit }}
+      modules_key: ${{ steps.key.outputs.modules }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -193,6 +196,7 @@ jobs:
         run: |
           key=$(node scripts/journey-cache-key.mjs)
           echo "name=$key" >> "$GITHUB_OUTPUT"
+          echo "modules=modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'scripts/harden-braces.mjs') }}" >> "$GITHUB_OUTPUT"
 
       - name: Restore the exact export that passed every journey
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -286,10 +290,12 @@ jobs:
         # qa-homework waits here until homework is visible again.
         checks: >-
           ${{ fromJSON(needs.build.outputs.proved == 'true' && '["qa-flow"]' ||
-          '["qa-teacher-calendar",
-            "qa-flow qa-booking-selection qa-payment-recovery qa-profile-rates",
-            "qa-selection-calendar-recovery qa-request-recovery qa-workspace-navigation check-portfolio-banner",
-            "qa-transition-kit qa-expression-translations qa-auth-recovery qa-student-nif qa-meet-links"]') }}
+          '["qa-teacher-calendar:1/2",
+            "qa-teacher-calendar:2/2 qa-expression-translations",
+            "qa-flow",
+            "qa-booking-selection qa-payment-recovery qa-profile-rates qa-student-nif qa-auth-recovery qa-meet-links",
+            "qa-selection-calendar-recovery qa-request-recovery check-portfolio-banner",
+            "qa-transition-kit qa-workspace-navigation"]') }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -357,7 +363,10 @@ jobs:
           for check in $CHECKS; do
             echo "::group::$check"
             start=$SECONDS
-            if QA_BASE_URL=http://localhost:3000 node "scripts/$check.mjs"; then
+            script="${check%%:*}"
+            shard=""
+            [ "$script" != "$check" ] && shard="${check#*:}"
+            if QA_BASE_URL=http://localhost:3000 QA_SHARD="$shard" node "scripts/$script.mjs"; then
               result="passed"
             else
               result="FAILED"
@@ -399,6 +408,12 @@ jobs:
         with:
           name: site
           path: out
+
+      - name: Restore Wrangler from dependency cache
+        uses: actions/cache/restore@v4
+        with:
+          path: node_modules
+          key: ${{ needs.build.outputs.modules_key }}
 
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
