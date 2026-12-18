@@ -649,7 +649,7 @@
 .teacher-calendar-lesson--short strong { min-width: 0; flex: 1; }
 .teacher-calendar-lesson--short .teacher-lesson-location { display: none; }
 .teacher-calendar-lesson:hover {
-  background: var(--ink);
+  background: var(--blue-hover);
 }
 /* A lesson's call, a small cream pill at its foot, where its place was. */
 .teacher-lesson-meet {
@@ -1474,7 +1474,7 @@
 }
 .teacher-lesson-dialog .meeting-link:hover,
 .teacher-lesson-dialog .meeting-link:focus-visible {
-  background: var(--ink);
+  background: var(--blue-hover);
   color: var(--paper-light);
 }
 /* The question sits under a quiet rule, apart from who and when. */
@@ -4542,7 +4542,7 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
     text-align: left;
     cursor: pointer;
   }
-  .teacher-students__filter:is(:hover, :focus-visible) { background: var(--ink); }
+  .teacher-students__filter:is(:hover, :focus-visible) { background: var(--blue-hover); }
   .teacher-students__filter svg { flex: none; }
   .teacher-students__filter[aria-expanded=true] svg { rotate: 180deg; }
   .teacher-filter-chips { display: none; grid-column: 1 / -1; grid-row: 2; gap: .25rem; }
@@ -4892,7 +4892,7 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
 }
 @media (hover: hover) {
   .teacher-decline__actions button:hover { background: var(--lavender); color: var(--ink); }
-  .teacher-decline__actions button:first-child:hover { background: var(--ink); color: var(--paper-light); }
+  .teacher-decline__actions button:first-child:hover { background: var(--blue-hover); color: var(--paper-light); }
 }
 .profile-balance summary {
   background: var(--blue);

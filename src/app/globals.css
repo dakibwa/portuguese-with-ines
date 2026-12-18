@@ -1,7 +1,8 @@
 :root {
   /* One brand blue, shared by the footer, wordmark and interface. */
   --blue: var(--blue-deep);
-  --blue-deep: #203e82;
+  --blue-deep: #1a3169;
+  --blue-hover: #203e82;
   /* Layout sets --paper-texture on body and BrandWordmark sets --wordmark-image inline. */
   --paper-texture: none;
   --wordmark-image: none;
@@ -21,12 +22,7 @@
   --payment-dab: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='176.6 175.5 101.8 101.8'%3E%3Cpath d='M269 184c7.478 8.42 7.768 18.218 7.195 28.954C275.431 220.962 271.9 227.64 266 233a443 443 0 0 1-5.125 4c-6.43 5.051-8.478 8.967-10.25 16.875-1.782 7.614-4.93 13.575-11.437 18.125-6.639 3.667-13.932 3.546-21.188 2-3.062-1.625-3.062-1.625-6-4l-1.645-1.328c-4.029-3.602-6.361-7.39-8.855-12.172-3.637-6.948-8.545-11.995-14.309-17.262-5.077-4.722-7.73-8.614-8.629-15.675.644-5.239 2.181-9.452 6.107-13.124 4.939-3.733 9.812-6.127 15.581-8.314 8.051-3.217 14.746-6.974 21.75-12.125 12.942-9.323 32.845-18.774 47-6'/%3E%3C/svg%3E");
   --coral: #ef5d3c;
   --coral-action: #b43a26;
-  /*
-   * Text ink is a shade deeper than the --blue-deep fill: #203e82 body copy on
-   * the lavender panels measured 4.42:1, just under AA. This clears it at
-   * 5.4:1 and is indistinguishable on cream.
-   */
-  --ink: #1a3169;
+  --ink: var(--blue-deep);
   --rule: rgba(139, 130, 211, 0.72);
   --rule-soft: rgba(139, 130, 211, 0.38);
   /*
@@ -72,7 +68,7 @@
   --outline-edge: rgba(26, 49, 105, 0.55);
   --outline-light-edge: rgba(245, 236, 217, 0.62);
   --hover-wash: rgba(170, 164, 230, 0.2);
-  /* Second lines on blue: 4.6:1 on --blue-deep. */
+  /* Second lines on blue: 5.45:1 on --blue-deep. */
   --lilac-on-blue: rgba(220, 216, 245, 0.72);
   --shadow-dialog: 0 24px 65px rgba(26, 49, 105, 0.26);
   --shadow-menu: 0 14px 30px rgba(17, 31, 72, 0.3);
@@ -126,11 +122,11 @@
   --gap-section: 2rem;
   --header-height: 108px;
   --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --motion-route: 175ms;
+  --motion-route: 210ms;
   --motion-surface: 190ms;
   --motion-dialog: 260ms;
   --motion-land: 390ms;
-  --motion-page: 175ms;
+  --motion-page: 280ms;
   /* Decelerates hard and long: things arrive quickly, then take their time. */
   --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   /* A change of size or place starts gently and settles gently, so a long
@@ -542,24 +538,15 @@ html[data-akibwa-project="true"] .akibwa-project-banner {
   display: flex;
   min-height: 100dvh;
   flex-direction: column;
+  background: var(--paper-texture) var(--paper);
 }
 
 .route-fade > main {
   flex: 1 0 auto;
 }
 
-/*
- * Pages turn into one another. Every navigation runs as a view transition
- * (template.tsx): the page being left lifts away quickly and the new one
- * settles in, while the header holds still and the nav's coral moves to the
- * new destination. On wider screens the pages sit in a row along the
- * nav, so a later page arrives from the right and an earlier one from the left
- * (PageTurn); on phones every page settles in place. Nothing waits for
- * the motion: the new page is live, and clickable, from its first frame.
- * A full page load into Booking crossfades the same way between documents.
- * With reduced motion that turn would animate nothing, so a full load is left
- * as an ordinary load: the browser never holds the new page back for it.
- */
+/* Page content changes under the stationary header. Full loads and
+   client navigation use the same timing. */
 @media (prefers-reduced-motion: no-preference) {
   @view-transition {
     navigation: auto;
@@ -575,9 +562,10 @@ html[data-akibwa-project="true"] .akibwa-project-banner {
   view-transition-name: portfolio-banner;
 }
 
-/* Hidden on wide screens, so only a phone's menu ever takes part. */
-.nav-mobile {
-  view-transition-name: site-menu;
+/* Leave the duplicate menu heading out of the page snapshot. In
+   particular the blue account header is shorter than the public one. */
+.nav-mobile.is-open .nav-mobile__heading {
+  view-transition-name: menu-heading;
 }
 
 ::view-transition {
@@ -592,6 +580,7 @@ html[data-akibwa-project="true"] .akibwa-project-banner {
   animation: none;
 }
 
+::view-transition-old(menu-heading),
 ::view-transition-old(site-header),
 ::view-transition-old(portfolio-banner) {
   display: none;
@@ -602,93 +591,61 @@ html[data-akibwa-project="true"] .akibwa-project-banner {
   animation: none;
 }
 
-/* A phone menu open over the page recedes with it, above the page being left
-   rather than vanishing beneath it, and beneath the page arriving. */
-::view-transition-group(site-menu) {
-  z-index: 1;
-  animation: none;
-}
-
+/* One solid outgoing surface, including the open menu. Only the new
+   sheet animates over it, so the page beneath the menu never flashes. */
 ::view-transition-group(.page-in) {
-  z-index: 2;
+  z-index: 1;
 }
 
-::view-transition-old(site-menu) {
-  animation: page-recede 200ms var(--motion-ease-out) both;
-}
-
-::view-transition-new(site-menu) {
-  display: none;
-}
-
-/* The page being left drops out of focus and away almost at once... */
-@keyframes page-recede {
-  to {
-    opacity: 0;
-  }
-}
-
-/* ...and the new one pulls into focus as it settles. */
-@keyframes page-focus {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes page-drift-out {
-  to {
-    translate: var(--page-out);
-  }
-}
-
-@keyframes page-drift-in {
-  from {
-    translate: var(--page-in);
-  }
-}
-
-/* The old page is all but gone before the new one shows, so two pages never
-   print over each other; for a breath the paper shows between them. */
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-group(root),
 ::view-transition-old(.page-out) {
-  --page-out: 0 -3px;
-  animation:
-    page-recede 110ms var(--motion-ease-out) both,
-    page-drift-out 140ms var(--motion-ease-out) both;
+  animation: none;
+  mix-blend-mode: normal;
 }
 
-::view-transition-new(.page-in) {
-  --page-in: 0 4px;
-  animation:
-    page-focus 160ms var(--motion-ease-out) 15ms both,
-    page-drift-in var(--motion-page) var(--motion-ease-out) both;
-}
-
-@media (min-width: 821px) {
-  :root[data-page-turn="forward"]::view-transition-old(.page-out) {
-    --page-out: -4px 0;
-  }
-
-  :root[data-page-turn="forward"]::view-transition-new(.page-in) {
-    --page-in: 5px 0;
-  }
-
-  :root[data-page-turn="back"]::view-transition-old(.page-out) {
-    --page-out: 4px 0;
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-new(.page-in),
+  html:active-view-transition-type(document)::view-transition-new(root) {
+    --side: 1;
+    /* Cover the old type promptly. The small change in scale keeps both
+       edges covered as the new page settles. */
+    transform-origin: left top;
+    animation:
+      page-arrive var(--motion-surface) var(--motion-ease-out) both,
+      page-settle var(--motion-page) var(--motion-ease) both;
+    mix-blend-mode: normal;
   }
 
   :root[data-page-turn="back"]::view-transition-new(.page-in) {
-    --page-in: -5px 0;
+    --side: -1;
+    transform-origin: right top;
+  }
+
+  /* Let the new page slide over the menu on phones. Limit travel on wide screens. */
+  @media (max-width: 720px) {
+    ::view-transition-new(.page-in),
+    html:active-view-transition-type(document)::view-transition-new(root) {
+      box-shadow: var(--shadow-menu);
+      animation: page-slide var(--motion-page) cubic-bezier(.25, .75, .22, 1) both;
+    }
   }
 }
 
-/* A full page load, as into Booking, has no page of its own to move, so the
-   whole page recedes and focuses in the same way, around the still header. */
-html:active-view-transition-type(document)::view-transition-old(root) {
-  animation: page-recede 110ms var(--motion-ease-out) both;
+@keyframes page-slide {
+  from { translate: calc(var(--side) * 100vw) 0; }
+  to { translate: 0 0; }
 }
 
-html:active-view-transition-type(document)::view-transition-new(root) {
-  animation: page-focus 160ms var(--motion-ease-out) 15ms both;
+@keyframes page-arrive {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes page-settle {
+  from { scale: 1.008; }
+  to { scale: 1; }
 }
 
 /* Without view transitions, the arriving page dissolves in instead. */
@@ -700,7 +657,7 @@ html:active-view-transition-type(document)::view-transition-new(root) {
 
 @keyframes route-fade-in {
   from {
-    opacity: 0.28;
+    opacity: 0.74;
   }
   to {
     opacity: 1;
@@ -709,10 +666,9 @@ html:active-view-transition-type(document)::view-transition-new(root) {
 
 @media (max-width: 720px) {
   :root {
-    --motion-route: 175ms;
     --motion-surface: 180ms;
     --motion-land: 390ms;
-    --motion-page: 175ms;
+    --motion-page: 340ms;
   }
 }
 
@@ -1307,7 +1263,7 @@ html:active-view-transition-type(document)::view-transition-new(root) {
   background: var(--blue-deep);
   color: var(--paper-light);
 }
-.button--blue:hover { background: var(--ink); }
+.button--blue:hover { background: var(--blue-hover); }
 
 .button--coral {
   background: var(--coral-action);
@@ -2119,7 +2075,7 @@ html:active-view-transition-type(document)::view-transition-new(root) {
 .lesson-product:hover .lesson-product__link.button--outline,
 .lesson-product:focus-within .lesson-product__link.button--outline {
   border-color: var(--ink);
-  background: var(--ink);
+  background: var(--blue-hover);
   color: var(--paper-light);
 }
 
@@ -2387,56 +2343,29 @@ html:active-view-transition-type(document)::view-transition-new(root) {
 
 /* The question splat sits whole, halfway down the band inside the page margin;
    the heading keeps clear of it. */
+/* The title sits on lavender, the topics on its lighter tint. Size the
+   artwork in the grid so it always has paper above and below it. */
 .faq-hero {
-  --faq-mark: clamp(170px, 21vw, 280px);
-  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) clamp(88px, 11vw, 146px);
   align-items: center;
-  min-height: 200px;
-  overflow: hidden;
-  padding: 2rem calc(var(--page-pad) + clamp(120px, 18vw, 250px)) 2rem var(--page-pad);
-  background-color: var(--lavender);
-  background-image: var(--paper-texture);
-  gap: clamp(0.75rem, 3vw, 3rem);
+  padding: clamp(.65rem, 1.2vw, 1.25rem) var(--page-pad);
+  background: var(--paper-texture) var(--lavender);
+  gap: var(--gap-block);
 }
 
 .faq-hero h1 {
   margin: 0;
   font-family: var(--display);
-  font-size: clamp(2.5rem, 4.6vw, 4.7rem);
+  font-size: clamp(2rem, 4.4vw, 4.4rem);
   font-weight: 400;
   letter-spacing: -0.035em;
   line-height: 1.08;
 }
 
-/* The drawing leaves more room at its right and foot than at its left and
-   top, so the offsets centre what is drawn rather than its square. */
 .faq-hero__mark {
-  /* Twice the size of the other marks, so it travels half as far to land. */
-  --land-scale: 0.86;
-  --land-turn: -6deg;
-  position: absolute;
-  top: 50%;
-  right: var(--page-pad);
-  width: var(--faq-mark);
+  width: 100%;
   aspect-ratio: 1;
-  pointer-events: none;
-  transform: translate(16%, -47%);
-}
-
-@media (max-width: 560px) {
-  .faq-hero {
-    --faq-mark: clamp(116px, 38vw, 170px);
-    min-height: 150px;
-    padding-top: 1.5rem;
-    padding-right: calc(var(--page-pad) + var(--faq-mark) * 0.78);
-    padding-bottom: 1.5rem;
-  }
-
-  .faq-hero h1 {
-    font-size: clamp(2.1rem, 9.6vw, 3rem);
-  }
 }
 
 .faq-reference {
@@ -2449,11 +2378,12 @@ html:active-view-transition-type(document)::view-transition-new(root) {
   position: relative;
   overflow: clip;
   border-right: 1px solid var(--rule);
-  padding: 3rem var(--page-pad);
+  padding: 2rem var(--page-pad);
 }
 
 @media (min-width: 821px) {
   .faq-reference { min-height: var(--topic-height, 0px); }
+  .faq-groups { grid-column: 2; }
   .faq-index__sticky {
     position: sticky;
     top: 2rem;
@@ -2521,7 +2451,7 @@ html:active-view-transition-type(document)::view-transition-new(root) {
 }
 
 .faq-groups {
-  padding: 1.2rem var(--page-pad) 4rem;
+  padding: .55rem var(--page-pad) 1.5rem;
 }
 
 .faq-group {
@@ -2620,7 +2550,7 @@ html:active-view-transition-type(document)::view-transition-new(root) {
   padding-bottom: 1.5rem;
 }
 .faq-row__answer > div {
-  flex: 1 1 16rem;
+  flex: 1 1 13.5rem;
   min-width: 0;
   max-width: 68ch;
 }
@@ -2673,25 +2603,42 @@ html:active-view-transition-type(document)::view-transition-new(root) {
 }
 
 .faq-contact {
-  padding: clamp(2.5rem, 4.5vw, 4rem) var(--page-pad);
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--gap-panel);
+  margin-top: clamp(1.25rem, 2.5vw, 2.25rem);
 }
 
 .faq-contact h2 {
-  margin-bottom: 1.25rem;
-  font-family: var(--display);
-  font-size: clamp(2.2rem, 3.8vw, 3.8rem);
-  font-weight: 400;
-  letter-spacing: -0.04em;
+  margin: 0;
+  font: 400 clamp(1.45rem, 7.2vw, 1.75rem)/1.15 var(--display);
+  letter-spacing: -0.035em;
 }
 
-/* WhatsApp and booking sit together on one row, wrapping on a phone. */
 .faq-contact__actions {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.8rem;
+  align-items: stretch;
+  gap: var(--gap-pair);
+}
+
+.faq-contact__actions .button {
+  min-height: 46px;
+  padding: .65rem 1.15rem;
+  font-size: .86rem;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+@media (min-width: 821px) {
+  .faq-contact h2 { font-size: clamp(1.65rem, 2.4vw, 2.45rem); }
+}
+
+@media (max-width: 720px), (min-width: 821px) and (max-width: 1080px) {
+  .faq-contact__actions { width: 100%; }
+  .faq-contact__actions .button { flex: 1; padding-inline: .4rem; }
 }
 
 /* Missing page */
@@ -3471,10 +3418,6 @@ dialog[open]::backdrop {
     border-bottom: 0;
   }
 
-  .faq-groups {
-    padding-bottom: 1rem;
-  }
-
   .faq-index {
     min-height: auto;
     border-right: 0;
@@ -3827,7 +3770,7 @@ dialog[open]::backdrop {
 @media (hover: hover) {
   .coffee-choices button[aria-pressed=false]:hover,
   .coffee-translation[aria-expanded=false]:hover::before { background: var(--lavender); }
-  .coffee-choices button[aria-pressed=true]:hover { background: var(--ink); }
+  .coffee-choices button[aria-pressed=true]:hover { background: var(--blue-hover); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .coffee-choices button, .coffee-translation::before {
@@ -3991,7 +3934,6 @@ dialog[open]::backdrop {
 .faq-index a { text-transform: none; letter-spacing: normal; font-size: .91rem; min-height: 48px; font-weight: 600; }
 .faq-index a span { width: 2rem; }
 .faq-row[open] summary { font-weight: 700; }
-.faq-hero { background-color: var(--lavender-soft); }
 @media (max-width: 820px) {
   .faq-index[data-ready] { padding-block: 1.25rem .5rem; }
   .faq-index[data-ready] .faq-index__sticky {
@@ -4031,9 +3973,7 @@ dialog[open]::backdrop {
   @media (min-width: 640px) {
     .faq-index[data-ready] .faq-index__sticky { grid-template-columns: minmax(0, 1fr) 17.25rem; }
   }
-  .faq-hero { min-height: 124px; padding-block: 1rem; }
   .faq-hero h1 { font-size: clamp(2rem, 8.8vw, 3.25rem); }
-  .faq-hero__mark { width: 30vw; max-width: 132px; }
   .faq-group__header h2 { font-size: clamp(1.65rem, 6.6vw, 2.25rem); }
   .faq-groups { padding-top: 0; }
   .faq-row summary { min-height: 58px; font-size: .97rem; gap: 1rem; }

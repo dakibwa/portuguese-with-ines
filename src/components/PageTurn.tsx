@@ -48,10 +48,8 @@ function keepWordmarkHatsOnTheBeat() {
  * Steers the page turn (globals.css) as each page commits, which is inside
  * the view transition and before the browser builds its animation.
  *
- * Direction: the pages sit in a row along the header, so one further along
- * arrives from the right and an earlier one from the left, whether reached by
- * a link or the back button. Anything off that row settles in place, as every
- * page does on a phone. Repeated runs for one page keep the direction found.
+ * Pages arrive from the side indicated by the order of the header links.
+ * Repeated renders of the same page keep the direction already chosen.
  *
  * Back and forward: React commits a navigation from the browser's own buttons
  * at once, so it has no view transition. The new page still focuses in the
@@ -79,13 +77,10 @@ export function PageTurn() {
     if (!arrived || !("startViewTransition" in document) || inViewTransition()) return;
     if (!window.matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
     for (const part of document.querySelectorAll<HTMLElement>(".route-fade > main, .route-fade > .site-footer")) {
-      part.animate(
-        [
-          { opacity: 0.45, translate: "0 4px" },
-          { opacity: 1, translate: "0 0" }
-        ],
-        { duration: 175, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }
-      );
+      part.animate([{ opacity: 0.74 }, { opacity: 1 }], {
+        duration: 210,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)"
+      });
     }
   }, [pathname]);
 

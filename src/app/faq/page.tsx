@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/page-metadata";
-import Link from "next/link";
 import { AssetMark } from "@/components/BrandMarks";
-import { FaqSections, LiveWhatsAppAction } from "@/components/FaqSections";
+import { FaqSections } from "@/components/FaqSections";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 
@@ -25,19 +24,6 @@ export default function FAQPage() {
 
         <section className="faq-reference" aria-label="Frequently asked questions">
           <FaqSections />
-        </section>
-
-        <section className="faq-contact">
-          <p className="eyebrow">Not sure yet?</p>
-          <h2>Ask me before you book.</h2>
-          <div className="faq-contact__actions">
-            <LiveWhatsAppAction className="button button--coral button--compact">
-              Message on WhatsApp<span className="visually-hidden"> (opens in a new tab)</span>
-            </LiveWhatsAppAction>
-            <Link className="button button--blue button--compact" href="/book/?view=book" prefetch={false}>
-              Book a lesson
-            </Link>
-          </div>
         </section>
       </main>
 

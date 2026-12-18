@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 export const SITE_URL = "https://portuguesewithines.com";
 
 export const shareImage = {
-  url: "/og.png?v=20261126b",
+  url: "/og.png?v=20261218",
   width: 1200,
   height: 630,
   type: "image/png",

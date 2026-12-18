@@ -34,7 +34,7 @@ const navigation: NavItem[] = [
 export function SiteNav({ currentPage, bar }: { currentPage: SitePage; bar?: { title: string; bookTitle?: string; mark: string; when: "always" | "account" } }) {
   const [open, setOpen] = useState(false);
   const [hasOpened, setHasOpened] = useState(false);
-  const [ready, setReady] = useState(false);
+  const [menuHost, setMenuHost] = useState<Element | null>(null);
   const [menuTop, setMenuTop] = useState(0);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -45,7 +45,11 @@ export function SiteNav({ currentPage, bar }: { currentPage: SitePage; bar?: { t
   const signedIn = useSyncExternalStore(subscribeToSession, () => Boolean(readSession()), () => false);
   const signInHere = bar?.when === "account" && !signedIn;
 
-  useEffect(() => { setReady(true); }, []);
+  // The menu is outside the inert header but travels with the page.
+  // Capturing it separately would expose the previous page as it closes.
+  useEffect(() => {
+    setMenuHost(toggleRef.current?.closest(".route-fade") ?? document.body);
+  }, []);
 
   const positionMenu = useCallback(() => {
     const header = toggleRef.current?.closest(".site-header")?.getBoundingClientRect();
@@ -78,6 +82,13 @@ export function SiteNav({ currentPage, bar }: { currentPage: SitePage; bar?: { t
 
   useEffect(() => {
     if (!open) return;
+
+    // Keep the menu visible until navigation commits. A full page load
+    // can put this open menu in the back/forward cache.
+    function onPageShow(event: PageTransitionEvent) {
+      if (event.persisted) setOpen(false);
+    }
+    window.addEventListener("pageshow", onPageShow);
 
     const root = document.documentElement;
     const previousRootOverflow = root.style.overflow;
@@ -115,6 +126,7 @@ export function SiteNav({ currentPage, bar }: { currentPage: SitePage; bar?: { t
 
     window.addEventListener("keydown", onKeyDown);
     return () => {
+      window.removeEventListener("pageshow", onPageShow);
       window.removeEventListener("keydown", onKeyDown);
       root.style.overflow = previousRootOverflow;
       releaseScroll();
@@ -159,7 +171,7 @@ export function SiteNav({ currentPage, bar }: { currentPage: SitePage; bar?: { t
         aria-expanded={open}
         aria-label={open ? "Close menu" : "Open menu"}
         className={`nav-toggle${open ? " is-open" : ""}`}
-        disabled={!ready}
+        disabled={!menuHost}
         onClick={() => {
           if (!open) {
             openerRef.current = toggleRef.current;
@@ -186,7 +198,7 @@ export function SiteNav({ currentPage, bar }: { currentPage: SitePage; bar?: { t
           afterwards so closing transitions and focus restoration still work. */}
       {/* On a wide screen an account's menu is a sheet at the right, and a
           press on the page beside it closes it. */}
-      {ready && hasOpened ? createPortal(<div
+      {menuHost && hasOpened ? createPortal(<div
         className={`nav-mobile${open ? " is-open" : ""}${bar ? " is-bar" : ""}`}
         onClick={(event) => { if (event.target === event.currentTarget) close(); }}
         style={{ top: menuTop }}
@@ -204,13 +216,13 @@ export function SiteNav({ currentPage, bar }: { currentPage: SitePage; bar?: { t
               aria-label={`${BRAND}, home`}
               className="site-header__brand"
               href="/"
-              onClick={() => { if (currentPage === "home") close(); else setOpen(false); }}
+              onClick={currentPage === "home" ? close : undefined}
             >
               <BrandWordmark className="header-wordmark" />
             </Link>
             {bar ? <p aria-hidden="true" className="site-header__title"><BarTitle bar={bar} /></p> : null}
             {/* The same way in, where the bar has it, so nothing moves as the menu opens. */}
-            {signInHere ? <a className="site-header__sign-in" href={publicAssetPath("/book/?view=lessons")} onClick={() => setOpen(false)}>Sign in</a> : null}
+            {signInHere ? <a className="site-header__sign-in" href={publicAssetPath("/book/?view=lessons")}>Sign in</a> : null}
             <button
               aria-label="Close menu"
               className="nav-mobile__close"
@@ -232,7 +244,7 @@ export function SiteNav({ currentPage, bar }: { currentPage: SitePage; bar?: { t
                 className="nav-mobile__link"
                 href={item.id === "book" ? publicAssetPath(item.href) : item.href}
                 key={item.id}
-                onClick={() => { if (currentPage === item.id) close(); else setOpen(false); }}
+                onClick={currentPage === item.id ? close : undefined}
               >
                 <AssetMark asset={item.mark} className="nav-mobile__mark" lands />
                 <span className="nav-mobile__text">
@@ -250,7 +262,6 @@ export function SiteNav({ currentPage, bar }: { currentPage: SitePage; bar?: { t
               aria-label="Sign in"
               className="nav-mobile__link"
               href={publicAssetPath("/book/?view=lessons")}
-              onClick={() => setOpen(false)}
             >
               <AssetMark asset="/visuals/v2-splats/built-around-you-splat-v2.svg" className="nav-mobile__mark" lands />
               <span className="nav-mobile__text">
@@ -261,7 +272,7 @@ export function SiteNav({ currentPage, bar }: { currentPage: SitePage; bar?: { t
           </div>
           <div className="nav-mobile__cta">
             <div className="nav-mobile__cta-actions">
-              {signedIn && <a className="button button--blue button--compact" href={publicAssetPath("/book/?view=book")} onClick={() => setOpen(false)}>
+              {signedIn && <a className="button button--blue button--compact" href={publicAssetPath("/book/?view=book")}>
                 Book a lesson
               </a>}
               <a className="button button--outline button--compact" href={CONTACT_WHATSAPP_URL} rel="noreferrer" target="_blank">
@@ -271,7 +282,7 @@ export function SiteNav({ currentPage, bar }: { currentPage: SitePage; bar?: { t
           </div>
           <AssetMark asset="/visuals/generated-splats/open-centre-lavender-splat.webp" className="nav-mobile__splat" lands />
         </div>
-      </div>, document.body) : null}
+      </div>, menuHost) : null}
     </>
   );
 }

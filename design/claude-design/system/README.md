@@ -10,7 +10,7 @@ What makes a screen hers, in the order a person notices it:
 2. **Her hand for titles.** Beth Ellen, a handwritten face, in sentence case and tracked tight; Montserrat for everything read.
 3. **Paint, not icons.** A splat of her paint sits beside the idea it names, and a dab of paint is the bullet where facts are listed.
 4. **Squiggle corners.** No two corners of a surface match. Buttons, panels, tabs, pills and fields take one of twelve hand-drawn radii, and a button changes shape in place.
-5. **Blue and lavender, coral to act.** One brand blue (#203e82) and her lavender (#aaa4e6) carry the identity. Coral fills the main action of a view, usually Book a lesson.
+5. **Blue and lavender, coral to act.** Deep ink (#1a3169) leads on type, the wordmark, large blue areas and controls. Use the brighter blue (#203e82) for hover feedback and paint accents. Coral fills the main action of a view, usually Book a lesson.
 
 ## Words
 
@@ -26,13 +26,13 @@ What makes a screen hers, in the order a person notices it:
 | --- | --- | --- |
 | Ground | `paper`, `paper-light` | Paper under grain is the page; `paper-light` is raised paper: dialogs, cards, tabs. |
 | Identity | `blue-deep`, `lavender`, `lavender-soft` | The blue grounds the footer, the account bar, the Booking pill and the home's title column; lavender is the title bands of How I teach, Lessons and the FAQ, the script word, rules and paint; `lavender-soft` holds the principles, the trial lesson and, from 821px wide, the rails of How I teach and the FAQ index. |
-| Text | `ink`, `lavender-ink`, `lavender-soft` | `ink` for all text on paper (10.60:1); `lavender-ink` for labels and principle titles (6.14:1); `lavender-soft` for second lines on blue (7.33:1). |
+| Text | `ink`, `lavender-ink`, `lavender-soft` | `ink` for all text on paper (10.60:1); `lavender-ink` for labels and principle titles (6.14:1); `lavender-soft` for second lines on blue (9.00:1). |
 | Action | `coral-action`, `coral-pressed`, `coral` | `coral-action` fills Book a lesson (paper-light on it 5.36:1) and colours coral links on paper; `coral-pressed` under the pointer and for active/hovered FAQ index labels on `lavender-soft` (5.58:1); `coral` is paint and the focus outline, never text (2.84:1). |
 | Booking | `sheet`, `raised`, `booked`, `weekly`, `online-only` | The booking cards are lavender laid thinly over paper; what is pressed or read on them is raised paper; booked, weekly and online-only days have their own wash, never colour alone. |
-| Edges | `rule`, `rule-soft`, `outline-edge`, `outline-light-edge`, `lilac-on-blue` | Rules are decoration (2.06:1); a control's edge that must be seen is `outline-edge` (3.14:1 on paper) or `outline-light-edge` on blue (4.35:1); `lilac-on-blue` edges the calendar's blue lesson tips (4.62:1). |
+| Edges | `rule`, `rule-soft`, `outline-edge`, `outline-light-edge`, `lilac-on-blue` | Rules are decoration (2.06:1); a control's edge that must be seen is `outline-edge` (3.14:1 on paper) or `outline-light-edge` on blue (5.06:1); `lilac-on-blue` edges the calendar's blue lesson tips (5.45:1). |
 | Warning | `warning-ink` | Words that warn on a pale wash (5.63:1). |
 
-`blue` is an alias for `blue-deep` in the stylesheets. There is no green.
+`ink` and `blue` both use `blue-deep` in the stylesheets. There is no green.
 
 ## Type
 
@@ -63,7 +63,7 @@ Keep shadows for dialogs, floating menus and the timetable thumb.
 
 - One ease for nearly everything, `motion-ease` (cubic-bezier(.22, 1, .36, 1)): fast out, long settle. Links and surfaces change colour in `motion-surface` (190ms); a dialog fades in over 260ms.
 - Keep every action filled and stationary. The fill changes in 200ms and the corners settle in 520ms on `motion-spring`. Keep labels and tap areas fixed. With reduced motion, keep the colour feedback.
-- Pages turn with a cross-document view transition while the header stays put, only when motion is welcome: under `prefers-reduced-motion` there is no page turn and no smooth scrolling.
+- Keep the header steady. Pages slide over the menu on a phone and settle in place on a wider screen. Keep the menu visible until the destination is ready. With `prefers-reduced-motion` there is no page turn and no smooth scrolling.
 
 ## States
 

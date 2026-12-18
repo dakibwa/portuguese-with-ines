@@ -8,16 +8,17 @@ export const TAGLINE = 'One to one, at your pace. Online or in person.';
 
 /* Colours in the order the site declares them, with what each is for. */
 export const COLORS = [
-  ['blue-deep', 'The one brand blue: footer, account bar, Booking pill, wordmark, what is chosen. Paper text on it 8.63:1.'],
+  ['blue-deep', 'The main ink for the wordmark, text, panels, controls and selected states. Paper text on it has 10.60:1 contrast.'],
+  ['blue-hover', 'Brighter blue for feedback on dark buttons and painted highlights.'],
   ['blue', 'The same blue under a second name, written across the stylesheets.'],
-  ['lavender', 'Her second colour: the title bands of How I teach, Lessons and the FAQ (ink on it 5.4:1), the script word, editorial rules, splats. On blue only as display type (4.42:1).'],
-  ['lavender-soft', 'The principles column, the trial lesson card and, from 821px wide, the rails of How I teach and the FAQ index (ink on it 9.00:1); second lines on blue (7.33:1 on blue-deep).'],
+  ['lavender', 'Her second colour: the title bands of How I teach, Lessons and the FAQ (ink on it 5.4:1), the script word, editorial rules, splats. On deep blue it has 5.43:1 contrast.'],
+  ['lavender-soft', 'The principles column, the trial lesson card and, from 821px wide, the rails of How I teach and the FAQ index (ink on it 9.00:1); second lines on blue (9.00:1 on blue-deep).'],
   ['lavender-ink', 'Principle titles, card labels, durations: lavender deep enough for text, 6.14:1 on paper.'],
   ['paper', 'The ground of every page, always under the paper grain.'],
-  ['paper-light', 'Raised paper: lesson cards, Inês’s tabs, the calendar’s free days; text on blue (9.25:1) and on coral-action (5.36:1).'],
+  ['paper-light', 'Raised paper: lesson cards, Inês’s tabs, the calendar’s free days; text on blue (11.36:1) and on coral-action (5.36:1).'],
   ['coral', 'Paint only: splats and the focus outline. 2.84:1 on paper, so never text.'],
   ['coral-action', 'The Book a lesson fill and coral links on paper, 5.00:1.'],
-  ['ink', 'All text on paper: 10.60:1, a shade deeper than blue-deep so it clears AA on lavender too.'],
+  ['ink', 'The same dark blue for reading on cream and lavender.'],
   ['rule', 'Hairlines and the dialog’s edge. Decorative (2.06:1), never the only edge of a control.'],
   ['rule-soft', 'The fainter hairline: the lesson cards’ edge.'],
   ['sheet', 'Lavender laid thinly over the paper: the booking cards and dialogs, grain still showing.'],
@@ -29,9 +30,9 @@ export const COLORS = [
   ['lilac-pressed', 'A lilac button under the pointer; Inês’s profile menu.'],
   ['warning-ink', 'Words that warn: a Meet problem, a homework answer to retry. 5.63:1 on paper.'],
   ['outline-edge', 'An outline button’s edge on paper: 3.14:1.'],
-  ['outline-light-edge', 'An outline button’s edge on blue: 4.35:1.'],
+  ['outline-light-edge', 'An outline button’s edge on blue: 5.06:1.'],
   ['hover-wash', 'The wash a quiet control takes under the pointer.'],
-  ['lilac-on-blue', 'The 1px edge of the calendar’s blue lesson tips: 4.62:1 on blue-deep. Never text.'],
+  ['lilac-on-blue', 'The 1px edge of the calendar’s blue lesson tips: 5.45:1 on blue-deep. Never text.'],
 ];
 
 export const SPACING = [
@@ -68,14 +69,14 @@ export const SHADOW = [
 ];
 
 export const EASING = [
-  ['motion-ease', 'The default for nearly every transition: fast out, long settle.'], ['motion-ease-out', 'Things arriving: the page drifting in, avatars landing.'],
+  ['motion-ease', 'The default for nearly every transition: fast out, long settle.'], ['motion-ease-out', 'Small details arriving, such as avatars landing.'],
   ['motion-ease-in-out', 'The booking calendar changing its columns.'], ['motion-pen', 'Editorial rules drawn in like a pen stroke.'],
   ['motion-spring', 'A splat landing or a button changing shape in place (520ms).'], ['motion-spring-firm', 'A short spring for small control changes.'],
 ];
 
 export const DURATION = [
   ['motion-surface', 'Colour and background changes on links, toggles and surfaces.'], ['motion-route', 'A page fading in on a new route.'],
-  ['motion-dialog', 'A dialog and its backdrop fading in.'], ['motion-page', 'The page drifting in during a page turn.'], ['motion-land', 'A splat or an avatar landing.'],
+  ['motion-dialog', 'A dialog and its backdrop fading in.'], ['motion-page', 'Time for the next page to appear under the header.'], ['motion-land', 'A splat or an avatar landing.'],
 ];
 
 /* Type, measured. `at` is page/size:key in capture MEASURE; `phone` where it changes. */
