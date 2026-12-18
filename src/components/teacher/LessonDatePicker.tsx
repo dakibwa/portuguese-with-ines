@@ -155,7 +155,7 @@ export function LessonDatePicker({ token, lessonType, date, time, startAt = "", 
         </div>
         {/* Every mark on the month is in its key: a cream day has times free. */}
         <div className="teacher-month-key teacher-lesson-picker__key">
-          {timesKnown ? <span><i className="is-free" aria-hidden="true" /> Times available · {HOME_CLOCK}</span> : null}
+          {timesKnown ? <span><i className="is-free" aria-hidden="true" /> Times available ({HOME_CLOCK})</span> : null}
         </div>
       </div>
       <div className="teacher-lesson-picker__times" aria-live="polite">
@@ -188,7 +188,7 @@ export function LessonDatePicker({ token, lessonType, date, time, startAt = "", 
         </div> : <p>No available times. Choose another day.</p> : null}
         {/* Said only while the month shown is another: in view, the day and
             its pressed time already say it. */}
-        {date && time && !dayInView ? <p className="teacher-lesson-picker__chosen">Chosen: <strong>{dateLabel(date, { day: "numeric", month: "short" })}, {time}</strong> · {HOME_CLOCK}</p> : null}
+        {date && time && !dayInView ? <p className="teacher-lesson-picker__chosen">Chosen: <strong>{dateLabel(date, { day: "numeric", month: "short" })}, {time}</strong><br />{HOME_CLOCK}</p> : null}
       </div>
     </div>
   </fieldset>;

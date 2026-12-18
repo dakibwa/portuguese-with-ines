@@ -1,7 +1,7 @@
 "use client";
 
 import { readDraft, saveDraft } from "@/lib/booking-draft";
-import { LESSON_AREA, HOME_CLOCK, IN_PERSON, LANGUAGE, TUTOR_CITY, TUTOR_NAME } from "@/lib/tutor";
+import { LESSON_AREA, LESSON_NEIGHBOURHOOD, HOME_CLOCK, IN_PERSON, LANGUAGE, TUTOR_CITY, TUTOR_NAME } from "@/lib/tutor";
 import { proposedStarts, WeeklyChanges, WeeklyDates } from "@/components/WeeklyDates";
 import { MeetingLink } from "@/components/MeetingLink";
 import { LessonsLoading } from "@/components/LessonsLoading";
@@ -397,6 +397,7 @@ function shortWhen(startAt: string, zone: string) {
 function BookingSelectionSummary({
   actionLabel,
   ariaLabel,
+  clockLabel,
   detail,
   disabled = false,
   mark,
@@ -407,7 +408,8 @@ function BookingSelectionSummary({
   /** Names the row's change button, such as "Change lesson 2". */
   actionLabel?: string;
   ariaLabel: string;
-  detail?: string;
+  clockLabel?: string;
+  detail?: ReactNode;
   disabled?: boolean;
   mark: string;
   onAction?: () => void;
@@ -422,6 +424,7 @@ function BookingSelectionSummary({
         <strong>
           <WhenText long={title} short={shortTitle} />
         </strong>
+        {clockLabel ? <small>{clockLabel}</small> : null}
         {detail ? <small>{detail}</small> : null}
       </span>
       {/* The whole summary opens the lesson choices. */}
@@ -3277,7 +3280,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
             <BookingSelectionSummary
               actionLabel={editable && !payment ? `Change lesson ${index + 1}` : undefined}
               ariaLabel={`Lesson ${index + 1}`}
-              detail={index === 0 && !seriesPreview ? viewZoneName : undefined}
+              clockLabel={index === 0 && !seriesPreview ? viewZoneName : undefined}
               disabled={submitting}
               mark={LESSON_MARKS[index % LESSON_MARKS.length]}
               onAction={() => changeSelectedLesson(index)}
@@ -3304,7 +3307,10 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
           <BookingSelectionSummary
             actionLabel={!payment ? "Change date or time" : undefined}
             ariaLabel="Selected lesson"
-            detail={`${lessonType.duration_minutes} mins · ${form.location === "porto" ? LESSON_AREA : "Online"} · ${formatPriceCents(lessonType.price_cents)}${seriesPreview ? "" : ` · ${viewZoneName}`}`}
+            clockLabel={seriesPreview ? undefined : viewZoneName}
+            detail={<>{lessonType.duration_minutes} mins · {form.location === "porto"
+              ? <WhenText long={LESSON_AREA} short={LESSON_NEIGHBOURHOOD} />
+              : "Online"} · {formatPriceCents(lessonType.price_cents)}</>}
             disabled={submitting}
             mark="/visuals/v2-splats/booking-availability-splat-v2.svg"
             onAction={changeTimeChoice}
@@ -3670,7 +3676,8 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
               ) : (
                 <>
                   <strong>{formatLongDate(confirmation.startAt, zone)}</strong>{" "}
-                  <span>at {formatTimeIn(confirmation.startAt, zone)}</span>
+                  <span>{formatSlotTime(confirmation.startAt, zone)}</span>
+                  <span>{zoneName}</span>
                 </>
               )}
             </div>
@@ -5270,7 +5277,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                         <span aria-hidden="true" className="unified-calendar__date-short">
                           {formatShortDay(`${selectedDate}T12:00:00Z`)}{" "}
                           {studentClockDiffers
-                            ? `· ${viewZone === BOOKING_TIME_ZONE ? HOME_CLOCK : viewZoneName}`
+                            ? <><br /><small>{viewZoneName}</small></>
                             : selectedDate.slice(0, 4)}
                         </span>
                       </>

@@ -9,9 +9,10 @@ import { BOOKING_TIME_ZONE } from "@/lib/config";
 import { IN_PERSON, TUTOR_NAME } from "@/lib/tutor";
 
 // A short run fits in place. Longer ones keep the first four dates in view.
-function DateList({ label, heading, children, compact = false }: {
+function DateList({ label, heading, clock, children, compact = false }: {
   label: string;
   heading: string;
+  clock?: string;
   children: ReactNode[];
   compact?: boolean;
 }) {
@@ -20,7 +21,7 @@ function DateList({ label, heading, children, compact = false }: {
   return (
     <div className="weekly-dates">
       <div className="weekly-dates__head">
-        <strong>{heading}</strong>
+        <strong>{heading}{clock ? <><br /><small>{clock}</small></> : null}</strong>
         {children.length > 4 ? (
           <button
             aria-controls={id}
@@ -60,7 +61,8 @@ export const WeeklyDates = memo(function WeeklyDates({ starts, zone, skipped = [
   return (
     <DateList
       compact
-      heading={`${count}${booked ? " booked" : ""}${ongoing ? " so far" : ""} · ${timeZoneName(zone)}`}
+      heading={`${count}${booked ? " booked" : ""}${ongoing ? " so far" : ""}`}
+      clock={timeZoneName(zone)}
       label={`Lesson dates, ${timeZoneName(zone)}`}
     >
       {[...starts, ...skipped].sort().map((start) => skipped.includes(start)
@@ -161,12 +163,11 @@ export function WeeklyChanges({ lessons, kept, uncertain, studentZone, noticeHou
   const summary = [
     estimate && (move ? "Proposed dates" : "Upcoming lessons"),
     !estimate && changing && `${changing} to ${move ? "change" : "cancel"}`,
-    !estimate && staying && `${staying} ${staying === 1 ? "stays" : "stay"}${stopping ? " booked" : ""}`,
-    !move && !mixed && timeZoneName(zone)
+    !estimate && staying && `${staying} ${staying === 1 ? "stays" : "stay"}${stopping ? " booked" : ""}`
   ].filter(Boolean).join(" · ");
   return (
     <>
-      <DateList heading={summary} label={move ? "Proposed lesson changes" : stopping ? "Lessons to keep" : "Lessons to cancel or keep"}>
+      <DateList heading={summary} clock={!move && !mixed ? timeZoneName(zone) : undefined} label={move ? "Proposed lesson changes" : stopping ? "Lessons to keep" : "Lessons to cancel or keep"}>
         {rows.map(row => row.line)}
       </DateList>
       {stopping ? <p role="status">Keeping your booked lessons and stopping new weeks.</p> : kept.size || !move ? (

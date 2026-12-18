@@ -17,7 +17,8 @@ export const TUTOR_CITY = record.place.city;
 /** "In Porto": an in-person lesson's place, as the site writes it. */
 export const IN_PERSON = `In ${record.place.city}`;
 /** Public directions stop at the neighbourhood. */
-export const LESSON_AREA = `Cedofeita, ${TUTOR_CITY}`;
+export const LESSON_NEIGHBOURHOOD = "Cedofeita";
+export const LESSON_AREA = `${LESSON_NEIGHBOURHOOD}, ${TUTOR_CITY}`;
 /** "Porto time": the tutor's own clock, named by its place. */
 export const HOME_CLOCK = `${record.place.city} time`;
 /** "Europe/Lisbon". */
