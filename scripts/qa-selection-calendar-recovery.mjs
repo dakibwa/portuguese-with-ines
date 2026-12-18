@@ -255,7 +255,7 @@ try {
         await selectRadio(page, "Weekly");
         const warning = page.getByRole("region", { name: "Weekly lesson availability", exact: true });
         await expect(warning).toContainText("Not included");
-        await expect(warning.locator(".booking-skipped li [aria-hidden=true]")).toHaveText(skipped.label);
+        await expect(warning.locator(".booking-skipped > span")).toHaveText(skipped.label);
         await expect(warning.locator(".booking-skipped")).not.toContainText(/01:30|02:30/);
         await check(state); cases += 1;
       } finally { await state.context.close(); }
@@ -299,7 +299,7 @@ try {
         await page.goto(`${base}/book/?manage=fixture`);
         const dialog = page.getByRole("dialog");
         await dialog.getByText("Weekly lesson", { exact: true }).waitFor();
-        await dialog.getByRole("button", { name: "Change", exact: true }).click();
+        await dialog.getByRole("button", { name: "Move lesson", exact: true }).click();
         await selectRadio(page, "Every week");
         await expect(dialog.locator(".slot-grid button[aria-pressed=true]")).toHaveText("17:00");
         await expect(dialog.locator("button[data-date-key='2026-10-19']")).toHaveAttribute("aria-pressed", "true");
@@ -322,7 +322,7 @@ try {
         await expect(move).toBeDisabled();
         assert.deepEqual(moves, [starts.slice(1), starts]);
         await dialog.getByRole("button", { name: "Back", exact: true }).click();
-        await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+        await dialog.getByRole("button", { name: "Cancel lesson", exact: true }).click();
         await selectRadio(page, "Every week");
         const cancel = dialog.getByRole("button", { name: "Cancel 2 lessons" });
         await expect(cancel).toBeEnabled();
@@ -341,7 +341,7 @@ try {
         await page.clock.setFixedTime(new Date("2026-10-11T22:00:00Z"));
         await page.goto(`${base}/book/?manage=fixture`);
         await dialog.getByText("Weekly lesson", { exact: true }).waitFor();
-        await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+        await dialog.getByRole("button", { name: "Cancel lesson", exact: true }).click();
         await selectRadio(page, "Every week");
         await expect(dialog.getByText("May stay", { exact: true })).toBeVisible();
         await expect(dialog.getByRole("button", { name: "Cancel eligible lessons" })).toBeEnabled();
@@ -711,11 +711,11 @@ try {
           await page.goto(`${base}/book/?manage=fixture`);
           const dialog = page.getByRole("dialog");
           if (mode === "cancel") {
-            await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+            await dialog.getByRole("button", { name: "Cancel lesson", exact: true }).click();
             await dialog.getByRole("button", { name: "Yes, cancel it", exact: true }).click();
             await expect(dialog.locator(".lesson-manage-dialog__lesson")).toContainText("Monday, 5 October 2026, 11:00");
           } else {
-            await dialog.getByRole("button", { name: "Change", exact: true }).click();
+            await dialog.getByRole("button", { name: "Move lesson", exact: true }).click();
             await dialog.getByRole("radio", { name: "Every week", exact: true }).check();
             await choose(page, at(9));
             await dialog.getByRole("button", { name: "Change every week", exact: true }).click();

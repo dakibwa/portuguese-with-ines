@@ -668,12 +668,19 @@ Precise existing windows remain available through `Set exact hours` and
 are not rounded by the grid. Drafts survive week/view changes and booking
 actions, and validation prevents the API from silently dropping invalid rows.
 
-The tools bar groups `Students`, `Timetable`,
-`Receipts`, `Expressions` and `Profile`, opening on `Timetable`. An old
-`?tab=time-off` link opens Timetable.
-Profile holds her sign-in email change, password reset link, Google Meet
-connection and Sign out. Email changes use the new-address confirmation flow;
-password changes use the reset email. Google callbacks open Profile directly.
+On a phone, Today shows the next lesson and today’s agenda above the timetable.
+Students and Receipts sit beside Today. More opens Expressions and Settings.
+On desktop these five tools appear together, with Timetable selected by default.
+An old `?tab=time-off` link still opens Timetable. Settings holds the sign-in
+email change, password reset link, Google Meet connection and Sign out.
+Email changes use the new-address confirmation flow. Google callbacks open
+Settings directly.
+
+In Receipts, the name opens the student, the date opens the lesson and the
+NIF opens the editor. The CSV always includes the full month. Review payments
+lists direct payments to check. A declined charge shows its amount, lesson,
+reference and payment-link status once. View lesson opens that appointment.
+Waive asks for confirmation before any balance changes.
 
 Lessons only belong to students: there are no loose lessons.
 `POST /admin/bookings` names the student by `studentId` (their account, which
@@ -681,9 +688,10 @@ works for a student with no email yet); one
 who isn't on the site is refused ("Add them as a student first.", 404), and
 students come from `POST /admin/students`. Each student's card is their profile
 from their first invite to regular use.
-Its name opens their details, prices and all-time lesson history in place;
-the student fills the Students view, and the card's Close returns to the lanes.
-Each detail and price is edited where it stands; lesson creation uses the same card. A past lesson she
+Their name opens an overview with the next lesson, teaching plan, receipts,
+contact details, prices and lesson history. Edit details opens the contact form.
+On a phone, Students returns to the list. On desktop the list stays alongside
+the profile. Add lesson opens that student’s calendar. A past lesson she
 added and nothing charged can be ticked paid there (`POST
 /admin/bookings/:id/paid`), which takes it out of `unpaidPast`. A new student or a
 free timetable time can start in the creation/student-choice dialog, then opens
@@ -2167,9 +2175,12 @@ original UTC instant when the teacher saves an unchanged date/time.
 Once availability has loaded, the date picker omits complete leading weeks with
 no free slots. That means a weekend with nothing left to book opens directly on
 the next usable week; closed weeks later in the booking window remain visible.
-Selecting a free day while booking keeps the four weeks beside its times on
-wide screens; on a phone the times replace the calendar and the date's `Change`
-returns to the four weeks that held it. In the lesson view a booked date opens
+The first available day shows times without selecting a slot. Selecting a day
+keeps four weeks beside the times on wide screens and above them on phones.
+A visitor’s tab remembers the lesson type, repeat, place, date and selected
+starts for 30 minutes. Revisiting rechecks availability and prices. No personal
+details, sign-in data, notes or payment consent are saved with the selection.
+A draft never reserves time. In the lesson view a booked date opens
 its lesson, or lists several in a dialog titled by that date, with `Book another lesson`; other
 future dates highlight on hover/focus and open booking on that day directly,
 with no separate Book labels on the tiles and no question first. Availability
@@ -2212,9 +2223,14 @@ Password-reset, recurring-stop and teacher no-show actions require a valid
 acknowledgment before reporting success. Rate-code receipts, optional rendered
 booking fields, payment amounts and late-fee flags are also validated; malformed
 replies preserve a usable retry instead of inventing a fee or displaying an
-invalid price. Main-menu and footer booking links use ordinary document
-navigation so explicit destinations and browser history initialize the matching
-booking or lessons view, including navigation from an already open booking page.
+invalid price.
+
+The public menu keeps Approach, Lessons, FAQ and Booking. The logo leads
+home. The booking workspace and its menu distinguish a new booking
+(`/book/?view=book`) from existing lessons (`/book/?view=lessons`).
+Booking links from the main menu and footer use document navigation.
+Public lesson directions say Cedofeita, Porto. The separate business contact
+notice is unchanged.
 
 The public notice gives the contact email `aprenderportugues.ines@gmail.com`,
 Época as the contact address, Inês's own NIF and her status as a sole trader

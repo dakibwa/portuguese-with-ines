@@ -144,7 +144,7 @@ try {
       if (booking.reference === "PORTO") {
         // Cancelled with notice to spare, its time still free: Book again puts
         // it back in the same dialog, and the page then holds the new lesson's link.
-        await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+        await dialog.getByRole("button", { name: "Cancel lesson", exact: true }).click();
         await dialog.getByRole("button", { name: "Yes, cancel it", exact: true }).click();
         await expect(dialog.locator(".booking-outcome")).toContainText("cancelled");
         await expect(dialog.locator(".booking-payment-facts")).toHaveText(["Same time, €25Paid to Inês directly"]);
@@ -184,7 +184,7 @@ try {
         // Hold a missing-link poll across an accepted online move. Its older
         // booking snapshot must not put the lesson back on the original date.
         await oldPollStarted.promise;
-        await dialog.getByRole("button", { name: "Change", exact: true }).click();
+        await dialog.getByRole("button", { name: "Move lesson", exact: true }).click();
         const change = page.getByRole("dialog", { name: "Change your lesson", exact: true });
         await change.locator('button[data-date-key="2026-09-18"]').click();
         await change.getByRole("button", { name: "15:00", exact: true }).click();
@@ -196,7 +196,7 @@ try {
         await page.getByRole("button", { name: "Close lesson management", exact: true }).click();
         await page.goto(`${base}/book/?manage=PENDING`);
         const currentDialog = page.getByRole("dialog");
-        await currentDialog.getByRole("button", { name: "Cancel", exact: true }).click();
+        await currentDialog.getByRole("button", { name: "Cancel lesson", exact: true }).click();
         await currentDialog.getByRole("button", { name: "Yes, cancel it", exact: true }).click();
         await expect(currentDialog.getByRole("alert")).toContainText("change fee has changed");
         await expect(currentDialog.locator(".lesson-manage-dialog__decision")).toContainText("€5");

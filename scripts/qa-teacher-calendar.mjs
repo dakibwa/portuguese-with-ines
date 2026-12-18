@@ -531,7 +531,7 @@ const slot = (page, day, minute) =>
   page.locator(`[data-slot-day="${day}"][data-slot-minute="${minute}"]`);
 const inspector = (page) => page.locator(".teacher-lesson-dialog--lesson");
 async function showWeekEdit(page) {
-  await page.getByRole("tab", { name: /^Timetable/ }).click();
+  await page.getByRole("tab", { name: /^(Timetable|Today)/ }).click();
   const edit = page.getByRole("button", { name: "Edit hours", exact: true });
   const done = page.getByRole("button", { name: "Done", exact: true });
   await edit.or(done).first().waitFor();
@@ -540,7 +540,7 @@ async function showWeekEdit(page) {
   if (!(await thisWeek.isChecked())) await thisWeek.locator("..").click();
 }
 async function showHours(page) {
-  await page.getByRole("tab", { name: /^Timetable/ }).click();
+  await page.getByRole("tab", { name: /^(Timetable|Today)/ }).click();
   const edit = page.getByRole("button", { name: "Edit hours", exact: true });
   const done = page.getByRole("button", { name: "Done", exact: true });
   await edit.or(done).first().waitFor();
@@ -549,7 +549,7 @@ async function showHours(page) {
   if (!(await everyWeek.isChecked())) await everyWeek.locator("..").click();
 }
 async function showLessons(page) {
-  await page.getByRole("tab", { name: /^Timetable/ }).click();
+  await page.getByRole("tab", { name: /^(Timetable|Today)/ }).click();
   const done = page.getByRole("button", { name: "Done", exact: true });
   if (await done.isVisible()) await done.click();
 }
@@ -1194,7 +1194,7 @@ try {
   await quickAdd.getByRole("button", { name: "Add lesson and email student", exact: true }).click();
   // Stays right on Timetable after adding, keeping the chosen Porto time.
   await expect(quickAdd).toHaveCount(0);
-  await expect(page.getByRole("tab", { name: /^Timetable/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: /^(Timetable|Today)/ })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".teacher-workspace > .teacher-inline-success")).toContainText("emailed");
   assert.equal(state.writes.find((entry) => entry.path === "/admin/bookings").data.location, "porto");
   assert.equal(state.writes.find((entry) => entry.path === "/admin/bookings").data.studentId, "sam");
@@ -1268,7 +1268,7 @@ try {
   await addDialog.getByRole("button", { name: "Next: their lessons", exact: true }).click();
   await addDialog.getByRole("button", { name: "Add lesson", exact: true }).click();
   await expect(addDialog).toHaveCount(0);
-  await expect(page.getByRole("tab", { name: /^Timetable/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: /^(Timetable|Today)/ })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".teacher-workspace > .teacher-inline-success")).toContainText("18:00");
   await expect(page.locator(".teacher-workspace > .teacher-inline-success")).not.toContainText("emailed");
   assert.equal(
@@ -1838,7 +1838,11 @@ try {
     await expect(page.locator(".teacher-receipts")).toContainText("Paid by hand");
     const paidReceipt = page.locator('[data-receipt-id="next:lesson"]');
     await expect(paidReceipt).toHaveAttribute("data-ready", "true");
-    await expect(paidReceipt.getByRole("button")).toHaveAttribute("title", "Edit Sam Known’s details");
+    await expect(paidReceipt.getByRole("button", { name: /^Edit details for Sam Known/ })).toBeVisible();
+    await page.getByRole("button", { name: /to check/ }).first().click();
+    await expect(paidReceipt).toHaveCount(0);
+    await page.getByRole("button", { name: /^All ·/ }).click();
+    await expect(paidReceipt).toBeVisible();
     const exports = [];
     page.on("download", file => exports.push(file.suggestedFilename()));
     const download = page.getByRole("button", { name: "Download CSV" });
@@ -2158,6 +2162,7 @@ try {
     await details.getByLabel("Time in Porto").fill("10:00");
     await details.getByRole("radio", { name: "Online", exact: true }).check();
     await expect(details.locator(".teacher-confirm-facts > li")).toHaveText([
+      "Wed 23 Sept · 10:00 · Online · 60 mins",
       "2 lessons move to Wednesdays at 10:00",
       "They move online",
       "Tue 15 Sept stays as it is",
@@ -2220,7 +2225,7 @@ try {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.locator(".teacher-hours-warning .teacher-lesson-card")).toHaveCount(5);
     await expect(page.locator(".teacher-hours-warning")).not.toContainText("Repeat 5");
-    await expect(page.getByRole("tab", { name: /^Timetable/ })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: /^(Timetable|Today)/ })).toHaveAttribute("aria-selected", "true");
     await expect(slot(page, 1, 660)).toHaveAttribute("aria-pressed", "false");
     await expect(page.getByRole("heading", { name: "Your weekly hours", exact: true })).toBeFocused();
     assert.ok(state.writes.some(({ path }) => path === "/admin/bookings/repeat-5/change"));
@@ -2239,7 +2244,7 @@ try {
     await page.goto(`${base}/schedule/?tab=time-off`);
     await page.locator("#teacher-week-title").waitFor();
     await expect(page.getByRole("tab", { name: "Timetable", exact: true })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("tab")).toHaveText(["Students", "Timetable", "Receipts", "Expressions", "Settings"]);
+    assert.deepEqual((await page.getByRole("tab").allInnerTexts()).map((label) => label.trim().toLowerCase()), ["students", "timetable", "receipts", "expressions", "settings"]);
     await page.getByRole("tab", { name: "Timetable", exact: true }).focus();
     await page.keyboard.press("ArrowRight");
     await expect(page.getByRole("tab", { name: "Receipts", exact: true })).toBeFocused();
@@ -2258,12 +2263,14 @@ try {
     await noOverflow(page);
     {
       await page.setViewportSize({ width: 320, height: 900 });
+      await page.locator(".teacher-more").click();
       await expect.poll(() => page.getByRole("tab", { name: "Settings", exact: true }).evaluate(node => {
         const tab = node.getBoundingClientRect();
         const strip = node.closest(".teacher-tabs-scroll").getBoundingClientRect();
         return tab.left >= strip.left - 1 && tab.right <= strip.right + 1;
       })).toBe(true);
       await page.setViewportSize({ width, height: 900 });
+      await page.locator("#teacher-tab-settings").focus();
     }
     await page.keyboard.press("Home");
     await expect(page.getByRole("tablist", { name: "Teacher tools" }).getByRole("tab").first()).toBeFocused();
@@ -2275,6 +2282,7 @@ try {
   const expressions = await fixture(390);
   // qa-flow watches a painting at full motion; hers paints at once.
   await expressions.page.emulateMedia({ reducedMotion: "reduce" });
+  await expressions.page.locator(".teacher-more").click();
   await expressions.page.getByRole("tab", { name: "Expressions", exact: true }).click();
   await expect(expressions.page.locator(".teacher-expression .expression-card")).toContainText("Partir o coco a rir");
   // Closed to students, her try-out paints her drafts in her browser alone: nothing is written.
@@ -2312,6 +2320,7 @@ try {
   const accountFixture = await fixture(390);
   const accountPage = accountFixture.page;
   const accountState = accountFixture.state;
+  await accountPage.locator(".teacher-more").click();
   await accountPage.getByRole("tab", { name: "Settings", exact: true }).click();
   const account = accountPage.getByRole("region", { name: "Your profile", exact: true });
   await account.getByRole("button", { name: "Send reset link", exact: true }).click();
@@ -2327,7 +2336,7 @@ try {
     path: "/me/email", data: { email: nextEmail }, authorization: "Bearer isolated-teacher-fixture",
   });
   await accountPage.goto(`${base}/book/?view=lessons&emailToken=isolated-teacher-email-proof`);
-  await expect(accountPage.getByRole("tab", { name: "Settings", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(accountPage.locator("#teacher-tab-settings")).toHaveAttribute("aria-selected", "true");
   await expect(account.getByRole("status")).toContainText("Your sign-in email has been updated");
   await expect(account.getByText(nextEmail, { exact: true })).toBeVisible();
   assert.equal(new URL(accountPage.url()).pathname, "/schedule/");

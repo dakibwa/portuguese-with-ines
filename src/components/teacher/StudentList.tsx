@@ -179,10 +179,10 @@ export function StudentList({
     onDismiss,
     onWaive,
     waivingId,
-    onStudent: (student: AdminStudent, panel: "lessons" | "history" = "lessons") => {
+    onStudent: (student: AdminStudent, panel: "lessons" | "history" = "lessons", lessonId?: string) => {
       if (!busyStudent) {
         explicitlyClosed.current = false;
-        setExpanded({ studentId: student.id, panel });
+        setExpanded({ studentId: student.id, panel, lessonToOpen: lessonId ? { id: lessonId } : undefined });
       }
     },
   };
@@ -192,6 +192,8 @@ export function StudentList({
     return (
       <StudentSetupRow
         key={student.id}
+        compact={!isDesktopSplit}
+        lessonToOpen={selected?.lessonToOpen}
         attention={items.length ? <NeedsYou {...noticeProps} embedded items={items} /> : null}
         locked={Boolean(busyStudent)}
         onBusy={(busy) => setBusyStudent(busy ? student.id : "")}
@@ -223,7 +225,7 @@ export function StudentList({
             return;
           }
           explicitlyClosed.current = false;
-          setExpanded({ ...selected, studentId: student.id, panel, homeworkId: undefined, openDetails: false, silentFocus: false });
+          setExpanded({ ...selected, studentId: student.id, panel, lessonToOpen: undefined, homeworkId: undefined, openDetails: false, silentFocus: false });
         }}
         onHomework={(homeworkId) => {
           explicitlyClosed.current = false;

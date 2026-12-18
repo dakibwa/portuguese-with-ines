@@ -43,7 +43,7 @@ for (const width of [390, 1440]) {
   await signedOut.route("**/lesson-types", (route) => route.fulfill({ json: { lessonTypes: [{ id: "single", name: "Single lesson", duration_minutes: 60, price_cents: 2500 }], postpay: true } }));
   await signedOut.route("**/availability?**", (route) => route.fulfill({ json: { slotsByDate: {}, horizonDays: 56 } }));
   await signedOut.goto(`${base}/book/?manage=manage-upcoming`, { waitUntil: "domcontentloaded" });
-  await signedOut.getByRole("button", { name: /^Change/ }).first().click();
+  await signedOut.getByRole("button", { name: "Move lesson", exact: true }).first().click();
   await signedOut.getByRole("heading", { name: "Change your lesson" }).waitFor();
   assert.equal(await signedOut.locator("#booking-lessons-sign-in").count(), 0, "A manage link must not ask for an account to change its lesson");
   await signedOut.close();
@@ -72,6 +72,7 @@ for (const width of [390, 1440]) {
   assert.equal(await alerts.getByRole("link", { name: "Open in Stripe for REVIEW-123" }).getAttribute("href"), "https://dashboard.stripe.com/payments", "a row with no payment id opens Stripe's payments list");
   assert.equal(await diary.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   await reconnect.click();
+  if (width <= 820) await diary.locator(".teacher-more").click();
   assert.equal(await diary.getByRole("tab", { name: "Settings", exact: true }).getAttribute("aria-selected"), "true", "Reconnect opens Google Meet in Settings");
   await diary.close();
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/page-metadata";
+import { LESSON_AREA } from "@/lib/tutor";
 import Link from "next/link";
 import { AssetMark } from "@/components/BrandMarks";
 import { LessonsProgramme } from "@/components/LessonsProgramme";
@@ -21,8 +22,7 @@ export default function LessonsPage() {
         <section className="lessons-hero" aria-labelledby="lessons-title">
           <div className="lessons-hero__title">
             <h1 id="lessons-title">
-              Lessons, and<br />
-              <span className="display-second-line">what they <em>cost.</em></span>
+              Lessons and prices
             </h1>
           </div>
           <div className="lessons-hero__art">
@@ -46,8 +46,8 @@ export default function LessonsPage() {
         <section className="lessons-closing" aria-label="Where lessons happen and paying">
           <AssetMark asset="/visuals/v2-splats/in-porto-or-online-splat-v2.svg" className="lessons-closing__mark" lands />
           <div className="lessons-closing__copy">
-            <p className="lessons-closing__title">In Porto or online</p>
-            <p>You’ll see the price and how to pay before you confirm your lesson.</p>
+            <p className="lessons-closing__title">Online or in {LESSON_AREA}</p>
+            <p>Book one lesson or keep a weekly time. You pay after each lesson.</p>
           </div>
           <div className="lessons-closing__actions">
             <Link className="button button--coral button--compact" href="/book/?view=book" prefetch={false}>Book a lesson</Link>

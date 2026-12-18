@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check } from "lucide-react";
+import { BookOpen, Check, ChevronRight, CreditCard, UserRound } from "lucide-react";
 import { LessonDetails } from "@/components/teacher/LessonDetails";
-import { StudentLessons, sharedFacts } from "@/components/teacher/StudentLessons";
+import { StudentLessons, sharedFacts, settles } from "@/components/teacher/StudentLessons";
 import {
   fetchAdminSeries,
   fetchBookings,
   fetchStudentNotes,
   isStudentsBooking,
   onBookingsReloaded,
+  paidByHand,
   pauseAdminSeries,
   resumeAdminSeries,
   saveStudentPlan,
@@ -18,6 +19,9 @@ import {
   type AdminStudent,
   type StudentNotes,
 } from "@/lib/admin-api";
+import { LESSON_AREA } from "@/lib/tutor";
+import { dateKey, dateLabel } from "@/lib/teacher-calendar";
+import { formatMoneyCents, formatSlotTime } from "@/lib/booking-api";
 import { readSession } from "@/lib/auth-api";
 
 /**
@@ -60,11 +64,17 @@ type Notes = { token: string; studentId: string; notes: StudentNotes | null; err
  * thing is said once. What she does with the student (add a lesson, a sign-in
  * link) is in their card's top row, not here.
  */
-export function StudentDashboard({ student, token, facts, homeworkId, homeworkRequestKey, onBusy, onPaidChanged, onBookingCount, onTaughtStats }: {
+export function StudentDashboard({ student, token, facts, compact, addLesson, paymentActions, receipt, lessonToOpen, contact, homeworkId, homeworkRequestKey, onBusy, onPaidChanged, onBookingCount, onTaughtStats }: {
   student: AdminStudent;
   token: string;
   /** Their details and price, as rows. */
   facts: ReactNode;
+  compact: boolean;
+  addLesson: ReactNode;
+  paymentActions: ReactNode;
+  contact: ReactNode;
+  receipt: ReactNode;
+  lessonToOpen?: { id: string };
   /** Homework to review opens that lesson's notes. */
   homeworkId?: string;
   homeworkRequestKey?: number;
@@ -284,15 +294,77 @@ export function StudentDashboard({ student, token, facts, homeworkId, homeworkRe
     <span className="teacher-fact__empty" role="alert">{currentNotes.error}</span>
   </FactRow> : null;
 
+  const jump = useRef("");
+  function inspect(id: string) {
+    jump.current = id;
+    setSelected({ id, action: "view" });
+  }
+  useEffect(() => {
+    if (lessonToOpen) inspect(lessonToOpen.id);
+  }, [lessonToOpen]);
+  useEffect(() => {
+    if (!selectedBooking || jump.current !== selectedBooking.id) return;
+    const row = historyRef.current?.querySelector<HTMLButtonElement>(`[data-lesson-id="${CSS.escape(selectedBooking.id)}"]`);
+    if (!row) return;
+    jump.current = "";
+    row.focus({ preventScroll: true });
+    row.scrollIntoView({ block: "center" });
+  }, [selectedBooking, selected]);
+
+  const next = bookings?.filter((lesson) => lesson.status === "confirmed" && Date.parse(lesson.ends_at) > now)
+    .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))[0];
+  const day = next && dateKey(new Date(next.starts_at));
+  const short = (at: string) => dateLabel(dateKey(new Date(at)), { day: "numeric", month: "short" });
+  const direct = bookings?.filter((lesson) => settles(lesson, now) && !paidByHand(lesson)) ?? [];
+  const count = bookings ? direct.length : student.unpaidPast ?? 0;
+  const total = bookings
+    ? direct.every((item) => item.amount_cents != null) ? direct.reduce((sum, item) => sum + (item.amount_cents ?? 0), 0) : null
+    : student.unpaidPastCents ?? null;
+  const dates = direct.map((item) => item.starts_at).sort();
   return <div className="teacher-dashboard" ref={root}>
+    {count > 0 && <section className="profile-balance" aria-label="Outstanding payments">
+      <div><strong>{total === null ? `${count} ${count === 1 ? "payment" : "payments"}` : formatMoneyCents(total)}</strong> to check</div>
+      <p>{dates.length > 0 && dates.length <= 3 && `${dates.map(short).join(" & ")} · `}
+        {count} direct payment{count === 1 ? "" : "s"}</p>
+      <details>
+        <summary>Review payments <ChevronRight size={17} /></summary>
+        {direct.map((lesson) => <button className="profile-line" key={lesson.id} disabled={busy} type="button" onClick={() => inspect(lesson.id)}>
+          {short(lesson.starts_at)} · {formatSlotTime(lesson.starts_at)} · Direct payment {lesson.amount_cents != null && formatMoneyCents(lesson.amount_cents)}
+          <ChevronRight size={16} />
+        </button>)}
+        {paymentActions}
+      </details>
+    </section>}
     <div className="teacher-dashboard__about">
+      {compact && <>
+        <div className="profile-tools"><span className="teacher-eyebrow">Next lesson</span>{addLesson}</div>
+        {next && day ? <button type="button" className="profile-line profile-next" disabled={busy} onClick={() => inspect(next.id)}>
+          <span>{dateLabel(day, { month: "short" })}<b>{Number(day.slice(-2))}</b></span>
+          <span><b>{day === dateKey(new Date(now)) ? "Today" : dateLabel(day, { weekday: "long" })} · {formatSlotTime(next.starts_at)}</b>
+          {next.location === "porto" ? LESSON_AREA : "Online"} · {Math.round((Date.parse(next.ends_at) - Date.parse(next.starts_at)) / 60000)} mins</span>
+          <ChevronRight size={16} />
+        </button> : <p>{bookings ? "No upcoming lessons" : current?.error || "Checking lessons…"}</p>}
+        <details className="profile-section">
+          <summary className="profile-line"><BookOpen size={17} />Teaching plan &amp; notes<ChevronRight size={16} /></summary>
+          {planRow}
+          {written.filter((lesson) => lesson.notes).slice(0, 3).map((lesson) => <p key={lesson.bookingId}><b>{short(lesson.lessonAt)}</b> · {lesson.notes}</p>)}
+        </details>
+        {receipt}
+      </>}
+      <details className="profile-section" open={!compact}>
+        <summary className="profile-line"><CreditCard size={17} />Prices &amp; payment<ChevronRight size={16} /></summary>
       <div className="teacher-facts">
         {facts}
         {shared.length ? <FactRow label="Every lesson">
           <ul className="booking-payment-facts teacher-fact__dabs">{shared.map(fact => <li key={fact}>{fact}</li>)}</ul>
         </FactRow> : null}
-        {planRow}
+        {!compact && planRow}
       </div>
+      </details>
+      {compact && contact && <details className="profile-section">
+        <summary className="profile-line"><UserRound size={17} />Contact details<ChevronRight size={16} /></summary>
+        {contact}
+      </details>}
     </div>
     <div className="teacher-history" ref={historyRef} tabIndex={-1}>
       {/* The live region is always in place, so a saved change is announced when it is said. */}

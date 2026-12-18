@@ -149,7 +149,8 @@ try {
     const add = page.getByRole("button", { name: "Add an expression", exact: true });
     if (await add.isEnabled()) await add.click();
     await expect(first.getByRole("textbox", { name: "Expression", exact: true })).toHaveValue(draftTitle);
-    await page.getByRole("tab", { name: "Timetable", exact: true }).click();
+    await page.getByRole("tab", { name: /^(Timetable|Today)$/ }).click();
+    if (width < 821) await page.locator(".teacher-more").click();
     await page.getByRole("tab", { name: "Expressions", exact: true }).click();
     await expect(first.getByRole("textbox", { name: "Expression", exact: true })).toHaveValue(draftTitle);
     await first.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -167,9 +168,9 @@ try {
     await expect(first).toContainText("Discard your changes?", { timeout: 2000 });
     await first.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(first.getByRole("textbox", { name: "Expression", exact: true })).toHaveValue(draftTitle);
-    await page.getByRole("tab", { name: "Timetable", exact: true }).click();
+    await page.getByRole("tab", { name: /^(Timetable|Today)$/ }).click();
     await page.locator(".site-header__brand").click();
-    await expect(page.getByRole("tab", { name: "Expressions", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#teacher-tab-expressions")).toHaveAttribute("aria-selected", "true");
     await expect(first.getByRole("button", { name: "Discard", exact: true })).toBeFocused();
     await first.getByRole("button", { name: "Cancel", exact: true }).click();
     await first.getByRole("button", { name: "Cancel", exact: true }).click();

@@ -180,8 +180,8 @@ export function TeacherSchedule() {
   const [studentPicker, setStudentPicker] = useState<(StudentPickerStart & { key: number }) | null>(null);
   const [studentRequest, setStudentRequest] = useState<StudentOpenRequest | null>(null);
   const openStudentPicker = (start: StudentPickerStart) => setStudentPicker({ ...start, key: Date.now() });
-  const openStudent = (student: AdminStudent, panel: StudentOpenRequest["panel"], slot?: { date: string; time: string }, openDetails = false) => {
-    setStudentRequest({ studentId: student.id, panel, ...slot, ...(openDetails ? { openDetails: true } : {}), key: Date.now() });
+  const openStudent = (student: AdminStudent, panel: StudentOpenRequest["panel"], slot?: { date: string; time: string }, openDetails = false, lessonId?: string) => {
+    setStudentRequest({ studentId: student.id, panel, ...slot, lessonToOpen: lessonId ? { id: lessonId } : undefined, openDetails, key: Date.now() });
     setActiveTab("students");
   };
   // Her students, read once with the page and again after each lesson she
@@ -554,7 +554,7 @@ export function TeacherSchedule() {
     void reloadStretchesAndWaitlist();
   }, [reloadStretchesAndWaitlist]);
 
-  /** 1-tap waive for a declined/unpaid charge straight from Needs you. */
+  /** NeedsYou asks for confirmation with the student and charge in view. */
   async function waiveDeclinedCharge(bookingId: string, part: "lesson" | "fee") {
     if (waivingId || !token) return;
     const key = `${bookingId}:${part}`;
@@ -1458,6 +1458,7 @@ export function TeacherSchedule() {
           // A note about the days she had chosen means nothing on another tab; one that says a save failed stays.
           if (tab !== activeTab) { setStatus(""); setError(""); setDayNote(note => note?.error ? note : undefined); }
           setActiveTab(tab);
+          if (window.matchMedia("(max-width: 820px)").matches) window.scrollTo({ top: 0, behavior: "instant" });
         }} />
         {/* Only for a teacher Inês has also added as a student (17 October 2026, Dan). */}
         {me?.alsoStudent ? (
@@ -1530,7 +1531,7 @@ export function TeacherSchedule() {
                     document.getElementById("teacher-tab-settings")?.focus({ preventScroll: true });
                     setActiveTab("settings");
                   }}
-                  onStudent={(student, panel = "lessons") => openStudent(student, panel)}
+                  onStudent={(student, panel = "lessons", lessonId) => openStudent(student, panel, undefined, false, lessonId)}
                   onDismiss={key => void dismissNotice(key)}
                   onWaive={(bookingId, part) => void waiveDeclinedCharge(bookingId, part)}
                   waivingId={waivingId}
@@ -1583,7 +1584,7 @@ export function TeacherSchedule() {
             token={token}
             today={today}
             students={students?.list ?? []}
-            onOpenStudentDetails={(student) => openStudent(student, "history", undefined, true)}
+            onOpenStudent={(student, target, lessonId) => openStudent(student, "history", undefined, target === "details", lessonId)}
           />
         ) : null}
       </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { ChevronRight, MailCheck, X } from "lucide-react";
 import { IN_PERSON } from "@/lib/tutor";
 import { Fragment, type MouseEvent, type ReactNode } from "react";
 import type { AdminBooking, AdminStudent } from "@/lib/admin-api";
@@ -53,9 +53,9 @@ export function NeedsYou({ items, onMeet, onStudent, onDismiss, onWaive, waiving
   items: NeedsYouItem[];
   onMeet: () => void;
   /** Opens a student's card on their lessons. */
-  onStudent: (student: AdminStudent, panel?: "lessons" | "history") => void;
+  onStudent: (student: AdminStudent, panel?: "lessons" | "history", lessonId?: string) => void;
   onDismiss: (key: string) => void;
-  /** 1-tap waive for a declined/unpaid charge. */
+  /** Waive a declined charge after confirmation. */
   onWaive?: (bookingId: string, part: "lesson" | "fee") => void;
   waivingId?: string;
   /** The Timetable shows only the first few notices. */
@@ -121,37 +121,31 @@ export function NeedsYou({ items, onMeet, onStudent, onDismiss, onWaive, waiving
         </a>
       );
     } else if (item.kind === "declined") {
-      // Was an email to her until 16 October 2026; the student has their secure payment link.
       const { student, payment } = item;
-      const what = payment.part === "fee" ? "late change fee" : payment.part === "no-show" ? "no-show fee" : "lesson payment";
-      full = `${student.name}’s card didn’t go through`;
-      who = embedded ? "Card didn’t go through" : full;
-      detail = facts(
-        payment.amountCents != null && `${formatMoneyCents(payment.amountCents)} ${what}`,
-        Number.isFinite(Date.parse(payment.startsAt)) && `lesson on ${day(payment.startsAt)}, ${formatSlotTime(payment.startsAt)}`,
-        "they’ve been sent a payment link",
-        payment.reference,
-      );
-      const waivePart: "lesson" | "fee" = payment.part === "fee" ? "fee" : "lesson";
-      const isWaiving = waivingId === `${payment.bookingId}:${waivePart}`;
-      action = (
-        <>
-          {onWaive ? (
-            <button
-              className="teacher-quiet"
-              disabled={Boolean(waivingId)}
-              type="button"
-              onClick={() => onWaive(payment.bookingId, waivePart)}
-            >
-              {isWaiving ? "Waiving…" : "Waive"}
-              <span className="visually-hidden"> {student.name}’s {what}</span>
-            </button>
-          ) : null}
-          <button className="teacher-quiet" type="button" onClick={() => onStudent(student, "history")}>
-            Open<span className="visually-hidden"> {student.name}</span>
+      const what = payment.part === "fee" ? "Late change fee" : payment.part === "no-show" ? "No-show fee" : "Lesson";
+      const amount = payment.amountCents == null ? "" : formatMoneyCents(payment.amountCents);
+      const part = payment.part === "fee" ? "fee" : "lesson";
+      const when = Number.isFinite(Date.parse(payment.startsAt)) ? `${day(payment.startsAt)} · ${formatSlotTime(payment.startsAt)}` : "";
+      const isWaiving = waivingId === `${payment.bookingId}:${part}`;
+      return <li key={item.key} className="teacher-decline">
+        {!embedded && <strong>{student.name}</strong>}
+        <div className="teacher-decline__amount">{amount && <strong>{amount}</strong>} Card declined</div>
+        <div>{[what, when].filter(Boolean).join(" · ")}</div>
+        <div className="teacher-decline__sent"><MailCheck size={16} aria-hidden />Payment link sent
+          <span>{payment.reference}</span>
+        </div>
+        <div className="teacher-decline__actions">
+          <button type="button" onClick={() => onStudent(student, "history", payment.bookingId)}>
+            View lesson<ChevronRight size={16} aria-hidden />
           </button>
-        </>
-      );
+          {onWaive && <button type="button" disabled={Boolean(waivingId)} onClick={() => {
+            const charge = [amount, what.toLowerCase()].filter(Boolean).join(" ");
+            if (window.confirm(`Waive ${student.name}’s ${charge}${when ? " on " + when : ""}? They will no longer owe this amount.`)) {
+              onWaive(payment.bookingId, part);
+            }
+          }}>{isWaiving ? "Waiving…" : "Waive"}</button>}
+        </div>
+      </li>;
     } else if (item.kind === "changed") {
       const { booking, count } = item;
       full = `${booking.student_name} changed their ${count > 1 ? "weekly lessons" : "lesson"}`;

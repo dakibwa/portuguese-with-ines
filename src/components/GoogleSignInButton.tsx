@@ -192,11 +192,7 @@ export function GoogleSignInButton({
       <div className="google-signin__frame" ref={frame}>
         <div ref={holder} />
       </div>
-      {available ? (
-        <p className="google-signin__divider">
-          <span>or</span>
-        </p>
-      ) : null}
+      <p className="google-signin__divider"><span>or</span></p>
     </div>
   );
 }

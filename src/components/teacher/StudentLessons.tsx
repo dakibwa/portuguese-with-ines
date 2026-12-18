@@ -87,7 +87,7 @@ const lessonLength = (booking: AdminBooking) => formatBookedLessonLabel({ id: bo
  * Dan: everyone pays what is open). Ticked, it can be unticked again. One
  * she added after it happened is open too (11 November 2026); at €0 none is.
  */
-function settles(booking: AdminBooking, now: number) {
+export function settles(booking: AdminBooking, now: number) {
   return booking.status !== "cancelled" && Date.parse(booking.starts_at) <= now && addedByTeacher(booking) &&
     booking.attendance_status === "expected" && (paidByHand(booking) ||
       ((booking.payment_status === "not_required" || booking.payment_status === "recorded") && !booking.charge_started_at && booking.amount_cents !== 0));
@@ -418,7 +418,7 @@ export function StudentLessons({ bookings, series = [], notes, level, error, now
    * and Show weeks at its end. Opening it lists each week beneath as a tile.
    */
   function runRow(run: WeeklyRun) {
-    const open = openRuns.includes(run.id);
+    const open = openRuns.includes(run.id) || run.lessons.some((lesson) => lesson.id === selectedId);
     const { pattern, moved } = usualWeek(run.lessons);
     const first = run.lessons[0];
     const last = run.lessons[run.lessons.length - 1];

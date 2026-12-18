@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Download } from "lucide-react";
+import { ChevronRight, Download, Pencil } from "lucide-react";
 import { fetchReceipts, type AdminStudent, type ReceiptLine, type ReceiptYear } from "@/lib/admin-api";
 import { MonthLabel, TeacherPager } from "@/components/teacher/TeacherPager";
 import { readSession } from "@/lib/auth-api";
@@ -71,14 +71,14 @@ function csv(lines: ReceiptLine[]) {
  * takes, from where the lesson was and where the student says they live, and
  * the year so far is set against the limit of her exemption (28 November 2026).
  */
-export function ReceiptsTab({ token, today, students = [], onOpenStudentDetails }: {
+export function ReceiptsTab({ token, today, students = [], onOpenStudent }: {
   token: string;
   today: string;
   students?: AdminStudent[];
-  /** Jump straight to a student's Details edit form to fix a missing NIF or country. */
-  onOpenStudentDetails?: (student: AdminStudent) => void;
+  onOpenStudent?: (student: AdminStudent, target: "profile" | "details" | "lesson", bookingId?: string) => void;
 }) {
   const thisMonth = today.slice(0, 7);
+  const [filter, setFilter] = useState<"all" | "ready" | "waiting">("all");
   const [month, setMonth] = useState(thisMonth);
   const [data, setData] = useState<{ month: string; receipts: ReceiptLine[]; year?: ReceiptYear } | null>(null);
   const [error, setError] = useState("");
@@ -93,6 +93,7 @@ export function ReceiptsTab({ token, today, students = [], onOpenStudentDetails 
   useEffect(() => {
     let active = true;
     setData(null);
+    setFilter("all");
     setError("");
     (async () => {
       const cached = lastMonth.current;
@@ -119,6 +120,9 @@ export function ReceiptsTab({ token, today, students = [], onOpenStudentDetails 
   const lines = data?.month === month ? data.receipts : [];
   const ready = lines.filter((line) => line.ready);
   const waiting = lines.filter((line) => !line.ready && line.state !== "refunded" && line.state !== "disputed");
+  const shown = filter === "ready" ? ready : filter === "waiting" ? waiting : lines;
+  const due = waiting.every((line) => line.amountCents !== null)
+    ? formatMoneyCents(waiting.reduce((sum, line) => sum + (line.amountCents ?? 0), 0)) : "Amount pending";
   const total = ready.reduce((sum, line) => sum + (line.amountCents ?? 0), 0);
   const year = data?.month === month ? data.year : undefined;
   const toCheck = lines.filter((line) => line.vatCheck).length;
@@ -170,10 +174,17 @@ export function ReceiptsTab({ token, today, students = [], onOpenStudentDetails 
         <p className="teacher-receipts__lead">Nothing paid or due this month yet.</p>
       ) : (
         <>
+          <div className="receipt-filters" role="group" aria-label="Filter receipts">
+            <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All · {lines.length}</button>
+            <button type="button" aria-pressed={filter === "ready"} onClick={() => setFilter("ready")}>
+              {ready.length} ready <strong>{formatMoneyCents(total)}</strong>
+            </button>
+            <button type="button" aria-pressed={filter === "waiting"} onClick={() => setFilter("waiting")}>
+              {waiting.length} to check <strong>{due}</strong>
+            </button>
+          </div>
           <div className="teacher-receipts__summary">
             <ul className="booking-payment-facts">
-              <li><strong>{ready.length} {ready.length === 1 ? "receipt" : "receipts"} to issue</strong> · {formatMoneyCents(total)}</li>
-              {waiting.length ? <li>{waiting.length} still to be paid</li> : null}
               {toCheck ? <li>{toCheck === 1 ? "1 to check with your accountant first" : `${toCheck} to check with your accountant first`}: a student living elsewhere in the EU</li> : null}
               {year?.limitCents ? (
                 <li>
@@ -184,7 +195,7 @@ export function ReceiptsTab({ token, today, students = [], onOpenStudentDetails 
             </ul>
             <button className="teacher-quiet" onClick={(event) => { if (event.detail <= 1) download(); }} type="button">
               <Download size={15} aria-hidden="true" />
-              Download CSV
+              Download CSV · full month
             </button>
           </div>
           {/* A plain table, one row per amount, so her automation can read
@@ -203,7 +214,13 @@ export function ReceiptsTab({ token, today, students = [], onOpenStudentDetails 
               </tr>
             </thead>
             <tbody>
-              {lines.map((line) => (
+              {shown.map((line) => {
+                const matched = onOpenStudent && studentForLine(line);
+                const declined = matched?.cardDeclined?.some((entry) => entry.bookingId === line.bookingId &&
+                  (entry.part === "fee") === (line.kind === "late-change-fee"));
+                const status = line.state !== "due" ? paidLabel(line) : declined ? "Card declined" : line.method === "by hand" ? "Check direct payment" : paidLabel(line);
+                const when = `${dateLabel(dateKey(new Date(line.lessonStartsAt)), { weekday: "short", day: "numeric", month: "short" })}, ${formatSlotTime(line.lessonStartsAt)}`;
+                return (
                 <tr
                   className={line.ready ? "is-ready" : ""}
                   data-amount-cents={line.amountCents ?? ""}
@@ -214,26 +231,16 @@ export function ReceiptsTab({ token, today, students = [], onOpenStudentDetails 
                   key={line.id}
                 >
                   <td data-label="Lesson">
-                    {dateLabel(dateKey(new Date(line.lessonStartsAt)), { weekday: "short", day: "numeric", month: "short" })}
-                    <span>, {formatSlotTime(line.lessonStartsAt)}</span>
+                    {matched && line.bookingId ? <button className="teacher-receipts__student-link" type="button"
+                      onClick={() => onOpenStudent?.(matched, "lesson", line.bookingId)}>{when}</button> : when}
                   </td>
                   <td data-label="Student">
-                    {(() => {
-                      const matched = onOpenStudentDetails ? studentForLine(line) : undefined;
-                      if (!matched) return line.studentName;
-                      return (
-                        <button
-                          className="teacher-receipts__student-link"
-                          onClick={() => onOpenStudentDetails?.(matched)}
-                          title={`Edit ${matched.name}’s details`}
-                          type="button"
-                        >
-                          {line.studentName}
-                        </button>
-                      );
-                    })()}
+                    {matched ? <button className="teacher-receipts__student-link" type="button"
+                      onClick={() => onOpenStudent?.(matched, "profile")}>{line.studentName}<ChevronRight size={14} aria-hidden /></button> : line.studentName}
                   </td>
-                  <td data-label="NIF">{line.nif || "Consumidor final"}</td>
+                  <td data-label="NIF">{matched ? <button className="teacher-receipts__student-link" type="button"
+                    aria-label={`Edit details for ${matched.name}, ${line.nif || "Consumidor final"}`}
+                    onClick={() => onOpenStudent?.(matched, "details")}>{line.nif || "Consumidor final"}<Pencil size={12} aria-hidden /></button> : line.nif || "Consumidor final"}</td>
                   <td data-label="VAT">
                     {line.vatCode ?? ""}
                     {livesIn(line) ? <span className="teacher-receipts__where">Online · {livesIn(line)}</span> : null}
@@ -241,9 +248,10 @@ export function ReceiptsTab({ token, today, students = [], onOpenStudentDetails 
                   </td>
                   <td data-label="For">{line.label}</td>
                   <td data-label="Amount">{line.amountCents === null ? "Not set yet" : formatMoneyCents(line.amountCents)}</td>
-                  <td data-label="Status"><span className={`teacher-receipts__state is-${line.ready ? "ready" : line.state === "disputed" ? "due" : line.state}`}>{paidLabel(line)}</span></td>
+                  <td data-label="Status"><span className={`teacher-receipts__state is-${line.ready ? "ready" : line.state === "disputed" ? "due" : line.state}`}>{status}</span></td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </>

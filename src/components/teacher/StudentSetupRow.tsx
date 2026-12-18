@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { CalendarPlus, Check, Euro, FileText, KeyRound, Mail, MessageCircle, Phone, Repeat, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, PencilLine, CalendarPlus, Check, Euro, FileText, KeyRound, Mail, MessageCircle, Phone, Repeat, Trash2, X } from "lucide-react";
 import { AccountAvatar } from "@/components/AccountMenu";
 import { MonthlyReceiptModal } from "@/components/MonthlyReceiptModal";
 import { ComeBackEmail, firstName } from "@/components/teacher/DormantEmail";
@@ -20,7 +20,7 @@ import { HOMEWORK } from "@/lib/tutor";
 
 /** Their profile, or one piece of it open in its place. */
 export type StudentPanel = "history" | "lessons" | "invite" | "come-back";
-export type StudentRowSelection = { studentId: string; panel: StudentPanel; date?: string; time?: string; homeworkId?: string; homeworkRequestKey?: number; openDetails?: boolean; silentFocus?: boolean };
+export type StudentRowSelection = { studentId: string; panel: StudentPanel; date?: string; time?: string; homeworkId?: string; homeworkRequestKey?: number; lessonToOpen?: { id: string }; openDetails?: boolean; silentFocus?: boolean };
 
 const shortDate = (at: string) => dateLabel(dateKey(new Date(at)), { day: "numeric", month: "short" });
 
@@ -29,19 +29,19 @@ const shortDate = (at: string) => dateLabel(dateKey(new Date(at)), { day: "numer
  * "get everyone logged in, pay for previous lessons and able to book their
  * own lessons"), each done or still to do, said in a word or two.
  */
-function ProgressChecks({ progress }: { progress: StudentProgress }) {
+function ProgressChecks({ progress, declined }: { progress: StudentProgress; declined: boolean }) {
   const checks: { key: string; done: boolean; label: string; owed?: boolean }[] = [
     { key: "in", done: progress.signedIn, label: progress.signedIn ? "Signed in" : progress.invitedAt ? `Link sent ${shortDate(progress.invitedAt)}` : "Not signed in" },
     ...(progress.card === null ? [] : [
       { key: "card", done: progress.card, label: progress.card ? "Card saved" : progress.cardSaved ? "Lessons not on card" : "No card yet" },
-      { key: "paid", done: !progress.openLessons, owed: Boolean(progress.openLessons),
-        label: progress.openLessons ? `${formatMoneyCents(progress.openCents)} open` : "Paid up" },
+      { key: "paid", done: !declined && !progress.openLessons, owed: declined || Boolean(progress.openLessons),
+        label: declined ? "Card declined" : progress.openLessons ? `${formatMoneyCents(progress.openCents)} open` : "Paid up" },
     ]),
   ];
   return <ul className="teacher-student__checks">
     {checks.map(check => <li className={check.done ? "is-done" : check.owed ? "is-owed" : ""} key={check.key}>
       <i aria-hidden="true">{check.done ? <Check size={11} strokeWidth={3} /> : null}</i>
-      <span>{check.label}{check.owed ? <span className="visually-hidden"> in {progress.openLessons === 1 ? "1 lesson" : `${progress.openLessons} lessons`} not marked paid</span> : null}</span>
+      <span>{check.label}{check.owed && !declined ? <span className="visually-hidden"> in {progress.openLessons === 1 ? "1 lesson" : `${progress.openLessons} lessons`} not marked paid</span> : null}</span>
     </li>)}
   </ul>;
 }
@@ -100,8 +100,10 @@ function DetailsEdit({ student, onSave, onClose, onBusy }: { student: AdminStude
  * management stuff more simple for Ines"). Their name opens their profile in
  * the same card: details, price and lessons, and from there the rest.
  */
-export function StudentSetupRow({ student, progress, token, step: requestedStep, date, time, homeworkId, homeworkRequestKey, openDetails = false, silentFocus = false, comeBackDefaultVersion, sending, locked, attention, notice, onNotice, onSelect, onHomework, onChanged, onDeleted, onWelcome, onBusy }: {
+export function StudentSetupRow({ student, compact, lessonToOpen, progress, token, step: requestedStep, date, time, homeworkId, homeworkRequestKey, openDetails = false, silentFocus = false, comeBackDefaultVersion, sending, locked, attention, notice, onNotice, onSelect, onHomework, onChanged, onDeleted, onWelcome, onBusy }: {
   student: AdminStudent;
+  compact: boolean;
+  lessonToOpen?: StudentRowSelection["lessonToOpen"];
   progress: StudentProgress;
   token: string;
   step: StudentPanel | null;
@@ -300,6 +302,10 @@ export function StudentSetupRow({ student, progress, token, step: requestedStep,
   >{next.label}<span className="visually-hidden"> for {student.name}</span></button> : null;
 
   const profile = step === "history";
+  const overview = profile && compact;
+  const declined = Boolean(student.cardDeclined?.length);
+  const outstanding = Boolean(student.unpaidPast);
+  const checks = student.dormant ? null : <ProgressChecks progress={progress} declined={declined} />;
   const heading = step === "lessons" ? "Add a lesson"
     : step === "invite" ? `Send ${first} their link` : step === "come-back" ? `Come-back email to ${first}` : "";
   const comeBackSent = student.dormantEmailedAt ? shortDate(student.dormantEmailedAt) : "";
@@ -352,9 +358,9 @@ export function StudentSetupRow({ student, progress, token, step: requestedStep,
   // their name and how far they have got (9 November 2026, Dan), and wraps on
   // a phone: the one next step, Add a lesson, then the rarer ones.
   const actions = <div className="teacher-student__actions">
-    {nextButton}
-    {tool("lessons", "Add a lesson", CalendarPlus)}
-    {student.hasLessons ? (
+    {!outstanding || !compact ? nextButton : null}
+    {!compact && tool("lessons", "Add a lesson", CalendarPlus)}
+    {!compact && student.hasLessons ? (
       <button
         className="button button--outline button--small"
         disabled={disabled}
@@ -384,8 +390,62 @@ export function StudentSetupRow({ student, progress, token, step: requestedStep,
     ) : null}
   </div>;
 
+  const contact = <FactRow label="Details"
+              edit={compact || editing.details ? null : <EditPencil disabled={disabled} field="details" label={`Change details for ${student.name}`} onEdit={() => setEditing(now => ({ ...now, details: true }))} />}>
+              {editing.details ? <DetailsEdit
+                onBusy={setBusy}
+                onClose={() => setEditing(now => ({ ...now, details: false }))}
+                onSave={saveDetails}
+                student={student}
+              /> : <>
+                {contactEmail ? (
+                  <a className="teacher-fact__line teacher-fact__link" href={contactEmail}>{student.email}</a>
+                ) : (
+                  <span className="teacher-fact__line teacher-fact__empty">No email yet</span>
+                )}
+                {student.phone ? (
+                  contactTel ? (
+                    <a className="teacher-fact__line teacher-fact__link" href={contactTel}>{student.phone}</a>
+                  ) : (
+                    <span className="teacher-fact__line">{student.phone}</span>
+                  )
+                ) : null}
+                {student.nif ? <span className="teacher-fact__line">NIF {student.nif}</span> : null}
+                {student.residence ? <span className="teacher-fact__line">Lives in {countryName(student.residence)}</span> : null}
+                {hasContactLinks ? (
+                  <div className="teacher-contact-links teacher-fact__contacts" aria-label={`Contact ${first}`}>
+                    {contactWhatsApp ? (
+                      <a className="teacher-contact-chip" href={contactWhatsApp} rel="noopener noreferrer" target="_blank">
+                        <MessageCircle size={13} aria-hidden="true" />
+                        WhatsApp
+                      </a>
+                    ) : null}
+                    {contactTel ? (
+                      <a className="teacher-contact-chip" href={contactTel}>
+                        <Phone size={13} aria-hidden="true" />
+                        Call
+                      </a>
+                    ) : null}
+                    {contactEmail ? (
+                      <a className="teacher-contact-chip" href={contactEmail}>
+                        <Mail size={13} aria-hidden="true" />
+                        Email
+                      </a>
+                    ) : null}
+                  </div>
+                ) : null}
+              </>}
+            </FactRow>;
+
   return <li ref={row} data-student-id={student.id} className={`teacher-setup teacher-setup--inline teacher-student teacher-student--inline${step ? " is-open" : ""}`}>
-    <div className="teacher-setup__header" ref={header} data-homework-exit>
+    <div className={`teacher-setup__header${overview ? " profile-head" : ""}`} ref={header} data-homework-exit>
+      {overview && <div className="profile-tools">
+        <button type="button" disabled={disabled} onClick={close}><ChevronLeft size={17} />Students</button>
+        <button type="button" data-edit="details" disabled={disabled} aria-expanded={editing.details}
+          onClick={() => setEditing((value) => ({ ...value, details: !value.details }))}>
+          <PencilLine size={16} />Edit details
+        </button>
+      </div>}
       {/* Opening and closing their card is the name's button; the name is
           changed with their other details, from the pencil by Details. */}
       <div className="teacher-setup__who">
@@ -405,11 +465,11 @@ export function StudentSetupRow({ student, progress, token, step: requestedStep,
           beside their name, her actions, then close. The checks keep the top
           bar while one of her panels is open too (10 November 2026, Dan:
           "could the little bits not appear in the top bar"). */}
-      {step ? <div className="teacher-student__bar">
-        {student.dormant ? null : <ProgressChecks progress={progress} />}
+      {step && !overview ? <div className="teacher-student__bar">
+        {checks}
         {profile ? actions : null}
       </div> : null}
-      {step ? <div className="teacher-setup__action teacher-setup__close">
+      {overview ? null : step ? <div className="teacher-setup__action teacher-setup__close">
         <button className="teacher-dialog-close" aria-label="Close" aria-controls={paneId} disabled={disabled} onClick={close} type="button"><X size={20} aria-hidden="true" /></button>
       </div> : student.weekly ? <div className="teacher-setup__action">
         {/* Their weekly run, in the card's top right corner (27 October 2026, Dan). */}
@@ -419,7 +479,7 @@ export function StudentSetupRow({ student, progress, token, step: requestedStep,
     {/* Closed, their checks and the one next step sit beneath their name. A
         dormant student's checks wait until they come back. */}
     {!step && (!student.dormant || nextButton) ? <div className="teacher-student__progress">
-      {student.dormant ? null : <ProgressChecks progress={progress} />}
+      {checks}
       {nextButton}
     </div> : null}
     {attention ? <div className="teacher-setup__attention">{attention}</div> : null}
@@ -465,6 +525,7 @@ export function StudentSetupRow({ student, progress, token, step: requestedStep,
             </div>
           </div>
         ) : null}
+        {overview && editing.details && contact}
         <StudentDashboard
           key={`${student.id}-${token}`}
           student={student}
@@ -473,57 +534,19 @@ export function StudentSetupRow({ student, progress, token, step: requestedStep,
           homeworkRequestKey={homeworkRequestKey}
           onBusy={setBusy}
           onBookingCount={setLoadedBookingCount}
+          compact={compact}
+          contact={!editing.details && contact}
+          lessonToOpen={lessonToOpen}
+          paymentActions={compact && nextButton}
+          addLesson={tool("lessons", "Add a lesson", CalendarPlus)}
+          receipt={student.hasLessons && <button className="profile-line" type="button" disabled={disabled} onClick={() => setReceiptOpen(true)}>
+            <FileText size={17} />Monthly receipt<ChevronRight size={16} />
+          </button>}
           onTaughtStats={setLoadedTaught}
           onPaidChanged={() => onChanged?.()}
           facts={<>
-            {/* One pencil by each name (10 November 2026, Dan); what is not
-                yet known is left out, and its field waits under the pencil. */}
-            <FactRow label="Details"
-              edit={editing.details ? null : <EditPencil disabled={disabled} field="details" label={`Change details for ${student.name}`} onEdit={() => setEditing(now => ({ ...now, details: true }))} />}>
-              {editing.details ? <DetailsEdit
-                onBusy={setBusy}
-                onClose={() => setEditing(now => ({ ...now, details: false }))}
-                onSave={saveDetails}
-                student={student}
-              /> : <>
-                {contactEmail ? (
-                  <a className="teacher-fact__line teacher-fact__link" href={contactEmail}>{student.email}</a>
-                ) : (
-                  <span className="teacher-fact__line teacher-fact__empty">No email yet</span>
-                )}
-                {student.phone ? (
-                  contactTel ? (
-                    <a className="teacher-fact__line teacher-fact__link" href={contactTel}>{student.phone}</a>
-                  ) : (
-                    <span className="teacher-fact__line">{student.phone}</span>
-                  )
-                ) : null}
-                {student.nif ? <span className="teacher-fact__line">NIF {student.nif}</span> : null}
-                {student.residence ? <span className="teacher-fact__line">Lives in {countryName(student.residence)}</span> : null}
-                {hasContactLinks ? (
-                  <div className="teacher-contact-links teacher-fact__contacts" aria-label={`Contact ${first}`}>
-                    {contactWhatsApp ? (
-                      <a className="teacher-contact-chip" href={contactWhatsApp} rel="noopener noreferrer" target="_blank">
-                        <MessageCircle size={13} aria-hidden="true" />
-                        WhatsApp
-                      </a>
-                    ) : null}
-                    {contactTel ? (
-                      <a className="teacher-contact-chip" href={contactTel}>
-                        <Phone size={13} aria-hidden="true" />
-                        Call
-                      </a>
-                    ) : null}
-                    {contactEmail ? (
-                      <a className="teacher-contact-chip" href={contactEmail}>
-                        <Mail size={13} aria-hidden="true" />
-                        Email
-                      </a>
-                    ) : null}
-                  </div>
-                ) : null}
-              </>}
-            </FactRow>
+            {!compact && contact}
+            {compact && checks}
             <FactRow label="Price" labelId={`${paneId}-price-label`}
               edit={editing.price ? null : <EditPencil disabled={disabled} field="price" label={`Change price for ${student.name}`} onEdit={() => setEditing(now => ({ ...now, price: true }))} />}>
               <StudentPrice
@@ -538,6 +561,7 @@ export function StudentSetupRow({ student, progress, token, step: requestedStep,
               />
             </FactRow>
             {student.dormant && comeBackSent ? <FactRow label="Come-back email"><span>Sent {comeBackSent}</span></FactRow> : null}
+            {compact && actions}
           </>}
         />
       </> : step === "come-back" ? <ComeBackEmail
