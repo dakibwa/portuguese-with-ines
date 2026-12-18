@@ -4636,7 +4636,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                         {formatBookedLessonLabel(nextLesson.lessonType)} · {nextLesson.location === "porto" ? LESSON_AREA : "Online"}
                         {isWeeklyLesson(nextLesson) ? " · Weekly" : ""}{bookedPrice(nextLesson)}
                       </span>
-                      <span className="lesson-manage-link">Manage lesson ›</span>
+                      <span className="lesson-manage-link">Manage lesson <ChevronRight size={15} aria-hidden /></span>
                     </button>
                     <MeetingLink meetingUrl={nextLesson.meetingUrl} location={nextLesson.location} status={nextLesson.status} />
                   </div>
@@ -5472,7 +5472,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                             value={residence}
                           />
                           <small id="booking-residence-hint">
-                            For your receipt: the country you usually live in, not where you are for the lesson.
+                            Choose the country you usually live in. I’ll use it for your receipt.
                           </small>
                         </label>
                       ) : null}

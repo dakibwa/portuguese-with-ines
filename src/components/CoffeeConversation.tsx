@@ -23,7 +23,7 @@ export function CoffeeConversation() {
         <p lang={LANGUAGE_CODE}>Queria um café, se faz favor.</p>
         <p className="eyebrow">At the counter</p>
         <h3 lang={LANGUAGE_CODE}>É para aqui ou para levar?</h3>
-        <button className="coffee-translation" aria-expanded={english} onClick={() => showEnglish(!english)}>
+        <button className="button answer-action coffee-translation" aria-expanded={english} onClick={() => showEnglish(!english)}>
           {english ? "Hide" : "Show"} English
         </button>
         {english && <p>Is that to have here or to take away?</p>}

@@ -1705,10 +1705,12 @@ on the onus of the student"; "we should make them have to decide").
 - **Who says it.** The student, as a country (`students.residence_country`,
   migration 0039): asked with every online booking on the confirm step,
   prefilled with what they said last and never guessed, with Portugal, then
-  the country their connection is in, then every country; under *Edit
-  details*; and once, above Your lessons, for anyone with an online lesson in
-  the last 45 days or to come who hasn't said, since most online lessons are
-  ones Inês adds. In Porto it is not asked. Inês can record it in a student's
+  the country their connection is in, then all other countries by name.
+  Students can search by name or country code. Only an explicit choice
+  counts. Enter selects a result without booking or saving. Escape restores
+  the previous choice. Students can also save this in *Edit details* or
+  above Your lessons if they have an upcoming online lesson or one from
+  the last 45 days. In Porto it is not asked. Inês can record it in a student's
   details when they tell her instead. Nothing given is treated as Portugal.
 - **Evidence.** With each answer the Worker keeps when it was given
   (`residence_declared_at`), by whom (`residence_set_by`: `student` or

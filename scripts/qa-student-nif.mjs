@@ -185,7 +185,14 @@ try {
     await expect(residence).toHaveValue("");
     const saveResidence = residenceRow.getByRole("button", { name: "Save where you live", exact: true });
     await expect(saveResidence).toBeDisabled();
-    await residence.selectOption("IE");
+    await residence.fill("ire");
+    await residence.press("Enter");
+    await expect(residence).toHaveValue("Ireland");
+    await residence.click();
+    await residence.fill("UK");
+    await expect(residenceRow.getByRole("option", { name: "United Kingdom" })).toBeVisible();
+    await residence.press("Escape");
+    await expect(residence).toHaveValue("Ireland");
     await saveResidence.click();
     await expect(editor).toContainText("Saved. Receipts for your online lessons follow where you live.");
     await expect(residenceRow).toContainText("Ireland");
@@ -210,12 +217,20 @@ try {
         : { json: { student: { ...student, residence: lives }, bookings: [online], series: [], sameDayFeeCents: 500, connectionCountry: "US" } },
     });
     const prompt = asked.page.locator(".residence-prompt");
-    await expect(prompt.getByRole("heading", { name: "Where do you live?" })).toBeVisible();
+    await expect(prompt.getByRole("heading", { name: "Where do you usually live?" })).toBeVisible();
     const promptChoice = prompt.getByRole("combobox");
     await expect(promptChoice).toHaveValue("");
     await expect(prompt.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
     assert.ok(await noOverflow(asked.page));
-    await promptChoice.selectOption("US");
+    await promptChoice.click();
+    await promptChoice.fill("nonesuch");
+    await expect(prompt.getByRole("option")).toHaveCount(0);
+    await promptChoice.press("Enter");
+    await expect(prompt.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+    await promptChoice.fill("united");
+    await prompt.getByRole("option", { name: "United States", exact: true }).click();
+    await expect(promptChoice).toHaveValue("United States");
+    assert.deepEqual(asked.posts, []);
     await prompt.getByRole("button", { name: "Save", exact: true }).click();
     await expect(asked.page.locator(".residence-saved")).toContainText("United States");
     await expect(prompt).toHaveCount(0);

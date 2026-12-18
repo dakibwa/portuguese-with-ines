@@ -333,12 +333,10 @@ hat in one arc on the soft spring. `PageTurn` starts them on every page at
 unbroken across page turns and full page loads; without JavaScript, without
 `@property` and with reduced motion, the hats stay still.
 
-The rules under the display headings (`.editorial-rule`, the Home principles'
-`.short-rule`, and the FAQ section header's `::after`, which replaced its
-border at the same height) are drawn once with a `scaleX` animation from the
-left on `--motion-pen`, starting when they are inserted. A page turn or a newly
-chosen FAQ section therefore draws its rules again, and the principles' short
-rules borrow their splats' `--land-order` so each draws as its mark settles.
+The hero and principle rules draw from the left with `--motion-pen`.
+Each principle’s rule follows its splat. FAQ topic changes preserve the
+reader’s position on desktop. Related actions use a lavender button with
+an arrow, and the menu shows the current page in coral.
 
 Booking decisions use a 155–285 ms same-document surface transition
 where supported. The account, lesson choice, calendar, detail, and confirmation
