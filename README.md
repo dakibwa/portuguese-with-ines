@@ -283,26 +283,21 @@ body text on lavender.
 
 ## Motion and loading
 
-Pages turn into one another with view transitions. Next.js remounts
-`src/app/template.tsx` on every navigation, and its React `<ViewTransition>`
-gives the page being left an exit and the arriving page an enter, which
-`globals.css` animates with a short crossfade and 4–5 px of movement. The
-arrival takes 175 ms. Text stays sharp throughout. The header, the portfolio banner and an open phone
-menu carry their own `view-transition-name`s, so the header holds still and the
-menu recedes with its page. `PageTurn` sets `data-page-turn`
-(`forward`, `back` or `settle`) on the root while the new page commits, from the
-pages' order along the nav. React commits a back or forward navigation
-synchronously, so it has no view transition, and `PageTurn` gives those pages
-the arrival half through the Web Animations API instead. Full page loads, such
-as the nav's Booking link, recede and focus the same way through
-`@view-transition { navigation: auto; types: document; }`, declared only for
-`prefers-reduced-motion: no-preference`: with reduced motion such a turn would
-animate nothing, and a slow CI browser once stopped drawing the arriving page
-while it waited on one. Navigation itself
-starts immediately and `::view-transition { pointer-events: none; }` keeps the
-arriving page clickable; only the named header skips clicks for the moment of
-the turn. Browsers without view transitions keep the 175 ms dissolve. The
-journey test counts the turns, and checks that reduced motion animates none.
+Next.js remounts `src/app/template.tsx` on navigation. Its React
+`<ViewTransition>` keeps the old page in place until the new one arrives.
+Phones get a 340 ms slide, with direction set by `PageTurn` from the order of
+the links. Wider screens get a 190 ms dissolve and a 280 ms settle. The
+header stays still and the phone menu stays open until the next page covers
+it. Browser back and forward can commit synchronously, so `PageTurn` also
+handles the arrival when React skips the transition.
+
+Full loads such as the Booking link use the same timing through
+`@view-transition`. Automatic redirects skip the outgoing animation. Chromium
+149 can stop drawing before the first frame of a new document, even on
+a plain link. For that version `PageTurn` skips cross-document transitions
+on `pageswap`. In-page motion still works. Browsers without view transitions
+use a 175 ms dissolve. Reduced motion turns all of these effects off.
+
 A turn changes the address a moment before the page being left unmounts, and
 the unmount is what retires the booking flow's requests, so a new booking and a
 payment recovery also check that the page's path is unchanged before they send

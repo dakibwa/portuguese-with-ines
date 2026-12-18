@@ -969,9 +969,6 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
       const destination = new URL(`${SITE_BASE_PATH}/schedule/`, window.location.origin);
       const emailToken = new URLSearchParams(window.location.search).get("emailToken");
       if (emailToken) destination.searchParams.set("emailToken", emailToken);
-      // This account handoff skips its outgoing page turn. Chaining a new
-      // navigation into that turn can hold Chromium's destination frame.
-      window.addEventListener("pageswap", event => event.viewTransition?.skipTransition(), { once: true });
       window.location.replace(`${destination.pathname}${destination.search}`);
     }
   }, [toSchedule]);
