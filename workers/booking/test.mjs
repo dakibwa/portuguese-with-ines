@@ -2011,6 +2011,11 @@ await test("an email's time reads as its date, then its time and clock, without 
   assert.match(text, /Tuesday 13 October 2026\n17:00\nPorto time/);
 
   assert.ok(!html.includes("·") && html.indexOf("17:00") < html.indexOf("Porto time"));
+  for (const [template, zone] of [[templates.homeworkSubmitted, "Porto time"], [templates.homeworkPublished, "Los Angeles time"], [templates.homeworkReturned, "GMT+5:30"]]) {
+    const homework = renderEmail(template({ name: "Ana Silva", first: "Ana", when: `Tuesday, 13 October 2026 at 17:00, ${zone}`, url: "https://x.invalid/h" }).content);
+    assert.ok(homework.text.includes(`Lesson: Tuesday 13 October 2026\n17:00\n${zone}`));
+    assert.ok(homework.html.includes(`<br>17:00<br>${zone}`));
+  }
   // The same layout with Inês's labelled fact, a one-line note and two facts at the foot (14 October 2026).
   const lesson = renderEmail({
     heading: "Lesson", intro: "Hi", hero: "Wednesday, 14 October 2026 at 12:00, Porto time",
@@ -2030,7 +2035,7 @@ await test("an email's time reads as its date, then its time and clock, without 
   assert.ok(lesson.html.includes("14&nbsp;October&nbsp;2026"));
 });
 
-await test("sixteen templates cover every email, each in both colour schemes and at phone width, with nothing left blank", () => {
+await test("transactional emails include dark mode and phone styles and render without missing values", () => {
   const lesson = { lesson: "60-minute lesson", lessonName: "60-minute lesson", place: "Online", reference: "PT-ONE", when: "Tuesday, 13 October 2026 at 17:00, Porto time", shortWhen: "Tue 13 Oct, 17:00" };
   const student = { name: "Ana Silva", email: "ana@example.invalid", phone: "", nif: "", notes: "" };
   const run = { oneOff: false, fixed: false, count: 2, skippedNote: "", repeats: { label: "Repeats", value: "Every week" }, lastShort: "Tue 20 Oct, 17:00",
