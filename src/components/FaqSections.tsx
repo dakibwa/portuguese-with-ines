@@ -191,6 +191,19 @@ export function FaqSections() {
             ))}
           </section>
         ))}
+        {(!searching || matches.length > 0) && (
+          <section className="faq-contact">
+            <h2>Ask me before you book.</h2>
+            <div className="faq-contact__actions">
+              <LiveWhatsAppAction className="button button--coral button--compact">
+                WhatsApp me<span className="visually-hidden"> (opens in a new tab)</span>
+              </LiveWhatsAppAction>
+              <Link className="button button--blue button--compact" href="/book/?view=book" prefetch={false}>
+                Book a lesson
+              </Link>
+            </div>
+          </section>
+        )}
       </div>
     </>
   );
