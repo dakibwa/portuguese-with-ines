@@ -56,7 +56,7 @@ const noOverflow = (page) => page.evaluate(() => document.documentElement.scroll
 async function oneBlueBoundary(field) {
   await expect(field).toBeFocused();
   await expect(field).toHaveCSS("border-top-width", "2px");
-  await expect(field).toHaveCSS("border-top-color", "rgb(32, 62, 130)");
+  await expect(field).toHaveCSS("border-top-color", "rgb(26, 49, 105)");
   await expect(field).toHaveCSS("outline-style", "none");
   await expect(field).toHaveCSS("box-shadow", "none");
 }
