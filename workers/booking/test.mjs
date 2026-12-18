@@ -1052,25 +1052,31 @@ await test("Stripe redirects never receive the API key or open a second payment 
 
 // --- Password hashing --------------------------------------------------------
 
+const [passwordHashA, passwordHashB] = await Promise.all([
+  hashPassword("correct horse battery"),
+  hashPassword("correct horse battery")
+]);
+
 await test("a password round-trips, and a wrong one does not", async () => {
-  const stored = await hashPassword("correct horse battery");
-  assert.equal(await verifyPassword("correct horse battery", stored), true);
-  assert.equal(await verifyPassword("Correct horse battery", stored), false);
-  assert.equal(await verifyPassword("", stored), false);
+  const [exact, wrongCase, empty] = await Promise.all([
+    verifyPassword("correct horse battery", passwordHashA),
+    verifyPassword("Correct horse battery", passwordHashA),
+    verifyPassword("", passwordHashA)
+  ]);
+  assert.equal(exact, true);
+  assert.equal(wrongCase, false);
+  assert.equal(empty, false);
 });
 
 await test("every hash is salted, so identical passwords do not collide", async () => {
-  const a = await hashPassword("same password");
-  const b = await hashPassword("same password");
-  assert.notEqual(a, b);
-  assert.equal(await verifyPassword("same password", a), true);
-  assert.equal(await verifyPassword("same password", b), true);
+  assert.notEqual(passwordHashA, passwordHashB);
+  assert.equal(await verifyPassword("correct horse battery", passwordHashB), true);
 });
 
-await test("no single PBKDF2 call exceeds the Workers cap of 100,000", async () => {
+await test("no single PBKDF2 call exceeds the Workers cap of 100,000", () => {
   // The runtime refuses more than this per call, and Miniflare does not
   // enforce it — which is why the deployed Worker was the first thing to fail.
-  const [, cost] = (await hashPassword("x")).split("$");
+  const [, cost] = passwordHashA.split("$");
   const [rounds, iterations] = cost.split("x").map(Number);
   assert.ok(iterations <= 100000, `single-call iterations too high: ${iterations}`);
   assert.ok(rounds * iterations >= 200000, `work factor too low: ${rounds * iterations}`);
@@ -1078,13 +1084,11 @@ await test("no single PBKDF2 call exceeds the Workers cap of 100,000", async () 
 
 await test("a stored hash carries its own cost, so it survives a change of cost", async () => {
   // A single-round record from before chaining must still verify.
-  const legacy = await hashPassword("legacy");
-  const asSingleRound = legacy.replace(/\$\d+x(\d+)\$/, "$$$1$$");
-  assert.notEqual(asSingleRound, legacy);
+  const asSingleRound = passwordHashA.replace(/\$\d+x(\d+)\$/, "$$$1$$");
+  assert.notEqual(asSingleRound, passwordHashA);
   // The rewritten record has a different work factor, so it must NOT verify —
   // proving the cost is read from the record rather than assumed.
-  assert.equal(await verifyPassword("legacy", asSingleRound), false);
-  assert.equal(await verifyPassword("legacy", legacy), true);
+  assert.equal(await verifyPassword("correct horse battery", asSingleRound), false);
 });
 
 await test("malformed hash records are rejected rather than throwing", async () => {

@@ -17,24 +17,28 @@ export function homeZone() {
 }
 const homeClock = () => `${currentTutor().place.city} time`;
 
-const partsCache = new Map();
+const formatterCache = new Map();
 
-function formatterFor(zone) {
-  let formatter = partsCache.get(zone);
+function cachedFormatter(key, locale, options) {
+  let formatter = formatterCache.get(key);
   if (!formatter) {
-    formatter = new Intl.DateTimeFormat("en-US", {
-      timeZone: zone,
-      hour12: false,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit"
-    });
-    partsCache.set(zone, formatter);
+    formatter = new Intl.DateTimeFormat(locale, options);
+    if (formatterCache.size < 128) formatterCache.set(key, formatter);
   }
   return formatter;
+}
+
+function formatterFor(zone) {
+  return cachedFormatter(`parts|${zone}`, "en-US", {
+    timeZone: zone,
+    hour12: false,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit"
+  });
 }
 
 /** Wall-clock fields for `date` as seen in `zone`. */
@@ -141,7 +145,7 @@ export function eachDateKey(fromKey, toKey) {
 export function isValidTimeZone(zone) {
   if (typeof zone !== "string" || !zone) return false;
   try {
-    new Intl.DateTimeFormat("en-US", { timeZone: zone });
+    formatterFor(zone);
     return true;
   } catch {
     return false;
@@ -150,7 +154,7 @@ export function isValidTimeZone(zone) {
 
 /** Human date and time in a given zone, for emails and confirmations. */
 export function formatInZone(date, zone = homeZone(), locale = "en-GB") {
-  return new Intl.DateTimeFormat(locale, {
+  return cachedFormatter(`full|${locale}|${zone}`, locale, {
     timeZone: zone,
     weekday: "long",
     day: "numeric",
@@ -215,7 +219,7 @@ export function zoneName(zone, date = new Date()) {
  * inbox shows and a reference code says nothing to the person reading it.
  */
 export function formatShort(date, zone = homeZone(), locale = "en-GB") {
-  const parts = new Intl.DateTimeFormat(locale, {
+  const parts = cachedFormatter(`short|${locale}|${zone}`, locale, {
     timeZone: zone,
     weekday: "short",
     day: "numeric",
