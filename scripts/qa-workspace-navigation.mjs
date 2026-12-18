@@ -277,6 +277,8 @@ try {
     getComputedStyle(document.documentElement).overflow !== "hidden"
   );
 
+  // Exercise full document navigation and legacy redirects with motion enabled.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 390, height: 420 });
   await page.goto(`${base}/faq/?from=akibwa`);
   await openMenuWithStationaryHeader("Portfolio header");
@@ -312,10 +314,8 @@ try {
       const pane = element.closest(".policy-dialog__content").getBoundingClientRect();
       return bounds.top >= pane.top - 1 && bounds.bottom <= pane.bottom + 1;
     }), `Opening ${oldPath} should show its section within the notice`);
-    if (oldPath.startsWith("book/#")) {
-      await page.getByRole("button", { name: "Close terms & privacy", exact: true }).click();
-      await page.waitForFunction(() => !window.location.hash);
-    }
+    await page.getByRole("button", { name: "Close terms & privacy", exact: true }).click();
+    await page.waitForFunction(() => !window.location.hash);
   }
   // An old emailed management address lands on booking.
   await page.goto(`${base}/booking`);

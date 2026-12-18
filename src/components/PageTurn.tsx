@@ -8,12 +8,22 @@ const row = ["/", "/approach/", "/lessons/", "/faq/", "/book/"];
 let shown: string | null = null;
 let previous: string | null = null;
 
-// A page turn the browser skips, because the visitor moved on before it
-// finished, rejects its `ready` promise with "Transition was skipped". Nothing
-// is lost: the next page simply arrives without the turn. React's view
-// transitions leave that rejection unhandled, which would report a harmless
-// skip as a page error, so it is let pass here and nothing else is.
 if (typeof window !== "undefined") {
+  // Redirects (old terms links and the teacher handoff) have no page to
+  // show in between. Chromium 149 can also stall before the first paint
+  // of a new document, even with a plain link between two static pages.
+  // Skip on departure, while the browser can still release that frame.
+  window.addEventListener("pageswap", (event) => {
+    if (event.activation?.navigationType === "replace" || /Chrome\/149\./.test(navigator.userAgent)) {
+      event.viewTransition?.skipTransition();
+    }
+  });
+
+  // A page turn the browser skips, because the visitor moved on before it
+  // finished, rejects its `ready` promise with "Transition was skipped". Nothing
+  // is lost: the next page simply arrives without the turn. React's view
+  // transitions leave that rejection unhandled, which would report a harmless
+  // skip as a page error, so it is let pass here and nothing else is.
   window.addEventListener("unhandledrejection", (event) => {
     const reason: unknown = event.reason;
     if (reason instanceof DOMException && reason.name === "AbortError" && reason.message.includes("Transition was skipped")) {
