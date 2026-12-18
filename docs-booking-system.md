@@ -1793,22 +1793,16 @@ than as one long scroll.
 
 ### Notes on the email and calendar output
 
-- **Seventeen templates.** `workers/booking/email-templates.mjs` owns every
-  email's words and structure; callers pass formatted facts. Student booked
-  (one lesson or a run, by them or by Inês, with or without her welcome
-  steps), Inês's booked copy (including a run carried forward), reminder and
-  Meet link, student and teacher moved, student and teacher cancelled, the
-  student's receipt (lesson, no-show or late change fee), Inês's payment
-  received, the student's declined card, welcome, sign-in link, password
-  reset, email-change confirmation and notice, homework to review, and a
-  dormant student's come-back email.
+- **25 templates.** `workers/booking/email-templates.mjs` owns the wording
+  and structure of booking, payment, account and teaching emails. Callers
+  pass formatted facts.
   Her notification subjects stay stable because her filters and receipt
   automation read them; her payment-received emails keep their subject,
   heading, preheader, Portal das Finanças note and `Lesson`, `Reference` and
   `NIF` rows exactly, because her records read them.
   Student welcome subjects identify the lessons or the invitation to book;
   any card setup is explained in the body.
-  `node scripts/render-email-previews-v2.mjs [dir]` writes every variant as
+  `node scripts/render-email-previews-v2.mjs [dir]` writes 60 examples as
   HTML and text with a manifest of the old emails each covers.
 - **Dark mode and phones.** The layout declares `color-scheme: light dark`
   and carries one `<style>` block: `prefers-color-scheme: dark` (and
@@ -1816,16 +1810,14 @@ than as one long scroll.
   amounts; under 480px margins tighten and the button fills the width. Inline
   styles alone still give the full light design, and every text has an
   explicit colour so a client that inverts backgrounds cannot leave it unreadable.
-- Customer emails use short introductions and one action button. HTML keeps
-  the complete action link in that button; the plain-text alternative includes
-  the URL. A lesson's facts are bullets: its place, length and amount on one
-  line (`Online · 60 minutes · €25`), how it is paid
-  on the next (the `priceValue` terms), the Meet link as its own. The footer
-  keeps the applicable change rule in the site's words (FeeFacts) without
+- Customer emails lead with the date, time and lesson details where applicable.
+  A single lesson with a valid Meet link puts joining first and keeps a separate
+  button for changes. Account setup takes priority when needed. A weekly booking
+  keeps Meet links with their dates. The plain text includes every action URL.
+  The footer keeps the applicable change rule in the site's words (FeeFacts) without
   repeating payment timing, or a fee or refund the note above it already
   states (a late move on a saved card ends `This fee applies once per
-  lesson.`). Receipts and declined-card emails state the amount once, in the
-  introduction and on the button; Inês's copies of a move show what changed
+  lesson.`). Inês's copies of a move show what changed
   under `Before`. A cancellation names its place rather than linking its call,
   and an automatic notice ends `Sent automatically by the booking system.`
   above the site's link.
@@ -1894,10 +1886,10 @@ and [Resend's delivered-message guidance](https://resend.com/docs/knowledge-base
 ### The day-before reminder
 
 - About 24 hours before each confirmed lesson, the student gets one email,
-  `Your lesson is coming up — <date, time>`, on the lesson's own clock: theirs
+  `Your lesson is coming up · <date, time>`, on the lesson's own clock: theirs
   online, Porto's in Porto.
   - An online lesson whose Google Meet link is ready has `Join Google Meet` as
-    its button, with `Change or cancel this lesson` as a quiet link beneath.
+    a button beside its time, with `Change or cancel this lesson` underneath.
   - Otherwise the button is `Change or cancel this lesson`.
   - The footer names the exact time free changes end: the start less the
     minimum notice, on the same clock. There is no price, no calendar file and
@@ -2511,7 +2503,7 @@ token.
   the write; a race answers 409 `That lesson or its time has just changed.
   Please reload.`). A weekly lesson stays in its run; a run she stopped stays
   stopped, so only that lesson comes back.
-- **One email to the student**, `Your Portuguese lesson is back on — …`, with
+- **One email to the student**, `Your Portuguese lesson is back on · …`, with
   the updated invitation (same `UID`, next `SEQUENCE`, `REQUEST`) and their
   manage link. Google Calendar's event is set back to confirmed. Inês's copy
   (`You put a lesson back — …`) goes only without Google Calendar. A lesson

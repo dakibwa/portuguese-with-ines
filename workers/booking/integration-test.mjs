@@ -3598,7 +3598,7 @@ await testWithTeachingWeek("she puts back a lesson she cancelled, as it was, whi
       payment_status: "scheduled", amount_cents: 1500 }, "its price and card terms as they were");
     const [studentEmail, ...more] = sentEmails.filter(sent => sent.to[0] === "alice@example.invalid");
     assert.equal(more.length, 0, "one email to the student");
-    assert.ok(studentEmail.subject.startsWith("Your Portuguese lesson is back on — "), studentEmail.subject);
+    assert.ok(studentEmail.subject.startsWith("Your Portuguese lesson is back on · "), studentEmail.subject);
     const ics = Buffer.from(studentEmail.attachments[0].content, "base64").toString();
     assert.ok(ics.includes("METHOD:REQUEST") && ics.includes("SEQUENCE:2"), "the same calendar event, updated");
     // Without Google Calendar her copy carries the calendar file, so it goes.
@@ -3784,7 +3784,7 @@ await test("the day-before reminder goes once per lesson version, on its own clo
     await sweep();
     const [off, ...offMore] = remindersFor("rem-nolink-off");
     assert.equal(offMore.length, 0);
-    assert.ok(off.text.includes("Olá Test, your lesson with Inês is coming up.\n"));
+    assert.ok(off.text.includes("Olá Test, see you soon!\n"));
     assert.ok(!off.text.includes("Google Meet") && !off.text.includes("ready yet"));
 
     Object.assign(env, google);
@@ -3835,19 +3835,20 @@ await test("the day-before reminder goes once per lesson version, on its own clo
 
     const [meet, ...meetMore] = remindersFor("rem-meet");
     assert.equal(meetMore.length, 0, "once");
-    assert.equal(meet.subject, "Your lesson is coming up — Tue 3 Nov, 09:00");
-    for (const part of ["09:00 · Los Angeles time", "Join Google Meet: https://meet.google.com/abc-defg-hij", "Change or cancel this lesson: https://lesson.example/book/?manage=",
+    assert.equal(meet.subject, "Your lesson is coming up · Tue 3 Nov, 09:00");
+    for (const part of ["09:00\nLos Angeles time", "Join Google Meet: https://meet.google.com/abc-defg-hij", "Change or cancel this lesson: https://lesson.example/book/?manage=",
       "Free to change or cancel until Mon 2 Nov, 19:00. €5 to move or cancel later."]) {
       assert.ok(meet.text.includes(part), part);
     }
-    assert.ok(meet.text.indexOf("Join Google Meet") < meet.text.indexOf("Change or cancel this lesson"), "joining is the button, changing the quiet link");
-    assert.ok(meet.html.includes("text-decoration:underline\">Change or cancel this lesson</a>"));
+    assert.ok(meet.text.indexOf("Join Google Meet") < meet.text.indexOf("Change or cancel this lesson"), "joining comes first, with changes available separately");
+    assert.match(meet.html, /class="pwi-btn pwi-secondary"[^>]*>Change or cancel this lesson<\/a>/);
+    assert.ok(!meet.html.includes("text-decoration:underline"));
     assert.equal(meet.attachments, undefined);
     assert.ok(db.prepare("SELECT meeting_notified_at FROM bookings WHERE id='rem-meet'").get().meeting_notified_at, "the link was delivered, so no second link email");
 
     const [coming, ...comingMore] = remindersFor("rem-nolink");
     assert.equal(comingMore.length, 0);
-    assert.ok(coming.text.includes("\nWe’ll email you its Google Meet link as soon as it’s ready\n"));
+    assert.ok(coming.text.includes("\nWe’ll send your Google Meet link as soon as it’s ready.\n"));
     assert.equal(coming.text.match(/Change or cancel this lesson/g).length, 1, "the button, with no quiet link beside it");
     assert.ok(!coming.text.includes("Join Google Meet"));
     // A lesson moved since is a new version, reminded at its own time.
@@ -3857,7 +3858,7 @@ await test("the day-before reminder goes once per lesson version, on its own clo
 
     const [porto, ...portoMore] = remindersFor("rem-retry");
     assert.equal(portoMore.length, 0);
-    for (const part of ["\nIn Porto · 60 minutes\n", "15:00 · Porto time", "Free to change or cancel until Tue 3 Nov, 01:00. After that, it can’t be changed or refunded."]) assert.ok(porto.text.includes(part), part);
+    for (const part of ["\nIn Porto · 60 minutes\n", "15:00\nPorto time", "Free to change or cancel until Tue 3 Nov, 01:00. After that, it can’t be changed or refunded."]) assert.ok(porto.text.includes(part), part);
     assert.equal(porto.text.match(/Change or cancel this lesson/g).length, 1);
     assert.ok(!porto.text.includes("Google Meet"));
     assert.equal(db.prepare("SELECT status FROM email_log WHERE dedupe_key='student:reminder:rem-retry:2'").get().status, "sent");
@@ -5231,7 +5232,7 @@ await testWithTeachingWeek("she adds lessons for a student with no email yet: no
     const lines = welcome.text.split("\n");
     // Their clock once, over the lessons; each lesson when, then its facts; their prices after.
     for (const line of [
-      "Lessons · Los Angeles time",
+      "Lessons", "Los Angeles time",
       "Every Thursday, 10:00: Online · 60 minutes · €24 a lesson",
       "From 17 September to 8 October",
       "Tuesday 20 October, 09:00: Online · 60 minutes · €24",
@@ -6230,7 +6231,7 @@ await testWithTeachingWeek("her student list says who is in and who has a card, 
     const [mail] = sentEmails.filter((entry) => entry.to[0] === "alice@example.invalid");
     // With no lesson to come, they are asked to book one, card first.
     assert.equal(mail.subject, "Book your next lesson with Inês");
-    assert.ok(["Three quick steps", "2. Add your card.", "Choose a time"].every((line) => mail.text.includes(line)), mail.text);
+    assert.match(mail.text, /1\. Add your card\.\n2\. Choose a day and time for your next lesson\.[\s\S]+Choose a time:/);
     // The invitation keeps the account/payment mechanics in its numbered steps.
     assert.ok(!/password|Sign in and add card/i.test(`${mail.subject}\n${mail.text}`), mail.text);
     assert.ok(signInLinkIn(mail));
@@ -7024,7 +7025,7 @@ await test("Inês changes a weekly run's length from one lesson on, and cancels 
     assert.equal(db.prepare("SELECT lesson_type_id FROM booking_series WHERE id=?").get(first.series_id).lesson_type_id, "long",
       "weeks added later are 90 minutes too");
     await drain();
-    assert.deepEqual(sentEmails.map((mail) => mail.subject), ["Inês has changed your lessons to 90 minutes — from Tue 8 Dec, 10:00"]);
+    assert.deepEqual(sentEmails.map((mail) => mail.subject), ["Inês has changed your lessons to 90 minutes from Tue 8 Dec, 10:00"]);
     assert.match(sentEmails[0].text, /€30/);
 
     // One lesson on its own, with its own email. Ticked "Already paid", it
@@ -7051,7 +7052,7 @@ await test("Inês changes a weekly run's length from one lesson on, and cancels 
     ]);
     assert.equal(db.prepare("SELECT status FROM booking_series WHERE id=?").get(first.series_id).status, "ended");
     await drain();
-    assert.deepEqual(sentEmails.map((mail) => mail.subject), ["Inês has cancelled your weekly lessons — 3 lessons"]);
+    assert.deepEqual(sentEmails.map((mail) => mail.subject), ["Inês has cancelled your weekly lessons · 3 lessons"]);
     assert.match(sentEmails[0].text, /Vou mudar de horário\./);
   } finally {
     releaseEmail();
@@ -7134,7 +7135,7 @@ await testWithTeachingWeek("Inês changes when, how long and where for every wee
     assert.deepEqual({ ...recipe }, { weekday: 4, minute_of_day: 1080, lesson_type_id: "long", location: "porto", filled_to: "2026-12-24" });
 
     await drain();
-    assert.deepEqual(sentEmails.map((mail) => mail.subject), ["Inês has changed your weekly lessons — from Thu 15 Oct, 18:00"]);
+    assert.deepEqual(sentEmails.map((mail) => mail.subject), ["Inês has changed your weekly lessons from Thu 15 Oct, 18:00"]);
     assert.match(sentEmails[0].text, /Inês has changed your weekly lessons: they’re now on Thursdays at 18:00, 90 minutes and in person in Porto\. 2 lessons stay as they were\./);
     const ics = Buffer.from(sentEmails[0].attachments[0].content, "base64").toString("utf8").replace(/\r\n /g, "");
     assert.ok(ics.includes(`UID:booking-${second.id}@`) && /SEQUENCE:1\r?\n/.test(ics), "the same calendar entry, one version on");
@@ -7189,7 +7190,7 @@ await testWithTeachingWeek("Inês changes one lesson's time and place together; 
     ["2026-10-09T09:00:00.000Z", "2026-10-09T10:00:00.000Z", "porto", "single", 2000, "paid", 1, lesson.starts_at, 1, 0, "not_required", null]);
     assert.equal(charges.length, chargesBefore, "nothing is charged");
     await drain();
-    assert.deepEqual(sentEmails.map((mail) => mail.subject), ["Inês has changed your lesson — Fri 9 Oct, 10:00"]);
+    assert.deepEqual(sentEmails.map((mail) => mail.subject), ["Inês has changed your lesson · Fri 9 Oct, 10:00"]);
     assert.match(sentEmails[0].text, /Inês has changed your lesson: it’s now at a new time and in person in Porto\./);
 
     // Back online at the same time: her words say so.
@@ -7369,7 +7370,7 @@ await testWithTeachingWeek("a student Inês set up books their cancelled weekly 
     const toStudent = sentEmails.filter((mail) => mail.to[0] === email);
     const toInes = sentEmails.filter((mail) => mail.to[0] === "ines@example.invalid");
     assert.deepEqual([toStudent.length, toInes.length], [1, 1]);
-    assert.match(toStudent[0].subject, /^Your Portuguese lesson is booked — /);
+    assert.match(toStudent[0].subject, /^Your Portuguese lesson is booked · /);
     assert.match(toStudent[0].text, /^Online · 60 minutes · €25\nPay Inês as usual$/m);
     assert.match(toInes[0].subject, /^Booked again after cancelling — Hana Hand, /);
     assert.match(toInes[0].text, /Hana Hand cancelled this lesson and has booked it again\./);

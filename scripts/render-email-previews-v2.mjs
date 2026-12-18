@@ -1,5 +1,5 @@
 /**
- * Writes every transactional email template, in each of its variants, as HTML
+ * Writes representative examples of every transactional email template as HTML
  * with realistic sample data, plus a manifest naming the template, the variant
  * and the old emails (the forty numbered previews) each one covers.
  *
@@ -49,6 +49,11 @@ const welcomeLessons = [
 const welcomePrices = [{ title: "Your price" }, { fact: "60 minutes: €25" }, { fact: "90 minutes: €35" }];
 const welcomeRows = [...welcomeLessons, ...welcomePrices];
 
+const scheduleUrl = `${site}/schedule/`;
+const sampleLessons = [
+  { time: "10:00", when: studentWhen.shortWhen, studentName: anaForInes.name, lessonName: lesson.lessonName, place: "Online", meetingUrl: meet },
+  { time: "15:00", when: "Tue 8 Sept, 15:00", studentName: "Sam Patel", lessonName: "90-minute lesson", place: "In Porto" }
+];
 const previews = [
   ["student-booked", "student-books-one-lesson", [1], t.studentBooked({ ...ana, ...lesson, ...studentWhen, ...policy, meetingUrl: meet, byTeacher: false,
     price: t.priceValue({ terms: "card", amount: "€25" }), policy: "card", manageUrl })],
@@ -120,7 +125,7 @@ const previews = [
   ["teacher-cancelled", "student-cancelled-late", [20], t.lessonCancelledTeacher({ ...lesson, ...inesWhen, ...policy, student: anaForInes, byTeacher: false, late: true,
     longWhen: "Tuesday, 8 September 2026 at 10:00", note: "This was cancelled less than 14 hours before the lesson, so the €5 fee applies." })],
   ["teacher-cancelled", "you-cancelled", [21], t.lessonCancelledTeacher({ ...lesson, ...inesWhen, ...policy, student: { ...anaForInes, notes: "" }, byTeacher: true,
-    longWhen: "Tuesday, 8 September 2026 at 10:00", message: "Olá Ana,\nI’m unwell this week, sorry!", note: "€25 was refunded automatically — nothing to sort out." })],
+    longWhen: "Tuesday, 8 September 2026 at 10:00", message: "Olá Ana,\nI’m unwell this week, sorry!", note: "€25 was refunded automatically." })],
   ["teacher-cancelled", "weekly", [23], t.lessonCancelledTeacher({ student: { name: "Ana Silva", email: "ana.silva@example.com", nif: "" },
     run: { count: "3 lessons", zone: "Porto time", dates: "Thursday 10 September 2026 at 17:30\nThursday 17 September 2026 at 17:30\nThursday 24 September 2026 at 17:30" } })],
 
@@ -143,7 +148,17 @@ const previews = [
   ["email-change-confirm", "default", [38], t.emailChangeConfirm({ ...ana, email: "ana.new@example.com", url: `${lessonsUrl}&emailToken=sample` })],
   ["email-change-notice", "default", [39], t.emailChangeNotice({ ...ana, email: "ana.new@example.com" })],
   ["homework-submitted", "default", [40], t.homeworkSubmitted({ name: "Ana Silva", title: "Past tense: a weekend in Porto",
-    when: "Monday, 7 September 2026 at 12:00, Porto time", url: `${site}/schedule/?homework=sample` })]
+    when: "Monday, 7 September 2026 at 12:00, Porto time", url: `${site}/schedule/?homework=sample` })],
+  ["dormant-invite", "default", [], t.dormantInvite({ subject: "A lesson when you’re ready", message: "Olá Ana, how’s the Portuguese going? If you’d like to pick up where we left off, I’d love to see you.", bookUrl: `${site}/book/`, unsubscribeUrl: `${site}/unsubscribe/` })],
+  ["calendar-reconnect", "default", [], t.calendarReconnectRequired({ url: scheduleUrl })],
+  ["refund", "full", [], t.paymentRefunded({ ...ana, ...lesson, ...studentWhen, amount: "€25" })],
+  ["refund", "partial", [], t.paymentRefunded({ ...ana, ...lesson, ...studentWhen, amount: "€12.50", partial: true, reason: "We finished half an hour early." })],
+  ["unpaid-lesson", "card", [], t.unpaidLessonFollowUp({ ...ana, ...lesson, ...studentWhen, amount: "€25", payUrl: manageUrl, cardUrl: lessonsUrl })],
+  ["waitlist", "time-available", [], t.waitlistSlotOpen({ ...ana, ...lesson, ...studentWhen, url: manageUrl, unsubscribeUrl: `${site}/unsubscribe/` })],
+  ["homework-published", "default", [], t.homeworkPublished({ ...ana, title: "At the café", url: lessonsUrl })],
+  ["homework-returned", "default", [], t.homeworkReturned({ ...ana, title: "At the café", url: lessonsUrl })],
+  ["morning-briefing", "today", [], t.morningBriefing({ dateLabel: "Tuesday 8 September", lessons: sampleLessons, scheduleUrl })],
+  ["monday-digest", "this-week", [], t.mondayDigest({ weekLabel: "7–13 September", lessons: sampleLessons, declinedCount: 1, waitlistCount: 2, scheduleUrl })]
 ];
 
 rmSync(outDir, { recursive: true, force: true });
