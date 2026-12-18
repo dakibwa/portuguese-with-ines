@@ -119,6 +119,7 @@ export function TeacherSchedule() {
   const [dayControlHost, setDayControlHost] = useState<HTMLDivElement | null>(null);
   const [exactHost, setExactHost] = useState<HTMLDivElement | null>(null);
   const [activeTab, setActiveTab] = useState<TeacherTab>("week");
+  const [moreTabs, setMoreTabs] = useState(false);
   const [studentsMounted, setStudentsMounted] = useState(false);
   const [settingsMounted, setSettingsMounted] = useState(false);
   useEffect(() => {
@@ -1155,7 +1156,7 @@ export function TeacherSchedule() {
   // From the first paint until her week is ready, one held schedule stands
   // in its place, rather than a line of words for each step (ScheduleLoading).
   if (checking)
-    return <ScheduleLoading current={activeTab} onSelect={setActiveTab} weekStart={weekStart} />;
+    return <ScheduleLoading current={activeTab} more={moreTabs} onMoreChange={setMoreTabs} onSelect={setActiveTab} weekStart={weekStart} />;
   if (authError)
     return (
       <div className="teacher-inline-error" role="alert">
@@ -1209,7 +1210,7 @@ export function TeacherSchedule() {
       </div>
     );
   if (!initialised)
-    return <ScheduleLoading current={activeTab} onSelect={setActiveTab} weekStart={weekStart} />;
+    return <ScheduleLoading current={activeTab} more={moreTabs} onMoreChange={setMoreTabs} onSelect={setActiveTab} weekStart={weekStart} />;
 
   function signOut() {
     if (savingDays || savingOnline || savingHours || accountBusy) return;
@@ -1490,7 +1491,7 @@ export function TeacherSchedule() {
 
   return (
     <div className="teacher-workspace">
-      <TeacherTabs alsoStudent={me?.alsoStudent} current={activeTab} hoursDirty={hoursDirty} needsCount={studentWork.attentionCount} onIntent={warmTab} onSelect={tab => {
+      <TeacherTabs alsoStudent={me?.alsoStudent} current={activeTab} hoursDirty={hoursDirty} more={moreTabs} needsCount={studentWork.attentionCount} onIntent={warmTab} onMoreChange={setMoreTabs} onSelect={tab => {
         if (activeTab === "week" && tab !== "week" && hoursMode === "weekly") flushWeeklyHoursSave();
         // A note about the days she had chosen means nothing on another tab; one that says a save failed stays.
         if (tab !== activeTab) { setStatus(""); setError(""); setDayNote(note => note?.error ? note : undefined); }

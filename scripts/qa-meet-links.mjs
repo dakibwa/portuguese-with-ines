@@ -112,7 +112,7 @@ try {
       errors.push(`Unexpected request: ${path}`);
       return route.abort();
     });
-    await page.goto(`${base}/book/`);
+    await page.goto(`${base}/book/`, { waitUntil: "domcontentloaded" });
     // On a phone the next lesson leads the calendar, with its Meet link one
     // tap away. Where a pointer can hover, the next lesson's day stands out
     // on the calendar instead and opens the lesson, whose Meet link is
@@ -127,7 +127,7 @@ try {
     }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `Overflow at ${width}`);
     for (const booking of bookings) {
-      await page.goto(`${base}/book/?manage=${booking.manageToken}`);
+      await page.goto(`${base}/book/?manage=${booking.manageToken}`, { waitUntil: "domcontentloaded" });
       const dialog = page.getByRole("dialog").filter({ has: page.locator(".lesson-manage-dialog__lesson") });
       await expect(dialog).toBeVisible();
       const join = dialog.getByRole("link", { name: "Join Google Meet", exact: true });
@@ -175,7 +175,7 @@ try {
         assert.deepEqual(cardStarted, { scope: "run", expectedPriceCents: 2500 });
         // Back from the card page: confirming, then saved once the lesson reads as on the card.
         cardReturnReads = 0;
-        await page.goto(`${base}/book/?manage=CARD&card=weekly`);
+        await page.goto(`${base}/book/?manage=CARD&card=weekly`, { waitUntil: "domcontentloaded" });
         const back = page.getByRole("dialog").filter({ has: page.locator(".lesson-manage-dialog__lesson") });
         await expect(back.locator(".booking-outcome")).toHaveText("Confirming your card…");
         // Advance through the 600ms + 2500ms + 2500ms card confirmation polls deterministically.
@@ -199,7 +199,7 @@ try {
         oldPollWaiting.resolve(); await oldPollResponse;
         await expect(page.getByRole("dialog").locator(".lesson-manage-dialog__lesson")).toContainText("Friday, 18 September");
         await page.getByRole("button", { name: "Close lesson management", exact: true }).click();
-        await page.goto(`${base}/book/?manage=PENDING`);
+        await page.goto(`${base}/book/?manage=PENDING`, { waitUntil: "domcontentloaded" });
         const currentDialog = page.getByRole("dialog");
         await currentDialog.getByRole("button", { name: "Cancel lesson", exact: true }).click();
         await currentDialog.getByRole("button", { name: "Yes, cancel it", exact: true }).click();

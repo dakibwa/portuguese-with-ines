@@ -149,7 +149,7 @@ try {
     const { page } = state;
     try {
       await page.clock.install({ time: new Date("2026-09-14T10:00:00Z") });
-      await page.goto(`${base}/book/?view=lessons`);
+      await page.goto(`${base}/book/?view=lessons`, { waitUntil: "domcontentloaded" });
       await expect(page.locator("#lesson-calendar .calendar-week button.is-next")).toHaveCount(1);
       if (width === 390) await expect(page.locator(".lesson-overview__next .meeting-link")).toBeVisible();
       await nextLessonOpener(page).click();
@@ -189,7 +189,7 @@ try {
       });
       const { page, context } = state;
       try {
-        await page.goto(`${base}/book/?manage=previous`);
+        await page.goto(`${base}/book/?manage=previous`, { waitUntil: "domcontentloaded" });
         await started.promise;
         await expect(page.getByRole("heading", { name: "Opening your lesson…" })).toBeVisible();
         if (width === 390) {
@@ -215,7 +215,7 @@ try {
     {
       const state = await fixture(width);
       try {
-        await state.page.goto(`${base}/book/?manage=next`);
+        await state.page.goto(`${base}/book/?manage=next`, { waitUntil: "domcontentloaded" });
         const dialog = state.page.getByRole("dialog");
         await expect(dialog.getByRole("heading", { name: "Manage this lesson" })).toBeVisible();
         await dialog.focus();
@@ -254,7 +254,7 @@ try {
         return null;
       });
       try {
-        await state.page.goto(`${base}/book/?manage=next`);
+        await state.page.goto(`${base}/book/?manage=next`, { waitUntil: "domcontentloaded" });
         const dialog = state.page.getByRole("dialog");
         await expect(dialog.getByText("Not confirmed", { exact: true })).toBeVisible();
         await expect(dialog).toContainText("This lesson isn’t booked yet, as your card wasn’t saved.");
@@ -293,7 +293,7 @@ try {
           return route.fulfill({ contentType: "text/html", body: "<title>Isolated checkout</title>" });
         });
         try {
-          await state.page.goto(`${base}/book/?manage=next`);
+          await state.page.goto(`${base}/book/?manage=next`, { waitUntil: "domcontentloaded" });
           await state.page.getByRole("button", { name: "Pay €25 securely", exact: true }).click();
           await started.promise;
           await replaceSession(state.page, replacement);
@@ -325,7 +325,7 @@ try {
         return route.fulfill({ contentType: "text/html", body: "<title>Isolated checkout</title>" });
       });
       try {
-        await state.page.goto(`${base}/`);
+        await state.page.goto(`${base}/`, { waitUntil: "domcontentloaded" });
         await state.page.locator(".home-hero").getByRole("link", { name: /^Try an hour/ }).click();
         await openLessonsFromBooking(state.page);
         await nextLessonOpener(state.page).click();
@@ -355,7 +355,7 @@ try {
       });
       await state.context.route("https://checkout.stripe.com/**", route => route.fulfill({ contentType: "text/html", body: "<title>Isolated current checkout</title>" }));
       try {
-        await state.page.goto(`${base}/book/?manage=next`);
+        await state.page.goto(`${base}/book/?manage=next`, { waitUntil: "domcontentloaded" });
         await state.page.getByRole("button", { name: `Pay €${cents / 100} securely`, exact: true }).click();
         await state.page.waitForURL(destination);
         assert.deepEqual(payments, [{ purpose }]);
@@ -373,7 +373,7 @@ try {
         return { json: { booking: { ...nextLesson, status: "cancelled" }, sameDayFeeApplied: false } };
       });
       try {
-        await state.page.goto(`${base}/book/?manage=next`);
+        await state.page.goto(`${base}/book/?manage=next`, { waitUntil: "domcontentloaded" });
         const dialog = state.page.getByRole("dialog");
         await dialog.getByRole("button", { name: "Cancel lesson", exact: true }).click();
         await dialog.getByRole("button", { name: "Yes, cancel it", exact: true }).click();
@@ -397,7 +397,7 @@ try {
       try {
         if (account === null) await state.page.addInitScript(key => localStorage.removeItem(key), sessionKey);
         await state.page.clock.install({ time: new Date("2026-09-14T10:00:00Z") });
-        await state.page.goto(`${base}/book/?card=saved&view=lessons`);
+        await state.page.goto(`${base}/book/?card=saved&view=lessons`, { waitUntil: "domcontentloaded" });
         await expect(state.page.locator(".booking-card-return--confirming")).toBeVisible();
         // Let its first check (600 ms after arriving) and the next run, rather
         // than waiting for them on the wall clock.
@@ -421,7 +421,7 @@ try {
       try {
         await state.page.clock.install({ time: new Date("2026-09-14T10:00:00Z") });
         await state.page.clock.resume();
-        await state.page.goto(`${base}/book/?manage=next&view=lessons&card=saved`);
+        await state.page.goto(`${base}/book/?manage=next&view=lessons&card=saved`, { waitUntil: "domcontentloaded" });
         await expect(state.page.locator(".booking-card-return--confirming")).toBeVisible();
         await state.page.clock.runFor(3_500);
         await expect.poll(() => requests).toBeGreaterThanOrEqual(2);
@@ -443,7 +443,7 @@ try {
       const state = await fixture(width, async path => path === "/me"
         ? { json: { student: teacher, bookings: [], series: [], sameDayFeeCents: 500 } } : null);
       try {
-        await state.page.goto(`${base}/schedule/`);
+        await state.page.goto(`${base}/schedule/`, { waitUntil: "domcontentloaded" });
         await expect(state.page.locator(".teacher-workspace")).toBeVisible();
         await replaceSession(state.page, null);
         await expect(state.page.locator(".teacher-workspace")).toHaveCount(0);
@@ -464,7 +464,7 @@ try {
       });
       const { page, context } = state;
       try {
-        await page.goto(`${base}/book/?manage=previous`);
+        await page.goto(`${base}/book/?manage=previous`, { waitUntil: "domcontentloaded" });
         await page.getByRole("button", { name: "Close lesson management" }).click();
         await expect(page.getByRole("dialog")).toHaveCount(0);
         await nextLessonOpener(page).click();
@@ -489,7 +489,7 @@ try {
       });
       const { page, context } = state;
       try {
-        await page.goto(`${base}/book/`);
+        await page.goto(`${base}/book/`, { waitUntil: "domcontentloaded" });
         await started.promise;
         // Sign in again only once the page itself waits on the old session's
         // read, having taken over the document's early request. Before that it
@@ -512,7 +512,7 @@ try {
     {
       const state = await fixture(width);
       try {
-        await state.page.goto(`${base}/book/?view=book`);
+        await state.page.goto(`${base}/book/?view=book`, { waitUntil: "domcontentloaded" });
         // While booking, the account's own bar heads the booking bar.
         await expect(state.page.locator(".booking-bar__head .account-menu")).toBeVisible();
         await expect(state.page.locator(".calendar-week button.has-booking")).toHaveCount(1);
@@ -535,7 +535,7 @@ try {
         return { json: { student, session: "isolated-rotated-old-session" } };
       });
       try {
-        await state.page.goto(`${base}/book/?view=lessons&emailToken=isolated-change-token`);
+        await state.page.goto(`${base}/book/?view=lessons&emailToken=isolated-change-token`, { waitUntil: "domcontentloaded" });
         await started.promise;
         await replaceSession(state.page, newSession);
         await expect(state.page.locator(".account-menu__name").first()).toHaveText(replacementStudent.name);
@@ -566,7 +566,8 @@ try {
           : { contentType: "text/html", body: "<title>Unexpected old connection</title>" }
       ));
       try {
-        await state.page.goto(`${base}/schedule/`);
+        await state.page.goto(`${base}/schedule/`, { waitUntil: "domcontentloaded" });
+        await state.page.locator('.teacher-workspace:not([aria-busy="true"])').waitFor();
         if (width <= 820) await state.page.locator(".teacher-more").click();
         await state.page.getByRole("tab", { name: "Settings", exact: true }).click();
         await state.page.getByRole("button", { name: "Connect Google Meet", exact: true }).click();
@@ -592,7 +593,7 @@ try {
       });
       const { page, context } = state;
       try {
-        await page.goto(`${base}${path}`);
+        await page.goto(`${base}${path}`, { waitUntil: "domcontentloaded" });
         await started.promise;
         await replaceSession(page, null);
         const response = page.waitForResponse("**/me");
@@ -611,7 +612,7 @@ try {
       const state = await fixture(width, async path => path === "/me"
         ? { status: 401, json: { error: "The current session expired." } } : null);
       try {
-        await state.page.goto(`${base}/book/`);
+        await state.page.goto(`${base}/book/`, { waitUntil: "domcontentloaded" });
         await expect.poll(() => currentSession(state.page)).toBe(null);
         await state.settle();
         assert.deepEqual(state.logouts, []);

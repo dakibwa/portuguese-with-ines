@@ -21,16 +21,20 @@ export type TeacherTab = (typeof tabs)[number]["id"];
  * blue in place of the thumb, so the server's first paint never slides a
  * thumb in from nothing once the page wakes.
  */
-export function TeacherTabs({ current, held = false, hoursDirty, needsCount, onIntent, onSelect, alsoStudent }: {
+export function TeacherTabs({ current, held = false, hoursDirty, more: controlledMore, needsCount, onIntent, onMoreChange, onSelect, alsoStudent }: {
   alsoStudent?: boolean;
   current: TeacherTab;
   held?: boolean;
   hoursDirty: boolean;
+  more?: boolean;
   needsCount: number;
   onIntent?: (tab: TeacherTab) => void;
+  onMoreChange?: (open: boolean) => void;
   onSelect: (tab: TeacherTab) => void;
 }) {
-  const [more, setMore] = useState(false);
+  const [uncontrolledMore, setUncontrolledMore] = useState(false);
+  const more = controlledMore ?? uncontrolledMore;
+  const setMore = onMoreChange ?? setUncontrolledMore;
   const moreRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [thumb, setThumb] = useState({ left: 0, width: 0 });

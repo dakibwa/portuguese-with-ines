@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "../workspace.css";
 import { SiteHeader } from "@/components/SiteHeader";
 import { TeacherSchedule } from "@/components/TeacherSchedule";
+import { preconnectBookingApi, PRIME_ME_SCRIPT } from "@/lib/prime-booking";
 import "./teacher-schedule.css";
 
 export const metadata: Metadata = {
@@ -18,8 +19,11 @@ export const metadata: Metadata = {
  * first screen.
  */
 export default function SchedulePage() {
+  preconnectBookingApi();
+
   return (
     <div className="teacher-page">
+      {PRIME_ME_SCRIPT ? <script dangerouslySetInnerHTML={{ __html: PRIME_ME_SCRIPT }} /> : null}
       <SiteHeader bar={{ title: "Your schedule", mark: "/visuals/v2-splats/booking-availability-splat-v2.svg", menu: false }} />
       <main className="teacher-main" id="main-content">
         <TeacherSchedule />

@@ -98,7 +98,7 @@ async function check(state) {
     }));
     await state.page.waitForLoadState("networkidle");
   } else {
-    await state.page.waitForLoadState("load");
+    await state.page.waitForLoadState("domcontentloaded");
     await state.waitForRoutes();
     await state.page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(null)))));
     await state.waitForRoutes();
@@ -138,7 +138,7 @@ async function takeOff(page, cell) {
   await page.locator(".teacher-slot-menu").getByRole("button", { name: "Time off", exact: true }).click();
 }
 async function monday(page) {
-  await page.goto(`${base}/schedule/`);
+  await page.goto(`${base}/schedule/`, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Edit hours", exact: true }).click();
   await page.getByRole("button", { name: "Next week", exact: true }).click();
   await page.getByRole("button", { name: "Monday 5 October, show lessons", exact: true }).click();
@@ -167,7 +167,7 @@ async function choose(page, start) {
   await page.getByRole("button", { name: time, exact: true }).click();
 }
 async function startChoices(page, starts) {
-  await page.goto(`${base}/book/?view=book`);
+  await page.goto(`${base}/book/?view=book`, { waitUntil: "domcontentloaded" });
   await selectRadio(page, "Single");
   for (let index = 0; index < starts.length; index++) {
     if (index) await page.getByRole("button", { name: "Add another lesson", exact: true }).click();
@@ -231,7 +231,7 @@ try {
       try {
         const { page } = state;
         await page.clock.setFixedTime(new Date(`${window.today}T10:00:00Z`));
-        await page.goto(`${base}/book/?view=book`);
+        await page.goto(`${base}/book/?view=book`, { waitUntil: "domcontentloaded" });
         await expect(page.locator(`button[data-date-key="${window.earlierDay}"]`)).toBeEnabled();
         await expect(page.locator("#booking-calendar-weeks")).toHaveAttribute("aria-busy", "false");
         const target = page.locator(`button[data-date-key="${window.lessonDay}"]`);
@@ -312,7 +312,7 @@ try {
       try {
         const { page } = state;
         await page.clock.setFixedTime(new Date("2026-10-12T00:00:00Z"));
-        await page.goto(`${base}/book/?manage=fixture`);
+        await page.goto(`${base}/book/?manage=fixture`, { waitUntil: "domcontentloaded" });
         const dialog = page.getByRole("dialog");
         await dialog.getByText("Weekly lesson", { exact: true }).waitFor();
         await dialog.getByRole("button", { name: "Move lesson", exact: true }).click();
@@ -355,7 +355,7 @@ try {
         // The evening before, the same account data can describe either
         // legacy lesson-day consent or current terms. Don't promise a count.
         await page.clock.setFixedTime(new Date("2026-10-11T22:00:00Z"));
-        await page.goto(`${base}/book/?manage=fixture`);
+        await page.goto(`${base}/book/?manage=fixture`, { waitUntil: "domcontentloaded" });
         await dialog.getByText("Weekly lesson", { exact: true }).waitFor();
         await dialog.getByRole("button", { name: "Cancel lesson", exact: true }).click();
         await selectRadio(page, "Every week");
@@ -652,7 +652,7 @@ try {
       });
       try {
         const { page } = state;
-        await page.goto(`${base}/book/?view=lessons${mode === "session" ? "&emailToken=isolated" : ""}`);
+        await page.goto(`${base}/book/?view=lessons${mode === "session" ? "&emailToken=isolated" : ""}`, { waitUntil: "domcontentloaded" });
         if (mode === "pending") {
           await chooseAccount(page, "Edit details");
           await page.getByRole("button", { name: "Change email", exact: true }).click();
@@ -680,7 +680,7 @@ try {
       });
       try {
         const { page } = state;
-        await page.goto(`${base}/schedule/`);
+        await page.goto(`${base}/schedule/`, { waitUntil: "domcontentloaded" });
         await page.getByRole("tab", { name: /^Students/ }).click();
         await page.getByRole("button", { name: "Open Rui’s profile", exact: true }).click();
         const rui = page.locator('.teacher-setup[data-student-id="rui"]');
@@ -724,7 +724,7 @@ try {
           await expect(page.locator(".booking-confirm-button")).toBeEnabled();
           await expect(page.getByRole("heading", { name: "You’re booked in.", exact: true })).toHaveCount(0);
         } else {
-          await page.goto(`${base}/book/?manage=fixture`);
+          await page.goto(`${base}/book/?manage=fixture`, { waitUntil: "domcontentloaded" });
           const dialog = page.getByRole("dialog");
           if (mode === "cancel") {
             await dialog.getByRole("button", { name: "Cancel lesson", exact: true }).click();
@@ -786,7 +786,7 @@ try {
           await expect(agree).toHaveAttribute("aria-pressed", "false");
           await expect(page.locator(".booking-confirm-button")).toBeDisabled();
         } else {
-          await page.goto(`${base}${malformed.startsWith("teacher-") ? "/schedule/" : "/book/?view=lessons"}`);
+          await page.goto(`${base}${malformed.startsWith("teacher-") ? "/schedule/" : "/book/?view=lessons"}`, { waitUntil: "domcontentloaded" });
           const warning = page.getByRole("alert").filter({ hasText: malformed.startsWith("account-") ? "account just now" : unreadable });
           await expect(warning).toBeVisible();
           if (malformed === "account-booking") await expect(page.locator(".lesson-overview__empty")).toHaveCount(0);

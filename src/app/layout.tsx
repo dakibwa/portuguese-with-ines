@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Metadata } from "next";
 import { Beth_Ellen, Montserrat } from "next/font/google";
 import { preload } from "react-dom";
@@ -8,7 +10,7 @@ import {
 } from "@/components/AkibwaProjectBanner";
 import { shareImage, SITE_URL } from "@/lib/page-metadata";
 import { BRAND, LANGUAGE, LANGUAGE_VARIETY, TUTOR_CITY, TUTOR_NAME } from "@/lib/tutor";
-import { publicAssetPath, publicAssetUrl } from "@/lib/paths";
+import { publicAssetPath } from "@/lib/paths";
 import "./globals.css";
 
 /*
@@ -72,11 +74,25 @@ export const metadata: Metadata = {
  *
  * crossOrigin is required and not incidental: CSS fetches its images in CORS
  * mode, and a preload whose credentials mode does not match is discarded rather
- * than reused — which downloads the file twice instead of once. The paper grain
- * is deliberately not preloaded; at 480 bytes it arrives in a single packet and
- * is not worth an extra early request competing with the fonts.
+ * than reused — which downloads the file twice instead of once.
+ *
+ * The 480-byte paper grain is read from public/visuals/paper-grain.svg at build
+ * time and inlined as a data URI on --paper-texture. Serving it as an external
+ * CSS background-image forced an extra post-CSS round-trip that delayed LCP on
+ * every route's grained hero/header/panel by 150–480ms on 4G mobile.
  */
 const wordmarkAsset = "/visuals/wordmark-cream.webp";
+const paperTexture = `url("data:image/svg+xml,${readFileSync(
+  join(process.cwd(), "public/visuals/paper-grain.svg"),
+  "utf8"
+)
+  .replace(/>\s+</g, "><")
+  .trim()
+  .replace(/"/g, "'")
+  .replace(/%/g, "%25")
+  .replace(/#/g, "%23")
+  .replace(/</g, "%3C")
+  .replace(/>/g, "%3E")}")`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   preload(publicAssetPath(wordmarkAsset), { as: "image", crossOrigin: "anonymous" });
@@ -104,7 +120,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body
         style={{
-          ["--paper-texture" as string]: publicAssetUrl("/visuals/paper-grain.svg")
+          ["--paper-texture" as string]: paperTexture
         }}
       >
         <AkibwaProjectBanner />
