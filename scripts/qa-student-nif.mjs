@@ -15,7 +15,7 @@ const lesson = (id, name, startsAt, nif) => ({
 });
 
 async function open(width, path, { session = "", me = student, reply = () => null } = {}) {
-  const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: width < 741 });
+  const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: width < 741, reducedMotion: "reduce" });
   const errors = [];
   const posts = [];
   page.on("pageerror", (error) => errors.push(error.message));

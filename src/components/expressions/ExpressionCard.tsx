@@ -1,5 +1,10 @@
 import { LANGUAGE_CODE } from "@/lib/tutor";
-import { ExpressionTranslations, type TranslationsViewer } from "@/components/expressions/ExpressionTranslations";
+import type { TranslationsViewer } from "@/components/expressions/ExpressionTranslations";
+import { deferred } from "@/lib/deferred";
+
+const { Component: ExpressionTranslations } = deferred(
+  () => import("@/components/expressions/ExpressionTranslations").then((module) => module.ExpressionTranslations),
+);
 import type { ReactNode } from "react";
 import type { ExpressionInput } from "@/lib/expressions";
 import { publicAssetPath } from "@/lib/paths";

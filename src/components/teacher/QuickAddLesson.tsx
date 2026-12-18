@@ -3,7 +3,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Search, UserPlus, X } from "lucide-react";
 import { type AdminStudent } from "@/lib/admin-api";
-import { AccountAvatar } from "@/components/AccountMenu";
+import { AccountAvatar } from "@/components/AccountAvatar";
 import { LessonForm } from "@/components/teacher/LessonForm";
 import { NewStudentForm } from "@/components/teacher/NewStudentForm";
 import { restoreDialogFocus } from "@/lib/dialog-focus";

@@ -94,9 +94,26 @@ jobs:
       - name: Checkout
         if: vars.DEPLOY_WORKER == 'true'
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check whether Worker files changed
+        if: vars.DEPLOY_WORKER == 'true'
+        id: worker_diff
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] \
+            && [ -n "${{ github.event.before }}" ] \
+            && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ] \
+            && git cat-file -e "${{ github.event.before }}^{commit}" 2>/dev/null \
+            && git diff --quiet "${{ github.event.before }}" "${{ github.sha }}" -- workers/ tutors/ package-lock.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No workers/ or lockfile changes since ${{ github.event.before }}; skipping redundant Worker deploy."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Setup Node
-        if: vars.DEPLOY_WORKER == 'true'
+        if: vars.DEPLOY_WORKER == 'true' && steps.worker_diff.outputs.changed == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -108,7 +125,7 @@ jobs:
       # this job, then in the journeys. A changed lockfile installs afresh,
       # as does a change to the script the install runs afterwards.
       - name: Restore installed dependencies
-        if: vars.DEPLOY_WORKER == 'true'
+        if: vars.DEPLOY_WORKER == 'true' && steps.worker_diff.outputs.changed == 'true'
         id: modules
         uses: actions/cache@v4
         with:
@@ -116,15 +133,15 @@ jobs:
           key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'scripts/harden-braces.mjs') }}
 
       - name: Install dependencies
-        if: vars.DEPLOY_WORKER == 'true' && steps.modules.outputs.cache-hit != 'true'
+        if: vars.DEPLOY_WORKER == 'true' && steps.worker_diff.outputs.changed == 'true' && steps.modules.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund
 
       - name: Run booking tests
-        if: vars.DEPLOY_WORKER == 'true'
+        if: vars.DEPLOY_WORKER == 'true' && steps.worker_diff.outputs.changed == 'true'
         run: npm run test:booking
 
       - name: Deploy the booking Worker
-        if: vars.DEPLOY_WORKER == 'true'
+        if: vars.DEPLOY_WORKER == 'true' && steps.worker_diff.outputs.changed == 'true'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -277,25 +294,23 @@ jobs:
   # with itself.) The shares are balanced by how long each journey takes, which
   # every run lists on its summary page: when one grows, move a journey to a
   # lighter line. A journey that is on no line is never run.
-  journeys:
+  # Mocked fixture journeys depend only on the built export (`build`), so they
+  # start immediately without waiting for the Worker deploy. Skipped when the
+  # exact built export already passed every fixture journey (`proved == 'true'`).
+  journeys-site:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [worker, build]
+    needs: [build]
+    if: needs.build.outputs.proved != 'true'
     strategy:
-      # Every share runs to its end, so one release shows everything broken.
       fail-fast: false
       matrix:
-        # qa-flow also talks to the deployed Worker. It runs on every release.
-        # The others use fixed replies and the identical previously tested export.
-        # qa-homework waits here until homework is visible again.
-        checks: >-
-          ${{ fromJSON(needs.build.outputs.proved == 'true' && '["qa-flow"]' ||
-          '["qa-teacher-calendar:1/2",
-            "qa-teacher-calendar:2/2 qa-expression-translations",
-            "qa-flow",
-            "qa-booking-selection qa-payment-recovery qa-profile-rates qa-student-nif qa-auth-recovery qa-meet-links",
-            "qa-selection-calendar-recovery qa-request-recovery check-portfolio-banner",
-            "qa-transition-kit qa-workspace-navigation"]') }}
+        checks:
+          - "qa-teacher-calendar:1/2 qa-request-recovery"
+          - "qa-teacher-calendar:2/2 qa-transition-kit check-portfolio-banner"
+          - "qa-selection-calendar-recovery qa-profile-rates"
+          - "qa-workspace-navigation qa-expression-translations qa-meet-links"
+          - "qa-booking-selection qa-auth-recovery qa-student-nif qa-payment-recovery"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -381,11 +396,84 @@ jobs:
             exit 1
           fi
 
+  # qa-flow also talks to the deployed Worker, so it runs on every release once
+  # both the Worker and the built export are ready.
+  journeys-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [worker, build]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: ${{ env.SITE_CHECKOUT }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Restore installed dependencies
+        id: modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'scripts/harden-braces.mjs') }}
+
+      - name: Install dependencies
+        if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci --no-audit --no-fund
+
+      - name: Cache the Playwright browser
+        id: playwright
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright Chromium
+        if: steps.playwright.outputs.cache-hit != 'true'
+        run: npx playwright install chromium
+
+      - name: Download build
+        uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: out
+
+      - name: Check live customer journey against the built site and Worker
+        run: |
+          python3 scripts/serve-qa.py > /dev/null 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID' EXIT
+          for _ in $(seq 1 40); do
+            curl -sf http://localhost:3000/ > /dev/null && break
+            sleep 0.2
+          done
+          {
+            echo "| Journey | Result | Seconds |"
+            echo "| --- | --- | --- |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::group::qa-flow"
+          start=$SECONDS
+          QA_BASE_URL=http://localhost:3000 node scripts/qa-flow.mjs
+          echo "::endgroup::"
+          echo "qa-flow passed in $((SECONDS - start))s"
+          echo "| qa-flow | passed | $((SECONDS - start)) |" >> "$GITHUB_STEP_SUMMARY"
+
   publish-cloudflare:
     name: Publish to Cloudflare Pages (live)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [checks, build, booking, journeys]
+    needs: [checks, build, booking, journeys-site, journeys-live]
+    if: >-
+      ${{ !failure() && !cancelled()
+        && needs.checks.result == 'success'
+        && needs.build.result == 'success'
+        && needs.booking.result == 'success'
+        && needs.journeys-live.result == 'success'
+        && (needs.journeys-site.result == 'success' || (needs.journeys-site.result == 'skipped' && needs.build.outputs.proved == 'true')) }}
     steps:
       - name: Check Cloudflare credentials are configured
         env:
