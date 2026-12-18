@@ -561,7 +561,7 @@ export async function notify(env, { event, row, lessonType, settings, manageUrl,
             ? "The lesson price will not be charged."
             : "";
   const teacherCancelNote = wasRefunded
-    ? `${formatEuros(row.amount_cents ?? lessonType.price_cents)} was refunded automatically — nothing to sort out.`
+    ? `${formatEuros(row.amount_cents ?? lessonType.price_cents)} was refunded automatically.`
     : isPaidByHand
       ? !byTeacher && late
         ? `This was cancelled less than ${notice} before the lesson. It was marked as paid by hand, so handle any refund or adjustment directly.`

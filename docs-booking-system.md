@@ -1886,10 +1886,10 @@ and [Resend's delivered-message guidance](https://resend.com/docs/knowledge-base
 ### The day-before reminder
 
 - About 24 hours before each confirmed lesson, the student gets one email,
-  `Your lesson is coming up — <date, time>`, on the lesson's own clock: theirs
+  `Your lesson is coming up · <date, time>`, on the lesson's own clock: theirs
   online, Porto's in Porto.
   - An online lesson whose Google Meet link is ready has `Join Google Meet` as
-    its primary button, with `Change or cancel this lesson` underneath.
+    a button beside its time, with `Change or cancel this lesson` underneath.
   - Otherwise the button is `Change or cancel this lesson`.
   - The footer names the exact time free changes end: the start less the
     minimum notice, on the same clock. There is no price, no calendar file and
@@ -2503,7 +2503,7 @@ token.
   the write; a race answers 409 `That lesson or its time has just changed.
   Please reload.`). A weekly lesson stays in its run; a run she stopped stays
   stopped, so only that lesson comes back.
-- **One email to the student**, `Your Portuguese lesson is back on — …`, with
+- **One email to the student**, `Your Portuguese lesson is back on · …`, with
   the updated invitation (same `UID`, next `SEQUENCE`, `REQUEST`) and their
   manage link. Google Calendar's event is set back to confirmed. Inês's copy
   (`You put a lesson back — …`) goes only without Google Calendar. A lesson

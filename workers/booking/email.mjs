@@ -68,6 +68,10 @@ export function splitWhen(value) {
   };
 }
 
+// Keep the internal separator for grouping bookings on the same clock.
+// Put the clock on its own line when displaying a lesson or list heading.
+const clockLines = text => String(text ?? "").replace(/ · ([^·\n]+ time)$/, "\n$1");
+
 function meetMark(onCoral = false) {
   return `<img src="${emailAsset("google-meet")}" width="18" height="14" alt="" style="display:inline-block;border:0;vertical-align:middle;margin-right:8px;${onCoral ? "background:#fff;border-radius:6px;padding:3px 4px" : ""}">`;
 }
@@ -162,6 +166,7 @@ const DARK = {
 const darkRules = `.pwi-page{background:${DARK.page}!important}
 .pwi-card{background:${DARK.card}!important}
 .pwi-panel{background:${DARK.panel}!important}
+.pwi-join{background:${BRAND.paperLight}!important;color:${BRAND.ink}!important}
 .pwi-text{color:${DARK.text}!important}
 .pwi-h1,.pwi-date{color:${DARK.heading}!important}
 .pwi-label,.pwi-quiet{color:${DARK.label}!important}
@@ -185,6 +190,11 @@ ${darkRules.split("\n").filter((rule) => !rule.startsWith(".pwi-dab")).map((rule
 .pwi-steps-item{padding-left:18px!important;padding-right:18px!important}
 .pwi-btn-wrap{width:100%!important}
 .pwi-btn{padding:15px 18px!important}
+}
+@media only screen and (max-width:360px){
+.pwi-date{font-size:17px!important}
+.pwi-panel-pad{padding:14px!important}
+.pwi-join{padding:12px 10px!important}
 }
 </style>`;
 
@@ -256,15 +266,27 @@ function layout({ heading, preheader, intro, hero, heroNote, rows = [], callout,
   if (detail) rows = rows.slice(1);
   const reference = hero && rows.at(-1)?.label === "Reference" ? rows.at(-1).value : null;
   if (reference) rows = rows.slice(0, -1);
+  // Only a single lesson can share its date panel with a call. Weekly calls
+  // stay on their own dated rows. The plain text keeps the complete URLs.
+  const callRow = hero && !safeMeetingLink(action?.url) && rows.find(row => row.fact && !row.link && safeMeetingLink(row.url));
+  const call = hero ? safeMeetingLink(action?.url) || callRow?.url : null;
+  if (callRow) rows = rows.filter(row => row !== callRow);
+  const meetLink = (url, text, panel = false) =>
+    `<a class="${panel ? "pwi-join" : "pwi-link"}" href="${escapeHtml(url)}" aria-label="${escapeHtml(text)}" title="${escapeHtml(text)}" style="display:inline-block;white-space:nowrap;background:${panel ? BRAND.ink : BRAND.lavenderWash};border-radius:${shape.small};padding:12px 14px;font:700 14px/20px ${SANS};color:${panel ? BRAND.paperLight : BRAND.ink};text-decoration:none">${meetMark(panel)}Join</a>`;
+  function withCall(content, url, text, panel = false) {
+    if (!url) return content;
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+      <td valign="middle" style="font:inherit;color:inherit;overflow-wrap:anywhere">${content}</td>
+      <td align="right" valign="middle" width="1" style="white-space:nowrap;padding-left:10px">${meetLink(url, text, panel)}</td>
+    </tr></table>`;
+  }
   let dabs = 0;
-  const meetLink = (url, text) =>
-    `<a class="pwi-link" href="${escapeHtml(url)}" style="display:inline-block;background:${BRAND.lavenderWash};border-radius:${shape.small};padding:12px 15px;font:700 14px/20px ${SANS};color:${BRAND.ink};text-decoration:none">${meetMark()}${escapeRich(text)}</a>`;
   const rowsHtml = rows.length
     ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${rows
         .map(({ label, value, url, link, lesson, quiet, dates, title, fact }, index) => {
           if (title) {
             return `
-        <tr><td colspan="2" style="padding:${index ? 22 : 0}px 0 0"><p class="pwi-label" style="margin:0;${LABEL}">${escapeHtml(title)}</p></td></tr>`;
+        <tr><td colspan="2" style="padding:${index ? 22 : 0}px 0 0"><p class="pwi-label" style="margin:0;${LABEL}">${escapeRich(clockLines(title))}</p></td></tr>`;
           }
           const meeting = safeMeetingLink(url);
           const valueFont = lesson || dates ? "400 14px/1.5" : "400 15px/1.5";
@@ -278,7 +300,7 @@ function layout({ heading, preheader, intro, hero, heroNote, rows = [], callout,
           const mark = dab(dabs++);
           if (fact) {
             const text = link
-              ? `${richTogether(fact, "row")}${meeting ? `<div style="padding-top:5px">${meetLink(url, link)}</div>` : ` · ${escapeHtml(link)}`}`
+              ? withCall(richTogether(fact, "row") + (meeting ? "" : ` · ${escapeHtml(link)}`), meeting, link)
               : meeting ? meetLink(url, fact) : richTogether(fact, "row");
             return `
         <tr>
@@ -294,22 +316,26 @@ function layout({ heading, preheader, intro, hero, heroNote, rows = [], callout,
             : `<p class="${valueClass}" style="margin:2px 0 0;font:${valueFont} ${SANS};color:${valueColour};overflow-wrap:anywhere">${
                 meeting && !link ? meetLink(url, value) : richTogether(value, "row")
               }</p>${
-                link
-                  ? `<p class="pwi-text" style="margin:4px 0 0;font:${valueFont} ${SANS};color:${BRAND.ink}">${meeting ? meetLink(url, link) : escapeHtml(link)}</p>`
+                link && !meeting
+                  ? `<p class="pwi-text" style="margin:4px 0 0;font:${valueFont} ${SANS};color:${BRAND.ink}">${escapeHtml(link)}</p>`
                   : ""
               }`;
           return `
         <tr>
           <td width="28" valign="top" style="width:28px;padding:${above + (lesson ? 3 : 1)}px 0 0;line-height:0">${mark}</td>
           <td valign="top" style="padding:${above}px 0 0">
-            <p class="${lesson ? "pwi-text" : "pwi-label"}" style="margin:0;${lesson ? `font:600 15px/20px ${SANS};color:${BRAND.ink}` : LABEL}">${escapeHtml(label)}</p>
-            ${content}
+            ${withCall(`<p class="${lesson ? "pwi-text" : "pwi-label"}" style="margin:0;${lesson ? `font:600 15px/20px ${SANS};color:${BRAND.ink}` : LABEL}">${lesson ? escapeRich(clockLines(label)) : escapeHtml(label)}</p>
+            ${content}`, link && meeting, link)}
           </td>
         </tr>`;
         })
         .join("")}</table>`
     : "";
   const when = hero ? splitWhen(hero) : null;
+  const [hour, zone] = clockLines(when?.time).split("\n");
+  const timeBlock = hour ? `<p class="pwi-text" style="margin:5px 0 0;font:700 18px/1.25 ${SANS};color:${BRAND.ink}">${escapeHtml(hour)}</p>${
+    zone ? `<p class="pwi-text" style="margin:1px 0 0;font:400 14px/1.4 ${SANS};color:${BRAND.ink}">${escapeHtml(zone)}</p>` : ""
+  }` : "";
   function button(item, secondary = false) {
     const quiet = secondary || item.secondary;
     const colour = quiet ? BRAND.lavenderWash : BRAND.coralAction;
@@ -364,13 +390,13 @@ ${STYLE}
           ? section(`<table class="pwi-panel" role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${BRAND.lavenderWash}" style="${PANEL}">
           <tr><td class="pwi-panel-pad" style="padding:18px 22px;overflow-wrap:anywhere">
             <p class="pwi-date" style="margin:0;font:600 19px/1.35 ${SANS};color:${BRAND.ink}">${richTogether(when.date, "date")}</p>
-            ${when.time ? `<p class="pwi-text" style="margin:4px 0 0;font:600 16px/1.4 ${SANS};color:${BRAND.ink}">${richTogether(when.time, "date")}</p>` : ""}
-            ${detail ? `<p class="pwi-text" style="margin:7px 0 0;font:400 15px/1.4 ${SANS};color:${BRAND.ink}">${richTogether(detail, "row")}</p>` : ""}
+            ${withCall(timeBlock, call, callRow?.fact || action?.label, true)}
+            ${detail ? `<p class="pwi-text" style="margin:8px 0 0;font:400 15px/1.4 ${SANS};color:${BRAND.ink}">${richTogether(detail, "row").replace(/ · (?=€)/, "&nbsp;·&nbsp;")}</p>` : ""}
             ${
               // The student's own time, a labelled fact inside the panel (Inês's copies).
               heroNote
                 ? `<p class="pwi-label" style="margin:14px 0 0;${LABEL}">${escapeHtml(heroNote.label)}</p>
-            <p class="pwi-text" style="margin:2px 0 0;font:400 14px/1.5 ${SANS};color:${BRAND.ink}">${richTogether(heroNote.value, "date")}</p>`
+            <p class="pwi-text" style="margin:2px 0 0;font:400 14px/1.5 ${SANS};color:${BRAND.ink}">${richTogether(clockLines(heroNote.value), "date")}</p>`
                 : ""
             }
           </td></tr>
@@ -414,7 +440,7 @@ ${STYLE}
           : ""
       }
 
-      ${action ? button(action) : ""}
+      ${action && action.url !== call ? button(action) : ""}
       ${link ? button(link, true) : ""}
       ${reference ? section(`<p class="pwi-quiet" style="margin:0;font:400 13px/1.5 ${SANS};color:${BRAND.lavenderInk};overflow-wrap:anywhere">Reference <strong>${escapeHtml(reference)}</strong></p>`, { top: 14 }) : ""}
 
@@ -465,16 +491,16 @@ function plainText({ heading, intro, hero, heroNote, rows = [], callout, message
   // heroNote already names its clock ("Jessica’s time: …"), so it stands on its own line.
   if (hero) {
     const { date, time } = splitWhen(hero);
-    lines.push("", date, ...(time ? [time] : []), ...(heroNote ? [`${heroNote.label}: ${heroNote.value}`] : []));
+    lines.push("", date, ...(time ? [clockLines(time)] : []), ...(heroNote ? [`${heroNote.label}: ${clockLines(heroNote.value)}`] : []));
   }
   if (callout) lines.push("", clean(callout));
   if (rows.length) {
     lines.push("");
-    for (const { label, value, url, link, title, fact } of rows) {
-      const meeting = `${link ? ` · ${link}` : ""}${safeMeetingLink(url) ? ` — ${url}` : ""}`;
-      if (title) lines.push(...(lines[lines.length - 1] === "" ? [] : [""]), title);
+    for (const { label, value, url, link, title, fact, lesson } of rows) {
+      const meeting = `${link ? ` · ${link}` : ""}${safeMeetingLink(url) ? `: ${url}` : ""}`;
+      if (title) lines.push(...(lines[lines.length - 1] === "" ? [] : [""]), clockLines(title));
       else if (fact) lines.push(`${clean(fact)}${meeting}`);
-      else lines.push(`${label}: ${clean(value)}${meeting}`);
+      else lines.push(`${lesson ? clockLines(label) : label}: ${clean(value)}${meeting}`);
     }
   }
   if (steps?.items?.length) lines.push("", steps.title, ...steps.items.map((item, index) => `${index + 1}. ${clean(item)}`));

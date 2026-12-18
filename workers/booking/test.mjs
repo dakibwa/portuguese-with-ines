@@ -1684,7 +1684,7 @@ await test("with Google Calendar connected, Inês is emailed what students do, n
   fixture = await single({ event: "booked", byTeacher: true, restored: true }, row => Object.assign(row, { sequence: 2, meeting_sequence: 2 }));
   assert.deepEqual(kinds(fixture), ["student_booked"], "her lesson put back");
   const back = JSON.parse(fixture.emailLog[0].request_json);
-  assert.equal(back.subject, "Your Portuguese lesson is back on — Thu 3 Sept, 17:30");
+  assert.equal(back.subject, "Your Portuguese lesson is back on · Thu 3 Sept, 17:30");
   assert.match(back.text, /Inês has put back the lesson she cancelled, just as it was\. An updated calendar invitation is attached\./);
   const ics = Buffer.from(back.attachments[0].content, "base64").toString();
   assert.ok(ics.includes("METHOD:REQUEST") && ics.includes("SEQUENCE:2") && ics.includes(`UID:${calendarUid("one")}`));
@@ -1998,7 +1998,7 @@ await test("Meet email links are clickable, present in plain text, and reject ot
   assert.ok(!invalid.html.includes("google-meet.png"));
   // A run's date carries its link as a bullet, and the text part keeps the URL the send path looks for.
   const dated = renderEmail({ ...content, rows: [{ fact: "Thursday 3 September, 17:30", url: "https://meet.google.com/abc-defg-hij", link: "Join Google Meet" }] });
-  assert.match(dated.text, /^Thursday 3 September, 17:30 · Join Google Meet — https:\/\/meet\.google\.com\/abc-defg-hij$/m);
+  assert.match(dated.text, /^Thursday 3 September, 17:30 · Join Google Meet: https:\/\/meet\.google\.com\/abc-defg-hij$/m);
   assert.match(dated.html, /href="https:\/\/meet.google.com\/abc-defg-hij"/);
 });
 
@@ -2008,8 +2008,9 @@ await test("an email's time reads as its date, then its time and clock, without 
   assert.deepEqual(splitWhen("Sometime soon"), { date: "Sometime soon", time: "" });
   const { html, text } = renderEmail({ heading: "Lesson", intro: "Hi", hero: "Tuesday, 13 October 2026 at 17:00, Porto time", rows: [], footer: "" });
   assert.ok(!/ at 17:00/.test(html) && !/ at 17:00/.test(text));
-  assert.match(text, /Tuesday 13 October 2026\n17:00 · Porto time/);
+  assert.match(text, /Tuesday 13 October 2026\n17:00\nPorto time/);
 
+  assert.ok(!html.includes("·") && html.indexOf("17:00") < html.indexOf("Porto time"));
   // The same layout with Inês's labelled fact, a one-line note and two facts at the foot (14 October 2026).
   const lesson = renderEmail({
     heading: "Lesson", intro: "Hi", hero: "Wednesday, 14 October 2026 at 12:00, Porto time",
@@ -2019,7 +2020,7 @@ await test("an email's time reads as its date, then its time and clock, without 
   });
   // The text part reads as it always did: the facts as sentences, the note on a line of its own.
   assert.match(lesson.text, /Free to change or cancel until Wed 14 Oct, 19:00\. After that, there’s a €5 late change fee\./);
-  assert.match(lesson.text, /\nJessica’s time: Wed 14 Oct, 04:00 · Los Angeles time\n/);
+  assert.match(lesson.text, /\nJessica’s time: Wed 14 Oct, 04:00\nLos Angeles time\n/);
   // One dab for the note and one per fact, the amount in coral, and the date the only panel.
   assert.equal(lesson.html.match(/dab-(blue|lavender|coral|ink)\.png/g).length, 3);
   assert.match(lesson.html, /color:#b43a26;white-space:nowrap">€5</);
@@ -2071,7 +2072,7 @@ await test("sixteen templates cover every email, each in both colour schemes and
     kept: { count: 1, dates: "Tuesday 6 October 2026 at 17:00" } } }).content);
   assert.match(stopped.text, /removed from your calendar\. One lesson was too close to cancel and stays as it was\./);
   // The clock is named once, over the cancelled dates; the lesson still on follows on the same clock.
-  assert.match(stopped.text, /\nCancelled · Porto time\nTuesday 13 October, 17:00\n\nStill booked\nTuesday 6 October, 17:00\n/);
+  assert.match(stopped.text, /\nCancelled\nPorto time\nTuesday 13 October, 17:00\n\nStill booked\nTuesday 6 October, 17:00\n/);
   // Her receipt automation reads these words: kept exactly. The VAT rows
   // follow the NIF, and the subject, heading and preheader are unchanged.
   const abroad = templates.paymentReceivedTeacher({ ...lesson, ...money, item: "lesson", online: true, livesIn: "Ireland", vat: receiptVat("online", "IE") });

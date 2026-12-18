@@ -297,7 +297,7 @@ export function studentBooked({ tutor = currentTutor(), first, byTeacher, welcom
   // A lesson she cancelled and put back (13 November 2026): the same lesson, as it was.
   if (!run && restored) {
     return {
-      subject: `Your ${tutor.language.name} lesson is back on — ${shortWhen}`,
+      subject: `Your ${tutor.language.name} lesson is back on · ${shortWhen}`,
       content: {
         heading: "Your lesson is back on",
         preheader: `${tutor.shortName} has put your lesson back · ${when}`,
@@ -310,7 +310,7 @@ export function studentBooked({ tutor = currentTutor(), first, byTeacher, welcom
   }
   if (!run) {
     return {
-      subject: byTeacher ? `${tutor.shortName} has booked your ${tutor.language.name} lesson — ${shortWhen}` : `Your ${tutor.language.name} lesson is booked — ${shortWhen}`,
+      subject: byTeacher ? `${tutor.shortName} has booked your ${tutor.language.name} lesson · ${shortWhen}` : `Your ${tutor.language.name} lesson is booked · ${shortWhen}`,
       content: {
         heading: "Your lesson is booked",
         preheader: welcome ? `${tutor.shortName} has booked your lesson. You can see it on ${tutor.pronouns.possessive} website.` : `${lessonName} · ${when}`,
@@ -348,8 +348,8 @@ export function studentBooked({ tutor = currentTutor(), first, byTeacher, welcom
         newWeeks: run.oneOff || run.fixed ? "" : "New dates appear in your lesson calendar without another email" });
   return {
     subject: byTeacher
-      ? `${tutor.shortName} has booked your weekly ${tutor.language.name} lessons — from ${shortWhen}`
-      : `Your ${run.oneOff ? "" : "weekly "}${tutor.language.name} lessons are booked — from ${shortWhen}`,
+      ? `${tutor.shortName} has booked your weekly ${tutor.language.name} lessons from ${shortWhen}`
+      : `Your ${run.oneOff ? "" : "weekly "}${tutor.language.name} lessons are booked from ${shortWhen}`,
     content: {
       heading: run.oneOff ? "Your lessons are booked" : "Your weekly lessons are booked",
       preheader: `${lessonName} · ${run.repeats.value}`,
@@ -433,10 +433,11 @@ export function lessonBookedTeacher({ student, byTeacher, held = false, noEmailY
  * 09 10 — the day-before reminder, and the Meet link sent on its own when it
  * was not ready for the confirmation (`linkOnly`).
  */
-export function lessonReminder({ tutor = currentTutor(), first, lessonName, lesson, place, reference, when, shortWhen, meetingUrl = "", meetComing = false,
+export function lessonReminder({ tutor = currentTutor(), first, lessonName, lesson, place, reference, when, shortWhen, meetingUrl: suppliedUrl = "", meetComing = false,
   manageUrl, cutoff = "", policy = "card", fee = "", linkOnly = false, expression = null }) {
+  const meetingUrl = safeMeetingLink(suppliedUrl);
   const manage = manageUrl ? { label: MANAGE_LABEL, url: manageUrl, secondary: true } : null;
-  if (linkOnly) {
+  if (linkOnly && meetingUrl) {
     return {
       subject: "Your online lesson link",
       content: {
@@ -466,18 +467,17 @@ export function lessonReminder({ tutor = currentTutor(), first, lessonName, less
   const gloss = String(expression?.meaningEn ?? expression?.literalEn ?? "").trim();
   const signOff = phrase && gloss ? { phrase, gloss } : null;
   return {
-    subject: `Your lesson is coming up — ${shortWhen}`,
+    subject: `Your lesson is coming up · ${shortWhen}`,
     content: {
       heading: `Your lesson with ${tutor.shortName}`,
       preheader: `${lessonName} · ${meetingUrl ? "Your Google Meet link is in this email." : place}`,
-      intro: `${hello(first, tutor)} ${meetingUrl ? "when it’s time, you can join me here." : "see you soon!"}`,
+      intro: `${hello(first, tutor)} ${meetingUrl ? "when it’s time, join me on Google Meet." : "see you soon!"}`,
       hero: when,
       rows: [
         { fact: lessonLine({ lesson, place }), withDate: true },
         ...(!meetingUrl && meetComing ? [{ fact: "We’ll send your Google Meet link as soon as it’s ready.", quiet: true }] : []),
         { label: "Reference", value: reference }
       ],
-      // Coral marks the one thing still to do: join, when there is a link.
       action: meetingUrl ? { label: JOIN_LABEL, url: meetingUrl } : manage,
       ...(meetingUrl && manage ? { link: manage } : {}),
       footer,
@@ -534,7 +534,7 @@ export function studentMoved({ tutor = currentTutor(), first, byTeacher, lengthC
   price, lateNote = "", policy, notice, fee, noShowFee = fee, manageUrl, lessonsUrl, welcome = null, run = null, change = null }) {
   if (run && byTeacher && change) {
     return {
-      subject: `${tutor.shortName} has changed your weekly lessons — from ${shortWhen}`,
+      subject: `${tutor.shortName} has changed your weekly lessons from ${shortWhen}`,
       content: {
         heading: "Your weekly lessons have changed",
         preheader: `${lessonName} · ${run.repeats.value}`,
@@ -548,7 +548,7 @@ export function studentMoved({ tutor = currentTutor(), first, byTeacher, lengthC
   }
   if (!run && byTeacher && change && !onlyTime(change)) {
     return {
-      subject: `${tutor.shortName} has changed your lesson — ${shortWhen}`,
+      subject: `${tutor.shortName} has changed your lesson · ${shortWhen}`,
       content: {
         heading: "Your lesson has changed",
         preheader: `${lessonName} · ${when}`,
@@ -563,7 +563,7 @@ export function studentMoved({ tutor = currentTutor(), first, byTeacher, lengthC
     // Inês changed how long they are (9 November 2026, Dan), at the same times.
     const longer = byTeacher && lengthChanged;
     return {
-      subject: longer ? `${tutor.shortName} has changed your lessons to ${minutes} minutes — from ${shortWhen}` : `Your weekly ${tutor.language.name} lessons have moved — from ${shortWhen}`,
+      subject: longer ? `${tutor.shortName} has changed your lessons to ${minutes} minutes from ${shortWhen}` : `Your weekly ${tutor.language.name} lessons have moved from ${shortWhen}`,
       content: {
         heading: longer ? `Your lessons are now ${minutes} minutes` : "Your weekly lessons have moved",
         preheader: `${lessonName} · ${run.repeats.value}`,
@@ -587,8 +587,8 @@ export function studentMoved({ tutor = currentTutor(), first, byTeacher, lengthC
         ? `${hello(first, tutor)} your lesson with ${tutor.shortName} is now ${minutes} minutes. ${CALENDAR_UPDATED}`
         : `${hello(first, tutor)} your lesson with ${tutor.shortName} has a new time. ${CALENDAR_UPDATED}`;
   return {
-    subject: byTeacher && lengthChanged ? `${tutor.shortName} has changed your lesson to ${minutes} minutes — ${shortWhen}`
-      : byTeacher ? `${tutor.shortName} has moved your lesson — now ${shortWhen}` : lengthChanged ? `Your lesson has changed — ${shortWhen}` : `Your lesson has moved — ${shortWhen}`,
+    subject: byTeacher && lengthChanged ? `${tutor.shortName} has changed your lesson to ${minutes} minutes · ${shortWhen}`
+      : byTeacher ? `${tutor.shortName} has moved your lesson · now ${shortWhen}` : lengthChanged ? `Your lesson has changed · ${shortWhen}` : `Your lesson has moved · ${shortWhen}`,
     content: {
       heading: lengthChanged ? "Your lesson has changed" : "Your lesson has moved",
       preheader: `${lessonName} · ${when}`,
@@ -699,7 +699,7 @@ const BOOK_AGAIN = "You can book again any time on the website.";
 export function studentCancelled({ tutor = currentTutor(), first, byTeacher, message = "", note = "", lesson, lessonName, place, reference, when, shortWhen, run = null }) {
   if (run) {
     return {
-      subject: byTeacher ? `${tutor.shortName} has cancelled your weekly lessons — ${run.count}` : `Your weekly lessons are cancelled — ${run.count}`,
+      subject: byTeacher ? `${tutor.shortName} has cancelled your weekly lessons · ${run.count}` : `Your weekly lessons are cancelled · ${run.count}`,
       content: {
         heading: "Your weekly lessons are cancelled",
         preheader: `${run.count} removed from your calendar.`,
@@ -782,7 +782,7 @@ export function paymentReceipt({ tutor = currentTutor(), first, item, amount, le
   const fee = item === "fee";
   const heading = fee ? "Your late change fee is paid" : item === "no-show" ? "Your no-show fee is paid" : "Your lesson is paid";
   return {
-    subject: fee ? `Late change fee paid — ${reference}` : `${heading} — ${shortWhen}`,
+    subject: fee ? `Late change fee paid · ${reference}` : `${heading} · ${shortWhen}`,
     content: {
       heading,
       preheader: fee ? `${lessonName} · ${amount}` : `${lessonName} · ${amount} charged to your saved card`,
@@ -834,7 +834,7 @@ export function paymentReceivedTeacher({ studentName, item, amount, lessonName, 
 /** 29 30 — the saved card was declined: a secure link to pay. The amount is in the introduction and on the button. */
 export function paymentFailed({ tutor = currentTutor(), first, item, amount, lesson, lessonName, shortWhen, reference, payUrl }) {
   return {
-    subject: `${item === "fee" ? "Late change fee" : item === "no-show" ? "No-show fee" : "Lesson payment"} — the card didn’t go through`,
+    subject: `${item === "fee" ? "Late change fee" : item === "no-show" ? "No-show fee" : "Lesson payment"} · the card didn’t go through`,
     content: {
       heading: "The card didn’t go through",
       preheader: `${lessonName} · ${amount} still to pay`,
@@ -908,7 +908,7 @@ export function dormantInvite({ tutor = currentTutor(), subject, message, signIn
 /** 36 */
 export function signInLink({ tutor = currentTutor(), first, url }) {
   return {
-    subject: `Your sign-in link — ${tutor.brand}`,
+    subject: `Your sign-in link · ${tutor.brand}`,
     content: {
       heading: "Sign in",
       preheader: "Press the button to sign in. It works for 30 minutes.",
@@ -922,7 +922,7 @@ export function signInLink({ tutor = currentTutor(), first, url }) {
 /** 37 */
 export function passwordReset({ tutor = currentTutor(), first, url }) {
   return {
-    subject: `Reset your password — ${tutor.brand}`,
+    subject: `Reset your password · ${tutor.brand}`,
     content: {
       heading: "Reset your password",
       preheader: "Choose a new password. The button works for one hour.",
@@ -936,7 +936,7 @@ export function passwordReset({ tutor = currentTutor(), first, url }) {
 /** 38 — to the new address. */
 export function emailChangeConfirm({ tutor = currentTutor(), first, email, url }) {
   return {
-    subject: `Confirm your new email — ${tutor.brand}`,
+    subject: `Confirm your new email · ${tutor.brand}`,
     content: {
       heading: "Confirm this address",
       preheader: "One click, and this becomes the address you sign in with.",
@@ -951,7 +951,7 @@ export function emailChangeConfirm({ tutor = currentTutor(), first, email, url }
 /** 39 — to the address on file, the one that would notice a change nobody asked for. */
 export function emailChangeNotice({ tutor = currentTutor(), first, email }) {
   return {
-    subject: `Someone asked to change your email — ${tutor.brand}`,
+    subject: `Someone asked to change your email · ${tutor.brand}`,
     content: {
       heading: "A change was requested",
       preheader: "Your address has not changed yet.",
@@ -1003,7 +1003,7 @@ export function calendarReconnectRequired({ tutor = currentTutor(), url }) {
 export function paymentRefunded({ tutor = currentTutor(), first, amount, partial = false, item = "lesson", lesson, lessonName, shortWhen, reference, reason = "" }) {
   const what = item === "fee" ? "late change fee" : item === "no-show" ? "no-show fee" : "lesson";
   return {
-    subject: `${partial ? "Partial refund" : "Refund"} sent — ${amount} (${reference})`,
+    subject: `${partial ? "Partial refund" : "Refund"} sent · ${amount} (${reference})`,
     content: {
       heading: partial ? "A partial refund is on the way" : "Your refund is on the way",
       preheader: `${amount} refunded for ${lessonName}.`,
@@ -1023,7 +1023,7 @@ export function paymentRefunded({ tutor = currentTutor(), first, amount, partial
 /** 44 — calm one-shot reminder 3 days after an unpaid postpay charge failed. */
 export function unpaidLessonFollowUp({ tutor = currentTutor(), first, amount, lesson, lessonName, shortWhen, reference, payUrl, cardUrl = "" }) {
   return {
-    subject: `Reminder: ${amount} still to pay — ${shortWhen}`,
+    subject: `Reminder: ${amount} still to pay · ${shortWhen}`,
     content: {
       heading: "Your lesson payment",
       preheader: `${lessonName} · ${amount} still to pay`,
@@ -1067,7 +1067,7 @@ export function waitlistSlotOpen({ tutor = currentTutor(), first = "", lessonNam
 /** 46 — to a student when Inês publishes homework for their lesson. */
 export function homeworkPublished({ tutor = currentTutor(), first, title = "", when = "", url, hasSignInLink = false }) {
   return {
-    subject: title ? `New homework from ${tutor.shortName} — ${title}` : `New homework from ${tutor.shortName}`,
+    subject: title ? `New homework from ${tutor.shortName} · ${title}` : `New homework from ${tutor.shortName}`,
     content: {
       heading: "Your homework is ready",
       preheader: title || `${tutor.shortName} shared practice from your lesson.`,
@@ -1085,7 +1085,7 @@ export function homeworkPublished({ tutor = currentTutor(), first, title = "", w
 /** 47 — to a student when Inês returns marked homework feedback. */
 export function homeworkReturned({ tutor = currentTutor(), first, title = "", when = "", url, hasSignInLink = false }) {
   return {
-    subject: title ? `Feedback on your homework — ${title}` : `${tutor.shortName} sent feedback on your homework`,
+    subject: title ? `Feedback on your homework · ${title}` : `${tutor.shortName} sent feedback on your homework`,
     content: {
       heading: "Your homework feedback is ready",
       preheader: `${tutor.shortName} checked your answers.`,
@@ -1100,21 +1100,26 @@ export function homeworkReturned({ tutor = currentTutor(), first, title = "", wh
   };
 }
 
+function scheduleRow(item, when, meetingUrl) {
+  const lesson = lessonLine({ lesson: item.lessonName, place: item.place }).replace(/(\d+) minutes$/, "$1 mins");
+  return {
+    lesson: true,
+    label: `${when} · ${item.studentName}`,
+    value: item.note ? `${lesson}\nNote: ${item.note}` : lesson,
+    ...(meetingUrl ? { url: meetingUrl, link: JOIN_LABEL } : {})
+  };
+}
+
 /** 48 — optional daily morning briefing for Inês (off by default in settings). */
 export function morningBriefing({ tutor = currentTutor(), dateLabel, lessons = [], scheduleUrl }) {
   const count = lessons.length;
   return {
     subject: `Today’s lessons (${count}) — ${dateLabel}`,
     content: {
-      heading: `Today — ${dateLabel}`,
+      heading: dateLabel,
       preheader: `${count} lesson${count === 1 ? "" : "s"} on your schedule today.`,
-      intro: count ? `${count} lesson${count === 1 ? "" : "s"} · ${tutor.place.city} time` : "No lessons booked today.",
-      rows: lessons.map((item) => ({
-        lesson: true,
-        label: `${item.time} · ${item.studentName}`,
-        value: [item.lessonName, item.place, item.note ? `Note: ${item.note}` : ""].filter(Boolean).join(" · "),
-        ...(item.meetingUrl ? { url: item.meetingUrl, link: JOIN_LABEL } : {})
-      })),
+      intro: count ? `${count} lesson${count === 1 ? "" : "s"} today\n${tutor.place.city} time` : "No lessons booked today.",
+      rows: lessons.map(item => scheduleRow(item, item.time, item.meetingUrl)),
       action: { label: "Open your schedule", url: scheduleUrl },
       footer: SIGN_OFF
     }
@@ -1126,10 +1131,8 @@ export function mondayDigest({ tutor = currentTutor(), weekLabel, lessons = [], 
   const count = lessons.length;
   const rows = [];
   if (count) {
-    rows.push({ title: `Lessons this week · ${tutor.place.city} time` });
-    for (const item of lessons) {
-      rows.push({ fact: `${item.when} · ${item.studentName} (${item.lessonName}, ${item.place})` });
-    }
+    rows.push({ title: `${count} lesson${count === 1 ? "" : "s"} · ${tutor.place.city} time` });
+    for (const item of lessons) rows.push(scheduleRow(item, item.when));
   } else {
     rows.push({ fact: "No lessons booked for this week yet." });
   }
@@ -1144,9 +1147,9 @@ export function mondayDigest({ tutor = currentTutor(), weekLabel, lessons = [], 
   return {
     subject: `Your week ahead (${count} lesson${count === 1 ? "" : "s"}) — ${weekLabel}`,
     content: {
-      heading: `Week ahead — ${weekLabel}`,
+      heading: "Your week ahead",
       preheader: `${count} lesson${count === 1 ? "" : "s"} booked this week.`,
-      intro: `${count} lesson${count === 1 ? "" : "s"} this week.`,
+      intro: weekLabel.replace(/^week of /i, "Week of "),
       rows,
       action: { label: "Open your schedule", url: scheduleUrl },
       footer: SIGN_OFF
