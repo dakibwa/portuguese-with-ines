@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ArrowLeft } from "lucide-react";
-import { AccountAvatar } from "@/components/AccountMenu";
+import { AccountAvatar } from "@/components/AccountAvatar";
 import { StudentExpressions } from "@/components/expressions/StudentExpressions";
 import { deferred } from "@/lib/deferred";
 import { fetchMe, readSession, subscribeToSession, type Student } from "@/lib/auth-api";

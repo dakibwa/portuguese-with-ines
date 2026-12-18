@@ -10,7 +10,6 @@ import type { StudentOpenRequest } from "@/components/teacher/StudentList";
 import { NextLesson } from "@/components/teacher/NextLesson";
 import { NeedsYou } from "@/components/teacher/NeedsYou";
 import { MonthLabel, TeacherPager } from "@/components/teacher/TeacherPager";
-import { TimeAhead } from "@/components/teacher/TimeAhead";
 import { BookedLessonCard } from "@/components/teacher/BookedLessonCard";
 import { TeacherTabs, type TeacherTab } from "@/components/teacher/TeacherTabs";
 import { ScheduleLoading, WeekLoading } from "@/components/teacher/ScheduleLoading";
@@ -79,6 +78,7 @@ const { Component: AuthPanel } = deferred(() => import("@/components/AuthPanel")
 const { Component: LessonDetails, load: loadLessonDetails } = deferred(() => import("@/components/teacher/LessonDetails").then((module) => module.LessonDetails));
 const { Component: QuickAddLesson, load: loadQuickAddLesson } = deferred(() => import("@/components/teacher/QuickAddLesson").then((module) => module.QuickAddLesson));
 const { Component: StudentPicker, load: loadStudentPicker } = deferred(() => import("@/components/teacher/StudentPicker").then((module) => module.StudentPicker));
+const { Component: TimeAhead, load: loadTimeAhead } = deferred(() => import("@/components/teacher/TimeAhead").then((module) => module.TimeAhead));
 const { Component: StudentList, load: loadStudentList } = deferred(() => import("@/components/teacher/StudentList").then((module) => module.StudentList), { waiting: "Loading…" });
 const { Component: TeacherSettings, load: loadTeacherSettings } = deferred(() => import("@/components/teacher/TeacherSettings").then((module) => module.TeacherSettings), { waiting: "Loading…" });
 const { Component: TeacherAccountProfile, load: loadTeacherAccountProfile } = deferred(() => import("@/components/teacher/TeacherAccountProfile").then((module) => module.TeacherAccountProfile), { waiting: "Loading…" });
@@ -538,6 +538,7 @@ export function TeacherSchedule() {
         result.bookings.filter((booking) => booking.status === "cancelled" && booking.cancelled_by === "student"),
       );
       setBookingsShown(true);
+      void loadTimeAhead().catch(() => {});
       setBookingsError("");
       setPaymentReview(result.manualPaymentReconciliation ?? []);
     } catch (caught) {

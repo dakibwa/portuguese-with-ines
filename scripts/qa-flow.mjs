@@ -1059,6 +1059,9 @@ await accountPage.route("**/series/series-qa/stop", async (route) => {
   });
 });
 
+// Use reduced motion for functional account checks below, restoring full motion
+// specifically for the local surface transition assertion and expression paint.
+await accountPage.emulateMedia({ reducedMotion: "reduce" });
 await accountPage.goto(`${base}/book/`, { waitUntil: "domcontentloaded" });
 const accountPanel = accountPage.locator("#account-controls");
 try {
@@ -1603,6 +1606,7 @@ if (
   throw new Error(`The mobile calendar clips its first or last day: ${JSON.stringify(mobileAccountLayout)}.`);
 }
 
+await accountPage.emulateMedia({ reducedMotion: null });
 await accountPage.evaluate(() => {
   document.documentElement.dataset.qaBookingTransitionSeen = "false";
   const observer = new MutationObserver(() => {
@@ -1664,6 +1668,7 @@ const bookingTransitionSeen = await accountPage.evaluate(
 if (!bookingTransitionSeen) {
   throw new Error("Booking decisions should use the short local surface transition.");
 }
+await accountPage.emulateMedia({ reducedMotion: "reduce" });
 const mobileManagePanel = accountPage.locator("#lesson-calendar .unified-calendar__panel");
 const mobileManageDialog = accountPage.getByRole("dialog", { name: "Manage this lesson", exact: true });
 await mobileManageDialog.waitFor({ state: "visible" });
@@ -2360,6 +2365,7 @@ async function paintBlankExpression() {
 }
 // The one painting the journeys watch at full motion; the return visits
 // below paint at once, as for a student who has reduced motion.
+await accountPage.emulateMedia({ reducedMotion: null });
 await paintBlankExpression();
 await accountPage.emulateMedia({ reducedMotion: "reduce" });
 await expressions.getByRole("link", { name: "Open full page", exact: true }).click();

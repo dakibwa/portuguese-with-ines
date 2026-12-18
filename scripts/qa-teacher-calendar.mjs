@@ -38,6 +38,7 @@ async function fixture(width, options = {}) {
   const page = await browser.newPage({
     viewport: { width, height: 900 },
     hasTouch: width < 741,
+    reducedMotion: "reduce",
   });
   await page.clock.setFixedTime(new Date("2026-09-07T10:15:00Z"));
   if (!options.signedOut) {

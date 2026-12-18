@@ -2,7 +2,10 @@
 
 import { ChevronDown } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { AccountAvatar } from "@/components/AccountAvatar";
 import { studentMark } from "@/lib/student-marks";
+
+export { AccountAvatar };
 
 /** Your lessons (their calendar and past lessons), a lesson's homework opened
  * from its row there, and Your details. */
@@ -20,20 +23,6 @@ export type AccountSection = "upcoming" | "homework" | "profile";
  * places as a dropdown with Sign out beneath them. The same buttons serve
  * both, so either way there is one menu.
  */
-/**
- * The student's splat when they have chosen one, otherwise their initial in a
- * blue circle: the same mark in the menu button and in Your details.
- */
-export function AccountAvatar({ className = "", mark, name }: { className?: string; mark?: string; name: string }) {
-  const splat = studentMark(mark);
-  // The first character as written, whole even outside the Basic Latin.
-  const initial = Array.from(name.trim())[0]?.toLocaleUpperCase() ?? "";
-  if (splat) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img alt="" aria-hidden="true" className={`account-avatar account-avatar--splat ${className}`} src={splat.src} />;
-  }
-  return initial ? <span aria-hidden="true" className={`account-avatar ${className}`}>{initial}</span> : null;
-}
 
 /**
  * The splat a student chose, signed large in the bottom right corner of their

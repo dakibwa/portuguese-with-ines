@@ -6,7 +6,7 @@ const base = process.env.QA_BASE_URL;
 if (!base) throw new Error("Supply the site URL explicitly.");
 const browser = await chromium.launch({ headless: true });
 for (const width of [390, 1440]) {
-  const page = await browser.newPage({ viewport: { width, height: 1000 } });
+  const page = await browser.newPage({ viewport: { width, height: 1000 }, reducedMotion: "reduce" });
   const errors = [];
   const requests = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -33,7 +33,7 @@ for (const width of [390, 1440]) {
   await page.close();
   // The emailed link is the key to its lesson: Change opens the times, never
   // a sign-in, for a student who is not signed in on this device.
-  const signedOut = await browser.newPage({ viewport: { width, height: 1000 } });
+  const signedOut = await browser.newPage({ viewport: { width, height: 1000 }, reducedMotion: "reduce" });
   await signedOut.route("**/bookings/manage-upcoming", (route) => route.fulfill({ json: {
     booking: { reference: "UI-UPCOMING", status: "confirmed", startAt: "2099-09-10T16:00:00.000Z", endAt: "2099-09-10T17:00:00.000Z",
       location: "online", studentName: "Isolated Test", studentEmail: "ui@example.invalid", studentTimezone: "Europe/Lisbon", notes: "", rescheduleCount: 0,
@@ -47,7 +47,7 @@ for (const width of [390, 1440]) {
   await signedOut.getByRole("heading", { name: "Change your lesson" }).waitFor();
   assert.equal(await signedOut.locator("#booking-lessons-sign-in").count(), 0, "A manage link must not ask for an account to change its lesson");
   await signedOut.close();
-  const diary = await browser.newPage({ viewport: { width, height: 1000 } });
+  const diary = await browser.newPage({ viewport: { width, height: 1000 }, reducedMotion: "reduce" });
   await diary.addInitScript(() => localStorage.setItem("ines-student-session", "isolated-teacher-fixture"));
   await diary.route("**/me/expressions", route => route.fulfill({ json: { expression: null, canPick: false, hasPublished: false, shuffleLabels: [] } }));
   await diary.route("**/me/homework", route => route.fulfill({ json: { homework: [] } }));

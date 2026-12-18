@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { UserPlus, X } from "lucide-react";
-import { AccountAvatar } from "@/components/AccountMenu";
+import { AccountAvatar } from "@/components/AccountAvatar";
 import { NewStudentForm } from "@/components/teacher/NewStudentForm";
 import type { AdminStudent } from "@/lib/admin-api";
 import { readSession } from "@/lib/auth-api";
