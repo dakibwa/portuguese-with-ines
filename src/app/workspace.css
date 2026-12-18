@@ -6,25 +6,6 @@
  * marks and the terms dialog) stays in globals.css.
  */
 
-.button--blue {
-  background: var(--blue-deep);
-  color: var(--paper-light);
-}
-
-.button--blue:hover {
-  background: var(--ink);
-}
-
-.button--blue:hover:not(:focus-visible) {
-  box-shadow: var(--shadow-lift-blue);
-}
-
-/*
- * The quiet constructive choice beside a coral one (13 October 2026, Dan:
- * "just the subtle lilac"): the soft lilac of the palette filled, ink on it
- * at 9:1, so Take some hours off or Add a new student reads as something to
- * do rather than a way out. Cancel, Back and Done stay outlined.
- */
 .button--lilac {
   background: var(--lavender-soft);
   color: var(--ink);
@@ -32,24 +13,6 @@
 
 .button--lilac:hover {
   background: var(--lilac-pressed);
-}
-
-.button--lilac:hover:not(:focus-visible) {
-  box-shadow: var(--shadow-lift-lilac);
-}
-
-/* Until it can act, a filled button is the same quiet outline as the booking's
-   final action, so coral and blue appear only when the action is live. White
-   on a faded fill read as broken. A disabled button does not answer either. */
-.button--blue:disabled,
-.button--lilac:disabled {
-  border: 1px solid var(--rule);
-  background: transparent;
-  box-shadow: none;
-  color: var(--ink);
-  cursor: not-allowed;
-  opacity: 0.55;
-  transform: none;
 }
 
 /* Pointed at or focused, the cut shifts on the soft spring. The booking
@@ -332,11 +295,11 @@ main.book-page .booking-composition {
   align-items: center;
   /* A thumb target, not just a pill: 37px tall missed the 44px minimum. */
   min-height: 44px;
-  border: 1px solid var(--coral);
-  border-radius: var(--squiggle-pill);
+  border: 0;
+  border-radius: var(--squiggle-button-alt);
   padding: 0.55rem 1.1rem 0.55rem 0.9rem;
-  background: transparent;
-  color: var(--coral-action);
+  background: var(--lavender-soft);
+  color: var(--ink);
   cursor: pointer;
   gap: 0.4rem;
   font-family: var(--ui);
@@ -348,27 +311,8 @@ main.book-page .booking-composition {
   transition: background var(--motion-surface) var(--motion-ease), color var(--motion-surface) var(--motion-ease);
 }
 
-.booking-back:hover,
-.booking-back:focus-visible {
-  background: var(--coral-action);
-  color: var(--paper-light);
-}
-
-/* Navigation back within the same surface is tertiary, not another large
-   outlined call to action competing with Move and Cancel. */
-/* No rule beneath: at a 44px target it floated well below the word. */
-.booking-provider .booking-back--tertiary {
-  min-height: 44px;
-  border: 0;
-  border-radius: 0;
-  padding: 0 0.15rem;
-}
-
-.booking-provider .booking-back--tertiary:hover,
-.booking-provider .booking-back--tertiary:focus-visible {
-  background: transparent;
-  color: var(--coral-pressed);
-}
+.booking-back:is(:hover, :focus-visible) { background: var(--lavender); }
+.booking-provider .booking-back--tertiary { min-height: 44px; padding-inline: 1rem; }
 
 /* Room beneath for Beth Ellen's descenders, which reach about 0.4em below
    the line: the f of "Confirm" never touches the label under it. */
@@ -405,10 +349,10 @@ main.book-page .booking-composition {
   grid-template-columns: 56px minmax(0, 1fr);
   align-items: center;
   width: 100%;
-  border: 1px dashed var(--rule);
+  border: 0;
   border-radius: var(--squiggle-field);
   padding: 0.7rem 0.9rem;
-  background: transparent;
+  background: var(--lavender-soft);
   /* Blue, the colour of the choices: coral is kept for what went wrong. */
   color: var(--blue);
   cursor: pointer;
@@ -434,9 +378,7 @@ main.book-page .booking-composition {
 
 .booking-add-lesson:hover,
 .booking-add-lesson:focus-visible {
-  border-style: solid;
-  border-color: var(--blue);
-  background: var(--raised);
+  background: var(--lavender);
 }
 
 .booking-add-lesson:hover .booking-add-lesson__mark {
@@ -494,10 +436,7 @@ main.book-page .booking-composition {
   opacity: 0.72;
 }
 
-/* A chosen lesson is changed by the site's one pencil, at its row's end
-   (10 November 2026; it was an outline Change). The whole row answers to
-   it: a press anywhere on the lesson opens it. Its ink is the deep one, so
-   it reads on the booking column's lilac as text does. */
+/* The whole summary opens the lesson for changes. */
 .booking-selection-summary {
   position: relative;
 }
@@ -547,7 +486,7 @@ main.book-page .booking-composition {
   content: none;
 }
 
-/* The chosen date's way back to the calendar, on a phone, is that pencil too. */
+/* Return to the calendar beside the selected date. */
 .booking-provider .unified-calendar__change-date {
   width: 44px;
   height: 44px;
@@ -2977,10 +2916,6 @@ p.lesson-when > span {
   transition: background 120ms ease, color 120ms ease, border-color 120ms ease, transform 120ms ease;
 }
 
-.slot-grid button:hover {
-  transform: translateY(-1px);
-}
-
 .slot-grid button:hover,
 .slot-grid button:focus-visible,
 .slot-grid button.is-selected {
@@ -3254,8 +3189,8 @@ p.lesson-when > span {
 }
 
 .booking-confirm-button:disabled {
-  border: 1px solid var(--rule);
-  background: transparent;
+  border-color: transparent;
+  background: var(--lilac-pressed);
   color: var(--ink);
   cursor: not-allowed;
   opacity: 0.55;
@@ -3364,15 +3299,15 @@ p.lesson-when > span {
   display: flex;
   overflow: hidden;
   justify-content: center;
-  min-height: 56px;
+  min-height: 46px;
   align-items: center;
-  border: 2px solid var(--coral-action);
-  /* A gentler hand than the coral buttons take. The frame holds a rectangle
-     drawn by Google, and the full button squiggle around a straight edge reads
-     as a mistake rather than a choice. */
   border-radius: var(--squiggle-thumb);
-  padding: 3px;
-  background: #fff;
+  background: white;
+}
+
+.google-signin__frame:focus-within {
+  outline: 2px solid var(--blue-deep);
+  outline-offset: 3px;
 }
 
 .google-signin__divider {
@@ -4041,9 +3976,7 @@ p.lesson-when > span {
   visibility: visible;
 }
 
-/* Your details: an account card of details, each with its action beside it.
-   On wide screens the card holds a reading width so each row's pencil sits
-   naturally close to its value instead of stranded across an empty strip. */
+/* Keep each saved value close to its field name. */
 .my-lessons__details {
   gap: 1rem;
 }
@@ -4079,23 +4012,10 @@ p.lesson-when > span {
   opacity: 0.8;
 }
 
-/*
- * Your details reads as a short list of what is saved, an account to look
- * over rather than a form to fill in (10 October 2026, at Dan's request).
- * Each detail is a raised row, as a past lesson is: its name in capitals,
- * what it is in a title's weight, and a small pencil at the row's end (10
- * December 2026, Dan: "the loose text doesn't feel high quality": the values
- * stood straight on the sheet, each trailing its own pencil). It is one list
- * at every width, in the order it is read, a saved price and the code among
- * its rows (the same day, of two stacks side by side and the code as a chip
- * of its own: "the order feels weird", "why don't we have full
- * consistency?").
- */
 .my-lessons__facts {
   display: grid;
   min-width: 0;
   align-content: start;
-  gap: var(--gap-row);
 }
 
 /* The row is the button: the value's own button reaches the row's edges,
@@ -4110,9 +4030,8 @@ p.lesson-when > span {
   grid-template-columns: 9rem minmax(0, 1fr);
   align-items: center;
   gap: 0.15rem 1rem;
-  border-radius: var(--squiggle-field);
-  padding: 0.25rem 2.75rem 0.25rem 1rem;
-  background-color: var(--raised);
+  border-top: 1px solid var(--rule);
+  padding: .5rem .35rem;
   transition: background-color var(--motion-surface) var(--motion-ease);
 }
 
@@ -4145,19 +4064,9 @@ p.lesson-when > span {
   inset: 0;
 }
 
-.my-lessons__fact .teacher-edit > svg {
-  position: absolute;
-  top: 50%;
-  right: 1rem;
-  width: 14px;
-  height: 14px;
-  margin: 0;
-  translate: 0 -50%;
-}
-
 @media (hover: hover) {
   .my-lessons__fact:has(.teacher-edit:hover:not(:disabled)) {
-    background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
+    background-color: var(--hover-wash);
   }
 
   .my-lessons__fact .teacher-edit:hover:not(:disabled) {
@@ -4207,19 +4116,15 @@ p.lesson-when > span {
   justify-self: start;
 }
 
-/* Editing in place (9 November 2026, Dan: tiny pencils, not big buttons): a
-   pencil alone beside a name, or a value that is the button with its pencil at
-   its end. The pencil is small to see and reaches 44 px everywhere. */
+/* The entire displayed value opens its editor. */
 .teacher-pencil, .teacher-edit { position: relative; border: 0; background: none; color: var(--lavender-ink); cursor: pointer; font: inherit; transition: background var(--motion-surface) var(--motion-ease), color var(--motion-surface) var(--motion-ease); }
 .teacher-pencil { display: inline-grid; flex: none; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: var(--squiggle-chip); }
 .teacher-pencil::after { content: ""; position: absolute; inset: -8px; }
 .teacher-edit { display: inline-flex; align-items: flex-start; gap: 0.4rem; max-width: 100%; min-height: 44px; margin-inline: -0.4rem; padding: 0.625rem 0.4rem; border-radius: var(--squiggle-chip); color: var(--ink); text-align: left; line-height: 1.5; }
 .teacher-edit.is-empty { color: var(--lavender-ink); }
 .teacher-edit__value { display: grid; gap: 0.05rem; min-width: 0; overflow-wrap: anywhere; }
-.teacher-edit > svg { flex: none; margin-top: 0.3em; color: var(--lavender-ink); }
 @media (hover: hover) {
   .teacher-pencil:hover:not(:disabled), .teacher-edit:hover:not(:disabled) { background: var(--hover-wash); color: var(--blue-deep); }
-  .teacher-edit:hover:not(:disabled) > svg { color: var(--blue-deep); }
 }
 .teacher-pencil[aria-expanded="true"] { background: var(--blue-deep); color: var(--paper-light); }
 .teacher-pencil:disabled, .teacher-edit:disabled { opacity: 0.55; }
@@ -4278,17 +4183,14 @@ p.lesson-when > span {
   margin: 0;
 }
 
-/* The small outline button for an action that is not an edit: Sign out,
-   Send reset link, a card's Not now. The same edge, cut and 14px label as
-   the times panel's Change and a lesson row's (27 October 2026, Dan). What
-   changes a value is its pencil, never this. */
+/* Secondary account actions. */
 .my-lessons__change {
   min-height: 44px;
   justify-self: end;
-  border: 1.5px solid var(--outline-edge);
+  border: 0;
   border-radius: var(--squiggle-button-alt);
   padding: 0.4rem 1rem;
-  background: transparent;
+  background: var(--lavender-soft);
   color: var(--ink);
   cursor: pointer;
   font-family: var(--ui);
@@ -4302,8 +4204,7 @@ p.lesson-when > span {
 
 .my-lessons__change:hover,
 .my-lessons__change:focus-visible {
-  border-color: var(--ink);
-  background: var(--hover-wash);
+  background: var(--lavender);
 }
 
 .my-lessons__change:disabled {
@@ -4376,8 +4277,7 @@ p.lesson-when > span {
   margin: 0;
 }
 
-/* On a phone the detail's name sits above its value, the pencil level with
-   the pair. */
+/* On a phone each name sits above its value. */
 @container booking (max-width: 519.98px) {
   .my-lessons__fact,
   .my-lessons__rates-list li {
@@ -4449,7 +4349,7 @@ p.lesson-when > span {
 }
 
 .my-lessons__mark:hover {
-  transform: scale(1.06);
+  background: var(--lavender-soft);
 }
 
 .my-lessons__mark[aria-pressed="true"] {
@@ -4529,12 +4429,9 @@ p.lesson-when > span {
   min-width: 0;
   margin: 0;
   padding: 0;
-  gap: var(--gap-row);
   list-style: none;
 }
 
-/* A saved price is a detail like the rest: a raised row, its name in
-   capitals, then what it is; it has no pencil, since only a code changes it. */
 .my-lessons__rates-list li {
   font-size: 1rem;
   line-height: 1.5;
@@ -5391,27 +5288,11 @@ p.lesson-when > span {
 }
 
 .manage-booking__actions .button:disabled {
-  border: 1px solid var(--rule);
-  background: transparent;
+  border-color: transparent;
+  background: var(--lilac-pressed);
   color: var(--ink);
   cursor: not-allowed;
   opacity: 0.55;
-}
-
-/* The same outline as every other secondary action: a quieter name for the
-   same button, so Keep lesson and Cancel match in one dialog. */
-.button--quiet {
-  border: 1.5px solid var(--outline-edge);
-  border-radius: var(--squiggle-button-alt);
-  background: transparent;
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.button--quiet:hover,
-.button--quiet:focus-visible {
-  border-color: var(--ink);
-  background: var(--hover-wash);
 }
 
 /* Good news is a calm lavender panel in the fields' hand with a tick, never a
@@ -5524,7 +5405,7 @@ p.lesson-when > span {
   }
 
   .booking-provider {
-    padding-top: 1.75rem;
+    padding-top: 1rem;
   }
 
   .manage-booking__actions .button {
@@ -5548,6 +5429,56 @@ p.lesson-when > span {
   .slot-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+/* Booking on a phone is one continuous choice of lesson, day and time.
+   Keep booked days in Your lessons tall enough for their times. */
+@container booking (max-width: 699.98px) {
+  .booking-confirmation-summary,
+  .unified-calendar.unified-calendar--booking {
+    background: var(--sheet);
+    border-radius: var(--squiggle-panel);
+    padding: var(--pad-card);
+    row-gap: .85rem;
+  }
+  .booking-confirmation-summary > .booking-bar--review,
+  .unified-calendar--booking > :is(.booking-bar, .calendar-panel, .unified-calendar__panel) {
+    padding: 0;
+    border: 0;
+    background: none;
+    border-radius: 0;
+    overflow: visible;
+  }
+  .booking-confirmation-summary .booking-selection-summary {
+    border: 0;
+    padding: .55rem .3rem;
+    background: var(--raised);
+    gap: .55rem;
+  }
+  .booking-confirmation-summary .booking-add-lesson {
+    min-height: 46px;
+    grid-template-columns: auto auto;
+    justify-content: center;
+    padding: .45rem .8rem;
+    font: 650 .88rem/1.25 var(--ui);
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .booking-confirmation-summary .booking-add-lesson__mark { width: auto; height: auto; background: none; }
+  .unified-calendar--booking > .calendar-panel,
+  .unified-calendar--booking > .unified-calendar__panel {
+    border-top: 1px solid var(--rule-soft);
+    padding-top: .7rem;
+  }
+  .unified-calendar--booking .calendar-week + .calendar-week { margin-top: .24rem; }
+  .unified-calendar--booking .calendar-week button:not(.has-booking) { min-height: 48px; }
+  .unified-calendar--booking .unified-calendar__panel-head { margin-bottom: .5rem; }
+  .unified-calendar--booking .unified-calendar__availability { border: 0; padding-top: 0; }
+  .unified-calendar--booking .slot-grid {
+    margin-top: 0;
+    grid-template-columns: repeat(auto-fill, minmax(4.45rem, 1fr));
+  }
+  .unified-calendar--booking .unified-calendar__change-date { background: var(--raised); }
 }
 
 /* A phone turned sideways is short, so the banner keeps the wide screens' one

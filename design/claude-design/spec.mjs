@@ -53,9 +53,9 @@ export const SQUIGGLE = [
   ['squiggle-card', 'The sign-in panel, the homework capture, and the Lessons closing band under 560px wide.'],
   ['squiggle-panel', 'Dialogs, the schedule’s panels and loading states, the Lessons closing band from 561px wide, the phone menu’s blue card.'],
   ['squiggle-button', 'Every button, the Meet link, Inês’s Join button.'],
-  ['squiggle-button-alt', 'The second drawing: outline buttons and every second choice, so two buttons side by side differ.'],
-  ['squiggle-button-shift', 'A button under the pointer or the keyboard: its corners shift as it lifts.'],
-  ['squiggle-button-alt-shift', 'An outline button under the pointer or the keyboard.'],
+  ['squiggle-button-alt', 'A mirrored shape for secondary actions.'],
+  ['squiggle-button-shift', 'The corners shift in place on hover or keyboard focus.'],
+  ['squiggle-button-alt-shift', 'A secondary button on hover or keyboard focus.'],
   ['squiggle-tile', 'Homework questions and photos, the booking prompt’s lesson.'],
   ['squiggle-tabs', 'Tab strips: Inês’s tabs, the sign-in tabs, segmented choices.'],
   ['squiggle-field', 'Inputs, inline notices, the slot menu.'], ['squiggle-thumb', 'A tab and its sliding thumb, small toggles.'],
@@ -64,14 +64,13 @@ export const SQUIGGLE = [
 
 export const SHADOW = [
   ['shadow-dialog', 'Under dialogs and the printed homework sheet preview on screen.'], ['shadow-menu', 'Under floating menus and calendar lesson tips (the account menu, Inês’s slot menu, lesson tips).'],
-  ['shadow-lift-coral', 'Under a coral button (including the trial lesson card’s button) under the pointer.'], ['shadow-lift-blue', 'Under a blue button, filled lesson card button, Meet link or timetable lesson under the pointer.'],
-  ['shadow-lift-lilac', 'Under a lilac button or teacher-added timetable lesson under the pointer.'], ['shadow-raised', 'The thumb of the schedule’s day toggle.'],
+  ['shadow-raised', 'The thumb of the schedule’s day toggle.'],
 ];
 
 export const EASING = [
   ['motion-ease', 'The default for nearly every transition: fast out, long settle.'], ['motion-ease-out', 'Things arriving: the page drifting in, avatars landing.'],
   ['motion-ease-in-out', 'The booking calendar changing its columns.'], ['motion-pen', 'Editorial rules drawn in like a pen stroke.'],
-  ['motion-spring', 'A splat landing; a button’s corners settling (640ms). A small overshoot.'], ['motion-spring-firm', 'A button lifting (420ms).'],
+  ['motion-spring', 'A splat landing or a button changing shape in place (520ms).'], ['motion-spring-firm', 'A short spring for small control changes.'],
 ];
 
 export const DURATION = [

@@ -1,6 +1,6 @@
 # NextLesson
 
-The blue band over Inês's tabs: the lesson happening now or next, and Join Meet.
+Start Today with the next lesson or the one in progress. Keep Join Meet at hand for online lessons. On a phone, align the remaining times in one column and place See timetable opposite Later today.
 
 **Markup:** `<section class="teacher-next is-live"><div class="teacher-next__text"><p class="teacher-eyebrow">Happening now<span class="teacher-next__more"> · 1 more today</span></p><button class="teacher-next__lesson"><strong>Alex Moreau</strong><span>Today, 11:00–12:00</span><span class="teacher-next__place">…globe…Online</span></button></div><a class="teacher-next__join">…Meet logo…Join Meet</a></section>`
 

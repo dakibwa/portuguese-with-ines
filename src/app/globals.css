@@ -76,9 +76,6 @@
   --lilac-on-blue: rgba(220, 216, 245, 0.72);
   --shadow-dialog: 0 24px 65px rgba(26, 49, 105, 0.26);
   --shadow-menu: 0 14px 30px rgba(17, 31, 72, 0.3);
-  --shadow-lift-coral: 0 12px 22px -14px rgba(149, 48, 31, 0.75);
-  --shadow-lift-blue: 0 12px 22px -14px rgba(26, 49, 105, 0.7);
-  --shadow-lift-lilac: 0 12px 22px -14px rgba(85, 79, 145, 0.6);
   --shadow-raised: 0 1px 2px rgba(26, 49, 105, 0.25);
   /*
    * "Thumbprint" — one hand, scaled to each thing it lands on rather than ten
@@ -95,8 +92,8 @@
   --squiggle-button-alt: 20px 42px 19px 38px / 44px 18px 40px 22px;
   /* Where a pointer settles, a button's cut shifts a little and settles, as
      wet ink does: the same hand, never a new shape. */
-  --squiggle-button-shift: 38px 24px 46px 16px / 24px 36px 23px 44px;
-  --squiggle-button-alt-shift: 24px 36px 23px 44px / 38px 24px 46px 16px;
+  --squiggle-button-shift: 18px 48px 24px 52px / 40px 18px 44px 16px;
+  --squiggle-button-alt-shift: 52px 19px 46px 18px / 16px 40px 18px 44px;
   --squiggle-tile: 37px 15px 34px 19px / 17px 36px 16px 32px;
   --squiggle-tabs: 35px 14px 32px 18px / 16px 34px 15px 30px;
   --squiggle-field: 33px 13px 30px 16px / 15px 31px 14px 28px;
@@ -865,9 +862,9 @@ html:active-view-transition-type(document)::view-transition-new(root) {
    lands; --hat-side picks which way it tips. Both are flat at 0 and 1, so the
    side changes between hops without a mark. Without @property the hats simply
    stay still. */
-.header-wordmark .brand-wordmark__hat {
+.brand-wordmark__hat, .signature-hat {
   --hat-lift: sin(var(--hat-hop) * 180deg);
-  translate: 0 calc(-3px * var(--hat-lift));
+  translate: 0 calc(var(--hat-rise, -3px) * var(--hat-lift));
   rotate: calc(var(--hat-turn) * var(--hat-side) * var(--hat-lift));
 }
 
@@ -931,20 +928,39 @@ html:active-view-transition-type(document)::view-transition-new(root) {
 }
 
 @media screen and (prefers-reduced-motion: no-preference) {
-  .header-wordmark .brand-wordmark__hat--portugues {
+  /* In Beth Ellen the accent ends at .36em and the e starts at .42em.
+     Split the printed glyph in that gap, then move just its hat. */
+  .signature-letter {
+    position: relative;
+    display: inline-block;
+    line-height: 1;
+  }
+  .signature-letter > :first-child {
+    display: block;
+    clip-path: inset(.38em -.5em -.5em);
+  }
+  .signature-hat {
+    position: absolute;
+    inset: 0;
+    clip-path: inset(-.5em -.5em .62em);
+    transform-origin: .22em .27em;
+    --hat-rise: -.16em;
+  }
+  .signature-hat::before { content: "ê"; }
+  .brand-wordmark__hat--portugues {
     animation: wordmark-hat-idle-portugues 4s linear infinite paused;
   }
 
-  .header-wordmark .brand-wordmark__hat--ines {
+  .brand-wordmark__hat--ines, .signature-hat {
     animation: wordmark-hat-idle-ines 4s linear infinite paused;
   }
 }
 
-.header-wordmark .brand-wordmark__hat--portugues {
+.brand-wordmark__hat--portugues {
   --hat-turn: -14deg;
 }
 
-.header-wordmark .brand-wordmark__hat--ines {
+.brand-wordmark__hat--ines, .signature-hat {
   --hat-turn: 12deg;
 }
 
@@ -969,10 +985,7 @@ html:active-view-transition-type(document)::view-transition-new(root) {
   transition: color var(--motion-surface) var(--motion-ease);
 }
 
-/* The current page and the one pointed at read in coral, with no line
-   beneath them: beside the Booking button a line read as out of place (12
-   October 2026, at Dan's request). */
-.site-nav__link:hover,
+/* Only the current page reads in coral. */
 .site-nav__link[aria-current="page"] {
   color: var(--coral-action);
 }
@@ -1287,79 +1300,44 @@ html:active-view-transition-type(document)::view-transition-new(root) {
     background 200ms ease,
     border-color 200ms ease,
     color 200ms ease,
-    box-shadow 320ms var(--motion-ease-out),
-    transform 420ms var(--motion-spring-firm),
-    border-radius 640ms var(--motion-spring);
+    border-radius 520ms var(--motion-spring);
 }
 
-.button:hover {
-  transform: translateY(-2px);
+.button--blue {
+  background: var(--blue-deep);
+  color: var(--paper-light);
 }
-
-/* A press sinks the button a touch at once, and the spring lets it back up. */
-.button:active:not(:disabled) {
-  transform: translateY(0) scale(0.97);
-  transition-duration: 200ms, 200ms, 200ms, 120ms, 80ms, 640ms;
-}
+.button--blue:hover { background: var(--ink); }
 
 .button--coral {
   background: var(--coral-action);
   color: var(--paper-light);
 }
 
-/* Lifted, the filled buttons cast a soft shadow in their own colour. Keep the
-   lift shadow off :focus-visible so the focus halo is never lost. */
-.button--coral:hover {
-  background: var(--coral-pressed);
-}
+.button--coral:hover { background: var(--coral-pressed); }
 
-.button--coral:hover:not(:focus-visible) {
-  box-shadow: var(--shadow-lift-coral);
-}
-
-/* Until it can act, a filled button is the same quiet outline as the booking's
-   final action, so coral and blue appear only when the action is live. White
-   on a faded fill read as broken. A disabled button does not answer either. */
-.button--coral:disabled {
-  border: 1px solid var(--rule);
-  background: transparent;
-  box-shadow: none;
-  color: var(--ink);
-  cursor: not-allowed;
-  opacity: 0.55;
-  transform: none;
-}
-
-/*
- * The second choice beside a coral one. Same hand, same type, outlined rather
- * than filled, so "How I teach" or "Payment questions" reads as something to
- * press instead of a caption under the real button. The mirrored squiggle
- * keeps a pair of buttons from looking stamped out of one mould.
- */
-.button--outline {
-  border: 1.5px solid var(--outline-edge);
+/* Secondary actions keep a solid fill in every state. */
+.button--outline, .button--quiet {
   border-radius: var(--squiggle-button-alt);
-  background: transparent;
+  background: var(--lavender-soft);
   color: var(--ink);
 }
-
-.button--outline:hover,
-.button--outline:focus-visible {
-  border-color: var(--ink);
-  background: var(--hover-wash);
+.button--outline:is(:hover, :focus-visible),
+.button--quiet:is(:hover, :focus-visible) {
+  background: var(--lavender);
 }
 
 .button--outline-light {
-  border: 1.5px solid var(--outline-light-edge);
+  border-color: transparent;
   border-radius: var(--squiggle-button-alt);
-  background: rgba(245, 236, 217, 0.05);
-  color: var(--paper);
+  background: var(--paper-light);
+  color: var(--blue-deep);
 }
 
 .button--outline-light:hover,
 .button--outline-light:focus-visible {
-  border-color: var(--paper);
-  background: rgba(245, 236, 217, 0.15);
+  border-color: transparent;
+  background: var(--lavender-soft);
 }
 
 /* Pointed at or focused, the cut shifts on the soft spring. The booking
@@ -1371,9 +1349,19 @@ html:active-view-transition-type(document)::view-transition-new(root) {
   }
 
   .button--outline:where(:hover, :focus-visible):not(:disabled),
+  .button--quiet:where(:hover, :focus-visible):not(:disabled),
   .button--outline-light:where(:hover, :focus-visible):not(:disabled) {
     border-radius: var(--squiggle-button-alt-shift);
   }
+}
+
+.button:disabled {
+  border-color: transparent;
+  background: var(--lilac-pressed);
+  color: var(--ink);
+  box-shadow: none;
+  opacity: .6;
+  cursor: not-allowed;
 }
 
 /* For a supporting pair beside or beneath the page's main action. */
@@ -1706,30 +1694,24 @@ html:active-view-transition-type(document)::view-transition-new(root) {
 }
 
 .principle {
-  min-height: 0;
-  border-bottom: 1px solid var(--rule-soft);
-  padding: clamp(1.5rem, 2.5vw, 2.5rem) clamp(1.5rem, 3vw, 3.5rem);
-}
-
-.principles-strip > :last-child {
-  border-bottom: 0;
-}
-
-.principle {
   display: grid;
-  grid-template-columns: 76px 1fr;
+  grid-template-columns: clamp(3.5rem, 6vw, 5.5rem) minmax(0, 1fr);
   align-items: center;
-  gap: 1.5rem;
+  gap: clamp(1.35rem, 2.5vw, 2.75rem);
+  border-bottom: 1px solid var(--rule-soft);
+  padding: clamp(1.6rem, 2.5vw, 2.5rem) clamp(1.5rem, 3vw, 3.5rem);
 }
+
+.principles-strip > :last-child { border-bottom: 0; }
 
 .principle .asset-mark {
-  width: 68px;
-  height: 80px;
+  width: 100%;
+  aspect-ratio: 1;
 }
 
 .principle h2 {
-  margin: 0;
-  color: var(--lavender-ink);
+  margin: 0 0 .6rem;
+  color: var(--ink);
   font-family: var(--display);
   font-size: clamp(1.35rem, 1.8vw, 1.75rem);
   font-weight: 400;
@@ -1738,10 +1720,10 @@ html:active-view-transition-type(document)::view-transition-new(root) {
 }
 
 .principle p {
-  max-width: 360px;
   margin: 0;
   font-size: 1.05rem;
-  line-height: 1.3;
+  text-wrap: pretty;
+  line-height: 1.5;
 }
 
 /* Approach */
@@ -1841,8 +1823,8 @@ html:active-view-transition-type(document)::view-transition-new(root) {
 }
 
 .approach-item .asset-mark {
-  width: 126px;
-  height: 132px;
+  width: min(100%, 126px);
+  aspect-ratio: 1;
 }
 
 /* Sentence case, like the Home principles, at reading size rather than in
@@ -1882,7 +1864,7 @@ html:active-view-transition-type(document)::view-transition-new(root) {
 
 /* No larger than its heading, so each point reads heading first. */
 .approach-item p {
-  max-width: 470px;
+  text-wrap: pretty;
   margin: 0;
   font-size: clamp(1.05rem, 1.25vw, 1.15rem);
   line-height: 1.45;
@@ -2020,9 +2002,7 @@ html:active-view-transition-type(document)::view-transition-new(root) {
  * one twice, each carrying the lesson's own mark. It is the mark that lesson
  * wears later, in the booking flow and on booked lessons, so the same splat
  * means the same lesson wherever a student meets it. The whole card is the
- * way into booking that lesson; hovering it warms the colour while the button
- * lifts and fills, and its mark turns a little on the soft spring. The card
- * itself stays where it is.
+ * way into booking that lesson. The colour warms and the splat turns a little.
  */
 .lesson-product {
   position: relative;
@@ -2102,8 +2082,7 @@ html:active-view-transition-type(document)::view-transition-new(root) {
 }
 
 .lesson-product__pricing,
-.lesson-product__description,
-.lesson-product__action {
+.lesson-product__description {
   position: relative;
   z-index: 1;
 }
@@ -2112,39 +2091,9 @@ html:active-view-transition-type(document)::view-transition-new(root) {
    the button, answers the hover. */
 .lesson-product__link::after {
   position: absolute;
+  z-index: 2;
   inset: 0;
   content: "";
-}
-
-.lesson-product__link {
-  transition:
-    background-color 200ms ease,
-    border-color 200ms ease,
-    color 200ms ease,
-    box-shadow 320ms var(--motion-ease-out),
-    transform 420ms var(--motion-spring-firm),
-    border-radius 640ms var(--motion-spring);
-}
-
-/* The button answers too, apart from the card's wash: it lifts and fills.
-   Keep lift shadows off :focus-visible so the focus halo stays intact. */
-.lesson-product:hover .lesson-product__link,
-.lesson-product:focus-within .lesson-product__link {
-  transform: translateY(-2px);
-}
-
-.lesson-product:hover .lesson-product__link.button--coral:not(:focus-visible) {
-  box-shadow: var(--shadow-lift-coral);
-}
-
-.lesson-product:hover .lesson-product__link.button--outline:not(:focus-visible) {
-  box-shadow: var(--shadow-lift-blue);
-}
-
-/* Pressing anywhere on the card presses its button. */
-.lesson-product .lesson-product__link:active {
-  transform: translateY(0) scale(0.97);
-  transition-duration: 200ms, 200ms, 200ms, 120ms, 80ms, 640ms;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -2162,6 +2111,11 @@ html:active-view-transition-type(document)::view-transition-new(root) {
   background: var(--coral-pressed);
 }
 
+.lesson-product .lesson-product__link.button--outline {
+  background: var(--blue-deep);
+  color: var(--paper-light);
+  border-color: transparent;
+}
 .lesson-product:hover .lesson-product__link.button--outline,
 .lesson-product:focus-within .lesson-product__link.button--outline {
   border-color: var(--ink);
@@ -2284,28 +2238,6 @@ html:active-view-transition-type(document)::view-transition-new(root) {
   .lessons-closing__actions {
     flex-direction: column;
     align-items: stretch;
-  }
-}
-
-@media (max-width: 900px) {
-  .lesson-programme__grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2.4rem;
-  }
-
-}
-
-/* Between a phone and three across, the trial runs the full width and the
-   two lengths sit side by side beneath it, rather than three cards each the
-   width of the page with an empty half beside every line. */
-@media (min-width: 641px) and (max-width: 900px) {
-  .lesson-programme__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.5rem;
-  }
-
-  .lesson-product--trial {
-    grid-column: 1 / -1;
   }
 }
 
@@ -2444,12 +2376,6 @@ html:active-view-transition-type(document)::view-transition-new(root) {
   .lesson-product__mark,
   .lesson-product__link {
     transition: none;
-  }
-
-  .lesson-product:hover .lesson-product__link,
-  .lesson-product:focus-within .lesson-product__link,
-  .lesson-product .lesson-product__link:active {
-    transform: none;
   }
 
   .faq-group {
@@ -2687,8 +2613,19 @@ html:active-view-transition-type(document)::view-transition-new(root) {
 }
 
 .faq-row__answer {
-  max-width: 720px;
-  padding: 0 3.5rem 1.5rem 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem clamp(1.25rem, 3vw, 3rem);
+  padding-bottom: 1.5rem;
+}
+.faq-row__answer > div {
+  flex: 1 1 16rem;
+  min-width: 0;
+  max-width: 68ch;
+}
+.faq-row__answer .button.answer-action {
+  margin: 0 0 0 auto;
 }
 
 .faq-groups {
@@ -2954,42 +2891,19 @@ textarea,
   transform: none;
 }
 
-/* A short card for the two things most visitors came to do. */
-.nav-mobile__cta {
-  margin: 1.4rem var(--page-pad) 2.2rem;
-  border-radius: var(--squiggle-panel);
-  padding: 1.15rem 1.2rem 1.25rem;
-  background-color: var(--blue);
-  background-image: var(--paper-texture);
-  color: var(--paper);
-}
-
-.nav-mobile__cta p {
-  margin: 0 0 0.85rem;
-  font-size: 1rem;
-  font-weight: 600;
-}
-
+.nav-mobile__cta { margin: 1.25rem var(--page-pad) 2rem; }
 .nav-mobile__cta-actions {
   display: grid;
-  gap: 0.6rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .75rem;
 }
-
-/* In the menu, WhatsApp is a lilac fill beside the coral Book, so the pair
-   reads as two filled choices rather than one and an outline (10 October
-   2026, at Dan's request). */
-.nav-mobile__cta .button--outline-light {
-  border-color: var(--lavender);
-  background: var(--lavender);
-  color: var(--ink);
+.nav-mobile__cta-actions .button {
+  min-height: 48px;
+  text-transform: none;
+  font-size: .92rem;
+  letter-spacing: normal;
+  padding-inline: .9rem;
 }
-
-.nav-mobile__cta .button--outline-light:hover,
-.nav-mobile__cta .button--outline-light:focus-visible {
-  border-color: var(--lavender-soft);
-  background: var(--lavender-soft);
-}
-
 .nav-mobile__splat {
   --land-start: 90ms;
   --land-scale: 0.8;
@@ -2999,9 +2913,9 @@ textarea,
   z-index: 0;
   right: -86px;
   bottom: -86px;
-  width: 300px;
+  width: 218px;
   aspect-ratio: 1;
-  opacity: 0.55;
+  opacity: 0.4;
   pointer-events: none;
 }
 
@@ -3042,28 +2956,16 @@ textarea,
   width: 46px;
   height: 46px;
   place-items: center;
-  border: 1px solid var(--rule);
+  border: 0;
   border-radius: var(--squiggle-thumb);
-  background: transparent;
+  background: var(--lavender-soft);
   color: var(--blue-deep);
   cursor: pointer;
   transition: background 200ms var(--motion-ease), border-color 200ms var(--motion-ease);
 }
 
-/* Pointed at, the close fills with lilac and its cross gives a quarter turn
-   on the soft spring (10 October 2026, at Dan's request). Only where there
-   is a pointer: the finger that opened the menu lands where the close
-   appears, and a touch would otherwise leave it turned. */
-.nav-mobile__close:focus-visible {
-  border-color: var(--lavender);
-  background: var(--lavender-soft);
-}
-
 @media (hover: hover) {
-  .nav-mobile__close:hover {
-    border-color: var(--lavender);
-    background: var(--lavender-soft);
-  }
+  .nav-mobile__close:hover { background: var(--lavender); }
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
@@ -3082,7 +2984,8 @@ textarea,
   display: grid;
   grid-template-columns: 46px minmax(0, 1fr);
   align-items: center;
-  min-height: 78px;
+  min-height: clamp(72px, 10.5svh, 96px);
+  padding-block: .55rem;
   border-bottom: 1px solid var(--rule-soft);
   color: var(--blue-deep);
   gap: 1rem;
@@ -3120,75 +3023,25 @@ textarea,
   border-bottom: 0;
 }
 
-.nav-mobile__link:hover,
-.nav-mobile__link:focus-visible,
-.nav-mobile__link[aria-current="page"] {
-  color: var(--coral-action);
+.nav-mobile__link[aria-current="page"] { color: var(--coral-action); }
+@media (hover: hover) {
+  .site-nav__link:not([aria-current]):hover, .nav-mobile__link:not([aria-current]):hover {
+    color: var(--lavender-ink);
+  }
 }
 
-/* On its side a phone shows the places two by two, a little smaller, and
-   the card's two buttons side by side, so Booking and Book a lesson are in
-   view without scrolling the menu. Sign in, when it is there, follows on a
-   row of its own. */
-@media (max-height: 560px) and (orientation: landscape) {
+/* The last action stays in reach on a sideways phone. */
+@media (max-height: 560px) and (min-width: 480px) and (max-width: 820px) {
   .nav-mobile__links {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding-top: 0.2rem;
-    column-gap: 1.75rem;
+    column-gap: 1.5rem;
   }
-
-  .nav-mobile__link {
-    grid-template-columns: 40px minmax(0, 1fr);
-    min-height: 62px;
-    gap: 0.75rem;
-  }
-
-  .nav-mobile__mark {
-    width: 40px;
-    height: 40px;
-  }
-
-  .nav-mobile__note {
-    font-size: 0.86rem;
-  }
-
-  /* With four places the second row closes the list, as the last link does
-     stacked. With Sign in after them, that row keeps its rule. */
-  .nav-mobile__link:nth-child(3):nth-last-child(2) {
-    border-bottom: 0;
-  }
-
-  .nav-mobile__cta {
-    margin-top: 0.75rem;
-    margin-bottom: 1rem;
-    padding-top: 0.85rem;
-    padding-bottom: 1rem;
-  }
-
-  .nav-mobile__cta p {
-    margin-bottom: 0.6rem;
-  }
-
-  .nav-mobile__cta-actions {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-/* With Sign in after the four places, a menu that has the whole of a
-   sideways phone shows them three across, so the list is still two rows and
-   the card's buttons stay in view. (Wider, an account's menu is a narrow
-   sheet and keeps two across.) */
-@media (max-height: 560px) and (orientation: landscape) and (min-width: 600px) and (max-width: 820px) {
-  .nav-mobile__links:has(> .nav-mobile__link:nth-child(5)) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    column-gap: 1.25rem;
-  }
-
-  /* Booking sits beside Sign in on the row that closes the list. */
-  .nav-mobile__links:has(> .nav-mobile__link:nth-child(5)) > .nav-mobile__link:nth-child(4) {
-    border-bottom: 0;
-  }
+  .nav-mobile__link { grid-template-columns: 36px 1fr; min-height: 58px; gap: .75rem; }
+  .nav-mobile__mark { width: 36px; height: 36px; }
+  .nav-mobile__label { font-size: .96rem; }
+  .nav-mobile__note { font-size: .84rem; }
+  .nav-mobile__cta { margin-block: .8rem; }
 }
 
 /* Native pop-ups and their backdrops share the lesson overlays' entrance. */
@@ -3418,11 +3271,11 @@ dialog[open]::backdrop {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
-  border: 1px solid rgba(245, 236, 217, 0.45);
-  border-radius: var(--squiggle-thumb);
+  border: 0;
+  border-radius: var(--squiggle-button);
   padding: 0 1rem;
-  background: rgba(245, 236, 217, 0.06);
-  color: inherit;
+  background: var(--paper-light);
+  color: var(--blue-deep);
   cursor: pointer;
   gap: 0.4rem;
   font-family: var(--ui);
@@ -3430,16 +3283,16 @@ dialog[open]::backdrop {
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  transition: background var(--motion-surface) var(--motion-ease), border-color var(--motion-surface) var(--motion-ease);
+  transition: background var(--motion-surface) var(--motion-ease), border-radius var(--motion-surface) var(--motion-ease);
 }
 
 .site-footer__menu:hover,
 .site-footer__menu:focus-visible {
-  border-color: var(--paper);
-  background: rgba(245, 236, 217, 0.16);
+  background: var(--lavender-soft);
+  border-radius: var(--squiggle-button-shift);
 }
 
-@media (max-width: 820px) {
+@media (max-width: 599px) {
   .site-footer {
     padding-top: 0.9rem;
     padding-bottom: 0.9rem;
@@ -3490,9 +3343,6 @@ dialog[open]::backdrop {
     font-size: clamp(2.6rem, 5vw, 4.8rem);
   }
 
-  .principle {
-    grid-template-columns: 68px 1fr;
-  }
 
   .approach-composition {
     grid-template-columns: 44% 56%;
@@ -3520,14 +3370,31 @@ dialog[open]::backdrop {
   }
 
   .principle {
-    min-height: auto;
-    border-right: 0;
-    border-bottom: 1px solid var(--rule-soft);
+    grid-template-columns: clamp(3.25rem, 12vw, 6rem) minmax(0, 1fr);
+    gap: clamp(1.25rem, 5vw, 3rem);
+    padding: clamp(1.4rem, 4.4vw, 2.4rem) var(--page-pad);
   }
+
+  .principle h2 { font-size: clamp(1.65rem, 4.5vw, 2rem); }
+  .principle p { font-size: clamp(1rem, 2.55vw, 1.125rem); }
+}
+
+@media (min-width: 600px) and (max-width: 820px) {
+  .site-header:not(.is-bar) .site-header__brand { flex-basis: 27vw; min-width: 0; }
+  .site-nav { gap: clamp(1rem, 3vw, 1.65rem); }
+  .site-nav__link { font-size: clamp(.7rem, 1.76vw, .82rem); letter-spacing: .095em; }
+  .site-nav__book { padding-inline: 1rem; }
+  .site-footer { gap: 1rem; }
+  .site-footer__brand { width: 20vw; }
+  .site-footer__nav, .site-footer__actions { gap: 1rem; font-size: .66rem; }
+  .site-footer__legal { gap: .75rem; }
+}
+@media (max-width: 599px) {
+  .site-nav { display: none; }
+  .nav-toggle { display: block; }
 }
 
 @media (max-width: 820px) {
-  /* Shorter than the 132px the wrapped two-row nav needed. */
   :root {
     --header-height: 88px;
   }
@@ -3543,33 +3410,18 @@ dialog[open]::backdrop {
     width: 232px;
   }
 
-  .site-nav {
-    display: none;
-  }
-
-  .nav-toggle {
-    display: block;
-  }
-
-  .nav-mobile {
-    display: block;
-  }
+  .nav-mobile { display: block; }
 
   .home-hero__copy {
     min-height: 470px;
   }
 
-  .principle {
-    min-height: auto;
-    border-right: 0;
-    border-bottom: 1px solid var(--rule-soft);
-    padding: 1.65rem var(--page-pad);
+  .approach-item {
+    grid-template-columns: clamp(3.25rem, 12vw, 6rem) minmax(0, 1fr);
+    min-height: 0;
+    gap: clamp(1.25rem, 5vw, 3rem);
+    padding-block: clamp(1.75rem, 5vw, 2.5rem);
   }
-
-  .principle {
-    grid-template-columns: 76px 1fr;
-  }
-
   .approach-composition {
     grid-template-columns: 1fr;
   }
@@ -3658,9 +3510,6 @@ dialog[open]::backdrop {
 @media (max-width: 560px) {
   :root {
     --page-pad: 1.25rem;
-    /* The nav is behind the toggle from 820px down, so the header no longer
-       needs a second row here. These rules used to lay the four links out as a
-       grid; they would have overridden the menu. */
     --header-height: 84px;
   }
 
@@ -3695,28 +3544,12 @@ dialog[open]::backdrop {
     font-size: 1.2rem;
   }
 
-  .principle {
-    grid-template-columns: 62px 1fr;
-    gap: 1.2rem;
-  }
-
   .approach-intro h1 {
     font-size: clamp(2.6rem, 12vw, 4.4rem);
   }
 
   .approach-list {
     padding: 0 var(--page-pad);
-  }
-
-  .approach-item {
-    grid-template-columns: 70px 1fr;
-    min-height: 190px;
-    gap: 1rem;
-  }
-
-  .approach-item .asset-mark {
-    width: 72px;
-    height: 76px;
   }
 
   .approach-item p {
@@ -3891,20 +3724,141 @@ dialog[open]::backdrop {
 }
 
 
-.try-speaking, .coffee, .coffee-choices, .coffee-reply {
+.try-speaking {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: clamp(2rem, 4.25vw, 4rem) var(--page-pad);
 }
-.try-speaking, .coffee { justify-content: space-between; padding: clamp(2rem, 5vw, 5rem) var(--page-pad); gap: 5vw; }
-.try-speaking h2, .coffee h2 { margin: 0; font: 400 clamp(1.55rem, 2.7vw, 3rem)/1.4 var(--display); }
-.coffee { background: var(--paper-light); }
-.coffee > div { flex: 1; min-width: 0; }
-.coffee-lines { background: var(--lavender-soft); padding: clamp(1.25rem, 4vw, 3.5rem); border-radius: var(--squiggle-card); }
-.coffee-lines h3 { margin: .6rem 0; font: 400 clamp(1.4rem, 2vw, 2.25rem)/1.5 var(--display); }
-.coffee-lines p { margin: .5rem 0 1.25rem; }
-.coffee-lines .eyebrow { margin: 0; color: var(--lavender-ink); }
-/* Secondary actions inside an answer or the practice conversation. */
+.try-speaking h2, .coffee h2 {
+  margin: 0;
+  font: 400 clamp(1.5rem, 2.6vw, 2.8rem)/1.5 var(--display);
+  text-wrap: balance;
+}
+.try-speaking .button { flex: none; font-weight: 700; }
+@media (min-width: 600px) and (max-width: 820px) {
+  .try-speaking { gap: 1rem; }
+  .try-speaking h2 { font-size: 3.15vw; }
+}
+@media (max-width: 599px) {
+  .try-speaking { flex-direction: column; align-items: stretch; gap: 1rem; text-align: center; }
+  .try-speaking h2 { font-size: clamp(1.25rem, 5.65vw, 1.65rem); }
+}
+
+.coffee {
+  padding: clamp(1.2rem, 4vw, 4rem) var(--page-pad);
+  background: var(--paper-light);
+}
+.coffee-lines {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  border-radius: var(--squiggle-card);
+  background: var(--lavender-soft) var(--paper-texture);
+  padding: clamp(1.25rem, 4vw, 4rem);
+}
+.coffee-lines header p {
+  margin: .9rem 0 0;
+  max-width: 42ch;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.coffee-next.button {
+  display: flex;
+  width: fit-content;
+  min-height: 46px;
+  padding: .7rem 1.35rem;
+  margin-left: auto;
+}
+.coffee-counter, .coffee-next, .coffee-reply { scroll-margin-block: 1rem; }
+.coffee-chat { container-type: inline-size; }
+.coffee-line {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .55rem 1rem;
+  padding: 1.1rem 0;
+  border-top: 1px solid var(--rule);
+}
+.coffee-line .eyebrow { color: var(--lavender-ink); margin: 0; }
+.coffee-line p { margin: 0; text-wrap: pretty; }
+.coffee-line [lang] {
+  grid-column: 1;
+  font: 400 clamp(1.15rem, 4.1cqi, 1.7rem)/1.65 var(--display);
+}
+.coffee-english { grid-column: 1 / -1; font-size: .98rem; }
+.coffee-translation {
+  position: relative;
+  border: 0;
+  background: transparent;
+  color: var(--blue-deep);
+  padding: 0 .85rem;
+  min-height: 44px;
+  cursor: pointer;
+  font: 650 .78rem/1.35 var(--ui);
+  isolation: isolate;
+}
+.coffee-translation::before {
+  position: absolute;
+  content: "";
+  z-index: -1;
+  inset: 6px 0;
+  border-radius: var(--squiggle-pill);
+  background: var(--paper-light);
+}
+.coffee-translation[aria-expanded=true]::before { background: var(--blue-deep); }
+.coffee-translation[aria-expanded=true] { color: var(--paper-light); }
+.coffee-choices { display: flex; gap: .8rem; margin-top: .3rem; }
+.coffee-choices button {
+  flex: 1;
+  min-height: 48px;
+  border: 0;
+  border-radius: var(--squiggle-button);
+  padding: .5rem;
+  color: var(--ink);
+  font: 700 .93rem/1.3 var(--ui);
+  background: var(--paper-light);
+  cursor: pointer;
+}
+.coffee-choices button:last-child { border-radius: var(--squiggle-button-alt); }
+.coffee-choices button[aria-pressed=true] { color: var(--paper-light); background: var(--blue-deep); }
+.coffee-reply { margin-top: 1.4rem; }
+@media (hover: hover) {
+  .coffee-choices button[aria-pressed=false]:hover,
+  .coffee-translation[aria-expanded=false]:hover::before { background: var(--lavender); }
+  .coffee-choices button[aria-pressed=true]:hover { background: var(--ink); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .coffee-choices button, .coffee-translation::before {
+    transition: border-radius 520ms var(--motion-spring), background-color 190ms ease, color 190ms ease;
+  }
+  .coffee-choices button:is(:hover, :focus-visible),
+  .coffee-translation:is(:hover, :focus-visible)::before { border-radius: var(--squiggle-button-shift); }
+  .coffee-choices button:last-child:is(:hover, :focus-visible) { border-radius: var(--squiggle-button-alt-shift); }
+  .coffee-counter, .coffee-reply { animation: coffee-turn-in 280ms var(--motion-ease); }
+  .coffee-choices { animation: coffee-turn-in 240ms 100ms var(--motion-ease) backwards; }
+}
+@keyframes coffee-turn-in {
+  from { opacity: 0; transform: translateY(7px); }
+}
+@container (max-width: 29rem) {
+  .coffee-line { gap: .25rem .45rem; padding-block: .85rem; }
+  .coffee-line [lang] { grid-column: 1 / -1; }
+  .coffee-translation { grid-area: 1 / 2; padding-inline: .7rem; }
+}
+@media (min-width: 960px) {
+  .coffee-lines {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    column-gap: clamp(2rem, 5vw, 5rem);
+    align-items: start;
+  }
+  .coffee-chat > .coffee-line:first-child { border: 0; padding-top: 0; }
+}
+@media (max-width: 959px) {
+  .coffee-lines header p { max-width: none; }
+}
+/* Secondary actions inside an answer. */
 .button.answer-action {
   width: fit-content;
   max-width: 100%;
@@ -3920,20 +3874,7 @@ dialog[open]::backdrop {
   letter-spacing: normal;
   text-decoration: none;
 }
-.button.answer-action svg { flex: none; }
-.button.coffee-translation { margin: 0; background: var(--paper-light); }
 .button.answer-action:is(:hover, :focus-visible) { background: var(--blue-deep); color: var(--paper-light); }
-.coffee-translation::after { content: ""; display: inline-block; width: .45em; height: .45em; margin: 0 0 .2em; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
-.coffee-translation[aria-expanded=true]::after { transform: translateY(.2em) rotate(225deg); }
-.coffee-choices { flex-wrap: wrap; margin: 1rem 0; gap: .6rem; }
-.coffee-choices .button { flex: 1; white-space: nowrap; padding-inline: .75rem; }
-.coffee-choices [aria-pressed=true] { color: var(--paper-light); background: var(--blue); }
-.coffee-lines [role=status] { min-height: 3.5em; }
-.coffee-reply .asset-mark { width: 48px; aspect-ratio: 1; }
-@media (max-width: 820px) {
-  .try-speaking, .coffee { flex-direction: column; align-items: start; }
-  .coffee-lines { width: 100%; }
-}
 
 /* Leave a dedicated lane beside the price, even on the narrowest three-up card. */
 .lesson-product .lesson-product__head { padding-right: 30cqi; }
@@ -3956,6 +3897,81 @@ dialog[open]::backdrop {
   letter-spacing: 0;
 }
 .lesson-product__description { text-wrap: pretty; }
+.lesson-product__short { display: none; }
+
+/* One row per lesson on phones. Give the artwork its own column and keep
+   the choice beside its price, even when a description wraps. */
+@media (max-width: 900px) {
+  .lesson-programme { padding-block: clamp(1rem, 3vw, 1.5rem); }
+  .lesson-programme__grid { grid-template-columns: minmax(0, 1fr); gap: .85rem; }
+  .lesson-product {
+    display: grid;
+    grid-template-columns: clamp(3.3rem, 16vw, 4.6rem) minmax(0, 1fr) auto;
+    grid-template-areas: "mark name action" "mark price action" "copy copy copy";
+    align-items: center;
+    gap: .35rem clamp(.65rem, 3vw, 1.4rem);
+    border: 0;
+    padding: clamp(1rem, 3.8vw, 1.4rem);
+    border-radius: var(--squiggle-field);
+  }
+  .lesson-product__head { display: contents; }
+  .lesson-product__head .eyebrow {
+    grid-area: name;
+    font-size: .72rem;
+    line-height: 1.3;
+    letter-spacing: .09em;
+  }
+  .lesson-product .lesson-product__mark {
+    position: static;
+    grid-area: mark;
+    width: 94%;
+    justify-self: center;
+  }
+  .lesson-product--trial .lesson-product__mark { width: 110%; }
+  .lesson-product__pricing {
+    grid-area: price;
+    margin: 0;
+    padding: 0;
+    gap: .3rem .75rem;
+    align-items: center;
+  }
+  .lesson-product .lesson-product__price { font-size: clamp(1.7rem, 8.7cqi, 2.3rem); line-height: 1.2; }
+  .lesson-product .lesson-product__duration { font-size: clamp(.8rem, 3.9cqi, .98rem); }
+  .lesson-product__description {
+    grid-area: copy;
+    padding: 0;
+    margin: .5rem 0 0;
+    border: 0;
+    font-size: .98rem;
+    line-height: 1.45;
+  }
+  .lesson-product__action { grid-area: action; margin: 0; padding: 0; }
+  .lesson-product .lesson-product__action .button {
+    width: 100%;
+    min-height: 46px;
+    min-width: 6.1rem;
+    font-size: .86rem;
+    padding: .65rem 1rem;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+}
+@media (min-width: 560px) and (max-width: 900px) {
+  .lesson-product { grid-template-areas: "mark name action" "mark price action" "mark copy action"; }
+  .lesson-product__description { margin-top: .3rem; }
+}
+@media (max-width: 559px) {
+  .lesson-product__full { display: none; }
+  .lesson-product__short { display: inline; }
+  .lessons-hero__title { padding-block: 1rem; }
+  .lessons-hero h1 { font-size: clamp(1.5rem, 7.3vw, 2.25rem); }
+}
+@media (max-width: 369px) {
+  .lesson-programme { padding-inline: .75rem; }
+  .lesson-product { grid-template-columns: 2.8rem minmax(0, 1fr) auto; padding: .9rem .8rem; gap: .25rem .55rem; }
+  .lesson-product .lesson-product__action .button { min-width: 5rem; padding-inline: .65rem; }
+  .lesson-product__pricing { column-gap: .5rem; }
+}
 .faq-search, .faq-picker {
   display: flex;
   align-items: center;
@@ -3978,11 +3994,46 @@ dialog[open]::backdrop {
 .faq-hero { background-color: var(--lavender-soft); }
 @media (max-width: 820px) {
   .faq-index[data-ready] { padding-block: 1.25rem .5rem; }
-  .faq-index[data-ready] ol, .faq-hero h1 span { display: none; }
-  .faq-picker { display: block; margin-top: .7rem; }
+  .faq-index[data-ready] .faq-index__sticky {
+    display: grid;
+    align-items: start;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .8rem;
+  }
+  .faq-picker {
+    display: flex;
+    justify-content: space-between;
+    background: var(--lavender-soft);
+    font-weight: 650;
+    border-color: transparent;
+    cursor: pointer;
+    text-align: left;
+  }
+  .faq-picker svg { flex: none; }
+  .faq-picker[aria-expanded=true] { background: var(--blue-deep); color: var(--paper-light); }
+  .faq-picker[aria-expanded=true] svg { transform: rotate(180deg); }
+  .faq-picker[aria-expanded=false] ~ ol, .faq-hero h1 span { display: none; }
+  .faq-index[data-ready] ol {
+    grid-column: 1 / -1;
+    gap: .25rem .6rem;
+    padding: .45rem;
+    margin: 0;
+    border-radius: var(--squiggle-field);
+    background: var(--paper-light);
+  }
+  .faq-index[data-ready] #faq-topics li { border: 0; padding: 0; }
+  .faq-index[data-ready] a { border-radius: var(--squiggle-pill); padding: .5rem .75rem; }
+  .faq-index[data-ready] a[aria-current] { color: var(--ink); background: var(--lavender-soft); }
+  .faq-index[data-ready] a span { display: none; }
+  @media (max-width: 539px) {
+    .faq-index[data-ready] ol { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (min-width: 640px) {
+    .faq-index[data-ready] .faq-index__sticky { grid-template-columns: minmax(0, 1fr) 17.25rem; }
+  }
   .faq-hero { min-height: 124px; padding-block: 1rem; }
   .faq-hero h1 { font-size: clamp(2rem, 8.8vw, 3.25rem); }
-  .faq-hero__mark { width: 30vw; max-width: 165px; }
+  .faq-hero__mark { width: 30vw; max-width: 132px; }
   .faq-group__header h2 { font-size: clamp(1.65rem, 6.6vw, 2.25rem); }
   .faq-groups { padding-top: 0; }
   .faq-row summary { min-height: 58px; font-size: .97rem; gap: 1rem; }
@@ -3991,12 +4042,9 @@ dialog[open]::backdrop {
 /* Give her introduction and the short answers room on a phone. */
 .home-hero__copy .home-title__script { margin-top: .2em; }
 .home-hero__copy > p { max-width: 28em; text-wrap: pretty; }
-.principle .short-rule { display: none; }
-.principle h2 { color: var(--ink); margin-bottom: .55rem; }
 .faq-search:focus-within { outline: 2px solid var(--blue); outline-offset: 3px; }
 .faq-search input:focus-visible { outline: 0; box-shadow: none; }
-.coffee > div > h2 { margin-bottom: 1rem; }
-.coffee-lines .button { text-transform: none; letter-spacing: 0; font-size: .9rem; }
+.coffee-lines .button, .try-speaking .button { text-transform: none; letter-spacing: 0; font-size: .9rem; }
 @media (max-width: 820px) {
   .home-hero .home-hero__copy { padding-block: 2.5rem 2.25rem; }
   .home-hero__copy #home-title { font-size: clamp(3.2rem, 15vw, 4.8rem); line-height: 1; }
@@ -4010,11 +4058,5 @@ dialog[open]::backdrop {
     text-transform: none;
     letter-spacing: normal;
   }
-  .lesson-product__action .button { width: 100%; }
-  .principles-strip .principle { grid-template-columns: 48px 1fr; gap: 1.1rem; padding-block: 1.35rem; }
-  .principle h2 { font-size: 1.9rem; }
-  .principle p { font-size: .95rem; }
-  .faq-picker { border: 0; border-bottom: 1px solid var(--rule-soft); border-radius: 0; padding-inline: 0; background: none; font-weight: 650; }
   .faq-index[data-ready] + .faq-groups .faq-group__header { position: absolute; overflow: hidden; width: 1px; height: 1px; padding: 0; clip-path: inset(50%); }
-  .faq-row__answer { max-width: none; padding-right: .25rem; }
 }

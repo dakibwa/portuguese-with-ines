@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { BookOpen, Check, ChevronRight, CreditCard, UserRound } from "lucide-react";
 import { LessonDetails } from "@/components/teacher/LessonDetails";
 import { StudentLessons, sharedFacts, settles } from "@/components/teacher/StudentLessons";
@@ -24,20 +24,12 @@ import { dateKey, dateLabel } from "@/lib/teacher-calendar";
 import { formatMoneyCents, formatSlotTime } from "@/lib/booking-api";
 import { readSession } from "@/lib/auth-api";
 
-/**
- * One thing about a student: its name in capitals and what it is
- * beneath. What she can change has one pencil, beside its name, that opens
- * everything under it as fields where they stand (10 November 2026, Dan:
- * "the amount of pencils here is kind of ugly can we just have it by each
- * thing like price / details / plan?"). A row's own action, such as Try
- * again, ends the name's line.
- */
+/** The section name is a real button. Its hit area covers the values too. */
 export function FactRow({ label, labelId, edit, extra, action, children, wide }: {
   label: string;
   /** For a control that names itself by the row. */
   labelId?: string;
-  /** The one pencil for everything under this name; left out while it is open. */
-  edit?: ReactNode;
+  edit?: { field: string; label: string; disabled: boolean; onClick: () => void } | null;
   /** After the name, such as their level beside Plan. */
   extra?: ReactNode;
   action?: ReactNode;
@@ -46,7 +38,12 @@ export function FactRow({ label, labelId, edit, extra, action, children, wide }:
   wide?: boolean;
 }) {
   return <div className={`teacher-fact${wide ? " teacher-fact--wide" : ""}`}>
-    <div className="teacher-fact__head"><span className="teacher-fact__label" id={labelId}>{label}</span>{edit}{extra}</div>
+    <div className="teacher-fact__head">
+      {edit ? <button type="button" id={labelId} className="teacher-fact__label" data-edit={edit.field}
+        aria-label={edit.label} disabled={edit.disabled} onClick={edit.onClick}>{label}</button>
+        : <span className="teacher-fact__label" id={labelId}>{label}</span>}
+      {extra}
+    </div>
     <div className="teacher-fact__value">{children}</div>
     {action ? <div className="teacher-fact__action">{action}</div> : null}
   </div>;
@@ -294,6 +291,15 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
     <span className="teacher-fact__empty" role="alert">{currentNotes.error}</span>
   </FactRow> : null;
 
+  // Keep newly revealed controls above the fixed phone navigation.
+  function revealSection({ currentTarget }: SyntheticEvent<HTMLDetailsElement>) {
+    if (!compact || !currentTarget.open) return;
+    currentTarget.scrollIntoView({
+      block: "nearest",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+  }
+
   const jump = useRef("");
   function inspect(id: string) {
     jump.current = id;
@@ -344,14 +350,14 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
           {next.location === "porto" ? LESSON_AREA : "Online"} · {Math.round((Date.parse(next.ends_at) - Date.parse(next.starts_at)) / 60000)} mins</span>
           <ChevronRight size={16} />
         </button> : <p>{bookings ? "No upcoming lessons" : current?.error || "Checking lessons…"}</p>}
-        <details className="profile-section">
+        <details className="profile-section" onToggle={revealSection}>
           <summary className="profile-line"><BookOpen size={17} />Teaching plan &amp; notes<ChevronRight size={16} /></summary>
           {planRow}
           {written.filter((lesson) => lesson.notes).slice(0, 3).map((lesson) => <p key={lesson.bookingId}><b>{short(lesson.lessonAt)}</b> · {lesson.notes}</p>)}
         </details>
         {receipt}
       </>}
-      <details className="profile-section" open={!compact}>
+      <details className="profile-section" onToggle={revealSection} open={!compact}>
         <summary className="profile-line"><CreditCard size={17} />Prices &amp; payment<ChevronRight size={16} /></summary>
       <div className="teacher-facts">
         {facts}
@@ -361,7 +367,7 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
         {!compact && planRow}
       </div>
       </details>
-      {compact && contact && <details className="profile-section">
+      {compact && contact && <details className="profile-section" onToggle={revealSection}>
         <summary className="profile-line"><UserRound size={17} />Contact details<ChevronRight size={16} /></summary>
         {contact}
       </details>}

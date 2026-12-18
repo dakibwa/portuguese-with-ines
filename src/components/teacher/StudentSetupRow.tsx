@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, PencilLine, CalendarPlus, Check, Euro, FileText, KeyRound, Mail, MessageCircle, Phone, Repeat, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, CalendarPlus, Check, Euro, FileText, KeyRound, Mail, MessageCircle, Phone, Trash2, X } from "lucide-react";
 import { AccountAvatar } from "@/components/AccountMenu";
 import { MonthlyReceiptModal } from "@/components/MonthlyReceiptModal";
 import { ComeBackEmail, firstName } from "@/components/teacher/DormantEmail";
-import { EditActions, EditPencil } from "@/components/teacher/EditControls";
+import { EditActions } from "@/components/teacher/EditControls";
 import { LessonForm } from "@/components/teacher/LessonForm";
 import { StudentDashboard, FactRow } from "@/components/teacher/StudentDashboard";
 import { StudentPrice } from "@/components/teacher/StudentPrice";
@@ -49,8 +49,7 @@ function ProgressChecks({ progress, declined }: { progress: StudentProgress; dec
 type Details = { name: string; email: string; phone: string; nif: string; residence: string };
 
 /**
- * Who they are, changed together where it reads (10 November 2026, Dan: one
- * pencil by Details, not one on every line): their name, email, phone, NIF and
+ * Tap Details or any contact value to edit their name, email, phone, NIF and
  * where they live as fields, each named at its left, saved by the one tick. A
  * signed-in student's email is theirs to change, so it is only read here.
  * Where they live is theirs to say when they book online; she records it here
@@ -168,7 +167,7 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
   const paneId = `teacher-setup-${student.id}`;
   const disabled = busy || locked || sending === student.id;
   const open = (panel: StudentPanel | null) => { setNotice(""); setProblem(""); setConfirmingDelete(false); onSelect(panel); };
-  // Details and Price each open where they read, from the one pencil by their name.
+  // Open Details and Price directly in the row, keeping the other values visible.
   const [editing, setEditing] = useState<{ details: boolean; price: boolean }>({ details: openDetails, price: false });
   useEffect(() => {
     if (openDetails && step === "history") setEditing((cur) => ({ ...cur, details: true }));
@@ -219,7 +218,7 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
     if (bounds.top < top || (!inSplitDetail && body.current.getBoundingClientRect().bottom > window.innerHeight - 16))
       window.scrollBy({ top: bounds.top - top, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }, [step, date, time, silentFocus]);
-  // Saved or cancelled, focus goes back to the pencil that opened it.
+  // Restore focus to the row after saving or cancelling.
   const wasEditing = useRef(editing);
   useEffect(() => {
     for (const section of ["details", "price"] as const) {
@@ -292,7 +291,7 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
     : progress.next === "pay" ? { panel: "invite", label: "Ask to pay", tone: "coral" }
     : progress.next === "card" ? { panel: "invite", label: "Ask for card", tone: "coral" } : null;
   const nextTone = confirmingDelete && next?.tone === "coral" ? "outline" : next?.tone;
-  const nextButton = next && (!step || step === "history") ? <button
+  const nextButton = next && step === "history" ? <button
     aria-controls={paneId}
     aria-expanded={false}
     className={`button button--${nextTone} button--compact teacher-student__next`}
@@ -323,7 +322,7 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
   }
   const tool = (panel: StudentPanel, label: string, Icon: typeof Euro) => <button
     aria-controls={paneId}
-    className="button button--outline button--small"
+    className={`button button--${panel === "lessons" && !next ? "blue" : "outline"} button--small`}
     disabled={disabled}
     onClick={() => open(panel)}
     type="button"
@@ -391,25 +390,15 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
   </div>;
 
   const contact = <FactRow label="Details"
-              edit={compact || editing.details ? null : <EditPencil disabled={disabled} field="details" label={`Change details for ${student.name}`} onEdit={() => setEditing(now => ({ ...now, details: true }))} />}>
+              edit={editing.details ? null : { disabled, field: "details", label: `Change details for ${student.name}`, onClick: () => setEditing(now => ({ ...now, details: true })) }}>
               {editing.details ? <DetailsEdit
                 onBusy={setBusy}
                 onClose={() => setEditing(now => ({ ...now, details: false }))}
                 onSave={saveDetails}
                 student={student}
               /> : <>
-                {contactEmail ? (
-                  <a className="teacher-fact__line teacher-fact__link" href={contactEmail}>{student.email}</a>
-                ) : (
-                  <span className="teacher-fact__line teacher-fact__empty">No email yet</span>
-                )}
-                {student.phone ? (
-                  contactTel ? (
-                    <a className="teacher-fact__line teacher-fact__link" href={contactTel}>{student.phone}</a>
-                  ) : (
-                    <span className="teacher-fact__line">{student.phone}</span>
-                  )
-                ) : null}
+                <span className={student.email ? "teacher-fact__line" : "teacher-fact__line teacher-fact__empty"}>{student.email || "No email yet"}</span>
+                {student.phone && <span className="teacher-fact__line">{student.phone}</span>}
                 {student.nif ? <span className="teacher-fact__line">NIF {student.nif}</span> : null}
                 {student.residence ? <span className="teacher-fact__line">Lives in {countryName(student.residence)}</span> : null}
                 {hasContactLinks ? (
@@ -443,11 +432,11 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
         <button type="button" disabled={disabled} onClick={close}><ChevronLeft size={17} />Students</button>
         <button type="button" data-edit="details" disabled={disabled} aria-expanded={editing.details}
           onClick={() => setEditing((value) => ({ ...value, details: !value.details }))}>
-          <PencilLine size={16} />Edit details
+          Edit details
         </button>
       </div>}
       {/* Opening and closing their card is the name's button; the name is
-          changed with their other details, from the pencil by Details. */}
+          changed with their other details, from Details. */}
       <div className="teacher-setup__who">
         <button
           className="teacher-setup__profile"
@@ -471,17 +460,8 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
       </div> : null}
       {overview ? null : step ? <div className="teacher-setup__action teacher-setup__close">
         <button className="teacher-dialog-close" aria-label="Close" aria-controls={paneId} disabled={disabled} onClick={close} type="button"><X size={20} aria-hidden="true" /></button>
-      </div> : student.weekly ? <div className="teacher-setup__action">
-        {/* Their weekly run, in the card's top right corner (27 October 2026, Dan). */}
-        <span className="teacher-student__weekly"><Repeat size={12} strokeWidth={2.4} aria-hidden="true" />Weekly</span>
       </div> : null}
     </div>
-    {/* Closed, their checks and the one next step sit beneath their name. A
-        dormant student's checks wait until they come back. */}
-    {!step && (!student.dormant || nextButton) ? <div className="teacher-student__progress">
-      {checks}
-      {nextButton}
-    </div> : null}
     {attention ? <div className="teacher-setup__attention">{attention}</div> : null}
     {HOMEWORK && student.homeworkToReview?.length ? <div className="teacher-homework-return">
       <button type="button" data-homework-exit disabled={disabled} onClick={() => onHomework?.(student.homeworkToReview![0].bookingId)}>
@@ -548,7 +528,7 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
             {!compact && contact}
             {compact && checks}
             <FactRow label="Price" labelId={`${paneId}-price-label`}
-              edit={editing.price ? null : <EditPencil disabled={disabled} field="price" label={`Change price for ${student.name}`} onEdit={() => setEditing(now => ({ ...now, price: true }))} />}>
+              edit={editing.price ? null : { disabled, field: "price", label: `Change price for ${student.name}`, onClick: () => setEditing(now => ({ ...now, price: true })) }}>
               <StudentPrice
                 editing={editing.price}
                 idPrefix={`${paneId}-price`}

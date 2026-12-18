@@ -128,7 +128,7 @@ export function PriceFields({ draft, disabled, idPrefix, invalid, onChange }: {
 /**
  * Her price for one student, in their profile's Price row (13 October 2026,
  * Dan): it prices every lesson of theirs at that length, and lessons to come
- * that nothing is settled on follow it. The one pencil beside Price opens
+ * that nothing is settled on follow it. The Price row opens
  * both fields where the prices read (10 November 2026).
  */
 export function StudentPrice({ token, student, onChanged, idPrefix = "teacher-price", labelledBy, editing, onClose, onBusy }: {
@@ -138,9 +138,9 @@ export function StudentPrice({ token, student, onChanged, idPrefix = "teacher-pr
   idPrefix?: string;
   /** The row's label. */
   labelledBy: string;
-  /** Open from the Price pencil. */
+  /** Open from the Price row. */
   editing: boolean;
-  /** Saved or cancelled: the fields close, and focus goes back to the pencil. */
+  /** Saved or cancelled: the fields close, and focus goes back to the row. */
   onClose: () => void;
   onBusy?: (busy: boolean) => void;
 }) {

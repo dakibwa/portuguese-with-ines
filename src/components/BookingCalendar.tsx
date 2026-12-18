@@ -23,7 +23,7 @@ import {
   Mail,
   MapPin,
   MessageSquareText,
-  Pencil,
+  CalendarDays,
   Plus,
   Repeat,
   UserRound,
@@ -404,7 +404,7 @@ function BookingSelectionSummary({
   shortTitle,
   title
 }: {
-  /** Names the row's pencil, such as "Change lesson 2". */
+  /** Names the row's change button, such as "Change lesson 2". */
   actionLabel?: string;
   ariaLabel: string;
   detail?: string;
@@ -424,8 +424,7 @@ function BookingSelectionSummary({
         </strong>
         {detail ? <small>{detail}</small> : null}
       </span>
-      {/* The one pencil that changes a thing anywhere on the site (10
-          November 2026); here the whole row answers to it. */}
+      {/* The whole summary opens the lesson choices. */}
       {actionLabel && onAction ? (
         <button
           aria-label={actionLabel}
@@ -435,7 +434,7 @@ function BookingSelectionSummary({
           title="Change"
           type="button"
         >
-          <Pencil size={15} strokeWidth={2.4} aria-hidden="true" />
+          <ChevronRight size={18} aria-hidden="true" />
         </button>
       ) : null}
     </div>
@@ -5286,7 +5285,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                       share the row. */}
                   {bookingDateChosen ? (
                     <button aria-label="Change date" className="teacher-pencil unified-calendar__change-date" onClick={changeDateChoice} title="Change date" type="button">
-                      <Pencil size={15} strokeWidth={2.4} aria-hidden="true" />
+                      <CalendarDays size={19} aria-hidden="true" />
                     </button>
                   ) : null}
                 </div>

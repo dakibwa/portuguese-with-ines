@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, Search } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { searchAnswers, topics } from "@/lib/questions";
 import { useLiveSiteConfig, whatsappUrlFor } from "@/lib/live-config";
 
@@ -34,6 +34,29 @@ export function FaqSections() {
     ? [{ id: "matches", title: matches.length ? "Search results" : "Ask me directly", questions: matches }]
     : sections;
   const [active, setActive] = useState("quick");
+  const [topicsOpen, setTopicsOpen] = useState(false);
+  const picker = useRef<HTMLButtonElement>(null);
+  const index = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!topicsOpen) return;
+    const closeOutside = (event: Event) => {
+      if (!index.current?.contains(event.target as Node)) setTopicsOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setTopicsOpen(false);
+      picker.current?.focus();
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [topicsOpen]);
   // Until this is set the index links are ordinary anchors; tests wait for it.
   const [ready, setReady] = useState(false);
 
@@ -68,12 +91,12 @@ export function FaqSections() {
     window.history.replaceState({ ...window.history.state, faqQuery: value }, "");
   }
 
-  function choose(id: string, event?: MouseEvent<HTMLAnchorElement>) {
-    if (event && (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
-    event?.preventDefault();
-    const index = event?.currentTarget.closest(".faq-index");
-    const area = index?.parentElement;
-    if (area) {
+  function choose(id: string, event: MouseEvent<HTMLAnchorElement>) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const area = index.current?.parentElement;
+    const compact = Boolean(picker.current?.getClientRects().length);
+    if (area && !compact) {
       // At the bottom of the page a shorter topic would clamp scrollY.
       // Reserve only the space needed to keep the reader in place.
       const below = document.documentElement.scrollHeight - window.scrollY - window.innerHeight;
@@ -82,39 +105,37 @@ export function FaqSections() {
     setQuery("");
     setActive(id);
     window.history.replaceState({ ...window.history.state, faqQuery: "" }, "", `#faq-${id}`);
-    if (!event) return;
+    setTopicsOpen(false);
     requestAnimationFrame(() => {
-      const heading = document.getElementById(`faq-${id}-title`);
-      if (!heading) return;
-      heading.focus({ preventScroll: true });
-      // Beside the index (desktop) the page never moves: the section replaces
-      // the last one where it stood. Stacked beneath the index (phones), the
-      // section starts below it, so bring its heading up.
-      const stacked = index ? index.getBoundingClientRect().bottom <= heading.getBoundingClientRect().top : false;
-      if (stacked) {
-        heading.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
+      if (compact) {
+        picker.current?.focus({ preventScroll: true });
+        picker.current?.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
+      } else {
+        document.getElementById(`faq-${id}-title`)?.focus({ preventScroll: true });
       }
     });
   }
 
   return (
     <>
-      <nav className="faq-index" aria-label="FAQ categories" data-ready={ready ? "true" : undefined}>
+      <nav ref={index} className="faq-index" aria-label="FAQ categories" data-ready={ready ? "true" : undefined}>
         <div className="faq-index__sticky">
           {ready && <>
             <label className="faq-search">
               <Search aria-hidden size={19} />
-              <input type="search" aria-label="Search all questions" autoComplete="off" value={query}
+              <input type="search" onFocus={() => setTopicsOpen(false)} aria-label="Search all questions" autoComplete="off" value={query}
                 placeholder="Try “price” or “where in Porto”" onChange={(event) => search(event.target.value)} />
             </label>
-            <select className="faq-picker" aria-label="Choose a topic" value={searching ? "" : active}
-              onChange={(event) => choose(event.target.value)}>
-              {searching && <option value="" disabled>All topics</option>}
-              {sections.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
-            </select>
+            <button type="button" className="faq-picker" ref={picker}
+              aria-expanded={topicsOpen} aria-controls="faq-topics" onClick={() => setTopicsOpen(!topicsOpen)}>
+              <span><span className="visually-hidden">Choose a topic. </span>
+                {searching ? "All topics" : sections.find(({ id }) => id === active)?.title}
+              </span>
+              <ChevronDown aria-hidden size={21} />
+            </button>
             <span className="visually-hidden" role="status">{searching ? `${matches.length} answers` : ""}</span>
           </>}
-          <ol>
+          <ol id="faq-topics">
             {sections.map((section, index) => (
               <li key={section.id}>
                 <a
@@ -147,7 +168,7 @@ export function FaqSections() {
             {!section.questions.length && <>
               <p>Try another word, or send me your question.</p>
               <LiveWhatsAppAction className="button answer-action">
-                Message me on WhatsApp<ArrowRight size={17} aria-hidden />
+                Message me on WhatsApp
               </LiveWhatsAppAction>
             </>}
             {section.questions.map((item, questionIndex) => (
@@ -157,11 +178,13 @@ export function FaqSections() {
                   <span className="faq-row__symbol" aria-hidden="true" />
                 </summary>
                 <div className="faq-row__answer">
-                  {item.answer.split("|").map((paragraph) => (
-                    <p key={paragraph}>{paragraph}</p>
-                  ))}
+                  <div>
+                    {item.answer.split("|").map((paragraph) => (
+                      <p key={paragraph}>{paragraph}</p>
+                    ))}
+                  </div>
                   {item.link && <Link className="button answer-action" href={item.link.href}>
-                    {item.link.label}<ArrowRight size={17} aria-hidden />
+                    {item.link.label}
                   </Link>}
                 </div>
               </details>

@@ -6,7 +6,7 @@ A lesson opened from Inês's timetable: who (clicking their name jumps straight 
 
 - Desktop panel sits flat in `.teacher-week-rail` on `sheet` with `1px solid var(--rule)` and `squiggle-panel`, zero shadow and no scroll lock.
 - Phone dialog is `min(460px, 100vw − 2rem)`, `squiggle-panel`, `--dialog-surface`, `shadow-dialog`.
-- The facts give the place, length, price and payment terms. For an upcoming unsettled lesson, pressing the amount or its pencil opens **This lesson only** in the same row. The tick waits for a new price. Enter saves and Escape cancels.
+- The facts give the place, length, price and payment terms. For an upcoming unsettled lesson, pressing the amount opens **This lesson only** in the same row. The tick waits for a new price. Enter saves and Escape cancels.
 
 ## Write
 

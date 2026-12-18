@@ -61,9 +61,7 @@ export function ScheduleLoading({ current, onSelect, weekStart }: {
 }) {
   return (
     <div aria-busy="true" className="teacher-workspace">
-      <div className="teacher-tools-header">
-        <TeacherTabs current={current} held hoursDirty={false} needsCount={0} onSelect={onSelect} />
-      </div>
+      <TeacherTabs current={current} held hoursDirty={false} needsCount={0} onSelect={onSelect} />
       <div aria-labelledby={`teacher-tab-${current}`} className="teacher-tools-panel" id="teacher-tools-panel" role="tabpanel">
         {current === "week" ? <WeekLoading weekStart={weekStart} /> : (
           <>

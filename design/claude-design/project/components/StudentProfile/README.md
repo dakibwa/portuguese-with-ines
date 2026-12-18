@@ -2,9 +2,9 @@
 
 A student's card opened on their profile: their name, taught glance line, three checks and actions on the top row, then their details (with 1-tap WhatsApp/Call/Email links), price, every-lesson summary and click-straight-in autosaving plan as raised rows, beside their lessons (with inline `Change` and `Pause`/`Resume` on weekly runs).
 
-**Markup:** the open `li.teacher-student` (the `student-card` container): the identity (with `.teacher-student__taught`), checks, actions and close button on its top row, then `.teacher-facts` holding a `.teacher-fact` each for Details (clickable email/phone + `.teacher-contact-links` + NIF/residence + inline pencil), Price (each length's price + inline pencil), Every lesson (what all their lessons share) and Plan (click-straight-in `.teacher-plan__field` textarea with autosave feedback), beside `.teacher-history`, their lessons (`No lessons recorded yet.` until there are some).
+On desktop, keep the student list beside the profile. Pair the name and teaching history with the account checks. Align actions underneath and give a single payment notice the full width. On a phone, use the student overview and keep open sections above the bottom navigation.
 
-- Each fact is a raised row like a lesson beside it: `raised`, `squiggle-field`, a 1px `rule-soft` edge, `gap-row` apart. Details and Price keep a 13px inline pencil at the row's end; Plan opens straight into an autosaving textarea inside its raised row with no nested box. Never loose words on the sheet (rule `details-are-rows`).
+- Separate facts with fine rules. The label button reaches across the values in Details and Price. Keep contact links independently actionable and let Inês type directly into the teaching plan.
 - Pressed, Details or Price lies flat on the sheet and its fields are what is raised, with a tick and a cross.
 - From 58rem of the card's own width the rows are a column beside the lessons, and `Upcoming` stands level with the first row's name; from 34rem they pair up above the lessons, an odd one out taking the whole line as the Plan does; narrower they stack. Under 30rem the actions wrap.
 - Use the space: the card is as tall as what is in it, the actions on one row where they fit, the contact and the heading on one row (Dan's complaint of 9 Nov 2026 was wasted space on this profile).

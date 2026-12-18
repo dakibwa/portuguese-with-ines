@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Download, Pencil } from "lucide-react";
+import { ChevronRight, Download } from "lucide-react";
 import { fetchReceipts, type AdminStudent, type ReceiptLine, type ReceiptYear } from "@/lib/admin-api";
 import { MonthLabel, TeacherPager } from "@/components/teacher/TeacherPager";
 import { readSession } from "@/lib/auth-api";
@@ -150,17 +150,34 @@ export function ReceiptsTab({ token, today, students = [], onOpenStudent }: {
   return (
     <section className="teacher-receipts" aria-labelledby="teacher-receipts-month">
       <h2 className="visually-hidden">Receipts</h2>
-      <div className="teacher-month-heading">
-        <h3 id="teacher-receipts-month" aria-live="polite" ref={monthTitleRef} tabIndex={-1}><MonthLabel month={`${month}-01`} /></h3>
-        <TeacherPager
-          unit="month"
-          away={month !== thisMonth}
-          headingRef={monthTitleRef}
-          onCurrent={() => setMonth(thisMonth)}
-          onNext={() => setMonth(shiftMonth(month, 1))}
-          onPrevious={() => setMonth(shiftMonth(month, -1))}
-          hideNext={month >= thisMonth}
-        />
+      <div className="teacher-receipts__toolbar">
+        <div className="teacher-month-heading">
+          <h3 id="teacher-receipts-month" aria-live="polite" ref={monthTitleRef} tabIndex={-1}><MonthLabel month={`${month}-01`} /></h3>
+          <TeacherPager
+            unit="month"
+            away={month !== thisMonth}
+            headingRef={monthTitleRef}
+            onCurrent={() => setMonth(thisMonth)}
+            onNext={() => setMonth(shiftMonth(month, 1))}
+            onPrevious={() => setMonth(shiftMonth(month, -1))}
+            hideNext={month >= thisMonth}
+          />
+        </div>
+        {!error && lines.length > 0 && <>
+          <div className="receipt-filters" role="group" aria-label="Filter receipts">
+            <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All · {lines.length}</button>
+            <button type="button" aria-pressed={filter === "ready"} onClick={() => setFilter("ready")}>
+              {ready.length} ready <strong>{formatMoneyCents(total)}</strong>
+            </button>
+            <button type="button" aria-pressed={filter === "waiting"} onClick={() => setFilter("waiting")}>
+              {waiting.length} to check <strong>{due}</strong>
+            </button>
+          </div>
+          <button className="teacher-quiet" onClick={(event) => { if (event.detail <= 1) download(); }} type="button">
+            <Download size={15} aria-hidden="true" />
+            Download CSV · full month
+          </button>
+        </>}
       </div>
 
       {error ? (
@@ -174,17 +191,8 @@ export function ReceiptsTab({ token, today, students = [], onOpenStudent }: {
         <p className="teacher-receipts__lead">Nothing paid or due this month yet.</p>
       ) : (
         <>
-          <div className="receipt-filters" role="group" aria-label="Filter receipts">
-            <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All · {lines.length}</button>
-            <button type="button" aria-pressed={filter === "ready"} onClick={() => setFilter("ready")}>
-              {ready.length} ready <strong>{formatMoneyCents(total)}</strong>
-            </button>
-            <button type="button" aria-pressed={filter === "waiting"} onClick={() => setFilter("waiting")}>
-              {waiting.length} to check <strong>{due}</strong>
-            </button>
-          </div>
-          <div className="teacher-receipts__summary">
-            <ul className="booking-payment-facts">
+          {toCheck || year?.limitCents ? (
+            <ul className="booking-payment-facts teacher-receipts__summary">
               {toCheck ? <li>{toCheck === 1 ? "1 to check with your accountant first" : `${toCheck} to check with your accountant first`}: a student living elsewhere in the EU</li> : null}
               {year?.limitCents ? (
                 <li>
@@ -193,11 +201,7 @@ export function ReceiptsTab({ token, today, students = [], onOpenStudent }: {
                 </li>
               ) : null}
             </ul>
-            <button className="teacher-quiet" onClick={(event) => { if (event.detail <= 1) download(); }} type="button">
-              <Download size={15} aria-hidden="true" />
-              Download CSV · full month
-            </button>
-          </div>
+          ) : null}
           {/* A plain table, one row per amount, so her automation can read
               it as well as she can; every row carries its id and figures. */}
           <table className="teacher-receipts__table">
@@ -240,7 +244,7 @@ export function ReceiptsTab({ token, today, students = [], onOpenStudent }: {
                   </td>
                   <td data-label="NIF">{matched ? <button className="teacher-receipts__student-link" type="button"
                     aria-label={`Edit details for ${matched.name}, ${line.nif || "Consumidor final"}`}
-                    onClick={() => onOpenStudent?.(matched, "details")}>{line.nif || "Consumidor final"}<Pencil size={12} aria-hidden /></button> : line.nif || "Consumidor final"}</td>
+                    onClick={() => onOpenStudent?.(matched, "details")}>{line.nif || "Consumidor final"}</button> : line.nif || "Consumidor final"}</td>
                   <td data-label="VAT">
                     {line.vatCode ?? ""}
                     {livesIn(line) ? <span className="teacher-receipts__where">Online · {livesIn(line)}</span> : null}

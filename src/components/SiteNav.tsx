@@ -1,6 +1,6 @@
 "use client";
 
-import { BRAND, TUTOR_CITY } from "@/lib/tutor";
+import { BRAND } from "@/lib/tutor";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -22,7 +22,7 @@ const navigation: NavItem[] = [
   { href: "/approach", id: "approach", label: "Approach", note: "How the lessons work", mark: "/visuals/v2-splats/conversation-splat-generated-v2.webp" },
   { href: "/lessons", id: "lessons", label: "Lessons", note: "Prices and lesson lengths", mark: "/visuals/v2-splats/lesson-format-splat-v2.svg" },
   { href: "/faq", id: "faq", label: "FAQ", note: "Questions before booking", mark: "/visuals/v2-splats/faq-answers-splat-v2.svg" },
-  { href: "/book/", id: "book", label: "Booking", note: "Book or manage your lessons", mark: "/visuals/v2-splats/booking-availability-splat-v2.svg" }
+  { href: "/book/", id: "book", label: "Booking", note: "Choose a lesson and a time", mark: "/visuals/v2-splats/booking-availability-splat-v2.svg" }
 ];
 
 /**
@@ -88,7 +88,7 @@ export function SiteNav({ currentPage, bar }: { currentPage: SitePage; bar?: { t
     background.forEach((element) => { element.inert = true; });
     const focusFrame = requestAnimationFrame(() => closeRef.current?.focus({ preventScroll: true }));
 
-    const desktop = window.matchMedia("(min-width: 821px)");
+    const desktop = window.matchMedia("(min-width: 600px)");
     // A wide screen shows the links themselves, except on an account's bar,
     // which keeps its menu button.
     const closeOnDesktop = () => {
@@ -237,7 +237,7 @@ export function SiteNav({ currentPage, bar }: { currentPage: SitePage; bar?: { t
                 <AssetMark asset={item.mark} className="nav-mobile__mark" lands />
                 <span className="nav-mobile__text">
                   <span className="nav-mobile__label">{item.label}</span>
-                  <span className="nav-mobile__note" id={`nav-mobile-note-${item.id}`}>{item.note}</span>
+                  <span className="nav-mobile__note" id={`nav-mobile-note-${item.id}`}>{item.id === "book" && signedIn ? "See or change your lessons" : item.note}</span>
                 </span>
               </Destination>;
             })}
@@ -260,12 +260,11 @@ export function SiteNav({ currentPage, bar }: { currentPage: SitePage; bar?: { t
             </a>}
           </div>
           <div className="nav-mobile__cta">
-            <p>One to one, online or in {TUTOR_CITY}.</p>
             <div className="nav-mobile__cta-actions">
-              <a className="button button--coral button--compact" href={publicAssetPath("/book/?view=book")} onClick={() => setOpen(false)}>
+              {signedIn && <a className="button button--blue button--compact" href={publicAssetPath("/book/?view=book")} onClick={() => setOpen(false)}>
                 Book a lesson
-              </a>
-              <a className="button button--outline-light button--compact" href={CONTACT_WHATSAPP_URL} rel="noreferrer" target="_blank">
+              </a>}
+              <a className="button button--outline button--compact" href={CONTACT_WHATSAPP_URL} rel="noreferrer" target="_blank">
                 Message on WhatsApp<span className="visually-hidden"> (opens in a new tab)</span>
               </a>
             </div>
