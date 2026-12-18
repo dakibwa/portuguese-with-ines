@@ -152,6 +152,7 @@ export function SiteNav({ currentPage, bar }: { currentPage: SitePage; bar?: { t
             className={`site-nav__link${item.id === "book" ? " site-nav__link--book" : ""}`}
             href={item.id === "book" ? publicAssetPath(item.href) : item.href}
             key={item.id}
+            {...(item.id === "book" ? {} : { prefetch: false })}
           >
             {/* Booking is what the site is for, so it is a dark blue button among
                 the plain links (11 October 2026, at Dan's request). */}
@@ -217,6 +218,7 @@ export function SiteNav({ currentPage, bar }: { currentPage: SitePage; bar?: { t
               className="site-header__brand"
               href="/"
               onClick={currentPage === "home" ? close : undefined}
+              prefetch={false}
             >
               <BrandWordmark className="header-wordmark" />
             </Link>
@@ -245,6 +247,7 @@ export function SiteNav({ currentPage, bar }: { currentPage: SitePage; bar?: { t
                 href={item.id === "book" ? publicAssetPath(item.href) : item.href}
                 key={item.id}
                 onClick={currentPage === item.id ? close : undefined}
+                {...(item.id === "book" ? {} : { prefetch: false })}
               >
                 <AssetMark asset={item.mark} className="nav-mobile__mark" lands />
                 <span className="nav-mobile__text">

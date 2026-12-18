@@ -4,10 +4,8 @@ import { IN_PERSON, TUTOR_NAME } from "@/lib/tutor";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Check, CheckCircle2, ChevronDown } from "lucide-react";
 import { WeeklyTimetable, type HoursMode } from "@/components/teacher/WeeklyTimetable";
-import { LessonDetails } from "@/components/teacher/LessonDetails";
-import { QuickAddLesson } from "@/components/teacher/QuickAddLesson";
 import { PutBackButton } from "@/components/teacher/PutBack";
-import { StudentPicker, type StudentPickerStart } from "@/components/teacher/StudentPicker";
+import type { StudentPickerStart } from "@/components/teacher/StudentPicker";
 import type { StudentOpenRequest } from "@/components/teacher/StudentList";
 import { NextLesson } from "@/components/teacher/NextLesson";
 import { NeedsYou } from "@/components/teacher/NeedsYou";
@@ -22,6 +20,7 @@ import {
   changeLesson,
   dismissNeedsYou,
   fetchBookings,
+  fetchGoogleMeetConnection,
   fetchSchedule,
   fetchStretches,
   fetchStudents,
@@ -75,8 +74,11 @@ import {
   shortDateLabel,
 } from "@/lib/teacher-calendar";
 
-// The timetable opens first. Fetch non-initial tabs and sign-in only when needed.
+// The timetable opens first. Fetch non-initial tabs, dialogs and sign-in only when needed.
 const { Component: AuthPanel } = deferred(() => import("@/components/AuthPanel").then((module) => module.AuthPanel), { waiting: "Loading…" });
+const { Component: LessonDetails, load: loadLessonDetails } = deferred(() => import("@/components/teacher/LessonDetails").then((module) => module.LessonDetails));
+const { Component: QuickAddLesson, load: loadQuickAddLesson } = deferred(() => import("@/components/teacher/QuickAddLesson").then((module) => module.QuickAddLesson));
+const { Component: StudentPicker, load: loadStudentPicker } = deferred(() => import("@/components/teacher/StudentPicker").then((module) => module.StudentPicker));
 const { Component: StudentList, load: loadStudentList } = deferred(() => import("@/components/teacher/StudentList").then((module) => module.StudentList), { waiting: "Loading…" });
 const { Component: TeacherSettings, load: loadTeacherSettings } = deferred(() => import("@/components/teacher/TeacherSettings").then((module) => module.TeacherSettings), { waiting: "Loading…" });
 const { Component: TeacherAccountProfile, load: loadTeacherAccountProfile } = deferred(() => import("@/components/teacher/TeacherAccountProfile").then((module) => module.TeacherAccountProfile), { waiting: "Loading…" });
@@ -117,6 +119,17 @@ export function TeacherSchedule() {
   const [dayControlHost, setDayControlHost] = useState<HTMLDivElement | null>(null);
   const [exactHost, setExactHost] = useState<HTMLDivElement | null>(null);
   const [activeTab, setActiveTab] = useState<TeacherTab>("week");
+  const [studentsMounted, setStudentsMounted] = useState(false);
+  const [settingsMounted, setSettingsMounted] = useState(false);
+  useEffect(() => {
+    if (activeTab === "students") setStudentsMounted(true);
+    else if (activeTab === "settings") setSettingsMounted(true);
+  }, [activeTab]);
+  const warmDialogs = useCallback(() => {
+    void loadLessonDetails().catch(() => {});
+    void loadQuickAddLesson().catch(() => {});
+    void loadStudentPicker().catch(() => {});
+  }, []);
   const [expressionEditing, setExpressionEditing] = useState(false);
   const revealExpressionDraft = useCallback(() => setActiveTab("expressions"), []);
   const [hoursMode, setHoursMode] = useState<HoursMode>(null);
@@ -281,6 +294,8 @@ export function TeacherSchedule() {
     setMe(null);
     setInitialised(false);
     setActiveTab("week");
+    setStudentsMounted(false);
+    setSettingsMounted(false);
     setExpressionEditing(false);
     setHoursMode(null);
     setQuickAdd(null);
@@ -487,6 +502,18 @@ export function TeacherSchedule() {
     window.addEventListener("homework-returned", returned);
     return () => window.removeEventListener("homework-returned", returned);
   }, [reloadStudents]);
+
+  // Read Meet connection status quietly for NeedsYou without eagerly mounting Settings.
+  useEffect(() => {
+    if (!token || readSession() !== token) return;
+    let active = true;
+    fetchGoogleMeetConnection(token)
+      .then((connection) => {
+        if (active && readSession() === token) setMeet(connection);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [token]);
 
   // A quiet read is a background refresh: if it fails, the lessons already on
   // screen stay, rather than giving way to an error she did not ask for.
@@ -1516,7 +1543,7 @@ export function TeacherSchedule() {
             {lessonInspector}
           </>
         ) : (
-          <div className="teacher-week-layout">
+          <div className="teacher-week-layout" onFocus={warmDialogs} onPointerEnter={warmDialogs}>
             <div className="teacher-week-main">{weekSection}</div>
             <aside className="teacher-week-rail" aria-label="Lesson details and overview">
               {showDesktopRail ? lessonInspector : null}
@@ -1554,6 +1581,7 @@ export function TeacherSchedule() {
         )
       ) : null}
       <div className="teacher-tab-view" hidden={activeTab !== "students"}>
+      {studentsMounted || activeTab === "students" ? (
       <StudentList
         active={activeTab === "students"}
         token={token}
@@ -1581,6 +1609,7 @@ export function TeacherSchedule() {
           void reloadBookings(true);
         }}
       />
+      ) : null}
       </div>
       <div className="teacher-tab-view" hidden={activeTab !== "receipts"}>
         {activeTab === "receipts" ? (
@@ -1593,10 +1622,11 @@ export function TeacherSchedule() {
         ) : null}
       </div>
       <div className="teacher-tab-view" hidden={activeTab !== "settings"}>
+        {settingsMounted || activeTab === "settings" ? (
         <div className="teacher-settings-page">
           <div className="teacher-account-layout">
             {me ? <TeacherAccountProfile token={token} student={me} disabled={savingDays || savingOnline || savingHours} onBusyChange={setAccountBusy} onStudentChange={setMe} onSignOut={signOut} /> : null}
-            <TeacherMeetConnection token={token} onConnectionChange={setMeet} />
+            <TeacherMeetConnection token={token} initialConnection={meet} onConnectionChange={setMeet} />
           </div>
           {activeTab === "settings" ? (
             <TeacherSettings
@@ -1609,6 +1639,7 @@ export function TeacherSchedule() {
             />
           ) : null}
         </div>
+        ) : null}
       </div>
       <div className="teacher-tab-view" hidden={activeTab !== "expressions"}>
         {activeTab === "expressions" || expressionEditing ? <ExpressionsTab accountId={me?.id ?? "teacher"} key={token} onEditingChange={setExpressionEditing} onReveal={revealExpressionDraft} token={token} /> : null}

@@ -630,7 +630,14 @@ async function lessonLocation(page, name, location) {
   );
 }
 
+const qaShard = process.env.QA_SHARD ?? "";
+if (qaShard && !["1/2", "2/2"].includes(qaShard)) {
+  throw new Error(`Unsupported QA_SHARD: ${qaShard}`);
+}
+const runPart = (part) => !qaShard || qaShard === `${part}/2`;
+
 try {
+  if (runPart(1)) {
   // Edit a price from the timetable panel or phone dialog. Cancelling
   // restores focus, and saving posts only this date at its displayed price.
   for (const width of [1280, 390]) {
@@ -1646,7 +1653,9 @@ try {
   await noOverflow(page);
   assert.deepEqual(state.errors, []);
   await page.close();
+  }
 
+  if (runPart(2)) {
   const mobile = await fixture(390);
   // A phone's day scrolls in its own box, opening at her first teaching hour
   // or the day's first lesson, whichever is earlier: Monday at 10:00, ahead
@@ -2402,8 +2411,9 @@ try {
   await expect(student.page.locator(".teacher-workspace")).toHaveCount(0);
   assert.deepEqual(student.state.writes, []);
   await student.page.close();
+  }
   console.log(
-    "Teacher calendar passed at 1280 and 390px: online-only days, extra hours, visible locations in 60/90-minute blocks, drag/keyboard/touch hours and time off, day-off switches, weekly lunch, past weeks, failed and coalesced saves, protected exceptions, exact hours, drafts, Porto moves, attendance, cancellation, student cards with their checks, invites and profiles, free prices, paid by hand and refunds, teacher email/password links and verified session renewal, and the access gate.",
+    `Teacher calendar passed${qaShard ? ` (shard ${qaShard})` : ""} at 1280 and 390px: online-only days, extra hours, visible locations in 60/90-minute blocks, drag/keyboard/touch hours and time off, day-off switches, weekly lunch, past weeks, failed and coalesced saves, protected exceptions, exact hours, drafts, Porto moves, attendance, cancellation, student cards with their checks, invites and profiles, free prices, paid by hand and refunds, teacher email/password links and verified session renewal, and the access gate.`,
   );
 } finally {
   await browser.close();

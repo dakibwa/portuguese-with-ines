@@ -1,4 +1,4 @@
-import { EXTRA_HOURS_NOTE, availabilityRevisionSql, calendarExceptions, computeAvailability, loadTeachingHours, inTimeOff, isSlotBookable, listLessonTypes, loadLessonType, loadSettings, normaliseBlockedSpans, normaliseOnlineOnlyPeriods, onlineOnlyProblem } from "./availability.mjs";
+import { EXTRA_HOURS_NOTE, LESSON_TYPES_SQL, SETTINGS_SQL, availabilityRevisionSql, calendarExceptions, computeAvailability, loadTeachingHours, inTimeOff, isSlotBookable, loadLessonType, loadSettings, normaliseBlockedSpans, normaliseOnlineOnlyPeriods, onlineOnlyProblem, parseSettingsRows } from "./availability.mjs";
 import {
   OPEN_ENDED_HORIZON_WEEKS,
   SERIES_LENGTHS,
@@ -97,7 +97,7 @@ import { buildMonthlyStatement, renderMonthlyStatementHtml } from "./statement.m
 import { ExpressionProblem, expressionsRequest } from "./expressions.mjs";
 import { approvedTranslations, pendingTranslationCount, submitTranslation, translationsMissing, translationsReview } from "./expression-translations.mjs";
 import { HomeworkProblem, HOMEWORK_PHOTO_BODY_LIMIT, deleteHomework, teacherHomework, studentHomework, homeworkReturns, notifyHomeworkSubmissions, studentNotes, saveStudentPlan } from "./homework.mjs";
-import { closedExpressions, expressionOfTheWeek, expressionsOpenToStudents, pickExpression, studentExpressions } from "./student-expressions.mjs";
+import { PUBLISHED_EXPRESSIONS_SQL, closedExpressions, expressionOfTheWeek, expressionsOpenToStudents, formatExpressionOfTheWeek, pickExpression, studentExpressions } from "./student-expressions.mjs";
 import { findRecurringCode, studentRates, studentLessonType, lessonPriceSnapshot, lessonPriceSnapshotSql, studentTypePriceSql, priceForMove, teacherRate, withDerived, rateLimitAddress, takeRateLimit, recentBookingUsage, bookingBudget, prepareBookingMarkers } from "./rates.mjs";
 import { nifProblem, normaliseNif } from "./nif.mjs";
 import { DOMESTIC_VAT, connectionCountry, countryName, normaliseCountry, receiptVat } from "./residence.mjs";
@@ -1764,64 +1764,84 @@ async function sendDormantInvite(env, { student, settings, words, owner, apiOrig
  * Her students at a glance: who is in, who has a card, what comes next. With
  * `studentId`, only that one, for a reply about them. The reads run together.
  */
-async function teacherStudentList(env, studentId = null) {
+async function teacherStudentList(env, studentId = null, { includeMeta = false } = {}) {
   const now = new Date().toISOString();
-  const [{ results }, { results: declinedRows }, { results: rates }] = await Promise.all([
+  const batch = [
     env.DB.prepare(
       `SELECT s.id, s.name, s.email, s.phone, COALESCE(s.nif, '') AS nif, COALESCE(s.residence_country, '') AS residence, s.created_at, COALESCE(s.mark, '') AS mark, s.awaiting_welcome,
-         ${dormantSql("s")} AS dormant, s.dormant_emailed_at, s.dormant_unsubscribed_at,
+         s.dormant_at, s.last_login_at, s.dormant_emailed_at, s.dormant_unsubscribed_at,
          (COALESCE(s.stripe_customer_id, '') != '' AND COALESCE(s.stripe_payment_method, '') != '') AS has_card,
          s.card_consent_at,
-         (s.password_hash != '' OR s.google_sub IS NOT NULL OR s.last_login_at IS NOT NULL) AS signed_in,
-         (EXISTS (SELECT 1 FROM bookings b WHERE b.student_id = s.id AND b.status = 'confirmed')
-           OR (s.email NOT LIKE 'no-email:%' AND EXISTS (SELECT 1 FROM bookings b WHERE b.student_id IS NULL AND b.student_email = s.email AND b.status = 'confirmed'))) AS has_lessons,
-         (SELECT COUNT(*) FROM bookings b WHERE b.student_id = s.id AND b.status = 'confirmed' AND b.ends_at <= ?
-            AND b.attendance_status = 'expected') AS lessons_taught,
-         (SELECT COALESCE(SUM(l.duration_minutes), 0) FROM bookings b JOIN lesson_types l ON l.id = b.lesson_type_id
-            WHERE b.student_id = s.id AND b.status = 'confirmed' AND b.ends_at <= ?
-            AND b.attendance_status = 'expected') AS minutes_taught,
-         (SELECT MIN(b.starts_at) FROM bookings b WHERE b.student_id = s.id AND b.status = 'confirmed' AND b.ends_at > ?) AS next_lesson_at,
-         (SELECT COUNT(*) FROM bookings b WHERE b.student_id = s.id AND b.status = 'confirmed' AND b.ends_at > ?
-            AND b.added_by_teacher = 1 AND b.payment_status = 'not_required'
-            AND COALESCE(b.payment_consent_version, '') != '${PAID_BY_HAND_MARK}') AS unpaid_upcoming,
-         (SELECT COUNT(*) FROM booking_series bs WHERE bs.student_id = s.id AND bs.status = 'active' AND bs.paused_at IS NULL) AS weekly,
-         (SELECT COUNT(*) FROM booking_series bs WHERE bs.student_id = s.id AND bs.status = 'active' AND bs.paused_at IS NOT NULL) AS paused_weekly,
-         -- What a payment link could still ask them for: the lessons she added
-         -- that have begun, not paid by card or ticked paid by hand (2 November
-         -- 2026, Dan: everyone pays what is still open). Some were paid in cash
-         -- and never ticked, so she reads it as still to settle, not a debt.
-         (SELECT COUNT(*) FROM bookings b JOIN lesson_types l ON l.id = b.lesson_type_id
-            WHERE b.student_id = s.id AND b.starts_at <= ? AND ${CARD_LESSON_TERMS}) AS unpaid_past,
-         (SELECT COALESCE(SUM(${lessonCentsSql("b")}), 0) FROM bookings b JOIN lesson_types l ON l.id = b.lesson_type_id
-            WHERE b.student_id = s.id AND b.starts_at <= ? AND ${CARD_LESSON_TERMS}) AS unpaid_past_cents,
-         -- Their newest way in still unspent: a welcome, invite or payment link.
-         (SELECT MAX(created_at) FROM sign_in_links sl WHERE sl.student_id = s.id AND sl.expires_at > ?) AS invited_at
+         (s.password_hash != '' OR s.google_sub IS NOT NULL OR s.last_login_at IS NOT NULL) AS signed_in
        FROM students s WHERE ${studentLikeSql("s")}
          -- Accounts an old launch check registered are never students of hers.
          AND s.email NOT LIKE 'launch-check-%@example.invalid' AND (? IS NULL OR s.id = ?)
        ORDER BY s.name COLLATE NOCASE`
-    )
-      .bind(now, now, now, now, now, now, now, studentId, studentId)
-      .all(),
+    ).bind(studentId, studentId),
+    // Aggregate every booking metric once per student instead of running
+    // correlated subqueries per student row.
+    env.DB.prepare(
+      `SELECT b.student_id,
+         MAX(CASE WHEN b.status = 'confirmed' THEN 1 ELSE 0 END) AS has_confirmed,
+         SUM(CASE WHEN b.status = 'confirmed' AND b.ends_at <= ? AND b.attendance_status = 'expected' THEN 1 ELSE 0 END) AS lessons_taught,
+         COALESCE(SUM(CASE WHEN b.status = 'confirmed' AND b.ends_at <= ? AND b.attendance_status = 'expected' THEN l.duration_minutes ELSE 0 END), 0) AS minutes_taught,
+         MIN(CASE WHEN b.status = 'confirmed' AND b.ends_at > ? THEN b.starts_at END) AS next_lesson_at,
+         SUM(CASE WHEN b.status = 'confirmed' AND b.ends_at > ? AND b.added_by_teacher = 1 AND b.payment_status = 'not_required'
+           AND COALESCE(b.payment_consent_version, '') != '${PAID_BY_HAND_MARK}' THEN 1 ELSE 0 END) AS unpaid_upcoming,
+         SUM(CASE WHEN b.starts_at <= ? AND ${CARD_LESSON_TERMS} THEN 1 ELSE 0 END) AS unpaid_past,
+         COALESCE(SUM(CASE WHEN b.starts_at <= ? AND ${CARD_LESSON_TERMS} THEN ${lessonCentsSql("b")} ELSE 0 END), 0) AS unpaid_past_cents,
+         MAX(CASE WHEN b.status = 'confirmed' THEN b.ends_at END) AS max_confirmed_end,
+         MAX(CASE WHEN b.status = 'cancelled' THEN b.created_at END) AS max_cancelled_created
+       FROM bookings b JOIN lesson_types l ON l.id = b.lesson_type_id
+       WHERE b.student_id IS NOT NULL AND (? IS NULL OR b.student_id = ?)
+       GROUP BY b.student_id`
+    ).bind(now, now, now, now, now, now, studentId, studentId),
+    env.DB.prepare(
+      "SELECT DISTINCT student_email FROM bookings WHERE status = 'confirmed' AND student_id IS NULL"
+    ),
+    env.DB.prepare(
+      `SELECT student_id,
+         SUM(CASE WHEN paused_at IS NULL THEN 1 ELSE 0 END) AS weekly,
+         SUM(CASE WHEN paused_at IS NOT NULL THEN 1 ELSE 0 END) AS paused_weekly
+       FROM booking_series
+       WHERE status = 'active' AND (? IS NULL OR student_id = ?)
+       GROUP BY student_id`
+    ).bind(studentId, studentId),
+    env.DB.prepare(
+      `SELECT student_id, MAX(created_at) AS invited_at
+       FROM sign_in_links
+       WHERE expires_at > ? AND (? IS NULL OR student_id = ?)
+       GROUP BY student_id`
+    ).bind(now, studentId, studentId),
     /*
      * A saved card that was declined used to be an email to her and is now a
-     * card in Needs you until it is paid (16 October 2026, Dan). A card just
-     * added was one too, for a week, until 12 November 2026 (Dan: "doesn’t feel
-     * like it’s needed as a notification unless Ines needs to act"): their row
-     * says Card saved, and `Already paid` still takes a lesson off it.
+     * card in Needs you until it is paid (16 October 2026, Dan). Split into an
+     * indexed UNION so SQLite uses both payment_status and same_day_fee_status
+     * indexes instead of scanning bookings.
      */
     env.DB.prepare(
       `SELECT id, student_id, reference, starts_at, attendance_status, payment_status, same_day_fee_status,
          COALESCE(charged_cents, amount_cents) AS lesson_cents, same_day_fee_cents
-       FROM bookings WHERE student_id IS NOT NULL AND (payment_status = 'payment_due' OR same_day_fee_status = 'payment_due')
-         AND (? IS NULL OR student_id = ?)
+       FROM bookings
+       WHERE payment_status = 'payment_due' AND student_id IS NOT NULL AND (? IS NULL OR student_id = ?)
+       UNION
+       SELECT id, student_id, reference, starts_at, attendance_status, payment_status, same_day_fee_status,
+         COALESCE(charged_cents, amount_cents) AS lesson_cents, same_day_fee_cents
+       FROM bookings
+       WHERE same_day_fee_status = 'payment_due' AND student_id IS NOT NULL AND (? IS NULL OR student_id = ?)
        ORDER BY starts_at`
-    ).bind(studentId, studentId).all(),
+    ).bind(studentId, studentId, studentId, studentId),
     env.DB.prepare("SELECT student_id, duration_minutes, amount_cents FROM student_recurring_rates WHERE ? IS NULL OR student_id = ?")
-      .bind(studentId, studentId).all()
-  ]);
+      .bind(studentId, studentId),
+    ...(includeMeta ? [env.DB.prepare("SELECT key, value FROM settings")] : [])
+  ];
+  const [studentsRes, bookingStatsRes, legacyEmailsRes, seriesStatsRes, invitesRes, declinedRes, ratesRes, settingsRes] = await env.DB.batch(batch);
+  const bookingStats = new Map((bookingStatsRes?.results ?? []).map((row) => [row.student_id, row]));
+  const legacyEmails = new Set((legacyEmailsRes?.results ?? []).map((row) => row.student_email));
+  const seriesStats = new Map((seriesStatsRes?.results ?? []).map((row) => [row.student_id, row]));
+  const invites = new Map((invitesRes?.results ?? []).map((row) => [row.student_id, row.invited_at]));
   const declined = {};
-  for (const row of declinedRows ?? []) {
+  for (const row of declinedRes?.results ?? []) {
     const list = (declined[row.student_id] ??= []);
     if (row.payment_status === "payment_due") {
       list.push({ bookingId: row.id, reference: row.reference, startsAt: row.starts_at, amountCents: row.lesson_cents ?? null,
@@ -1832,38 +1852,57 @@ async function teacherStudentList(env, studentId = null) {
     }
   }
   const own = {};
-  for (const rate of rates ?? []) (own[rate.student_id] ??= {})[rate.duration_minutes] = rate.amount_cents;
-  return (results ?? []).map((row) => ({
-    id: row.id,
-    name: row.name,
-    email: hasEmail(row) ? row.email : "",
-    phone: row.phone,
-    nif: row.nif ?? "",
-    residence: row.residence ?? "",
-    mark: row.mark ?? "",
-    signedIn: Boolean(row.signed_in),
-    awaitingWelcome: Boolean(row.awaiting_welcome) && !row.signed_in,
-    hasCard: Boolean(row.has_card),
-    hasLessons: Boolean(row.has_lessons),
-    lessonsTaught: Number(row.lessons_taught ?? 0),
-    minutesTaught: Number(row.minutes_taught ?? 0),
-    cardForAllLessons: Boolean(row.has_card && row.card_consent_at),
-    nextLessonAt: row.next_lesson_at ?? null,
-    unpaidUpcoming: Number(row.unpaid_upcoming ?? 0),
-    unpaidPast: Number(row.unpaid_past ?? 0),
-    unpaidPastCents: Number(row.unpaid_past_cents ?? 0),
-    invitedAt: row.invited_at ?? null,
-    weekly: Number(row.weekly ?? 0),
-    pausedWeekly: Number(row.paused_weekly ?? 0),
-    dormant: Boolean(row.dormant),
-    dormantEmailedAt: row.dormant_emailed_at ?? null,
-    dormantUnsubscribedAt: row.dormant_unsubscribed_at ?? null,
-    // What they pay, a 90-minute price derived from a 60-minute one included,
-    // and the prices set for them, which is what she edits.
-    prices: withDerived(own[row.id] ?? {}),
-    ownPrices: own[row.id] ?? {},
-    cardDeclined: declined[row.id] ?? []
-  }));
+  for (const rate of ratesRes?.results ?? []) (own[rate.student_id] ??= {})[rate.duration_minutes] = rate.amount_cents;
+  const students = (studentsRes?.results ?? []).map((row) => {
+    const stats = bookingStats.get(row.id);
+    const run = seriesStats.get(row.id);
+    const dormant = Boolean(
+      row.dormant_at &&
+      (!row.last_login_at || row.last_login_at <= row.dormant_at) &&
+      !(stats?.max_confirmed_end && stats.max_confirmed_end > row.dormant_at) &&
+      !(stats?.max_cancelled_created && stats.max_cancelled_created > row.dormant_at)
+    );
+    const hasLessons = Boolean(stats?.has_confirmed || (hasEmail(row) && legacyEmails.has(row.email)));
+    return {
+      id: row.id,
+      name: row.name,
+      email: hasEmail(row) ? row.email : "",
+      phone: row.phone,
+      nif: row.nif ?? "",
+      residence: row.residence ?? "",
+      mark: row.mark ?? "",
+      signedIn: Boolean(row.signed_in),
+      awaitingWelcome: Boolean(row.awaiting_welcome) && !row.signed_in,
+      hasCard: Boolean(row.has_card),
+      hasLessons,
+      lessonsTaught: Number(stats?.lessons_taught ?? 0),
+      minutesTaught: Number(stats?.minutes_taught ?? 0),
+      cardForAllLessons: Boolean(row.has_card && row.card_consent_at),
+      nextLessonAt: stats?.next_lesson_at ?? null,
+      unpaidUpcoming: Number(stats?.unpaid_upcoming ?? 0),
+      unpaidPast: Number(stats?.unpaid_past ?? 0),
+      unpaidPastCents: Number(stats?.unpaid_past_cents ?? 0),
+      invitedAt: invites.get(row.id) ?? null,
+      weekly: Number(run?.weekly ?? 0),
+      pausedWeekly: Number(run?.paused_weekly ?? 0),
+      dormant,
+      dormantEmailedAt: row.dormant_emailed_at ?? null,
+      dormantUnsubscribedAt: row.dormant_unsubscribed_at ?? null,
+      // What they pay, a 90-minute price derived from a 60-minute one included,
+      // and the prices set for them, which is what she edits.
+      prices: withDerived(own[row.id] ?? {}),
+      ownPrices: own[row.id] ?? {},
+      cardDeclined: declined[row.id] ?? []
+    };
+  });
+  if (!includeMeta) return students;
+  const allSettings = settingsRes?.results ?? [];
+  const dismissedRow = allSettings.find((row) => row.key === DISMISSED_SETTING);
+  return {
+    students,
+    settings: parseSettingsRows(env, allSettings.filter((row) => row.key !== DISMISSED_SETTING)),
+    dismissed: parseDismissedNotices(dismissedRow?.value)
+  };
 }
 
 /*
@@ -2549,12 +2588,34 @@ async function answer(request, env, ctx) {
       } });
     }
     if (request.method === "GET" && path === "/lesson-types") {
-      // The page adapts without a rebuild when saved-card charging or self-serve settings change.
-      const [settings, lessonTypes] = await Promise.all([loadSettings(env), listLessonTypes(env)]);
+      // Read settings, lesson types, and published expressions in a single D1
+      // batch round-trip instead of two sequential waves.
+      const wantsExpressions = Boolean(tutorOf(env).features?.expressions);
+      let settings;
+      let lessonTypes;
+      let expressionRows = null;
+      try {
+        const batchResults = await env.DB.batch([
+          env.DB.prepare(SETTINGS_SQL),
+          env.DB.prepare(LESSON_TYPES_SQL),
+          ...(wantsExpressions ? [env.DB.prepare(PUBLISHED_EXPRESSIONS_SQL)] : [])
+        ]);
+        settings = parseSettingsRows(env, batchResults[0]?.results);
+        lessonTypes = batchResults[1]?.results ?? [];
+        expressionRows = wantsExpressions ? (batchResults[2]?.results ?? []) : null;
+      } catch (error) {
+        if (!wantsExpressions || !/no such table/i.test(String(error?.message ?? error))) throw error;
+        const [settingsRes, typesRes] = await env.DB.batch([
+          env.DB.prepare(SETTINGS_SQL),
+          env.DB.prepare(LESSON_TYPES_SQL)
+        ]);
+        settings = parseSettingsRows(env, settingsRes?.results);
+        lessonTypes = typesRes?.results ?? [];
+      }
       const openExpressions = expressionsOpenToStudents(env, settings);
       const weeklyExpression =
-        tutorOf(env).features?.expressions && openExpressions
-          ? await expressionOfTheWeek(env.DB, new Date(), homeZone())
+        wantsExpressions && openExpressions && expressionRows
+          ? formatExpressionOfTheWeek(expressionRows, new Date(), homeZone())
           : null;
       return json(
         {
@@ -3771,23 +3832,27 @@ async function handleHealth(request, env) {
   let teacherEmail = env.TEACHER_EMAIL || "";
   let settings = null;
   try {
-    const row = await env.DB.prepare("SELECT COUNT(*) AS count FROM lesson_types WHERE active = 1").first();
-    lessonTypes = row?.count ?? 0;
     // Sign-up writes nif (migration 0017), every Google sign-in and password
     // reset writes email_verified_at (0020), receipts read where a student
     // lives (0039), reliability hardening adds dispute/refund, backoff,
     // lease, opt-out and erasure schema (0040), and self-serve/QoL adds notes,
     // waivers, policy snapshots, pause, waitlist, calendar feed and snippets (0041).
-    await env.DB.prepare("SELECT nif, email_verified_at, residence_country, residence_set_by, dormant_unsubscribed_at, erased_at, calendar_feed_token FROM students LIMIT 0").first();
-    await env.DB.prepare("SELECT price_override, refunded_cents, same_day_fee_refunded_cents, teacher_note, unpaid_followup_sent_at, waived_at, same_day_fee_waived_at, notice_hours, agreed_same_day_fee_cents, agreed_no_show_fee_cents, no_show_undone_at FROM bookings LIMIT 0").first();
-    await env.DB.prepare("SELECT paused_at, paused_until FROM booking_series LIMIT 0").first();
-    await env.DB.prepare("SELECT stretch_id FROM availability_exceptions LIMIT 0").first();
-    await env.DB.prepare("SELECT attempts, next_retry_at FROM email_log LIMIT 0").first();
-    await env.DB.prepare("SELECT id FROM booking_disputes LIMIT 0").first();
-    await env.DB.prepare("SELECT name FROM sweep_leases LIMIT 0").first();
-    await env.DB.prepare("SELECT id FROM waitlist_entries LIMIT 0").first();
-    await env.DB.prepare("SELECT id FROM teacher_snippets LIMIT 0").first();
-    settings = await loadSettings(env);
+    // Batch all read-only schema probes + settings into one D1 round-trip.
+    const batchResults = await env.DB.batch([
+      env.DB.prepare("SELECT COUNT(*) AS count FROM lesson_types WHERE active = 1"),
+      env.DB.prepare("SELECT nif, email_verified_at, residence_country, residence_set_by, dormant_unsubscribed_at, erased_at, calendar_feed_token FROM students LIMIT 0"),
+      env.DB.prepare("SELECT price_override, refunded_cents, same_day_fee_refunded_cents, teacher_note, unpaid_followup_sent_at, waived_at, same_day_fee_waived_at, notice_hours, agreed_same_day_fee_cents, agreed_no_show_fee_cents, no_show_undone_at FROM bookings LIMIT 0"),
+      env.DB.prepare("SELECT paused_at, paused_until FROM booking_series LIMIT 0"),
+      env.DB.prepare("SELECT stretch_id FROM availability_exceptions LIMIT 0"),
+      env.DB.prepare("SELECT attempts, next_retry_at FROM email_log LIMIT 0"),
+      env.DB.prepare("SELECT id FROM booking_disputes LIMIT 0"),
+      env.DB.prepare("SELECT name FROM sweep_leases LIMIT 0"),
+      env.DB.prepare("SELECT id FROM waitlist_entries LIMIT 0"),
+      env.DB.prepare("SELECT id FROM teacher_snippets LIMIT 0"),
+      env.DB.prepare(SETTINGS_SQL)
+    ]);
+    lessonTypes = batchResults[0]?.results?.[0]?.count ?? 0;
+    settings = parseSettingsRows(env, batchResults[10]?.results);
     teacherEmail = env.TEACHER_EMAIL || settings.teacherEmail;
   } catch {
     missing.push("schema");
@@ -3855,38 +3920,40 @@ async function handleAvailability(request, env, url, teacher = false) {
       }
     : null;
 
-  // Run the read-only D1 lookups together so a normal calendar load pays one
-  // database round trip instead of four serial ones.
-  const [lessonType, settings, student, ignoreBookingId, rules, exceptions, booked] = await Promise.all([
-    loadLessonType(env, lessonTypeId),
-    loadSettings(env),
-    teacher ? null : currentStudent(request, env),
-    teacher ? null : readManageToken(url.searchParams.get("manage") ?? "", env.BOOKING_TOKEN_SECRET),
-    canPrefetch
-      ? env.DB.prepare("SELECT weekday, start_minute, last_start_minute FROM availability_rules WHERE active = 1").all()
-      : null,
-    canPrefetch
-      ? env.DB.prepare(
-          `SELECT date, weekday, kind, start_minute, end_minute, note FROM availability_exceptions
-           WHERE (date BETWEEN ? AND ?) OR weekday IS NOT NULL`
-        )
-          .bind(queryStart, toKey)
-          .all()
-      : null,
-    canPrefetch
-      ? env.DB.prepare(
-          `SELECT id, series_id, student_id, status, starts_at, ends_at FROM bookings
-           WHERE ends_at > ? AND starts_at < ?
-             AND (status = 'confirmed' OR (status = 'pending_payment' AND hold_expires_at > ?))`
-        )
-          .bind(
+  // Run all read-only D1 lookups in a single batch round-trip alongside
+  // auth/token verification so a normal calendar load pays one D1 RTT.
+  const dbStatements = [
+    env.DB.prepare("SELECT * FROM lesson_types WHERE id = ? AND active = 1").bind(lessonTypeId),
+    env.DB.prepare(SETTINGS_SQL),
+    ...(canPrefetch
+      ? [
+          env.DB.prepare("SELECT weekday, start_minute, last_start_minute FROM availability_rules WHERE active = 1"),
+          env.DB.prepare(
+            `SELECT date, weekday, kind, start_minute, end_minute, note FROM availability_exceptions
+             WHERE (date BETWEEN ? AND ?) OR weekday IS NOT NULL`
+          ).bind(queryStart, toKey),
+          env.DB.prepare(
+            `SELECT id, series_id, student_id, status, starts_at, ends_at FROM bookings
+             WHERE ends_at > ? AND starts_at < ?
+               AND (status = 'confirmed' OR (status = 'pending_payment' AND hold_expires_at > ?))`
+          ).bind(
             new Date(bookedWindow.startMs).toISOString(),
             new Date(bookedWindow.endMs).toISOString(),
             now.toISOString()
           )
-          .all()
-      : null
+        ]
+      : [])
+  ];
+  const [dbBatch, student, ignoreBookingId] = await Promise.all([
+    env.DB.batch(dbStatements),
+    teacher ? null : currentStudent(request, env),
+    teacher ? null : readManageToken(url.searchParams.get("manage") ?? "", env.BOOKING_TOKEN_SECRET)
   ]);
+  const lessonType = dbBatch[0]?.results?.[0] ?? null;
+  const settings = parseSettingsRows(env, dbBatch[1]?.results);
+  const rules = canPrefetch ? dbBatch[2] : null;
+  const exceptions = canPrefetch ? dbBatch[3] : null;
+  const booked = canPrefetch ? dbBatch[4] : null;
   if (!lessonType) return fail("That lesson type is not available.", 400, request, env);
   if (!validRange) return fail("Invalid date range.", 400, request, env);
 
@@ -7218,40 +7285,41 @@ async function handleMe(request, env) {
   const student = await currentStudent(request, env);
   if (!student) return fail("Please sign in.", 401, request, env);
 
-  // The settings, lessons and weekly runs are read at once rather than one
-  // after another: Your lessons waits on this reply.
+  // The settings, lessons and weekly runs are read in one D1 batch round-trip
+  // rather than separate queries: Your lessons waits on this reply.
   const now = new Date();
-  const [settings, { results }, { results: seriesRows }, { results: outstandingRows }] = await Promise.all([
-    loadSettings(env),
+  const meBatch = [
+    env.DB.prepare(SETTINGS_SQL),
     env.DB.prepare(
       `SELECT b.*, l.name AS lesson_name, l.duration_minutes, l.price_cents
        FROM bookings b JOIN lesson_types l ON l.id = b.lesson_type_id
        WHERE b.student_id = ? AND EXISTS (SELECT 1 FROM students s WHERE s.id = b.student_id AND s.session_version = ?) ORDER BY b.starts_at DESC`
-    )
-      .bind(student.id, student.session_version ?? 0)
-      .all(),
+    ).bind(student.id, student.session_version ?? 0),
     // Only what the page needs to say "this repeats, and here is how to stop it".
     env.DB.prepare(
       `SELECT s.id, s.weekday, s.minute_of_day, s.paused_at, s.paused_until FROM booking_series s
        WHERE s.student_id = ? AND s.status = 'active'
          AND EXISTS (SELECT 1 FROM students owner WHERE owner.id = s.student_id AND owner.session_version = ?)`
-    )
-      .bind(student.id, student.session_version ?? 0)
-      .all(),
-    // Lessons Inês added that they have had and a card can still pay for
-    // (11 November 2026, Dan: "pay for any outstanding lessons"), oldest
-    // first, offered on Your lessons; the preview and approval check each again.
-    isStudentLike(student)
-      ? env.DB.prepare(
-        `SELECT b.id FROM bookings b JOIN lesson_types l ON l.id = b.lesson_type_id
-         WHERE b.starts_at <= ? AND ${CARD_LESSON_SQL}
-           AND EXISTS (SELECT 1 FROM students s WHERE s.id = b.student_id AND s.session_version = ?)
-         ORDER BY b.starts_at LIMIT ${MAX_CARD_LESSONS}`
-      )
-        .bind(now.toISOString(), student.id, student.session_version ?? 0)
-        .all()
-      : { results: [] }
-  ]);
+    ).bind(student.id, student.session_version ?? 0),
+    ...(isStudentLike(student)
+      ? [
+          // Lessons Inês added that they have had and a card can still pay for
+          // (11 November 2026, Dan: "pay for any outstanding lessons"), oldest
+          // first, offered on Your lessons; the preview and approval check each again.
+          env.DB.prepare(
+            `SELECT b.id FROM bookings b JOIN lesson_types l ON l.id = b.lesson_type_id
+             WHERE b.starts_at <= ? AND ${CARD_LESSON_SQL}
+               AND EXISTS (SELECT 1 FROM students s WHERE s.id = b.student_id AND s.session_version = ?)
+             ORDER BY b.starts_at LIMIT ${MAX_CARD_LESSONS}`
+          ).bind(now.toISOString(), student.id, student.session_version ?? 0)
+        ]
+      : [])
+  ];
+  const [settingsRes, bookingsRes, seriesRes, outstandingRes] = await env.DB.batch(meBatch);
+  const settings = parseSettingsRows(env, settingsRes?.results);
+  const results = bookingsRes?.results;
+  const seriesRows = seriesRes?.results;
+  const outstandingRows = isStudentLike(student) ? outstandingRes?.results : [];
 
   /*
    * Book again is asked only of the soonest few cancelled lessons to come,
@@ -7443,15 +7511,17 @@ async function handleStatementResponse(request, env, url, student) {
     ? zonedToUtc(month.year + 1, 1, 1, 0, homeZone())
     : zonedToUtc(month.year, month.month + 1, 1, 0, homeZone());
 
-  const [{ results }, settings] = await Promise.all([
+  const [bookingsRes, settingsRes] = await env.DB.batch([
     env.DB.prepare(
       `SELECT b.*, l.duration_minutes, l.price_cents, COALESCE(s.nif, '') AS student_nif, COALESCE(s.residence_country, '') AS student_residence
        FROM bookings b JOIN lesson_types l ON l.id = b.lesson_type_id LEFT JOIN students s ON s.id = b.student_id
        WHERE b.student_id = ? AND b.starts_at >= ? AND b.starts_at < ? AND b.status IN ('confirmed', 'cancelled')
        ORDER BY b.starts_at ASC`
-    ).bind(student.id, from.toISOString(), to.toISOString()).all(),
-    loadSettings(env)
+    ).bind(student.id, from.toISOString(), to.toISOString()),
+    env.DB.prepare(SETTINGS_SQL)
   ]);
+  const results = bookingsRes?.results;
+  const settings = parseSettingsRows(env, settingsRes?.results);
 
   const statement = buildMonthlyStatement({
     year: month.year,
@@ -7538,15 +7608,17 @@ async function handleStudentCalendarFeed(request, env, token) {
   }
 
   const now = new Date();
-  const [settings, { results }] = await Promise.all([
-    loadSettings(env),
+  const [settingsRes, bookingsRes] = await env.DB.batch([
+    env.DB.prepare(SETTINGS_SQL),
     env.DB.prepare(
       `SELECT b.*, l.name AS lesson_name, l.duration_minutes
        FROM bookings b JOIN lesson_types l ON l.id = b.lesson_type_id
        WHERE b.student_id = ? AND b.status = 'confirmed' AND b.ends_at >= ?
        ORDER BY b.starts_at ASC LIMIT 200`
-    ).bind(student.id, now.toISOString()).all()
+    ).bind(student.id, now.toISOString())
   ]);
+  const settings = parseSettingsRows(env, settingsRes?.results);
+  const results = bookingsRes?.results;
 
   const tutor = tutorOf(env);
   const events = await Promise.all((results ?? []).map(async (row) => {
@@ -9105,14 +9177,18 @@ const DISMISS_KEY = /^(changed|cancelled|first):[A-Za-z0-9_-]{1,64}:\d{1,15}$/;
 const DISMISS_KEEP_MS = 30 * 86400000;
 const DISMISS_KEEP_COUNT = 100;
 
-async function dismissedNotices(env) {
-  const row = await env.DB.prepare("SELECT value FROM settings WHERE key = ?").bind(DISMISSED_SETTING).first();
+function parseDismissedNotices(rawValue) {
   try {
-    const kept = JSON.parse(row?.value ?? "{}");
+    const kept = JSON.parse(rawValue ?? "{}");
     return kept && typeof kept === "object" && !Array.isArray(kept) ? Object.keys(kept).filter(key => DISMISS_KEY.test(key)) : [];
   } catch {
     return [];
   }
+}
+
+async function dismissedNotices(env) {
+  const row = await env.DB.prepare("SELECT value FROM settings WHERE key = ?").bind(DISMISSED_SETTING).first();
+  return parseDismissedNotices(row?.value);
 }
 
 /**
@@ -9327,12 +9403,18 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
 
   if (path === "/admin/expressions" || path.startsWith("/admin/expressions/")) {
     try {
-      const data = await expressionsRequest(env.DB, request.method, path, request.method === "POST" ? adminBody : {}, authorization);
-      // Her copy follows the same switch as the students' picker.
       if (path === "/admin/expressions" && request.method === "GET") {
-        data.openToStudents = expressionsOpenToStudents(env, await loadSettings(env));
-        data.pendingTranslations = await pendingTranslationCount(env.DB);
+        // Read expressions, settings, and pending translation count in parallel.
+        const [data, settings, pendingTranslations] = await Promise.all([
+          expressionsRequest(env.DB, request.method, path, {}, authorization),
+          loadSettings(env),
+          pendingTranslationCount(env.DB)
+        ]);
+        data.openToStudents = expressionsOpenToStudents(env, settings);
+        data.pendingTranslations = pendingTranslations;
+        return json(data, 200, request, env);
       }
+      const data = await expressionsRequest(env.DB, request.method, path, request.method === "POST" ? adminBody : {}, authorization);
       return json(data, path === "/admin/expressions" && request.method === "POST" ? 201 : 200, request, env);
     } catch (error) {
       if (error instanceof ExpressionProblem) return fail(error.message, error.status, request, env);
@@ -9374,8 +9456,10 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     // an older lesson with no account by their address, as her page matches them.
     const student = url.searchParams.get("student");
     // Each student's chosen splat travels with their lessons, so Inês sees it
-    // beside their name.
-    const bookingsQuery = env.DB.prepare(
+    // beside their name. Listing all valid statuses when reading the schedule
+    // lets SQLite use idx_bookings_window (status, starts_at) instead of a full
+    // table scan.
+    const bookingsStmt = env.DB.prepare(
       `SELECT b.*, l.name AS lesson_name, COALESCE(s.nif, '') AS student_nif, COALESCE(s.mark, '') AS student_mark,
          (COALESCE(s.awaiting_welcome, 0) = 1 AND COALESCE(s.password_hash, '') = '' AND s.google_sub IS NULL AND s.last_login_at IS NULL) AS student_awaiting_welcome,
          -- Whether the student has ever come in, so a free lesson she added
@@ -9391,46 +9475,51 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
            AND NOT EXISTS (SELECT 1 FROM bookings legacy WHERE legacy.student_id IS NULL AND legacy.student_email = b.student_email AND +legacy.status = 'confirmed' AND legacy.starts_at < b.starts_at)) AS first_lesson
        FROM bookings b
        JOIN lesson_types l ON l.id = b.lesson_type_id LEFT JOIN students s ON s.id = b.student_id
-       WHERE b.starts_at > ? ${student ? `AND (b.student_id = ? OR (b.student_id IS NULL
-         AND lower(trim(b.student_email)) = (SELECT lower(trim(email)) FROM students WHERE id = ?)))` : ""}
+       WHERE b.starts_at > ? ${student
+         ? `AND (b.student_id = ? OR (b.student_id IS NULL AND lower(trim(b.student_email)) = (SELECT lower(trim(email)) FROM students WHERE id = ?)))`
+         : `AND b.status IN ('confirmed', 'cancelled', 'pending_payment')`}
        ORDER BY b.starts_at`
-    )
-      .bind(from, ...(student ? [student, student] : []))
-      .all();
+    ).bind(from, ...(student ? [student, student] : []));
     // Payments to reconcile are her schedule's, not one student's history.
     if (student) {
-      const { results } = await bookingsQuery;
+      const { results } = await bookingsStmt.all();
       return json({ bookings: (results ?? []).map(withRealEmail) }, 200, request, env);
     }
     const cutoff = new Date(Date.now() - 23 * 3600000).toISOString();
     // A refund Stripe failed stays until a new cancellation replaces it: the
     // money is back with her, and only she can settle it with the student.
-    const [{ results }, { results: reconciliation }] = await Promise.all([
-      bookingsQuery,
-      env.DB.prepare(`SELECT id, reference, payment_status, same_day_fee_status, student_name, starts_at, stripe_payment_intent, same_day_fee_payment_intent FROM bookings
-      WHERE (payment_status = 'processing' AND (charge_started_at IS NULL OR charge_started_at < ?))
-         OR (same_day_fee_status = 'processing' AND (same_day_fee_started_at IS NULL OR same_day_fee_started_at < ?))
-         OR payment_status = 'disputed'
-         OR same_day_fee_status = 'disputed'
-         OR EXISTS (SELECT 1 FROM booking_refunds WHERE booking_id = bookings.id AND status IN ('pending', 'failed'))`)
-        .bind(cutoff, cutoff).all()
-    ]);
+    // Indexed UNION avoids a full table scan of bookings on every schedule load.
+    const reconcileCols = "id, reference, payment_status, same_day_fee_status, student_name, starts_at, stripe_payment_intent, same_day_fee_payment_intent";
+    const reconcileStmt = env.DB.prepare(
+      `SELECT ${reconcileCols} FROM bookings
+       WHERE payment_status IN ('processing', 'disputed')
+         AND (payment_status = 'disputed' OR charge_started_at IS NULL OR charge_started_at < ?)
+       UNION
+       SELECT ${reconcileCols} FROM bookings
+       WHERE same_day_fee_status IN ('processing', 'disputed')
+         AND (same_day_fee_status = 'disputed' OR same_day_fee_started_at IS NULL OR same_day_fee_started_at < ?)
+       UNION
+       SELECT b.id, b.reference, b.payment_status, b.same_day_fee_status, b.student_name, b.starts_at, b.stripe_payment_intent, b.same_day_fee_payment_intent
+       FROM booking_refunds r CROSS JOIN bookings b ON b.id = r.booking_id
+       WHERE r.status IN ('pending', 'failed')`
+    ).bind(cutoff, cutoff);
+    const [bookingsRes, reconcileRes] = await env.DB.batch([bookingsStmt, reconcileStmt]);
     // A lesson for a student with no email yet reads as having none, never as
     // the key that stands in for it.
-    return json({ bookings: (results ?? []).map(withRealEmail), manualPaymentReconciliation: reconciliation ?? [] }, 200, request, env);
+    return json({ bookings: (bookingsRes?.results ?? []).map(withRealEmail), manualPaymentReconciliation: reconcileRes?.results ?? [] }, 200, request, env);
   }
 
   if (request.method === "GET" && path === "/admin/availability") {
-    const [settings, rules, exceptions] = await Promise.all([
-      loadSettings(env),
-      env.DB.prepare("SELECT * FROM availability_rules ORDER BY weekday, start_minute").all(),
+    const [settingsRes, rules, exceptions] = await env.DB.batch([
+      env.DB.prepare(SETTINGS_SQL),
+      env.DB.prepare("SELECT * FROM availability_rules ORDER BY weekday, start_minute"),
       // Weekly blocks (lunch) too: the calendar has to show every time students
       // cannot book, not only the one-off dates.
       env.DB.prepare("SELECT * FROM availability_exceptions WHERE date >= ? OR weekday IS NOT NULL ORDER BY date")
         .bind(dateKey(new Date(), homeZone()))
-        .all()
     ]);
-    return json({ rules: rules.results ?? [], exceptions: calendarExceptions(exceptions.results ?? [], settings.slotIntervalMinutes), settings }, 200, request, env);
+    const settings = parseSettingsRows(env, settingsRes?.results);
+    return json({ rules: rules?.results ?? [], exceptions: calendarExceptions(exceptions?.results ?? [], settings.slotIntervalMinutes), settings }, 200, request, env);
   }
 
   if (request.method === "POST" && path === "/admin/online-only") {
@@ -9588,15 +9677,17 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     const to = (month.month === 12 ? zonedToUtc(month.year + 1, 1, 1, 0) : zonedToUtc(month.year, month.month + 1, 1, 0)).toISOString();
     // Read each charge once so this month's lines and the year's exemption
     // total reflect the same payments, even if a refund lands during the read.
-    const [{ results }, settings] = await Promise.all([
+    const [bookingsRes, settingsRes] = await env.DB.batch([
       env.DB.prepare(
         `SELECT b.*, l.duration_minutes, l.price_cents, COALESCE(s.nif, '') AS student_nif, COALESCE(s.residence_country, '') AS student_residence
          FROM bookings b JOIN lesson_types l ON l.id = b.lesson_type_id LEFT JOIN students s ON s.id = b.student_id
          WHERE b.starts_at >= ? AND b.starts_at < ? AND b.status IN ('confirmed', 'cancelled')
          ORDER BY b.starts_at`
-      ).bind(zonedToUtc(month.year, 1, 1, 0).toISOString(), zonedToUtc(month.year + 1, 1, 1, 0).toISOString()).all(),
-      loadSettings(env)
+      ).bind(zonedToUtc(month.year, 1, 1, 0).toISOString(), zonedToUtc(month.year + 1, 1, 1, 0).toISOString()),
+      env.DB.prepare(SETTINGS_SQL)
     ]);
+    const results = bookingsRes?.results;
+    const settings = parseSettingsRows(env, settingsRes?.results);
     const yearLines = receiptLines(results ?? [], new Date(), settings.noShowFeeCents);
     const receipts = yearLines.filter(line => line.lessonStartsAt >= from && line.lessonStartsAt < to);
     return json({
@@ -9616,10 +9707,9 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
 
   if (request.method === "GET" && path === "/admin/students") {
     // Homework waiting for her is read only while her pages show homework.
-    const [settings, students, { submissions }, dismissed] = await Promise.all([
-      loadSettings(env), teacherStudentList(env),
-      tutorOf(env).features?.homework ? homeworkReturns(env) : { submissions: [] },
-      dismissedNotices(env)
+    const [{ students, settings, dismissed }, { submissions }] = await Promise.all([
+      teacherStudentList(env, null, { includeMeta: true }),
+      tutorOf(env).features?.homework ? homeworkReturns(env) : { submissions: [] }
     ]);
     return json({ students: students.map(student => ({ ...student, homeworkToReview: submissions.filter(item => item.studentId === student.id) })), cardsAccepted: cardsTaken(env, settings),
       dismissed }, 200, request, env);
@@ -11650,13 +11740,14 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
   });
 
   if (request.method === "GET" && path === "/admin/settings") {
-    const [settings, { results: lessonTypes }] = await Promise.all([
-      loadSettings(env),
+    const [settingsRes, typesRes] = await env.DB.batch([
+      env.DB.prepare(SETTINGS_SQL),
       env.DB.prepare(
         "SELECT id, slug, name, description, duration_minutes, price_cents, sort_order, active FROM lesson_types ORDER BY sort_order, id"
-      ).all()
+      )
     ]);
-    return json({ settings: formatAdminSettings(settings), lessonTypes: lessonTypes ?? [] }, 200, request, env);
+    const settings = parseSettingsRows(env, settingsRes?.results);
+    return json({ settings: formatAdminSettings(settings), lessonTypes: typesRes?.results ?? [] }, 200, request, env);
   }
 
   if (request.method === "POST" && path === "/admin/settings") {

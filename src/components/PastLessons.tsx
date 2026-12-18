@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, CheckCircle2, ChevronDown, CircleX, FileText, Send } from "lucide-react";
-import { MonthlyReceiptModal } from "@/components/MonthlyReceiptModal";
+import { deferred } from "@/lib/deferred";
 import { readSession, type MyBooking } from "@/lib/auth-api";
 import { clockDiffersFromPorto, dateKeyIn, formatBookedLessonLabel, formatShortDay, formatSlotTime, formatTimeIn, portoDateKey } from "@/lib/booking-api";
 import { BOOKING_TIME_ZONE } from "@/lib/config";
@@ -11,6 +11,9 @@ import { HOMEWORK, IN_PERSON, LANGUAGE_CODE, TUTOR_NAME } from "@/lib/tutor";
 
 /** The latest few, then the rest on request, so a long history stays short. */
 const SHOWN = 6;
+const { Component: MonthlyReceiptModal, load: loadMonthlyReceiptModal } = deferred(
+  () => import("@/components/MonthlyReceiptModal").then((module) => module.MonthlyReceiptModal),
+);
 
 type Row = {
   key: string;
@@ -123,6 +126,8 @@ export function PastLessons({ bookings, clock, onOpenHomework, onOpenLesson, zon
         <button
           className="teacher-quiet past-lessons__receipts"
           onClick={() => setReceiptOpen(true)}
+          onFocus={() => void loadMonthlyReceiptModal().catch(() => {})}
+          onMouseEnter={() => void loadMonthlyReceiptModal().catch(() => {})}
           type="button"
         >
           <FileText size={14} aria-hidden="true" />

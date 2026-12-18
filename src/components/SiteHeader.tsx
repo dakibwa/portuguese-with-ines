@@ -46,6 +46,7 @@ export function SiteHeader({ currentPage = "other", bar }: SiteHeaderProps) {
           className="site-header__brand"
           aria-current={currentPage === "home" ? "page" : undefined}
           aria-label={`${BRAND}, home`}
+          prefetch={false}
         >
           <BrandWordmark priority className="header-wordmark" />
         </Link>

@@ -22,7 +22,9 @@ let beforeRun = null;
 const DB = {
   prepare(sql) {
     let args = [];
+    const isRead = /^\s*SELECT\b/i.test(sql);
     const statement = {
+      isRead,
       bind(...values) { args = values; return statement; },
       first() { return db.prepare(sql).get(...args) ?? null; },
       all() { return { results: db.prepare(sql).all(...args) }; },
@@ -32,7 +34,7 @@ const DB = {
   },
   async batch(statements) {
     db.exec("BEGIN");
-    try { const result = statements.map(statement => statement.run()); db.exec("COMMIT"); return result; }
+    try { const result = statements.map(statement => statement.isRead ? statement.all() : statement.run()); db.exec("COMMIT"); return result; }
     catch (error) { db.exec("ROLLBACK"); throw error; }
   },
 };

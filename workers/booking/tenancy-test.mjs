@@ -37,7 +37,9 @@ function database(seed = readFileSync(new URL("./seed.sql", import.meta.url), "u
   const DB = {
     prepare(sql) {
       let values = [];
+      const isRead = /^\s*SELECT\b/i.test(sql);
       const statement = {
+        isRead,
         bind(...args) { values = args; return statement; },
         first() { return db.prepare(sql).get(...values) ?? null; },
         all() { return { results: db.prepare(sql).all(...values) }; },
@@ -51,7 +53,7 @@ function database(seed = readFileSync(new URL("./seed.sql", import.meta.url), "u
     },
     async batch(statements) {
       db.exec("BEGIN");
-      try { const results = statements.map((statement) => statement.run()); db.exec("COMMIT"); return results; }
+      try { const results = statements.map((statement) => statement.isRead ? statement.all() : statement.run()); db.exec("COMMIT"); return results; }
       catch (error) { db.exec("ROLLBACK"); throw error; }
     }
   };

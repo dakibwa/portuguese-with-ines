@@ -2450,7 +2450,7 @@ async function checkTermsDialog(targetPage, opener) {
   // dialog is open (lessons, fonts) changes the page's height, and the browser
   // then clamps the scroll position: a slow CI run once read that as the
   // dialog moving the page (scrollY 80, then 43).
-  await targetPage.waitForLoadState("networkidle");
+  await targetPage.waitForLoadState("load");
   await targetPage.evaluate(async () => {
     await document.fonts.ready;
     await new Promise((resolve) => {
@@ -2462,7 +2462,7 @@ async function checkTermsDialog(targetPage, opener) {
         stable = height === previous ? stable + 1 : 0;
         previous = height;
         frames += 1;
-        if (stable >= 10 || frames >= 240) resolve();
+        if (stable >= 4 || frames >= 120) resolve();
         else requestAnimationFrame(check);
       };
       requestAnimationFrame(check);
@@ -2526,7 +2526,7 @@ async function waitForOrientation(targetPage) {
           stableFrames = Math.abs(currentY - previousY) < 0.5 ? stableFrames + 1 : 0;
           previousY = currentY;
           frames += 1;
-          if (stableFrames >= 4 || frames >= 120) resolve();
+          if (stableFrames >= 2 || frames >= 120) resolve();
           else requestAnimationFrame(check);
         };
         requestAnimationFrame(check);

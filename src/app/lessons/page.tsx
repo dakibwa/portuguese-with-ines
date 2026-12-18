@@ -51,7 +51,7 @@ export default function LessonsPage() {
           </div>
           <div className="lessons-closing__actions">
             <Link className="button button--coral button--compact" href="/book/?view=book" prefetch={false}>Book a lesson</Link>
-            <Link className="button button--outline-light button--compact" href="/faq#faq-payment">
+            <Link className="button button--outline-light button--compact" href="/faq#faq-payment" prefetch={false}>
               Payment questions
             </Link>
           </div>

@@ -257,9 +257,10 @@ export async function inTimeOff(env, startAt, endAt) {
   return spans.some(span => overlaps(start.getTime(), end.getTime(), span.start, span.end));
 }
 
-export async function loadSettings(env) {
-  // Her dismissed notices are read only where Needs you is (GET /admin/students).
-  const { results } = await env.DB.prepare("SELECT key, value FROM settings WHERE key <> 'needs_you_dismissed'").all();
+export const SETTINGS_SQL = "SELECT key, value FROM settings WHERE key <> 'needs_you_dismissed'";
+export const LESSON_TYPES_SQL = "SELECT id, slug, name, description, duration_minutes, price_cents FROM lesson_types WHERE active = 1 ORDER BY sort_order";
+
+export function parseSettingsRows(env, results) {
   const settings = Object.fromEntries((results ?? []).map((row) => [row.key, row.value]));
   const onlineOnlyPeriods = normaliseOnlineOnlyPeriods(JSON.parse(settings.online_only_periods ?? "[]"));
   if (!onlineOnlyPeriods) throw new Error("Online-only availability could not be read.");
@@ -300,14 +301,18 @@ export async function loadSettings(env) {
   };
 }
 
+export async function loadSettings(env) {
+  // Her dismissed notices are read only where Needs you is (GET /admin/students).
+  const { results } = await env.DB.prepare(SETTINGS_SQL).all();
+  return parseSettingsRows(env, results);
+}
+
 export async function loadLessonType(env, id) {
   return env.DB.prepare("SELECT * FROM lesson_types WHERE id = ? AND active = 1").bind(id).first();
 }
 
 export async function listLessonTypes(env) {
-  const { results } = await env.DB.prepare(
-    "SELECT id, slug, name, description, duration_minutes, price_cents FROM lesson_types WHERE active = 1 ORDER BY sort_order"
-  ).all();
+  const { results } = await env.DB.prepare(LESSON_TYPES_SQL).all();
   return results ?? [];
 }
 

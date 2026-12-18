@@ -42,6 +42,7 @@ function fixture() {
         async run() { await beforeOperation?.(sql); return statement.execute(); },
         execute() {
           executionFailure?.(sql);
+          if (/^\s*SELECT\b/i.test(sql)) return { results: db.prepare(sql).all(...values) };
           const result = db.prepare(sql).run(...values);
           return { meta: { changes: Number(result.changes) } };
         }

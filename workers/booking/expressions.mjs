@@ -7,11 +7,16 @@ const fields = {
   expression: 240, meaningPt: 2000, meaningEn: 2000, literalEn: 500,
   notes: 2000, sourceUrl: 2048, imageUrl: 2048, imageAlt: 240,
 };
+export const EXPRESSION_SELECT_PREFIXED = `e.id, e.expression, e.meaning_pt AS meaningPt, e.meaning_en AS meaningEn,
+  e.literal_en AS literalEn, e.examples, e.notes, e.source_url AS sourceUrl, e.tags,
+  e.image_url AS imageUrl, e.image_alt AS imageAlt, e.published, e.sort_order AS sortOrder,
+  e.created_at AS createdAt, e.updated_at AS updatedAt`;
 const select = `SELECT id, expression, meaning_pt AS meaningPt, meaning_en AS meaningEn,
   literal_en AS literalEn, examples, notes, source_url AS sourceUrl, tags,
   image_url AS imageUrl, image_alt AS imageAlt, published, sort_order AS sortOrder,
   created_at AS createdAt, updated_at AS updatedAt FROM expressions`;
-const unpack = (row) => ({ ...row, examples: JSON.parse(row.examples), tags: JSON.parse(row.tags) });
+export const unpackExpression = (row) => ({ ...row, examples: JSON.parse(row.examples), tags: JSON.parse(row.tags) });
+const unpack = unpackExpression;
 const freshTime = (previous) => new Date(Math.max(Date.now(), Date.parse(previous || 0) + 1 || 0)).toISOString();
 
 function text(value, name, limit) {

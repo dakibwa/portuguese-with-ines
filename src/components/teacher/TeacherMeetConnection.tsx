@@ -13,8 +13,16 @@ import { GoogleMeetLogo } from "@/components/GoogleMeetLogo";
 
 
 /** Connection controls live beside sign-in details in Profile. */
-export function TeacherMeetConnection({ token, onConnectionChange }: { token: string; onConnectionChange: (connection: GoogleMeetConnection | null) => void }) {
-  const [connection, setConnection] = useState<GoogleMeetConnection | null>(null);
+export function TeacherMeetConnection({
+  token,
+  initialConnection,
+  onConnectionChange,
+}: {
+  token: string;
+  initialConnection?: GoogleMeetConnection | null;
+  onConnectionChange: (connection: GoogleMeetConnection | null) => void;
+}) {
+  const [connection, setConnection] = useState<GoogleMeetConnection | null>(() => initialConnection ?? null);
   const [error, setError] = useState("");
   const [callbackResult, setCallbackResult] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -33,6 +41,7 @@ export function TeacherMeetConnection({ token, onConnectionChange }: { token: st
   }, []);
 
   useEffect(() => {
+    if (attempt === 0 && initialConnection && !callbackResult) return;
     let active = true;
     setError("");
     fetchGoogleMeetConnection(token)
@@ -41,7 +50,7 @@ export function TeacherMeetConnection({ token, onConnectionChange }: { token: st
         if (active) setError(caught instanceof Error ? caught.message : "Google Meet status couldn’t be loaded.");
       });
     return () => { active = false; };
-  }, [token, attempt]);
+  }, [token, attempt, initialConnection, callbackResult]);
 
   async function connect() {
     if (busy) return;
