@@ -43,7 +43,7 @@
  * payment emails, are `VAT`, `Lives in`, `Receipt note` and `Check first`.
  */
 
-import { safeMeetingLink, splitWhen } from "./email.mjs";
+import { lessonDateLines, safeMeetingLink } from "./email.mjs";
 import { currentTutor } from "./tutor.mjs";
 
 export const SIGN_OFF = "Sent automatically by the booking system.";
@@ -963,6 +963,13 @@ export function emailChangeNotice({ tutor = currentTutor(), first, email }) {
   };
 }
 
+function homeworkRows(title, when) {
+  return [
+    ...(title ? [{ label: "Sheet", value: title }] : []),
+    ...(when ? [{ label: "Lesson", value: lessonDateLines(when) }] : [])
+  ];
+}
+
 /** 40 — to Inês, once per submission, with no answers or marks. */
 export function homeworkSubmitted({ name, title = "", when = "", url }) {
   return {
@@ -971,10 +978,7 @@ export function homeworkSubmitted({ name, title = "", when = "", url }) {
       heading: "Homework to review",
       preheader: `${name.split(" ")[0]}’s answers are ready for you to check.`,
       intro: `${name} has sent you their homework. Check the marks and send your feedback.`,
-      rows: [
-        ...(title ? [{ label: "Sheet", value: title }] : []),
-        ...(when ? [{ label: "Lesson", value: (({ date, time }) => time ? `${date}, ${time}` : date)(splitWhen(when)) }] : [])
-      ],
+      rows: homeworkRows(title, when),
       action: { label: "Review homework", url },
       footer: SIGN_OFF
     }
@@ -1072,10 +1076,7 @@ export function homeworkPublished({ tutor = currentTutor(), first, title = "", w
       heading: "Your homework is ready",
       preheader: title || `${tutor.shortName} shared practice from your lesson.`,
       intro: `${hello(first, tutor)} ${tutor.shortName} has shared a short practice sheet from your lesson.`,
-      rows: [
-        ...(title ? [{ label: "Sheet", value: title }] : []),
-        ...(when ? [{ label: "Lesson", value: (({ date, time }) => time ? `${date}, ${time}` : date)(splitWhen(when)) }] : [])
-      ],
+      rows: homeworkRows(title, when),
       action: { label: "Open homework", url },
       footer: hasSignInLink ? welcomeFooter(tutor) : [`Questions for ${tutor.shortName}? Just reply to this email.`, SIGN_OFF]
     }
@@ -1090,10 +1091,7 @@ export function homeworkReturned({ tutor = currentTutor(), first, title = "", wh
       heading: "Your homework feedback is ready",
       preheader: `${tutor.shortName} checked your answers.`,
       intro: `${hello(first, tutor)} ${tutor.shortName} has left notes on your homework.`,
-      rows: [
-        ...(title ? [{ label: "Sheet", value: title }] : []),
-        ...(when ? [{ label: "Lesson", value: (({ date, time }) => time ? `${date}, ${time}` : date)(splitWhen(when)) }] : [])
-      ],
+      rows: homeworkRows(title, when),
       action: { label: "Read feedback", url },
       footer: hasSignInLink ? welcomeFooter(tutor) : [`Questions for ${tutor.shortName}? Just reply to this email.`, SIGN_OFF]
     }

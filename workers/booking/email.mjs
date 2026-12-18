@@ -54,11 +54,7 @@ const shape = {
 };
 const PANEL = `border-collapse:separate;background:${BRAND.lavenderWash};border-radius:${shape.panel}`;
 
-/**
- * "Tuesday, 13 October 2026 at 17:00, Porto time" read as two lines, the date
- * and then the time with its clock: the "at" said nothing the layout doesn't
- * (10 October 2026, at Dan's request). Anything else stays as it was given.
- */
+/** Split a formatted lesson into a date and a time, keeping its zone for grouping. */
 export function splitWhen(value) {
   const match = /^(.+?) at (\d{1,2}:\d{2})(?:, (.+))?$/.exec(String(value ?? ""));
   if (!match) return { date: String(value ?? ""), time: "" };
@@ -70,7 +66,12 @@ export function splitWhen(value) {
 
 // Keep the internal separator for grouping bookings on the same clock.
 // Put the clock on its own line when displaying a lesson or list heading.
-const clockLines = text => String(text ?? "").replace(/ · ([^·\n]+ time)$/, "\n$1");
+const clockLines = text => String(text ?? "").replace(/ · ([^·\n]+ time|UTC|GMT[+-]\d{1,2}(?::\d{2})?)$/, "\n$1");
+
+export function lessonDateLines(when) {
+  const { date, time } = splitWhen(when);
+  return time ? `${date}\n${clockLines(time)}` : date;
+}
 
 function meetMark(onCoral = false) {
   return `<img src="${emailAsset("google-meet")}" width="18" height="14" alt="" style="display:inline-block;border:0;vertical-align:middle;margin-right:8px;${onCoral ? "background:#fff;border-radius:6px;padding:3px 4px" : ""}">`;
@@ -490,8 +491,7 @@ function plainText({ heading, intro, hero, heroNote, rows = [], callout, message
   if (message?.body?.trim()) lines.push("", clean(message.label), clean(message.body));
   // heroNote already names its clock ("Jessica’s time: …"), so it stands on its own line.
   if (hero) {
-    const { date, time } = splitWhen(hero);
-    lines.push("", date, ...(time ? [clockLines(time)] : []), ...(heroNote ? [`${heroNote.label}: ${clockLines(heroNote.value)}`] : []));
+    lines.push("", lessonDateLines(hero), ...(heroNote ? [`${heroNote.label}: ${clockLines(heroNote.value)}`] : []));
   }
   if (callout) lines.push("", clean(callout));
   if (rows.length) {
