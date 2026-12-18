@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "../workspace.css";
 import { BookingFlow } from "@/components/BookingFlow";
+import { PolicyNoscriptFallback } from "@/components/PolicyInformationBody";
 
 export const metadata: Metadata = {
   title: "Your lessons · Português com a Inês",
@@ -13,5 +14,10 @@ export const metadata: Metadata = {
  * client normalises this address without a second navigation or page design.
  */
 export default function MyLessonsPage() {
-  return <BookingFlow initialView="lessons" />;
+  return (
+    <>
+      <BookingFlow initialView="lessons" />
+      <PolicyNoscriptFallback />
+    </>
+  );
 }

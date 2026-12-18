@@ -138,13 +138,21 @@ export function candidateStartMinutes({ startRanges, blockedSpans = [], duration
   return [...starts].sort((a, b) => a - b);
 }
 
-/** Time off covers actual instants, including both copies of a repeated hour. */
-function instantSpans(key, spans) {
-  if (!spans.length) return [];
+/** Per-day UTC bounds plus whether the day has a single constant UTC offset. */
+function dayFrame(key) {
   const { start, end } = dayBounds(key);
-  const startMs = start.getTime(), endMs = end.getTime();
+  const startMs = start.getTime();
+  const endMs = end.getTime();
+  const uniform = endMs - startMs === 86400000 && offsetMinutes(start) === offsetMinutes(new Date(endMs - 60000));
+  return { start, end, startMs, endMs, uniform };
+}
+
+/** Time off covers actual instants, including both copies of a repeated hour. */
+function instantSpans(key, spans, frame = dayFrame(key)) {
+  if (!spans.length) return [];
+  const { startMs, endMs, uniform } = frame;
   if (spans.some(span => span.start === 0 && span.end === 1440)) return [{ start: startMs, end: endMs }];
-  if (offsetMinutes(start) === offsetMinutes(new Date(endMs - 60000))) {
+  if (uniform) {
     return spans.map(span => ({ start: startMs + span.start * 60000, end: startMs + span.end * 60000 }));
   }
 
@@ -163,17 +171,19 @@ function instantSpans(key, spans) {
 }
 
 /** Read one timetable snapshot for a single booking or a whole weekly run. */
-export async function loadTeachingHours(env, fromKey, toKey, interval) {
-  const [rules, exceptions] = await Promise.all([
-    env.DB.prepare("SELECT weekday, start_minute, last_start_minute FROM availability_rules WHERE active = 1").all(),
-    // One-off overrides in range, plus every recurring weekly block.
-    env.DB.prepare(
-      `SELECT date, weekday, kind, start_minute, end_minute, note FROM availability_exceptions
-       WHERE (date BETWEEN ? AND ?) OR weekday IS NOT NULL`
-    )
-      .bind(fromKey, toKey)
-      .all()
-  ]);
+export async function loadTeachingHours(env, fromKey, toKey, interval, preloaded = null) {
+  const [rules, exceptions] = preloaded
+    ? [preloaded.rules, preloaded.exceptions]
+    : await Promise.all([
+        env.DB.prepare("SELECT weekday, start_minute, last_start_minute FROM availability_rules WHERE active = 1").all(),
+        // One-off overrides in range, plus every recurring weekly block.
+        env.DB.prepare(
+          `SELECT date, weekday, kind, start_minute, end_minute, note FROM availability_exceptions
+           WHERE (date BETWEEN ? AND ?) OR weekday IS NOT NULL`
+        )
+          .bind(fromKey, toKey)
+          .all()
+      ]);
   const rulesByWeekday = new Map();
   for (const rule of rules.results ?? []) {
     const list = rulesByWeekday.get(rule.weekday) ?? [];
@@ -204,19 +214,20 @@ export async function loadTeachingHours(env, fromKey, toKey, interval) {
     const exceptions = [...(recurringByWeekday.get(weekday) ?? []), ...(exceptionsByDate.get(key) ?? [])];
     const startRanges = [...(rulesByWeekday.get(weekday) ?? []), ...exceptions.filter(row => row.kind === "extra")
       .map(row => ({ start: row.start_minute ?? 0, end: extraFinishMinute(row, interval) }))];
+    const frame = dayFrame(key);
     const open = [];
     // Combine touching windows for coverage, keeping each starting grid for the picker.
     const windows = startRanges.filter(span => span.start < span.end);
-    for (const span of instantSpans(key, windows).sort((a, b) => a.start - b.start)) {
+    for (const span of instantSpans(key, windows, frame).sort((a, b) => a.start - b.start)) {
       const last = open.at(-1);
       if (last && span.start <= last.end) last.end = Math.max(last.end, span.end);
       else open.push(span);
     }
     const blocked = instantSpans(key, exceptions.filter(row => row.kind === "blocked")
-      .map(row => ({ start: row.start_minute ?? 0, end: row.end_minute ?? 1440 })));
+      .map(row => ({ start: row.start_minute ?? 0, end: row.end_minute ?? 1440 })), frame);
     const contains = (start, end) => open.some(span => span.start <= start && end <= span.end)
       && !blocked.some(span => overlaps(start, end, span.start, span.end));
-    const value = { startRanges, contains };
+    const value = { startRanges, contains, frame };
     days.set(key, value);
     return value;
   }
@@ -312,10 +323,11 @@ export async function listLessonTypes(env) {
  */
 export async function computeAvailability(
   env,
-  { fromKey, toKey, lessonType, now, ignoreBookingId = null, ignoreSeriesId = null, ignoreHoldsOf = null, ignoreHorizon = false, teacher = false, location = "online", dates = null }
+  { fromKey, toKey, lessonType, now, ignoreBookingId = null, ignoreSeriesId = null, ignoreHoldsOf = null, ignoreHorizon = false, teacher = false, location = "online", dates = null, preloaded = null }
 ) {
-  const settings = await loadSettings(env);
+  const settings = preloaded?.settings ?? await loadSettings(env);
   const duration = Number(lessonType.duration_minutes);
+  const durationMs = duration * 60000;
   const interval = settings.slotIntervalMinutes;
   // Each lesson, booked or proposed, reaches this far past its end, so two
   // lessons always keep the gap between them whichever one comes first.
@@ -335,30 +347,45 @@ export async function computeAvailability(
   const end = !ignoreHorizon && toKey > horizonKey ? horizonKey : toKey;
   if (!parseDateKey(start) || !parseDateKey(end) || start > end) return { slotsByDate: {}, settings };
 
-  const earliest = new Date(now.getTime() + (teacher ? 0 : settings.minimumNoticeHours) * 3600000);
+  const earliestMs = now.getTime() + (teacher ? 0 : settings.minimumNoticeHours) * 3600000;
 
-  const windowStart = dayBounds(start).start.toISOString();
-  const windowEnd = dayBounds(end).end.toISOString();
+  const windowStartMs = dayBounds(start).start.getTime();
+  const windowEndMs = dayBounds(end).end.getTime();
   const exceptionsEnd = addDaysToKey(end, Math.ceil(duration / 1440));
+  const usePreloadedBooked = Boolean(
+    preloaded?.booked &&
+    preloaded.bookedWindow &&
+    preloaded.bookedWindow.startMs <= windowStartMs - bufferMs &&
+    preloaded.bookedWindow.endMs >= windowEndMs + durationMs + bufferMs
+  );
+  const usePreloadedHours = Boolean(
+    preloaded?.rules &&
+    preloaded?.exceptions &&
+    preloaded.exceptionsWindow &&
+    preloaded.exceptionsWindow.fromKey <= start &&
+    preloaded.exceptionsWindow.toKey >= end
+  );
 
   const [hours, booked] = await Promise.all([
-    loadTeachingHours(env, start, end, interval),
-    // A slot is busy when it is confirmed, and also while it is held for a
-    // checkout that has not been abandoned yet — otherwise two students could
-    // pay for the same time. An expired hold stops counting automatically.
-    env.DB.prepare(
-      `SELECT id, series_id, student_id, status, starts_at, ends_at FROM bookings
-       WHERE ends_at > ? AND starts_at < ?
-         AND (status = 'confirmed' OR (status = 'pending_payment' AND hold_expires_at > ?))`
-    )
-      .bind(
-        new Date(Date.parse(windowStart) - bufferMs).toISOString(),
-        // A final start can finish the next day. Include bookings throughout
-        // that lesson, rather than stopping the conflict read at midnight.
-        new Date(Date.parse(windowEnd) + duration * 60000 + bufferMs).toISOString(),
-        now.toISOString()
-      )
-      .all()
+    loadTeachingHours(env, start, end, interval, usePreloadedHours ? preloaded : null),
+    usePreloadedBooked
+      ? Promise.resolve(preloaded.booked)
+      : // A slot is busy when it is confirmed, and also while it is held for a
+        // checkout that has not been abandoned yet — otherwise two students could
+        // pay for the same time. An expired hold stops counting automatically.
+        env.DB.prepare(
+          `SELECT id, series_id, student_id, status, starts_at, ends_at FROM bookings
+           WHERE ends_at > ? AND starts_at < ?
+             AND (status = 'confirmed' OR (status = 'pending_payment' AND hold_expires_at > ?))`
+        )
+          .bind(
+            new Date(windowStartMs - bufferMs).toISOString(),
+            // A final start can finish the next day. Include bookings throughout
+            // that lesson, rather than stopping the conflict read at midnight.
+            new Date(windowEndMs + durationMs + bufferMs).toISOString(),
+            now.toISOString()
+          )
+          .all()
   ]);
 
   const busy = (booked.results ?? [])
@@ -369,26 +396,35 @@ export async function computeAvailability(
   const placeBlocks = !teacher && location === "porto" ? onlineOnlySpans(settings.onlineOnlyPeriods, start, exceptionsEnd) : [];
 
   const slotsByDate = {};
+  const zone = homeZone();
 
   for (const key of eachDateKey(start, end)) {
     if (dates && !dates.has(key)) continue;
-    const { startRanges, contains } = hours.day(key);
-    const { year, month, day } = parseDateKey(key);
+    const { startRanges, contains, frame } = hours.day(key);
+    const candidates = candidateStartMinutes({ startRanges, duration, interval });
+    if (!candidates.length) continue;
+    const parsed = frame.uniform ? null : parseDateKey(key);
     const daySlots = [];
 
-    for (const minute of candidateStartMinutes({ startRanges, duration, interval })) {
-      const slotStart = zonedToUtc(year, month, day, minute, homeZone());
-      const wall = zonedParts(slotStart, homeZone());
-      // The missing spring hour must not reappear as a duplicate, shifted
-      // start. Only real minutes from the teaching window are offered.
-      if (wall.year !== year || wall.month !== month || wall.day !== day || wall.hour * 60 + wall.minute !== minute) continue;
-      const slotEnd = new Date(slotStart.getTime() + duration * 60000);
+    for (const minute of candidates) {
+      let slotStartMs;
+      if (frame.uniform) {
+        slotStartMs = frame.startMs + minute * 60000;
+      } else {
+        const slotStart = zonedToUtc(parsed.year, parsed.month, parsed.day, minute, zone);
+        const wall = zonedParts(slotStart, zone);
+        // The missing spring hour must not reappear as a duplicate, shifted
+        // start. Only real minutes from the teaching window are offered.
+        if (wall.year !== parsed.year || wall.month !== parsed.month || wall.day !== parsed.day || wall.hour * 60 + wall.minute !== minute) continue;
+        slotStartMs = slotStart.getTime();
+      }
+      const slotEndMs = slotStartMs + durationMs;
 
-      if (slotStart < earliest || !contains(slotStart.getTime(), slotEnd.getTime())) continue;
-      if (placeBlocks.some(span => overlaps(slotStart.getTime(), slotEnd.getTime(), span.start, span.end))) continue;
-      if (busy.some((entry) => overlaps(slotStart.getTime(), slotEnd.getTime() + bufferMs, entry.start, entry.end))) continue;
+      if (slotStartMs < earliestMs || !contains(slotStartMs, slotEndMs)) continue;
+      if (placeBlocks.some(span => overlaps(slotStartMs, slotEndMs, span.start, span.end))) continue;
+      if (busy.some((entry) => overlaps(slotStartMs, slotEndMs + bufferMs, entry.start, entry.end))) continue;
 
-      daySlots.push({ startAt: slotStart.toISOString(), endAt: slotEnd.toISOString() });
+      daySlots.push({ startAt: new Date(slotStartMs).toISOString(), endAt: new Date(slotEndMs).toISOString() });
     }
 
     if (daySlots.length) slotsByDate[key] = daySlots;

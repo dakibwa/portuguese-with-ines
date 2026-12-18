@@ -21,12 +21,13 @@ export type TeacherTab = (typeof tabs)[number]["id"];
  * blue in place of the thumb, so the server's first paint never slides a
  * thumb in from nothing once the page wakes.
  */
-export function TeacherTabs({ current, held = false, hoursDirty, needsCount, onSelect, alsoStudent }: {
+export function TeacherTabs({ current, held = false, hoursDirty, needsCount, onIntent, onSelect, alsoStudent }: {
   alsoStudent?: boolean;
   current: TeacherTab;
   held?: boolean;
   hoursDirty: boolean;
   needsCount: number;
+  onIntent?: (tab: TeacherTab) => void;
   onSelect: (tab: TeacherTab) => void;
 }) {
   const [more, setMore] = useState(false);
@@ -101,6 +102,8 @@ export function TeacherTabs({ current, held = false, hoursDirty, needsCount, onS
               id={`teacher-tab-${tab.id}`}
               data-homework-exit
               key={tab.id}
+              onPointerEnter={() => onIntent?.(tab.id)}
+              onFocus={() => onIntent?.(tab.id)}
               onClick={() => {
                 onSelect(tab.id);
                 setMore(false);

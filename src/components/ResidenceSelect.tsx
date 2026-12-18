@@ -9,6 +9,15 @@ const aliases: Record<string, string> = {
   US: "usa america",
 };
 const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\./g, "").trim();
+const foldedWordsCache = new Map<string, string>();
+const foldedWordsFor = (code: string, name: string) => {
+  let words = foldedWordsCache.get(code);
+  if (words === undefined) {
+    words = fold(`${name} ${aliases[code] ?? ""}`);
+    foldedWordsCache.set(code, words);
+  }
+  return words;
+};
 
 /**
  * Where someone usually lives, as a country (28 November 2026, Dan: put it
@@ -46,10 +55,11 @@ export function ResidenceSelect({
   const open = search !== null && !disabled;
   const query = fold(search ?? "");
   const { choices, suggestions } = useMemo(() => {
+    if (!open) return { choices: [] as Array<{ code: string; name: string; words: string }>, suggestions: 0 };
     const { near, rest } = countryChoices(suggested);
-    const list = [...near, ...rest].map(({ code, name }) => ({ code, name, words: fold(`${name} ${aliases[code] ?? ""}`) }));
+    const list = [...near, ...rest].map(({ code, name }) => ({ code, name, words: foldedWordsFor(code, name) }));
     return { choices: list, suggestions: near.length };
-  }, [suggested]);
+  }, [open, suggested]);
   const results = query ? choices.filter(({ code, words }) =>
     code.toLowerCase() === query || words.startsWith(query) || words.includes(` ${query}`)
   ).sort((a, b) => Number(b.code.toLowerCase() === query) - Number(a.code.toLowerCase() === query)) : choices;
@@ -99,7 +109,8 @@ export function ResidenceSelect({
 
   function start() {
     setSearch("");
-    setActive(choices.findIndex((item) => item.code === value));
+    const { near, rest } = countryChoices(suggested);
+    setActive([...near, ...rest].findIndex((item) => item.code === value));
   }
   function choose(code: string) {
     setSearch(null);

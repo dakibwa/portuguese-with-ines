@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { saveDraft } from "@/lib/booking-draft";
 import { LessonMark } from "@/components/LessonMarks";
-import { formatPriceCents } from "@/lib/booking-api";
+import { formatPriceCents } from "@/lib/config";
 import { lessonProducts } from "@/lib/lesson-products";
 import { useLiveSiteConfig } from "@/lib/live-config";
 
@@ -68,9 +68,9 @@ export function LessonsProgramme() {
 export function TrialLink() {
   const { lessonTypes } = useLiveSiteConfig();
   const trial = lessonTypes.find((type) => type.id === "trial");
-  if (!trial) return <Link className="button button--coral" href="/book/?view=book">Book a lesson</Link>;
+  if (!trial) return <Link className="button button--coral" href="/book/?view=book" prefetch={false}>Book a lesson</Link>;
   return (
-    <Link className="button button--coral" href="/book/?lesson=trial" onNavigate={() => saveDraft(null)}>
+    <Link className="button button--coral" href="/book/?lesson=trial" onNavigate={() => saveDraft(null)} prefetch={false}>
       {trial.duration_minutes === 60 ? "Try an hour" : `Try ${trial.duration_minutes} mins`} · {formatPriceCents(trial.price_cents)}
     </Link>
   );

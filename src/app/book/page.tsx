@@ -3,6 +3,7 @@ import "../workspace.css";
 import { pageMetadata } from "@/lib/page-metadata";
 import { preconnect } from "react-dom";
 import { BookingFlow } from "@/components/BookingFlow";
+import { PolicyNoscriptFallback } from "@/components/PolicyInformationBody";
 import { BOOKING_READ_TIMEOUT_MS, BOOKING_API_BASE_URL, BOOKING_TIME_ZONE, MAX_BOOKING_HORIZON_DAYS } from "@/lib/config";
 import { LANGUAGE } from "@/lib/tutor";
 
@@ -73,6 +74,7 @@ export default function BookPage() {
     <>
       {primeBooking ? <script dangerouslySetInnerHTML={{ __html: primeBooking }} /> : null}
       <BookingFlow />
+      <PolicyNoscriptFallback />
     </>
   );
 }

@@ -1,17 +1,37 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
+import { flushSync } from "react-dom";
 import { X } from "lucide-react";
-import { TermsPrivacyInformation } from "@/components/PolicyInformation";
 import { keepDialogFocus, restoreDialogFocus } from "@/lib/dialog-focus";
 import { lockPageScroll } from "@/lib/scroll-lock";
 import { useDialogBackdrop } from "@/lib/dialog-backdrop";
 
 const policySections = ["terms-privacy", "booking", "change-booking", "privacy"];
 
+type PolicyBodyComponent = ComponentType<{ hydrate?: boolean }>;
+let loadedPolicyBody: PolicyBodyComponent | null = null;
+let policyBodyPromise: Promise<PolicyBodyComponent> | null = null;
+
+function loadPolicyBody(): Promise<PolicyBodyComponent> {
+  if (loadedPolicyBody) return Promise.resolve(loadedPolicyBody);
+  if (!policyBodyPromise) {
+    policyBodyPromise = import("@/components/PolicyInformation")
+      .then((module) => {
+        loadedPolicyBody = module.TermsPrivacyInformation;
+        return loadedPolicyBody;
+      })
+      .catch((error) => {
+        policyBodyPromise = null;
+        throw error;
+      });
+  }
+  return policyBodyPromise;
+}
+
 export function BookingInformation() {
   const [ready, setReady] = useState(false);
-  const [opened, setOpened] = useState(false);
+  const [PolicyBody, setPolicyBody] = useState<PolicyBodyComponent | null>(() => loadedPolicyBody);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -39,13 +59,30 @@ export function BookingInformation() {
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
+    let active = true;
+    let openSeq = 0;
 
-    function openInformation(section: string, trigger?: HTMLElement) {
+    async function openInformation(section: string, trigger?: HTMLElement) {
+      const seq = ++openSeq;
+      const previousFocus = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      if (!loadedPolicyBody) {
+        try {
+          const component = await loadPolicyBody();
+          if (!active || seq !== openSeq) return;
+          // Mount the policy headings before showModal() so fragment links and
+          // tests waiting on #terms-privacy[open] see the scrolled section immediately.
+          flushSync(() => setPolicyBody(() => component));
+        } catch {
+          return;
+        }
+      } else if (!contentRef.current?.querySelector(".policy-information")) {
+        flushSync(() => setPolicyBody(() => loadedPolicyBody));
+      }
+
       const content = contentRef.current;
-      if (!dialog || !content) return;
+      if (!active || seq !== openSeq || !dialog || !content) return;
       if (!dialog.open) {
-        setOpened(true);
-        returnFocus.current = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+        returnFocus.current = previousFocus;
         releaseScroll.current = lockPageScroll();
         dialog.showModal();
       }
@@ -70,7 +107,7 @@ export function BookingInformation() {
         // pending history update from closing the previous notice must not
         // overwrite the new shared link before its hashchange is handled.
         if (event) window.history.replaceState(null, "", url);
-        openInformation(section);
+        void openInformation(section);
       } else if (dialog?.open) dialog.close();
     }
 
@@ -81,17 +118,29 @@ export function BookingInformation() {
       event.preventDefault();
       // Reading the terms never navigates away, changes consent, or discards a
       // booking selection (or a private invitation fragment on another page).
-      openInformation("terms-privacy", link);
+      void openInformation("terms-privacy", link);
+    }
+
+    function warmFromLink(event: Event) {
+      if (loadedPolicyBody) return;
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[data-terms-privacy]") : null;
+      if (link && link.origin === window.location.origin) void loadPolicyBody().catch(() => {});
     }
 
     revealLinkedInformation();
     window.addEventListener("hashchange", revealLinkedInformation);
     document.addEventListener("click", openFromLink, true);
+    document.addEventListener("pointerenter", warmFromLink, true);
+    document.addEventListener("focusin", warmFromLink, true);
     dialog.addEventListener("close", restorePage);
     dialog.dataset.ready = "true";
     return () => {
+      active = false;
+      openSeq += 1;
       window.removeEventListener("hashchange", revealLinkedInformation);
       document.removeEventListener("click", openFromLink, true);
+      document.removeEventListener("pointerenter", warmFromLink, true);
+      document.removeEventListener("focusin", warmFromLink, true);
       dialog.removeEventListener("close", restorePage);
       delete dialog.dataset.ready;
       dialog.close();
@@ -102,12 +151,7 @@ export function BookingInformation() {
     };
   }, [ready, restorePage]);
 
-  if (!ready) return (
-    <section className="policy-information-fallback" id="terms-privacy" aria-labelledby="terms-privacy-title">
-      <h2 id="terms-privacy-title">Terms &amp; privacy</h2>
-      <TermsPrivacyInformation hydrate={false} />
-    </section>
-  );
+  if (!ready) return null;
 
   return (
     <dialog
@@ -126,7 +170,7 @@ export function BookingInformation() {
         </button>
       </div>
       <div className="policy-dialog__content" ref={contentRef}>
-        <TermsPrivacyInformation hydrate={opened} />
+        {PolicyBody ? <PolicyBody hydrate /> : null}
       </div>
     </dialog>
   );

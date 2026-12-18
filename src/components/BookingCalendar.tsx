@@ -6,7 +6,7 @@ import { proposedStarts, WeeklyChanges, WeeklyDates } from "@/components/WeeklyD
 import { MeetingLink } from "@/components/MeetingLink";
 import { LessonsLoading } from "@/components/LessonsLoading";
 
-import { FormEvent, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { FormEvent, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   AlertCircle,
@@ -938,6 +938,8 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
   // against the new lesson's free times once they arrive.
   const restoredStarts = useRef<string[]>([]);
   const firstDay = useRef(true);
+  const [hasAutoPickedDay, setHasAutoPickedDay] = useState(false);
+  const [slotsLoadedOnce, setSlotsLoadedOnce] = useState(false);
   const slotRecheck = useRef<string[]>([]);
   const [slotNotice, setSlotNotice] = useState("");
   const [loadingSlots, setLoadingSlots] = useState(false);
@@ -1357,6 +1359,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
       setStep(last ? "details" : draft.date ? "time" : "day");
       setLoadingSlots(true);
       firstDay.current = false;
+      setHasAutoPickedDay(true);
       if (draft.starts.length) {
         // A return from another page can still have the old calendar in memory.
         // Only check these choices against a newly fetched calendar.
@@ -1777,6 +1780,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
         setLessonGapMinutes(Math.max(0, Number(ready.bufferMinutes) || 0));
         setAvailabilityError("");
         setLoadingSlots(false);
+        setSlotsLoadedOnce(true);
         return;
       }
 
@@ -1798,7 +1802,10 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
           setAvailabilityError(error.message);
         })
         .finally(() => {
-          if (request === availabilityVersion.current && !signal?.aborted && readSession() === session) setLoadingSlots(false);
+          if (request === availabilityVersion.current && !signal?.aborted && readSession() === session) {
+            setLoadingSlots(false);
+            setSlotsLoadedOnce(true);
+          }
         });
     },
     // availabilityRequest is a deliberate trigger: see where it is declared.
@@ -2178,9 +2185,10 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
   }, [intent, lessonTypeId, lessonType, managed, managedToken, checkingSession, student, confirmation, payment, selectedDate, choiceStarts, form.location, form.repeat, isConfirmingBooking]);
 
   const firstFree = Object.keys(viewSlotsByDate).sort().find((key) => viewSlotsByDate[key].length);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!firstDay.current || intent !== "book" || managed || loadingSlots || !firstFree || checkingSession) return;
     firstDay.current = false;
+    setHasAutoPickedDay(true);
     if (!selectedDate && !savedChoices.length && !calendarPageStart && step === "day") {
       setSelectedDate(firstFree);
       setStep("time");
@@ -2188,6 +2196,13 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
   }, [intent, managed, loadingSlots, firstFree, checkingSession, selectedDate, savedChoices.length, calendarPageStart, step]);
 
   const bookingDateChosen = intent === "book" && !managed && Boolean(selectedDate && lessonType);
+  // On initial arrival, desktop will open the first free day beside the calendar
+  // as soon as slots arrive; keep the two-column grid reserved until availability
+  // has resolved (including the frame between arrival and auto-selection) so the
+  // calendar never shifts sideways once availability lands.
+  const initialBookingLoading = intent === "book" && !managed && !selectedDate && !hasAutoPickedDay &&
+    !availabilityError && !savedChoices.length && !calendarPageStart && step === "day" &&
+    !(showAccountSignIn && !student) && (loadingSlots || Boolean(firstFree) || !slotsLoadedOnce);
   const manageDialogOpen = Boolean(manageLoading || manageError || managed);
   const rebookOffered = Boolean(managed && managed.booking.status === "cancelled" && managed.canRebook);
   const offersAccountLink = Boolean(managed && !student && postpay && managed.booking.addedByTeacher &&
@@ -5058,7 +5073,9 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
           <aside
             aria-live="polite"
             className={`unified-calendar__panel${
-              intent === "book" && !managed && !selectedDate && !(showAccountSignIn && !student) ? " unified-calendar__panel--waiting" : ""
+              intent === "book" && !managed && !selectedDate && !(showAccountSignIn && !student)
+                ? initialBookingLoading ? " unified-calendar__panel--loading" : " unified-calendar__panel--waiting"
+                : ""
             }`}
             id="booking-next-step"
             tabIndex={-1}
@@ -5282,7 +5299,9 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                       ? formatLongDate(`${selectedDate}T12:00:00Z`)
                       : intent === "lessons" && !calendarWindowBookings.length
                         ? "Nothing booked yet"
-                        : "Choose a day"}
+                        : initialBookingLoading
+                          ? "Free times"
+                          : "Choose a day"}
                   </h3>
                   {/* On a phone the times take the calendar's place, so the way
                       back to it sits beside the date, which is short enough to
@@ -5331,9 +5350,9 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
 
                 {lessonType ? (
                   <div className="unified-calendar__availability">
-                    {!selectedDate || availabilityError ? null : loadingSlots ? (
+                    {availabilityError ? null : loadingSlots && (selectedDate || initialBookingLoading) ? (
                       <p className="booking-state-note">Checking what&rsquo;s free…</p>
-                    ) : daySlots.length ? (
+                    ) : !selectedDate ? null : daySlots.length ? (
                       <>
                       <TimePicker
                         halves={timeHalves}

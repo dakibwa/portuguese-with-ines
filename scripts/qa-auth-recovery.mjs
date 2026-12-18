@@ -59,26 +59,44 @@ async function fixture(width, reply = async () => null, mockGoogle = true) {
   const page = await context.newPage();
   page.setDefaultTimeout(7000);
   const errors = [], requests = [];
+  let inflight = 0;
+  const idleWaiters = [];
+  const waitForRoutes = () => inflight === 0 ? Promise.resolve() : new Promise(done => idleWaiters.push(done));
   page.on("pageerror", error => errors.push(error.message));
   // Exercise the website's credential handling with an isolated Google SDK.
   // A configured public client ID is needed; no Google account is contacted.
   if (mockGoogle) await page.addInitScript(googleSdkFixture);
   await page.route(url => /^\/(me(?:\/|$)|auth\/|lesson-types$|availability$)/.test(url.pathname), async route => {
-    const request = route.request(), path = new URL(request.url()).pathname;
-    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
-    if (request.method() === "POST") requests.push({ path, body: request.postDataJSON() });
-    const answer = await reply(path, request);
-    if (answer) return route.fulfill({ headers: cors, ...answer });
-    if (path === "/me/expressions") return route.fulfill({ json: { expression: null, canPick: false, hasPublished: false, shuffleLabels: [] } });
-    if (path === "/me/homework") return route.fulfill({ json: { homework: [] } });
-    if (path === "/me") return route.fulfill({ headers: cors, json: { student: request.headers().authorization === `Bearer ${replacementSession}` ? replacementStudent : student, bookings: [], series: [], sameDayFeeCents: 500 } });
-    if (path === "/me/recurring-rates") return route.fulfill({ headers: cors, json: { rates: {} } });
-    if (path === "/lesson-types") return route.fulfill({ headers: cors, json: { lessonTypes: [], postpay: false } });
-    if (path === "/availability") return route.fulfill({ headers: cors, json: { slotsByDate: {}, horizonDays: 84 } });
-    errors.push(`Unexpected authentication request: ${path}`);
-    return route.abort();
+    inflight += 1;
+    try {
+      const request = route.request(), path = new URL(request.url()).pathname;
+      if (request.method() === "OPTIONS") return await route.fulfill({ status: 204, headers: cors });
+      if (request.method() === "POST") requests.push({ path, body: request.postDataJSON() });
+      const answer = await reply(path, request);
+      if (answer) return await route.fulfill({ headers: cors, ...answer });
+      if (path === "/me/expressions") return await route.fulfill({ json: { expression: null, canPick: false, hasPublished: false, shuffleLabels: [] } });
+      if (path === "/me/homework") return await route.fulfill({ json: { homework: [] } });
+      if (path === "/me") return await route.fulfill({ headers: cors, json: { student: request.headers().authorization === `Bearer ${replacementSession}` ? replacementStudent : student, bookings: [], series: [], sameDayFeeCents: 500 } });
+      if (path === "/me/recurring-rates") return await route.fulfill({ headers: cors, json: { rates: {} } });
+      if (path === "/lesson-types") return await route.fulfill({ headers: cors, json: { lessonTypes: [], postpay: false } });
+      if (path === "/availability") return await route.fulfill({ headers: cors, json: { slotsByDate: {}, horizonDays: 84 } });
+      errors.push(`Unexpected authentication request: ${path}`);
+      return await route.abort();
+    } finally {
+      inflight -= 1;
+      if (inflight === 0) while (idleWaiters.length) idleWaiters.shift()();
+    }
   });
-  return { page, context, errors, requests };
+  const settle = async () => {
+    if (engine === "webkit") {
+      await page.waitForLoadState("networkidle");
+      return;
+    }
+    await waitForRoutes();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(null)))));
+    await waitForRoutes();
+  };
+  return { page, context, errors, requests, settle };
 }
 
 async function replaceSession(page) {
@@ -89,13 +107,18 @@ async function replaceSession(page) {
 }
 
 async function settleNavigation(page) {
-  await page.waitForLoadState("networkidle");
-  await page.evaluate(() => new Promise(resolve => {
-    const done = () => requestAnimationFrame(() => resolve(null));
-    if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(done, { timeout: 1000 });
-    else done();
-  }));
-  await page.waitForLoadState("networkidle");
+  if (engine === "webkit") {
+    await page.waitForLoadState("networkidle");
+    await page.evaluate(() => new Promise(resolve => {
+      const done = () => requestAnimationFrame(() => resolve(null));
+      if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(done, { timeout: 1000 });
+      else done();
+    }));
+    await page.waitForLoadState("networkidle");
+    return;
+  }
+  await page.waitForLoadState("load");
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(null)))));
 }
 
 try {
@@ -279,7 +302,7 @@ try {
         }
         const response = state.page.waitForResponse("**/auth/login");
         waiting.resolve(); await response;
-        await state.page.waitForLoadState("networkidle");
+        await state.settle();
         if (action === "register") {
           await expect(panel.getByRole("tab", { name: "Create an account", exact: true })).toHaveAttribute("aria-selected", "true");
           await expect(panel.getByRole("alert")).toHaveCount(0);
@@ -314,7 +337,7 @@ try {
         } else if (action !== "success") await panel.getByRole("button", { name: "Forgot password", exact: true }).click();
         const response = state.page.waitForResponse("**/auth/google");
         waiting.resolve(); await response;
-        await state.page.waitForLoadState("networkidle");
+        await state.settle();
         assert.equal(await state.page.evaluate(() => localStorage.getItem("ines-student-session")), action === "replacement" ? replacementSession : action === "success" ? "isolated-google-session" : null);
         if (action === "replacement") await expect(state.page.locator(".account-menu__name").first()).toHaveText(replacementStudent.name);
         else if (action === "success") await expect(state.page.locator(".account-menu__name").first()).toHaveText(student.name);
@@ -347,7 +370,7 @@ try {
         if (googleChecks > 0) {
           googleChecks += 1;
           await expect.poll(() => scripts).toBe(1);
-          await state.page.waitForLoadState("networkidle");
+          await state.settle();
           await expect(panel.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
           await panel.getByRole("tab", { name: "Create an account", exact: true }).click();
           await panel.getByRole("button", { name: "Continue with Google", exact: true }).click();
@@ -381,7 +404,7 @@ try {
         }
         const response = state.page.waitForResponse("**/auth/reset");
         waiting.resolve(); await response;
-        await state.page.waitForLoadState("networkidle");
+        await state.settle();
         assert.equal(await state.page.evaluate(() => localStorage.getItem("ines-student-session")), action === "replacement" ? replacementSession : null);
         if (action === "replacement") {
           await expect(state.page.getByRole("status")).toContainText("Your password has been changed");
@@ -413,7 +436,7 @@ try {
         if (delayed) {
           const response = state.page.waitForResponse("**/auth/forgot");
           waiting.resolve(); await response;
-          await state.page.waitForLoadState("networkidle");
+          await state.settle();
           await expect(panel.getByRole("alert")).toHaveCount(0);
         } else await expect(panel.getByRole("status")).toContainText("a reset link is on its way");
         await expect(panel.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();

@@ -63,13 +63,19 @@ export function SplatArrivals() {
       { rootMargin: "100000px 0px -8% 0px" }
     );
 
+    // Batch layout reads before mutating dataset attributes so every splat on
+    // the page does not force a fresh reflow for the next one.
+    const viewportHeight = window.innerHeight;
+    const toHold: Array<{ mark: HTMLElement; belowFirstScreen: boolean }> = [];
     for (const mark of document.querySelectorAll<HTMLElement>("main .asset-mark--lands")) {
       const { top, height } = mark.getBoundingClientRect();
       if (!height) continue;
-      const belowFirstScreen = top >= window.innerHeight;
+      const belowFirstScreen = top >= viewportHeight;
       const image = mark.querySelector("img");
       if (!belowFirstScreen && (!image || image.complete)) continue;
-
+      toHold.push({ mark, belowFirstScreen });
+    }
+    for (const { mark, belowFirstScreen } of toHold) {
       held.add(mark);
       mark.dataset.splat = "held";
       if (belowFirstScreen) observer.observe(mark);

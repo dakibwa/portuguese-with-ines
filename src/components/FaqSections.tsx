@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { ChevronDown, Search } from "lucide-react";
 import { searchAnswers, topics } from "@/lib/questions";
@@ -60,12 +60,15 @@ export function FaqSections() {
   // Until this is set the index links are ordinary anchors; tests wait for it.
   const [ready, setReady] = useState(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
     const fromAddress = (bringIntoView: boolean) => {
       // Back to the original, unfragmented address restores its first section
       // just as opening that address directly does.
       const id = window.location.hash ? window.location.hash.replace(/^#faq-/, "") : sections[0]?.id ?? "";
       if (!sections.some((section) => section.id === id)) return;
+      root.dataset.faqReady = "true";
+      root.dataset.faqActive = id;
       setActive(id);
       setQuery(window.history.state?.faqQuery ?? "");
       // Arriving from a link, a phone shows the index first, so bring the
@@ -83,7 +86,11 @@ export function FaqSections() {
     setReady(true);
     const onHashChange = () => fromAddress(false);
     window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
+    return () => {
+      window.removeEventListener("hashchange", onHashChange);
+      delete root.dataset.faqReady;
+      delete root.dataset.faqActive;
+    };
   }, [sections]);
 
   function search(value: string) {
@@ -120,21 +127,19 @@ export function FaqSections() {
     <>
       <nav ref={index} className="faq-index" aria-label="FAQ categories" data-ready={ready ? "true" : undefined}>
         <div className="faq-index__sticky">
-          {ready && <>
-            <label className="faq-search">
-              <Search aria-hidden size={19} />
-              <input type="search" onFocus={() => setTopicsOpen(false)} aria-label="Search all questions" autoComplete="off" value={query}
-                placeholder="Try “price” or “where in Porto”" onChange={(event) => search(event.target.value)} />
-            </label>
-            <button type="button" className="faq-picker" ref={picker}
-              aria-expanded={topicsOpen} aria-controls="faq-topics" onClick={() => setTopicsOpen(!topicsOpen)}>
-              <span><span className="visually-hidden">Choose a topic. </span>
-                {searching ? "All topics" : sections.find(({ id }) => id === active)?.title}
-              </span>
-              <ChevronDown aria-hidden size={21} />
-            </button>
-            <span className="visually-hidden" role="status">{searching ? `${matches.length} answers` : ""}</span>
-          </>}
+          <label className="faq-search">
+            <Search aria-hidden size={19} />
+            <input type="search" onFocus={() => setTopicsOpen(false)} aria-label="Search all questions" autoComplete="off" value={query}
+              placeholder="Try “price” or “where in Porto”" onChange={(event) => search(event.target.value)} />
+          </label>
+          <button type="button" className="faq-picker" ref={picker}
+            aria-expanded={topicsOpen} aria-controls="faq-topics" onClick={() => setTopicsOpen(!topicsOpen)}>
+            <span><span className="visually-hidden">Choose a topic. </span>
+              {searching ? "All topics" : sections.find(({ id }) => id === active)?.title}
+            </span>
+            <ChevronDown aria-hidden size={21} />
+          </button>
+          <span className="visually-hidden" role="status">{ready && searching ? `${matches.length} answers` : ""}</span>
           <ol id="faq-topics">
             {sections.map((section, index) => (
               <li key={section.id}>
@@ -183,7 +188,7 @@ export function FaqSections() {
                       <p key={paragraph}>{paragraph}</p>
                     ))}
                   </div>
-                  {item.link && <Link className="button answer-action" href={item.link.href}>
+                  {item.link && <Link className="button answer-action" href={item.link.href} prefetch={item.link.href.startsWith("/book") ? false : undefined}>
                     {item.link.label}
                   </Link>}
                 </div>

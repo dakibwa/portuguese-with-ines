@@ -1,4 +1,4 @@
-import { formatPriceCents } from "@/lib/booking-api";
+import { formatPriceCents } from "@/lib/config";
 import { lessonProducts } from "@/lib/lesson-products";
 import { noticeCutoffExample, type LiveSiteConfig } from "@/lib/live-config";
 import { HOMEWORK, LESSON_AREA } from "@/lib/tutor";

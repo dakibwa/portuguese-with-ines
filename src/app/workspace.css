@@ -100,6 +100,12 @@ main.book-page .booking-composition {
   grid-template-rows: 1fr;
 }
 
+@media (max-width: 820px) {
+  main.book-page .booking-composition {
+    min-height: calc(100dvh - var(--header-height));
+  }
+}
+
 .booking-intro > .editorial-rule {
   display: none;
 }
@@ -783,7 +789,8 @@ main.book-page .booking-composition {
    the calendar narrows with it, rather than jumping across in one frame (9
    October 2026, at Dan's request for smoother booking). The times keep their
    width meanwhile, uncovered as the column opens rather than squeezed. */
-.unified-calendar__panel.unified-calendar__panel--waiting {
+.unified-calendar__panel.unified-calendar__panel--waiting,
+.unified-calendar__panel.unified-calendar__panel--loading {
   display: none;
 }
 
@@ -803,6 +810,10 @@ main.book-page .booking-composition {
   .unified-calendar--booking > .unified-calendar__panel {
     overflow: hidden;
     transition: padding-inline 420ms var(--motion-ease-in-out);
+  }
+
+  .unified-calendar--booking > .unified-calendar__panel.unified-calendar__panel--loading {
+    display: block;
   }
 
   /* Waiting, it takes no width at all: its padding and border hung past the

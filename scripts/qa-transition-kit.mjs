@@ -28,13 +28,18 @@ function deferred() {
   return { promise, resolve };
 }
 
-async function open(width, path, { session = "", me = student, bookings = [added], now = "2026-09-07T10:15:00Z", reply = () => null } = {}) {
+async function open(width, path, { session = "", me = student, bookings = [added], now = "2026-09-07T10:15:00Z", reply = () => null, fakeTimers = false } = {}) {
   const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: width < 741 });
   const errors = [];
   const posts = [];
   const reads = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.clock.setFixedTime(new Date(now));
+  if (fakeTimers) {
+    await page.clock.install({ time: new Date(now) });
+    await page.clock.resume();
+  } else {
+    await page.clock.setFixedTime(new Date(now));
+  }
   if (session) await page.addInitScript((value) => localStorage.setItem("ines-student-session", value), session);
   await page.route("https://checkout.stripe.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<title>Stripe</title>" }));
   await page.route(url => /^\/(me(?:\/|$)|auth\/|admin\/expressions$|lesson-types$|availability$|bookings)/.test(url.pathname), async (route) => {
@@ -403,9 +408,11 @@ try {
     await saved.page.close();
 
     // Stripe's return marker alone is not proof that its webhook saved a card.
-    const unconfirmed = await open(width, "/book/?view=lessons&card=added", { session: "qa-link-session" });
+    const unconfirmed = await open(width, "/book/?view=lessons&card=added", { session: "qa-link-session", fakeTimers: true });
     await expect(unconfirmed.page.locator(".card-added")).toContainText("We’re confirming your saved card");
     await expect(unconfirmed.page.locator(".card-added")).not.toContainText("Card saved");
+    await unconfirmed.page.clock.runFor(3_000);
+    await unconfirmed.page.clock.runFor(9_000);
     await expect(unconfirmed.page.locator(".card-prompt")).toBeVisible({ timeout: 15000 });
     await expect(unconfirmed.page.locator(".card-added")).toContainText("hasn’t been confirmed");
     assert.deepEqual(unconfirmed.errors, []);

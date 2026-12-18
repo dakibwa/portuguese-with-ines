@@ -1,22 +1,14 @@
 import { HOME_CLOCK, TUTOR } from "@/lib/tutor";
 import { forgetSession, readSession } from "@/lib/auth-api";
 import { withBookingReadDeadline, type PrimedRead } from "@/lib/booking-read";
-import { BOOKING_API_BASE_URL, BOOKING_TIME_ZONE, MAX_BOOKING_HORIZON_DAYS, formatMoney } from "@/lib/config";
+import { BOOKING_API_BASE_URL, BOOKING_TIME_ZONE, MAX_BOOKING_HORIZON_DAYS, formatMoneyCents, formatPriceCents } from "@/lib/config";
 import { BOOKING_REPLY_ERROR, isApiAmount, isApiInstant, isApiLesson, isApiRecord as isRecord, validBookingTerms } from "@/lib/api-response";
+import { BookingApiError, listLessonTypes, type BookingTerms, type ExpressionOfTheWeek, type LessonType, type LessonTypesResponse } from "@/lib/lesson-types-api";
 import { wallTimeToUtc } from "@/lib/wall-time";
 
-export type LessonType = {
-  id: string;
-  slug: string;
-  name: string;
-  description: string;
-  duration_minutes: number;
-  price_cents: number;
-};
+export { BookingApiError, formatMoneyCents, formatPriceCents, listLessonTypes, type BookingTerms, type ExpressionOfTheWeek, type LessonType, type LessonTypesResponse };
 
 export type Slot = { startAt: string; endAt: string };
-
-export type BookingTerms = { minimumNoticeHours: number; sameDayFeeCents: number; noShowFeeCents: number };
 
 export type AvailabilityResponse = {
   slotsByDate: Record<string, Slot[]>;
@@ -88,34 +80,6 @@ export type ManagedBooking = {
   cardOffer?: { priceCents: number; everyWeek: boolean; replacesCard: boolean };
 };
 
-export type ExpressionOfTheWeek = {
-  id: string;
-  expression: string;
-  meaningPt: string;
-  meaningEn: string;
-  literalEn: string;
-};
-
-export type LessonTypesResponse = {
-  lessonTypes: LessonType[];
-  paymentMode?: "off" | "prepay" | "postpay";
-  /** True when students save a card and the lesson charges after it ends. */
-  postpay: boolean;
-  paymentReady?: boolean;
-  /** Live booking policy & contact settings; absent from an older Worker. */
-  minimumNoticeHours?: number;
-  bookingHorizonDays?: number;
-  slotIntervalMinutes?: number;
-  lessonBufferMinutes?: number;
-  sameDayFeeCents?: number;
-  noShowFeeCents?: number;
-  contactWhatsapp?: string;
-  contactEmail?: string;
-  portoAddress?: string;
-  expressionsOpenToStudents?: boolean;
-  expressionOfTheWeek?: ExpressionOfTheWeek | null;
-};
-
 export type WaitlistEntry = {
   id: string;
   lessonTypeId: string;
@@ -126,18 +90,6 @@ export type WaitlistEntry = {
   createdAt: string;
   expiresAt: string;
 };
-
-export class BookingApiError extends Error {
-  status: number;
-  review?: string;
-
-  constructor(message: string, status: number, review?: string) {
-    super(message);
-    this.name = "BookingApiError";
-    this.status = status;
-    this.review = review;
-  }
-}
 
 function unreadableReply(status = 502): never {
   throw new BookingApiError(BOOKING_REPLY_ERROR, status);
@@ -182,52 +134,6 @@ async function request<T>(path: string, init?: RequestInit, primed?: Promise<Res
 
   if (!isRecord(data)) unreadableReply(response.status);
   return data as T;
-}
-
-declare global {
-  interface Window {
-    /** Set by the inline script on /book, before React exists. */
-    __inesLessonTypes?: PrimedRead | null;
-    /** The first calendar's free times, asked for by the same script. */
-    __inesAvailability?: PrimedRead | null;
-  }
-}
-
-function validateLessonTypes(data: LessonTypesResponse) {
-  if (!isRecord(data) || typeof data.postpay !== "boolean" ||
-    (data.paymentReady !== undefined && typeof data.paymentReady !== "boolean") ||
-    (data.paymentMode !== undefined && !["off", "prepay", "postpay"].includes(data.paymentMode)) ||
-    (data.paymentMode !== undefined && data.paymentReady !== false && data.postpay !== (data.paymentMode === "postpay")) ||
-    !validBookingTerms(data) ||
-    (data.bookingHorizonDays !== undefined && !isApiAmount(data.bookingHorizonDays)) ||
-    (data.slotIntervalMinutes !== undefined && !isApiAmount(data.slotIntervalMinutes)) ||
-    (data.lessonBufferMinutes !== undefined && !isApiAmount(data.lessonBufferMinutes)) ||
-    (data.contactWhatsapp !== undefined && typeof data.contactWhatsapp !== "string") ||
-    (data.contactEmail !== undefined && typeof data.contactEmail !== "string") ||
-    (data.portoAddress !== undefined && typeof data.portoAddress !== "string") ||
-    (data.expressionsOpenToStudents !== undefined && typeof data.expressionsOpenToStudents !== "boolean") ||
-    (data.expressionOfTheWeek !== undefined && data.expressionOfTheWeek !== null && (
-      !isRecord(data.expressionOfTheWeek) ||
-      typeof data.expressionOfTheWeek.id !== "string" ||
-      typeof data.expressionOfTheWeek.expression !== "string" ||
-      typeof data.expressionOfTheWeek.meaningPt !== "string" ||
-      typeof data.expressionOfTheWeek.meaningEn !== "string" ||
-      typeof data.expressionOfTheWeek.literalEn !== "string"
-    )) ||
-    !Array.isArray(data.lessonTypes) || !data.lessonTypes.every((type) =>
-    isRecord(type) && typeof type.id === "string" && typeof type.name === "string" &&
-    typeof type.duration_minutes === "number" && Number.isFinite(type.duration_minutes) && type.duration_minutes > 0 &&
-    typeof type.price_cents === "number" && Number.isFinite(type.price_cents) && type.price_cents >= 0
-  )) unreadableReply();
-  return data;
-}
-
-export function listLessonTypes() {
-  // Use the request the document already started, if there was one. Cleared on
-  // read so a later call goes to the network rather than replaying a stale list.
-  const early = typeof window !== "undefined" ? window.__inesLessonTypes : null;
-  if (early) window.__inesLessonTypes = null;
-  return readCalendarData<LessonTypesResponse>("/lesson-types", "", early, "Checking lesson prices and payment terms took too long. Please try again.").then(validateLessonTypes);
 }
 
 // The deadline belongs to the shared read, independently of any calendar that
@@ -827,18 +733,6 @@ export function shortMonth(monthNumber: number, yearHint: string) {
  */
 export function portoTimeToUtc(dateKey: string, time: string, originalInstant?: string) {
   return wallTimeToUtc(dateKey, time, BOOKING_TIME_ZONE, originalInstant);
-}
-
-export function formatMoneyCents(cents: number) {
-  return formatMoney(cents, "EUR");
-}
-
-/**
- * A lesson's price as the site says it: "Free" for a price Inês set to €0
- * (16 October 2026), never "€0".
- */
-export function formatPriceCents(cents: number) {
-  return cents === 0 ? "Free" : formatMoneyCents(cents);
 }
 
 /**

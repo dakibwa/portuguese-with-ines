@@ -46,7 +46,8 @@ try {
     let cardStarted = null, cardReturnReads = null;
     await page.route("https://checkout.stripe.com/**", route => route.fulfill({ contentType: "text/html", body: "<title>Card fixture</title>" }));
     page.on("pageerror", error => errors.push(error.message));
-    await page.clock.setFixedTime(new Date("2026-09-14T10:00:00Z"));
+    await page.clock.install({ time: new Date("2026-09-14T10:00:00Z") });
+    await page.clock.resume();
     await page.addInitScript(() => localStorage.setItem("ines-student-session", "isolated-meet-fixture"));
     await page.route(url => /^\/(me(?:\/|$)|lesson-types$|availability$|bookings\/)/.test(url.pathname), async route => {
       const path = new URL(route.request().url()).pathname;
@@ -134,6 +135,7 @@ try {
       if (booking.reference === "LATE") {
         const initialReads = lateReads;
         lateReady = true;
+        await page.clock.runFor(3500);
         await expect(join).toHaveAttribute("href", meetingUrl, { timeout: 15000 });
         assert.ok(lateReads > initialReads, "A missing link is refreshed without reloading the page");
       }
@@ -176,6 +178,8 @@ try {
         await page.goto(`${base}/book/?manage=CARD&card=weekly`);
         const back = page.getByRole("dialog").filter({ has: page.locator(".lesson-manage-dialog__lesson") });
         await expect(back.locator(".booking-outcome")).toHaveText("Confirming your card…");
+        // Advance through the 600ms + 2500ms + 2500ms card confirmation polls deterministically.
+        for (let step = 0; step < 3; step++) await page.clock.runFor(2600);
         await expect(back.locator(".booking-outcome")).toHaveText("Card saved. Your weekly lessons are charged at the end of each lesson.", { timeout: 15000 });
         await expect(back.getByRole("button", { name: "Pay by card", exact: true })).toHaveCount(0);
         assert.deepEqual([new URL(page.url()).searchParams.get("manage"), new URL(page.url()).searchParams.has("card")], ["CARD", false]);
@@ -183,6 +187,7 @@ try {
       if (booking.reference === "PENDING") {
         // Hold a missing-link poll across an accepted online move. Its older
         // booking snapshot must not put the lesson back on the original date.
+        await page.clock.runFor(3500);
         await oldPollStarted.promise;
         await dialog.getByRole("button", { name: "Move lesson", exact: true }).click();
         const change = page.getByRole("dialog", { name: "Change your lesson", exact: true });

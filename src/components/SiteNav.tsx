@@ -13,7 +13,7 @@ import type { SitePage } from "@/components/SiteHeader";
 import { BarTitle } from "@/components/BarTitle";
 import { lockPageScroll } from "@/lib/scroll-lock";
 import { publicAssetPath } from "@/lib/paths";
-import { readSession, subscribeToSession } from "@/lib/auth-api";
+import { readSession, subscribeToSession } from "@/lib/session-store";
 
 type NavItem = { href: string; id: SitePage; label: string; note: string; mark: string };
 
@@ -280,7 +280,14 @@ export function SiteNav({ currentPage, bar }: { currentPage: SitePage; bar?: { t
               </a>
             </div>
           </div>
-          <AssetMark asset="/visuals/generated-splats/open-centre-lavender-splat.webp" className="nav-mobile__splat" lands />
+          <AssetMark
+            asset="/visuals/generated-splats/open-centre-lavender-splat.webp"
+            avifAsset="/visuals/generated-splats/open-centre-lavender-splat.avif"
+            className="nav-mobile__splat"
+            lands
+            mobileAsset="/visuals/generated-splats/open-centre-lavender-splat-mobile.webp"
+            mobileAvifAsset="/visuals/generated-splats/open-centre-lavender-splat-mobile.avif"
+          />
         </div>
       </div>, menuHost) : null}
     </>

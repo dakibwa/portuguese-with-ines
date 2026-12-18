@@ -156,6 +156,14 @@ jobs:
         if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund
 
+      - name: Cache ESLint
+        uses: actions/cache@v4
+        with:
+          path: .next/cache/eslint
+          key: eslint-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'eslint.config.*') }}-${{ github.sha }}
+          restore-keys: |
+            eslint-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'eslint.config.*') }}-
+
       # The worker job runs the booking tests when it deploys; without it, run them here.
       - name: Run fast check
         run: npm run ${{ vars.DEPLOY_WORKER == 'true' && 'check:site' || 'check:fast' }}
@@ -205,6 +213,15 @@ jobs:
       - name: Install dependencies
         if: steps.proved.outputs.cache-hit != 'true' && steps.modules.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund
+
+      - name: Cache Next.js build
+        if: steps.proved.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: next-build-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'next.config.ts') }}-${{ github.sha }}
+          restore-keys: |
+            next-build-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'next.config.ts') }}-
 
       - name: Build the site
         if: steps.proved.outputs.cache-hit != 'true'
@@ -269,10 +286,10 @@ jobs:
         # qa-homework waits here until homework is visible again.
         checks: >-
           ${{ fromJSON(needs.build.outputs.proved == 'true' && '["qa-flow"]' ||
-          '["qa-teacher-calendar qa-meet-links",
-            "qa-flow qa-request-recovery qa-payment-recovery",
-            "qa-selection-calendar-recovery qa-transition-kit qa-student-nif",
-            "qa-auth-recovery qa-workspace-navigation qa-expression-translations qa-booking-selection qa-profile-rates check-portfolio-banner"]') }}
+          '["qa-teacher-calendar",
+            "qa-flow qa-booking-selection qa-payment-recovery qa-profile-rates",
+            "qa-selection-calendar-recovery qa-request-recovery qa-workspace-navigation check-portfolio-banner",
+            "qa-transition-kit qa-expression-translations qa-auth-recovery qa-student-nif qa-meet-links"]') }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -328,9 +345,9 @@ jobs:
           python3 scripts/serve-qa.py > /dev/null 2>&1 &
           SERVER_PID=$!
           trap 'kill $SERVER_PID' EXIT
-          for _ in $(seq 1 20); do
+          for _ in $(seq 1 40); do
             curl -sf http://localhost:3000/ > /dev/null && break
-            sleep 1
+            sleep 0.2
           done
           {
             echo "| Journey | Result | Seconds |"

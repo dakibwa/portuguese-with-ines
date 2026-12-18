@@ -79,6 +79,13 @@ export const GOOGLE_CLIENT_ID = (process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "")
 
 export const CONTACT_WHATSAPP_NUMBER = TUTOR.contact.whatsapp;
 export const CONTACT_WHATSAPP_URL = `https://wa.me/${TUTOR.contact.whatsapp.replace(/\D/g, "")}`;
+export const DEFAULT_CONTACT_EMAIL = "aprenderportugues.ines@gmail.com";
+export const DEFAULT_PORTO_ADDRESS = "Época, Rua do Rosário, 22, Porto, Portugal";
+
+export function whatsappUrlFor(phone: string) {
+  const digits = phone.replace(/\D/g, "");
+  return digits ? `https://wa.me/${digits}` : CONTACT_WHATSAPP_URL;
+}
 
 // One formatter per currency and number of decimals, built on first use:
 // building one costs far more than formatting with it.
@@ -105,6 +112,18 @@ export function formatMoney(cents: number, currency = TUTOR.place.currency) {
     moneyFormatters.set(key, formatter);
   }
   return formatter.format(cents / 100);
+}
+
+export function formatMoneyCents(cents: number) {
+  return formatMoney(cents, "EUR");
+}
+
+/**
+ * A lesson's price as the site says it: "Free" for a price Inês set to €0
+ * (16 October 2026), never "€0".
+ */
+export function formatPriceCents(cents: number) {
+  return cents === 0 ? "Free" : formatMoneyCents(cents);
 }
 
 /** The late change fee (inside the 14-hour window). */
