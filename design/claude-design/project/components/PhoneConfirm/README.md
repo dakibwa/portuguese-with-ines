@@ -1,6 +1,6 @@
 # PhoneConfirm
 
-The confirm step on a phone: the choices as three full-width rows, the chosen lessons, each with its pencil at the row's end, Add another lesson, then the confirm card.
+The phone confirmation shows the choices and the lessons in order. Tap a lesson row to change it. Add another lesson and confirmation follow.
 
 **Markup:** as ConfirmBooking, in a `booking` container under 520px.
 

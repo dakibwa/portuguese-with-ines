@@ -391,7 +391,7 @@ if (mobileNavigation.pageTurns === null ? !pageDissolved : !pageTurned) {
 const coffee = page.locator("#coffee");
 if (await coffee.locator(".coffee-choices").isVisible()) throw new Error("Wait for the opening line before offering replies.");
 await coffee.getByRole("button", { name: "See my reply" }).click();
-await coffee.getByRole("button", { name: "Para levar" }).click();
+await coffee.getByRole("button", { name: "Para levar", exact: true }).click();
 await coffee.getByText("Para levar, por favor.", { exact: true }).waitFor();
 await coffee.getByRole("button", { name: "Start again" }).click();
 await coffee.getByRole("button", { name: "See my reply" }).waitFor();

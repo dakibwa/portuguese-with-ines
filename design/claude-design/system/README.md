@@ -9,7 +9,7 @@ What makes a screen hers, in the order a person notices it:
 1. **Warm cream paper with a grain.** Every page is `paper` (#f5ecd9) under `paper-grain.svg`. Blue grounds are `blue-deep` with the same grain. Never white, never a flat colour across a full width.
 2. **Her hand for titles.** Beth Ellen, a handwritten face, in sentence case and tracked tight; Montserrat for everything read.
 3. **Paint, not icons.** A splat of her paint sits beside the idea it names, and a dab of paint is the bullet where facts are listed.
-4. **Squiggle corners.** No two corners of a surface match. Buttons, panels, tabs, pills and fields take one of twelve hand-drawn radii, and a button's corners shift as it lifts.
+4. **Squiggle corners.** No two corners of a surface match. Buttons, panels, tabs, pills and fields take one of twelve hand-drawn radii, and a button changes shape in place.
 5. **Blue and lavender, coral to act.** One brand blue (#203e82) and her lavender (#aaa4e6) carry the identity. Coral fills the main action of a view, usually Book a lesson.
 
 ## Words
@@ -46,29 +46,29 @@ What makes a screen hers, in the order a person notices it:
 
 - Twelve squiggle radii, one per kind of thing (`squiggle-card`, `-panel`, `-button`, `-tabs`, `-pill`, `-field`…). Each is eight values: no corner repeats its neighbour.
 - Two buttons side by side are never the same drawing: the first takes `squiggle-button`, the second its mirror `squiggle-button-alt`. Under the pointer each moves to its `-shift` twin.
-- The three lesson cards are cut by radii of their own, not tokens, with a 1.5px edge: `rule-soft`, or lavender-ink at 40% on the trial.
+- On wide screens the three lessons sit side by side. On phones, each row puts the price and duration next to the booking button, with a short description below.
 
 ## Space and layout
 
 - The page margin is `page-pad`, clamp(1.5rem, 4.4vw, 5rem): 56.32px at 1280; under 560px wide it is 1.25rem, 20px at 390. Content at 1280 is 1167px wide.
 - Twelve gap tokens run from 0.3rem to 2rem; the account bar, Inês's tools and the lists of details use six of them, the other six are declared but not yet used. Cards pad with `pad-card`, dialogs with `pad-dialog`.
 - The public header is 108px with a hairline of ink at 10% under it (84px on a phone). The account bar of booking and the schedule is 76px (64–65px on a phone).
-- Buttons, pills, tabs, nav/footer links and Inês's schedule controls reach at least 44px tall: the Booking pill, Sign in, footer links, tabs, day toggles, free times, View page, Add an expression and dialog close are 44px (compact chips, pencils, pager arrows and the Meet pill reach 44px invisibly), the coral button 60px (56px on a phone), the phone menu's close 46px.
+- Buttons, pills, tabs, nav/footer links and Inês's schedule controls reach at least 44px tall: the Booking pill, Sign in, footer links, tabs, day toggles, free times, View page, Add an expression and dialog close are 44px (compact chips, pager arrows and the Meet pill reach 44px invisibly), the coral button 60px (56px on a phone), the phone menu's close 46px.
 
 ## Depth
 
-Paper and colour do the work. Six shadow tokens only: `shadow-dialog` under dialogs and the printed homework sheet preview, `shadow-menu` under floating menus and calendar lesson tips, the three `shadow-lift-*` under buttons and timetable lessons as they lift, and `shadow-raised` on the day toggle's thumb. Cards lie flat.
+Keep shadows for dialogs, floating menus and the timetable thumb.
 
 ## Motion
 
 - One ease for nearly everything, `motion-ease` (cubic-bezier(.22, 1, .36, 1)): fast out, long settle. Links and surfaces change colour in `motion-surface` (190ms); a dialog fades in over 260ms.
-- A button changes colour in 200ms, lifts in 420ms on `motion-spring-firm`, and its corners settle in 640ms on `motion-spring`. A splat lands in 900ms on the same spring; editorial rules draw in on `motion-pen`.
+- Keep every action filled and stationary. The fill changes in 200ms and the corners settle in 520ms on `motion-spring`. Keep labels and tap areas fixed. With reduced motion, keep the colour feedback.
 - Pages turn with a cross-document view transition while the header stays put, only when motion is welcome: under `prefers-reduced-motion` there is no page turn and no smooth scrolling.
 
 ## States
 
-- **Pointer on Book a lesson:** `coral-pressed`, up 2px, `shadow-lift-coral`, corners shifted to `squiggle-button-shift`.
-- **Pointer on a nav link:** the label turns `coral-action`.
+- On hover, Book a lesson uses `coral-pressed` and `squiggle-button-shift`.
+- The active menu item changes colour. Keep the baseline clear.
 - **Keyboard:** a 2px `coral` outline 5px out, around a ring of `paper-light` (2px) and `blue-deep` (5px), so it shows cleanly on paper, lilac and blue alike across public pages, booking and Inês's schedule. Text fields show one clear blue boundary instead.
 
 ## Marks

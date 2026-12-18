@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { TutorSignature } from "@/components/BrandWordmark";
 import { AssetMark } from "@/components/BrandMarks";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -43,7 +44,7 @@ export default function Home() {
           <div className="home-hero__copy">
             <h1 id="home-title" lang={LANGUAGE_CODE}>
               <span>Olá, sou</span>
-              <span className="home-title__script">a {TUTOR_NAME}.</span>
+              <span className="home-title__script">a <TutorSignature />.</span>
             </h1>
             <div className="editorial-rule" aria-hidden="true" />
             <p>I teach {LANGUAGE_VARIETY} one to one, online or in {LESSON_AREA}.</p>

@@ -1,4 +1,4 @@
-import { BRAND } from "@/lib/tutor";
+import { BRAND, TUTOR_NAME } from "@/lib/tutor";
 import type { CSSProperties } from "react";
 import { publicAssetUrl } from "@/lib/paths";
 
@@ -46,4 +46,11 @@ export function BrandWordmark({
       <span className="brand-wordmark__hat brand-wordmark__hat--ines" />
     </span>
   );
+}
+
+/** Keep the actual ê in the name for copying, search and screen readers. */
+export function TutorSignature() {
+  const [before, after] = TUTOR_NAME.split("ê");
+  if (after === undefined) return TUTOR_NAME;
+  return <>{before}<span className="signature-letter"><span>ê</span><span className="signature-hat" aria-hidden="true" /></span>{after}</>;
 }

@@ -7,7 +7,7 @@ A chosen time waiting to be confirmed: its lesson's mark, the date and time in f
 - `raised` on the card's `sheet`, `squiggle-field`; the date in `ink` at 700, the clock in `lavender-ink`.
 - The long date shows where it fits, the short one (`Wed 16 Sept, 10:00`) on a phone.
 - The clock is named once, after the time: the place chosen's (`Porto time` in Porto, the student's own online).
-- At the confirm step each row gains the small pencil at its end, and the whole row answers to it; `Add another lesson` follows as a dashed row with a plus.
+- During confirmation, each lesson has a chevron and the whole row opens it for editing. A filled `Add another lesson` button follows.
 
 ## Write
 

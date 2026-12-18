@@ -7,12 +7,6 @@
  * marks and the terms dialog) stays in globals.css.
  */
 
-/*
- * The quiet constructive choice beside a coral one (13 October 2026, Dan:
- * "just the subtle lilac"): the soft lilac of the palette filled, ink on it
- * at 9:1, so Take some hours off or Add a new student reads as something to
- * do rather than a way out. Cancel, Back and Done stay outlined.
- */
 .button--lilac {
   background: var(--lavender-soft);
   color: var(--ink);
@@ -20,24 +14,6 @@
 
 .button--lilac:hover {
   background: var(--lilac-pressed);
-}
-
-.button--lilac:hover:not(:focus-visible) {
-  box-shadow: var(--shadow-lift-lilac);
-}
-
-/* Until it can act, a filled button is the same quiet outline as the booking's
-   final action, so coral and blue appear only when the action is live. White
-   on a faded fill read as broken. A disabled button does not answer either. */
-.button--blue:disabled,
-.button--lilac:disabled {
-  border: 1px solid var(--rule);
-  background: transparent;
-  box-shadow: none;
-  color: var(--ink);
-  cursor: not-allowed;
-  opacity: 0.55;
-  transform: none;
 }
 
 /* Pointed at or focused, the cut shifts on the soft spring. The booking
@@ -320,11 +296,11 @@ main.book-page .booking-composition {
   align-items: center;
   /* A thumb target, not just a pill: 37px tall missed the 44px minimum. */
   min-height: 44px;
-  border: 1px solid var(--coral);
-  border-radius: var(--squiggle-pill);
+  border: 0;
+  border-radius: var(--squiggle-button-alt);
   padding: 0.55rem 1.1rem 0.55rem 0.9rem;
-  background: transparent;
-  color: var(--coral-action);
+  background: var(--lavender-soft);
+  color: var(--ink);
   cursor: pointer;
   gap: 0.4rem;
   font-family: var(--ui);
@@ -336,27 +312,8 @@ main.book-page .booking-composition {
   transition: background var(--motion-surface) var(--motion-ease), color var(--motion-surface) var(--motion-ease);
 }
 
-.booking-back:hover,
-.booking-back:focus-visible {
-  background: var(--coral-action);
-  color: var(--paper-light);
-}
-
-/* Navigation back within the same surface is tertiary, not another large
-   outlined call to action competing with Move and Cancel. */
-/* No rule beneath: at a 44px target it floated well below the word. */
-.booking-provider .booking-back--tertiary {
-  min-height: 44px;
-  border: 0;
-  border-radius: 0;
-  padding: 0 0.15rem;
-}
-
-.booking-provider .booking-back--tertiary:hover,
-.booking-provider .booking-back--tertiary:focus-visible {
-  background: transparent;
-  color: var(--coral-pressed);
-}
+.booking-back:is(:hover, :focus-visible) { background: var(--lavender); }
+.booking-provider .booking-back--tertiary { min-height: 44px; padding-inline: 1rem; }
 
 /* Room beneath for Beth Ellen's descenders, which reach about 0.4em below
    the line: the f of "Confirm" never touches the label under it. */
@@ -393,10 +350,10 @@ main.book-page .booking-composition {
   grid-template-columns: 56px minmax(0, 1fr);
   align-items: center;
   width: 100%;
-  border: 1px dashed var(--rule);
+  border: 0;
   border-radius: var(--squiggle-field);
   padding: 0.7rem 0.9rem;
-  background: transparent;
+  background: var(--lavender-soft);
   /* Blue, the colour of the choices: coral is kept for what went wrong. */
   color: var(--blue);
   cursor: pointer;
@@ -422,9 +379,7 @@ main.book-page .booking-composition {
 
 .booking-add-lesson:hover,
 .booking-add-lesson:focus-visible {
-  border-style: solid;
-  border-color: var(--blue);
-  background: var(--raised);
+  background: var(--lavender);
 }
 
 .booking-add-lesson:hover .booking-add-lesson__mark {
@@ -2962,10 +2917,6 @@ p.lesson-when > span {
   transition: background 120ms ease, color 120ms ease, border-color 120ms ease, transform 120ms ease;
 }
 
-.slot-grid button:hover {
-  transform: translateY(-1px);
-}
-
 .slot-grid button:hover,
 .slot-grid button:focus-visible,
 .slot-grid button.is-selected {
@@ -3239,8 +3190,8 @@ p.lesson-when > span {
 }
 
 .booking-confirm-button:disabled {
-  border: 1px solid var(--rule);
-  background: transparent;
+  border-color: transparent;
+  background: var(--lilac-pressed);
   color: var(--ink);
   cursor: not-allowed;
   opacity: 0.55;
@@ -4237,10 +4188,10 @@ p.lesson-when > span {
 .my-lessons__change {
   min-height: 44px;
   justify-self: end;
-  border: 1.5px solid var(--outline-edge);
+  border: 0;
   border-radius: var(--squiggle-button-alt);
   padding: 0.4rem 1rem;
-  background: transparent;
+  background: var(--lavender-soft);
   color: var(--ink);
   cursor: pointer;
   font-family: var(--ui);
@@ -4254,8 +4205,7 @@ p.lesson-when > span {
 
 .my-lessons__change:hover,
 .my-lessons__change:focus-visible {
-  border-color: var(--ink);
-  background: var(--hover-wash);
+  background: var(--lavender);
 }
 
 .my-lessons__change:disabled {
@@ -4400,7 +4350,7 @@ p.lesson-when > span {
 }
 
 .my-lessons__mark:hover {
-  transform: scale(1.06);
+  background: var(--lavender-soft);
 }
 
 .my-lessons__mark[aria-pressed="true"] {
@@ -5339,27 +5289,11 @@ p.lesson-when > span {
 }
 
 .manage-booking__actions .button:disabled {
-  border: 1px solid var(--rule);
-  background: transparent;
+  border-color: transparent;
+  background: var(--lilac-pressed);
   color: var(--ink);
   cursor: not-allowed;
   opacity: 0.55;
-}
-
-/* The same outline as every other secondary action: a quieter name for the
-   same button, so Keep lesson and Cancel match in one dialog. */
-.button--quiet {
-  border: 1.5px solid var(--outline-edge);
-  border-radius: var(--squiggle-button-alt);
-  background: transparent;
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.button--quiet:hover,
-.button--quiet:focus-visible {
-  border-color: var(--ink);
-  background: var(--hover-wash);
 }
 
 /* Good news is a calm lavender panel in the fields' hand with a tick, never a

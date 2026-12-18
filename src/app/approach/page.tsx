@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/page-metadata";
 import { CoffeeConversation } from "@/components/CoffeeConversation";
 import Link from "next/link";
+import { TutorSignature } from "@/components/BrandWordmark";
 import { AssetMark } from "@/components/BrandMarks";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -78,7 +79,7 @@ export default function ApproachPage() {
         <CoffeeConversation />
 
         <section className="teacher-band" aria-labelledby="teacher-title">
-          <h2 id="teacher-title">Meet Inês</h2>
+          <h2 id="teacher-title">Meet <TutorSignature /></h2>
           {/* One credential to a line: run together, a line could start or end
               on the separator between them. */}
           <ul className="teacher-band__credentials">

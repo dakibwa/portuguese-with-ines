@@ -651,9 +651,6 @@
 .teacher-calendar-lesson:hover {
   background: var(--ink);
 }
-.teacher-calendar-lesson:hover:not(:focus-visible) {
-  box-shadow: var(--shadow-lift-blue);
-}
 /* A lesson's call, a small cream pill at its foot, where its place was. */
 .teacher-lesson-meet {
   position: absolute;
@@ -1473,16 +1470,12 @@
   font: 600 0.72rem/1.15 var(--ui);
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  transition: background 200ms ease, box-shadow 320ms var(--motion-ease-out), transform 420ms var(--motion-spring-firm);
+  transition: background 200ms ease, border-radius 360ms var(--motion-spring-firm);
 }
 .teacher-lesson-dialog .meeting-link:hover,
 .teacher-lesson-dialog .meeting-link:focus-visible {
   background: var(--ink);
   color: var(--paper-light);
-  transform: translateY(-2px);
-}
-.teacher-lesson-dialog .meeting-link:hover:not(:focus-visible) {
-  box-shadow: var(--shadow-lift-blue);
 }
 /* The question sits under a quiet rule, apart from who and when. */
 .teacher-dialog-confirmation {
@@ -2162,9 +2155,6 @@
 .teacher-calendar-lesson--added:hover {
   background: #cdc8f0;
 }
-.teacher-calendar-lesson--added:hover:not(:focus-visible) {
-  box-shadow: var(--shadow-lift-lilac);
-}
 .teacher-lesson-added {
   margin-left: 0.35rem;
   border-radius: var(--squiggle-pill);
@@ -2607,10 +2597,6 @@
   text-transform: none;
   font: 650 .86rem/1.3 var(--ui);
   padding: .6rem .85rem;
-}
-.teacher-student__actions .button--outline {
-  border-color: transparent;
-  background: var(--lavender-soft);
 }
 @container student-card (min-width: 37rem) {
   .teacher-setup__header:has(> .teacher-student__bar) {
@@ -3340,7 +3326,6 @@ button.teacher-fact__label::after {
 button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
 @media (hover: hover) {
   button.teacher-fact__label:enabled:hover::after { background: var(--hover-wash); }
-  .teacher-student__actions .button--outline:hover { background: var(--lavender); }
 }
 .teacher-fact__head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.3rem; grid-area: label; min-width: 0; }
 .teacher-fact__action .button { min-height: 44px; padding-block: 0.3rem; }
@@ -4210,18 +4195,17 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
   align-items: center;
   gap: 0.32rem;
   min-height: 30px;
-  border: 1px solid var(--rule);
+  border: 0;
   border-radius: var(--squiggle-chip);
   padding: 0.2rem 0.65rem;
-  background: var(--raised);
+  background: var(--lavender-soft);
   color: var(--blue-deep);
   font: 600 0.74rem/1.2 var(--ui);
   transition: background-color var(--motion-surface) var(--motion-ease), border-color var(--motion-surface) var(--motion-ease);
 }
 @media (hover: hover) {
   .teacher-contact-chip:hover {
-    border-color: var(--blue-deep);
-    background: var(--lavender-soft);
+    background: var(--lavender);
   }
 }
 @media (pointer: coarse) {
@@ -4501,23 +4485,21 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
   align-items: center;
   gap: 0.4rem;
   min-height: 44px;
-  border: 1px solid var(--rule);
+  border: 0;
   border-radius: var(--squiggle-chip);
   padding: 0.25rem 0.7rem;
-  background: var(--raised);
+  background: var(--lavender-soft);
   color: var(--ink);
   cursor: pointer;
   font: 600 0.76rem/1.2 var(--ui);
   transition: background-color var(--motion-surface) var(--motion-ease), border-color var(--motion-surface) var(--motion-ease), color var(--motion-surface) var(--motion-ease);
 }
 @media (hover: hover) {
-  .teacher-filter-chip:hover:not(:disabled) {
-    border-color: var(--blue-deep);
-    background: var(--lavender-soft);
+  .teacher-filter-chip[aria-pressed=false]:hover:not(:disabled) {
+    background: var(--lavender);
   }
 }
 .teacher-filter-chip.is-active {
-  border-color: var(--blue-deep);
   background: var(--blue-deep);
   color: var(--paper-light);
 }
@@ -4837,7 +4819,7 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
   gap: .4rem;
   color: var(--ink);
   border: none;
-  background: transparent;
+  background: var(--paper-light);
   padding: .5rem 1rem;
   cursor: pointer;
   font: 650 .9rem var(--body);
@@ -4866,7 +4848,8 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
   .profile-balance summary { padding-inline: 1.2rem; }
 }
 @media (hover: hover) {
-  .teacher-decline__actions button:hover { background: var(--paper-light); color: var(--ink); }
+  .teacher-decline__actions button:hover { background: var(--lavender); color: var(--ink); }
+  .teacher-decline__actions button:first-child:hover { background: var(--ink); color: var(--paper-light); }
 }
 .profile-balance summary {
   background: var(--blue);
