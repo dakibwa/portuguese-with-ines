@@ -129,7 +129,7 @@ export function TeacherAccountProfile({ token, student, disabled, onBusyChange, 
           <h2 id="teacher-account-title">Your profile</h2>
           <p>{student.name}</p>
         </div>
-        <button className="my-lessons__change" disabled={locked} onClick={onSignOut} type="button">Sign out</button>
+        <button className="teacher-quiet" disabled={locked} onClick={onSignOut} type="button">Sign out</button>
       </div>
       <div className="my-lessons__facts">
         <div className="my-lessons__fact" data-field="email">

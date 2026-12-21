@@ -792,7 +792,7 @@ export function MyLessons({
           "profile",
           // Signing out ends the visit, so it waits at the top right, small,
           // where Book stands on Your lessons (10 October 2026, at Dan's request).
-          <button className="my-lessons__change my-lessons__sign-out" onClick={() => onSignOut?.()} type="button">
+          <button className="teacher-quiet my-lessons__sign-out" onClick={() => onSignOut?.()} type="button">
             Sign out
           </button>
         )}

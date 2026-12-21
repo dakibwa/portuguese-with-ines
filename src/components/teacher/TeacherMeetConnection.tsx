@@ -138,7 +138,7 @@ export function TeacherMeetConnection({
                 </button>
               </>
             ) : (
-              <button className="button button--coral" disabled={busy} onClick={() => void connect()} type="button">
+              <button className="button button--coral button--compact" disabled={busy} onClick={() => void connect()} type="button">
                 {busy ? "Opening Google…" : connection.connected || connection.needsReconnect ? "Reconnect Google Meet" : "Connect Google Meet"}
               </button>
             )}

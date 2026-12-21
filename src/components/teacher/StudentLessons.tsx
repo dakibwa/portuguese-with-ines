@@ -548,7 +548,7 @@ export function StudentLessons({ bookings, series = [], notes, level, error, now
               ) : null}
             </div>
             <div className="teacher-dialog-actions">
-              <button className="button button--lilac button--small" disabled={isWorking} type="submit">
+              <button className="button button--quiet button--small" disabled={isWorking} type="submit">
                 {isWorking ? "Pausing…" : "Pause weekly run"}
               </button>
               <button className="button button--outline button--small" disabled={isWorking} onClick={() => setPausingRunId(null)} type="button">

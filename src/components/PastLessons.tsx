@@ -137,7 +137,7 @@ export function PastLessons({ bookings, clock, onOpenHomework, onOpenLesson, zon
     </div>
     {failed ? <p className="past-lessons__note" role="status">
       Your homework couldn&rsquo;t be loaded.{" "}
-      <button className="past-lessons__retry" type="button" onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>Try again</button>
+      <button className="teacher-quiet" type="button" onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>Try again</button>
     </p> : null}
     {shown.length ? <ul className="past-lessons__list">
       {shown.map(row => {
@@ -170,7 +170,7 @@ export function PastLessons({ bookings, clock, onOpenHomework, onOpenLesson, zon
         </li>;
       })}
     </ul> : null}
-    {hidden > 0 || showAll && rows.length > SHOWN ? <button className="past-lessons__more" type="button" aria-expanded={showAll} onClick={() => setShowAll(value => !value)}>
+    {hidden > 0 || showAll && rows.length > SHOWN ? <button className="teacher-quiet past-lessons__more" type="button" aria-expanded={showAll} onClick={() => setShowAll(value => !value)}>
       <ChevronDown size={15} aria-hidden="true" />{showAll ? "Fewer lessons" : `${hidden} earlier ${hidden === 1 ? "lesson" : "lessons"}`}
     </button> : null}
     {receiptOpen && token ? (

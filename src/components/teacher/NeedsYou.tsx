@@ -135,10 +135,10 @@ export function NeedsYou({ items, onMeet, onStudent, onDismiss, onWaive, waiving
           <span>{payment.reference}</span>
         </div>
         <div className="teacher-decline__actions">
-          <button type="button" onClick={() => onStudent(student, "history", payment.bookingId)}>
+          <button className="button button--blue button--compact" type="button" onClick={() => onStudent(student, "history", payment.bookingId)}>
             View lesson<ChevronRight size={16} aria-hidden />
           </button>
-          {onWaive && <button type="button" disabled={Boolean(waivingId)} onClick={() => {
+          {onWaive && <button className="button button--outline-light button--compact" type="button" disabled={Boolean(waivingId)} onClick={() => {
             const charge = [amount, what.toLowerCase()].filter(Boolean).join(" ");
             if (window.confirm(`Waive ${student.name}’s ${charge}${when ? " on " + when : ""}? They will no longer owe this amount.`)) {
               onWaive(payment.bookingId, part);

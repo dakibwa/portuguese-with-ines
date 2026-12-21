@@ -114,7 +114,7 @@ export function LessonForm({
       {!startAt && !busy ? <p className="visually-hidden" id={`${idPrefix}-needs-time`}>Choose a date and a time first.</p> : null}
       <div className="teacher-manual-submit teacher-dialog-actions">
         <button
-          className="button button--coral"
+          className="button button--coral button--compact"
           type="submit"
           disabled={busy || !startAt}
           aria-describedby={!startAt && !busy ? `${idPrefix}-needs-time` : undefined}

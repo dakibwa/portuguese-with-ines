@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, Lock } from "lucide-react";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { SITE_BASE_PATH } from "@/lib/paths";
 import { readSession, resetPassword, SessionStorageError, storeSession } from "@/lib/auth-api";
 
@@ -92,10 +92,7 @@ export function ResetPassword() {
     <div className="auth-panel">
       <form onSubmit={submit}>
         <label>
-          <span>
-            <Lock size={16} aria-hidden="true" />
-            New password
-          </span>
+          <span>New password</span>
           <input
             aria-describedby={`${fieldId}-hint${error ? ` ${fieldId}-error` : ""}`}
             aria-invalid={Boolean(error) || undefined}
@@ -111,10 +108,7 @@ export function ResetPassword() {
         </label>
 
         <label>
-          <span>
-            <Lock size={16} aria-hidden="true" />
-            New password, again
-          </span>
+          <span>New password, again</span>
           <input
             aria-describedby={error ? `${fieldId}-error` : undefined}
             aria-invalid={Boolean(error) || undefined}

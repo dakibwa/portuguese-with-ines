@@ -165,7 +165,7 @@ export function HomeworkWorksheet({ sheet, lessonAt, location, level, minutes, a
       <div className="homework-print-tools">
         {hasAnswers ? <label><input type="checkbox" checked={includeAnswers} onChange={event => setIncludeAnswers(event.target.checked)} />{preview ? "Include student answers" : "Include my answers"}</label> : null}
         <label><input type="checkbox" checked={printAnswers} onChange={event => setPrintAnswers(event.target.checked)} />Include answer key</label>
-        <button type="button" className="button button--outline" disabled={!mounted} onClick={() => {
+        <button type="button" className="button button--outline button--compact" disabled={!mounted} onClick={() => {
           document.querySelectorAll(".homework-print[data-print-active]").forEach(element => element.removeAttribute("data-print-active"));
           printed.current?.setAttribute("data-print-active", "");
           window.print();

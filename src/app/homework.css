@@ -32,7 +32,7 @@
    cream would vanish, so there they take the lilac wash. */
 .homework-back, .homework-answers-toggle, .homework-link, .homework-review summary {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; min-height: 40px; padding: 0.5rem 1rem; border: 0; border-radius: var(--squiggle-chip);
-  background: var(--raised); color: var(--coral-action); cursor: pointer; font: 700 0.72rem/1.2 var(--ui); letter-spacing: 0.1em; text-decoration: none; text-transform: uppercase;
+  background: var(--raised); color: var(--coral-action); cursor: pointer; font: 700 0.86rem/1.2 var(--ui); text-decoration: none;
   transition: background var(--motion-surface) var(--motion-ease), color var(--motion-surface) var(--motion-ease);
 }
 :is(.homework-back, .homework-answers-toggle, .homework-link, .homework-review summary):hover:not(:disabled) { background: var(--coral-action); color: var(--paper-light); }
@@ -66,7 +66,7 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
 }
 .homework-error p { margin: 0; }
 .homework-error ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
-.homework-error .button { margin-top: 0.7rem; min-height: 40px; padding-block: 0.4rem; }
+.homework-error .button { margin-top: 0.7rem; }
 
 /* The sliding two-option control, exactly as booking draws it, carried by
    buttons when it picks a view. */
@@ -74,7 +74,7 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
 .segmented.homework-toggle button {
   position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0.55rem 0.75rem;
   border: 0; border-radius: var(--squiggle-thumb); background: transparent; color: var(--ink); cursor: pointer;
-  font: 700 0.76rem/1.2 var(--ui); letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; opacity: 0.72;
+  font: 700 0.88rem/1.2 var(--ui); white-space: nowrap; opacity: 0.72;
   transition: color 260ms var(--motion-ease), opacity 260ms var(--motion-ease);
 }
 .segmented.homework-toggle button.is-active { color: var(--paper); opacity: 1; }
@@ -150,14 +150,13 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
 .homework-step__options { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.6rem 0.75rem; }
 .homework-step .homework-photos { justify-content: center; }
 .homework-step .homework-notes__field { min-height: 8rem; }
-.homework-step__next.button, .homework-make.button { gap: 0.55rem; }
-.homework-make.button { justify-self: center; width: min(100%, 22rem); min-height: 64px; font-size: 0.86rem; }
+.homework-make.button { justify-self: center; width: min(100%, 22rem); }
 
 /* The smaller options beside the big blob: cream blobs, as booking's times. */
 .homework-option {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 48px; padding: 0.55rem 1.15rem; border: 0;
   border-radius: var(--squiggle-button-alt); background: var(--raised); color: var(--ink); cursor: pointer;
-  font: 700 0.76rem/1.2 var(--ui); letter-spacing: 0.08em; text-transform: uppercase; transition: background 140ms ease, color 140ms ease, border-radius var(--motion-surface) var(--motion-ease);
+  font: 700 0.92rem/1.2 var(--ui); transition: background 140ms ease, color 140ms ease, border-radius var(--motion-surface) var(--motion-ease);
 }
 .homework-option:has(:focus-visible) { outline: 2px solid var(--coral); outline-offset: 5px; box-shadow: 0 0 0 2px var(--paper-light), 0 0 0 5px var(--blue-deep); }
 .homework-option:has(input:disabled) { opacity: 0.55; cursor: default; }
@@ -195,7 +194,7 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
 .homework-summary__copy strong { overflow: hidden; font: 700 0.98rem/1.3 var(--ui); text-overflow: ellipsis; white-space: nowrap; }
 .homework-summary__change {
   min-height: 44px; padding: 0.4rem 1rem; border: 1.5px solid var(--outline-edge); border-radius: var(--squiggle-button-alt); background: transparent; color: var(--ink);
-  cursor: pointer; font: 700 0.8rem/1.2 var(--ui); letter-spacing: 0.06em; text-transform: uppercase; transition: background var(--motion-surface) var(--motion-ease), border-color var(--motion-surface) var(--motion-ease);
+  cursor: pointer; font: 700 0.86rem/1.2 var(--ui); transition: background var(--motion-surface) var(--motion-ease), border-color var(--motion-surface) var(--motion-ease);
 }
 .homework-summary__change:hover, .homework-summary__change:focus-visible { border-color: var(--ink); background: var(--hover-wash); }
 
@@ -238,7 +237,7 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
 .homework-done__mark { position: absolute; z-index: -1; top: 50%; right: -1.5rem; width: 7.5rem; height: 7.5rem; translate: 0 -50%; }
 
 .homework-uncertain { margin: 0; padding: 0.7rem 1rem 0.7rem 2rem; border: 1px solid var(--coral); border-radius: var(--squiggle-field); background: rgba(239, 93, 60, 0.1); color: #862c21; font: 500 0.86rem/1.5 var(--ui); }
-.homework-remake.button { margin-top: 1rem; min-height: 48px; }
+.homework-remake.button { margin-top: 1rem; }
 .homework-source .homework-notes__field { margin-top: 0.25rem; }
 
 /* The first step's big blob: lilac-washed with its splat cropped into the
@@ -381,7 +380,7 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
 .teacher-homework-return button {
   position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 0.65rem; min-height: 44px; padding: 0.5rem 0.6rem 0.5rem 1.1rem;
   border: 0; border-radius: var(--squiggle-button-alt); background: var(--coral-action); color: var(--paper-light);
-  cursor: pointer; font: 700 0.72rem/1.2 var(--ui); letter-spacing: 0.1em; text-transform: uppercase; transition: background var(--motion-surface) var(--motion-ease);
+  cursor: pointer; font: 700 0.86rem/1.2 var(--ui); transition: background var(--motion-surface) var(--motion-ease);
 }
 .teacher-homework-return button:hover:not(:disabled) { background: #9a301f; }
 .teacher-homework-return button:disabled { opacity: 0.55; cursor: default; }

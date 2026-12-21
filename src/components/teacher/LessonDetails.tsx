@@ -653,7 +653,7 @@ export function LessonDetails({
   const backToLesson = (
     <button
       data-homework-exit
-      className="button button--outline"
+      className="button button--outline button--compact"
       type="button"
       disabled={busy}
       onClick={() => {
@@ -1377,7 +1377,7 @@ export function LessonDetails({
                 </> : null}
               </ul>
               <div className="teacher-dialog-actions">
-                <button className="button button--coral" type="submit" disabled={busy || !changeDirty || (editable && !changing.length)}>
+                <button className="button button--coral button--compact" type="submit" disabled={busy || !changeDirty || (editable && !changing.length)}>
                   {busy ? "Saving…" : "Save changes"}
                 </button>
                 {backToLesson}
@@ -1449,7 +1449,7 @@ export function LessonDetails({
                 <li>Receipts and monthly statements adjust automatically</li>
               </ul>
               <div className="teacher-dialog-actions">
-                <button className="button button--coral" disabled={busy} type="submit">
+                <button className="button button--coral button--compact" disabled={busy} type="submit">
                   {busy ? "Refunding…" : `Issue €${refundAmount.trim() || "0"} refund`}
                 </button>
                 {backToLesson}
@@ -1558,7 +1558,7 @@ export function LessonDetails({
               ) : null}
               <div className="teacher-dialog-actions">
                 <button
-                  className={`button ${(action === "no-show" && noShow) || action === "undo-no-show" ? "button--blue" : "button--coral"}`}
+                  className={`button ${(action === "no-show" && noShow) || action === "undo-no-show" ? "button--blue" : "button--coral"} button--compact`}
                   type="button"
                   disabled={busy}
                   onClick={() => void perform()}

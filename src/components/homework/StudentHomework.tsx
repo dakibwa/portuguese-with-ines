@@ -142,12 +142,12 @@ export function StudentHomework({ bookingId, leaveGuard, onBack }: {
         <div className="homework-save__actions">
           {awaitingReview ? <>
             {submission?.state !== "marking" ? (
-              <button type="button" className="button button--outline" disabled={busy} onClick={() => void takeBack()}>Take back to edit</button>
+              <button type="button" className="button button--outline button--compact" disabled={busy} onClick={() => void takeBack()}>Take back to edit</button>
             ) : null}
-            <button type="button" className="button button--outline" disabled={busy} onClick={() => void refresh()}>Check for feedback</button>
+            <button type="button" className="button button--outline button--compact" disabled={busy} onClick={() => void refresh()}>Check for feedback</button>
           </> : <>
-            <button type="button" className="button button--outline" disabled={busy || !dirty} onClick={() => void save()}>Save answers</button>
-            <button type="button" className="button button--coral" disabled={busy || !answered || Boolean(submission && !changedSinceSubmission)} onClick={() => void save(true)}>{busy ? "Sending…" : submission ? "Send again" : `Submit to ${TUTOR_NAME}`}</button>
+            <button type="button" className="button button--outline button--compact" disabled={busy || !dirty} onClick={() => void save()}>Save answers</button>
+            <button type="button" className="button button--coral button--compact" disabled={busy || !answered || Boolean(submission && !changedSinceSubmission)} onClick={() => void save(true)}>{busy ? "Sending…" : submission ? "Send again" : `Submit to ${TUTOR_NAME}`}</button>
           </>}
         </div>
       </div> : <p className="homework-help homework-help--paper">Paper answers aren’t marked automatically. To send them to {TUTOR_NAME}, type them in Do online.</p>}
@@ -155,7 +155,7 @@ export function StudentHomework({ bookingId, leaveGuard, onBack }: {
       <div className="homework-toolbar">
         <button type="button" className="homework-back" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />Your lessons</button>
       </div>
-      <div className="homework-error" role="alert"><p>{error}</p><button className="button button--outline" type="button" onClick={() => { setError(""); setAttempt(value => value + 1); }}>Try again</button></div>
+      <div className="homework-error" role="alert"><p>{error}</p><button className="button button--outline button--compact" type="button" onClick={() => { setError(""); setAttempt(value => value + 1); }}>Try again</button></div>
     </> : <p className="homework-loading" role="status">Opening your homework…</p>}
   </div>;
 }

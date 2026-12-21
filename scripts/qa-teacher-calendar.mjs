@@ -2109,7 +2109,7 @@ try {
     await holiday.click();
     await showWeekEdit(page);
     await expect(page.getByRole("switch", { name: "Day off, Monday 21 September", exact: true })).toHaveAttribute("aria-checked", "true");
-    await expect(page.locator(".teacher-ahead__upcoming")).toHaveCount(0);
+    await expect(holiday).toHaveCount(0);
     await page.getByRole("button", { name: "This week", exact: true }).click();
     await page.getByRole("button", { name: /^Tuesday 8 September/ }).click();
     // The lesson covers its own times, so she presses the one before and sets them.

@@ -124,11 +124,11 @@ export function NewStudentForm({ token, onBusy, onAdded, onCancel, cancelLabel, 
             close is the way out, so Add a student needs no Cancel beside them
             (27 October 2026, Dan: one calm footer). */}
         <div className="teacher-dialog-actions">
-          <button className="button button--coral" disabled={busy} type="submit" value="lessons">{busy ? "Adding…" : "Next: their lessons"}</button>
+          <button className="button button--coral button--compact" disabled={busy} type="submit" value="lessons">{busy ? "Adding…" : "Next: their lessons"}</button>
           {/* No lessons yet: their welcome asks them to book one (16 October 2026, Inês). */}
           {offerNoLessons
-            ? <button className="button button--outline" disabled={busy} type="submit" value="welcome">No lessons yet</button>
-            : <button className="button button--outline" disabled={busy} onClick={onCancel} type="button">{cancelLabel}</button>}
+            ? <button className="button button--outline button--compact" disabled={busy} type="submit" value="welcome">No lessons yet</button>
+            : <button className="button button--outline button--compact" disabled={busy} onClick={onCancel} type="button">{cancelLabel}</button>}
         </div>
         {error ? <p className="teacher-inline-error" id="teacher-student-price-error" role="alert">{error}</p> : null}
       </form>

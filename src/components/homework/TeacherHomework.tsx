@@ -214,7 +214,7 @@ export function TeacherHomework({ bookingId, token, onBusy }: { bookingId: strin
     {draft.sheet ? <button type="button" className="homework-link homework-finetune" aria-pressed={mode === "edit"} disabled={Boolean(busy)} onClick={() => setMode(value => value === "edit" ? "preview" : "edit")}>
       <SlidersHorizontal size={15} aria-hidden="true" />Fine-tune</button> : null}
     {/* As in Your details, saving appears once there is something to save. */}
-    {dirty || busy === "save" ? <button className="button button--outline" type="button" disabled={Boolean(busy)} onClick={() => void run("save")}>{busy === "save" ? "Saving…" : "Save draft"}</button> : null}
+    {dirty || busy === "save" ? <button className="button button--outline button--compact" type="button" disabled={Boolean(busy)} onClick={() => void run("save")}>{busy === "save" ? "Saving…" : "Save draft"}</button> : null}
   </> : null;
   const start = Boolean(draft && !draft.sheet && !draft.publishedAt);
   const returned = Boolean(draft?.progress.submission?.returnedAt);
@@ -267,7 +267,7 @@ export function TeacherHomework({ bookingId, token, onBusy }: { bookingId: strin
         </div>
       </div>
     ) : null}
-    {error && !draft ? <div className="homework-error" role="alert"><p>{error}</p><button type="button" className="button button--outline" onClick={() => { setError(""); setAttempt(value => value + 1); }}>Try again</button></div> : null}
+    {error && !draft ? <div className="homework-error" role="alert"><p>{error}</p><button type="button" className="button button--outline button--compact" onClick={() => { setError(""); setAttempt(value => value + 1); }}>Try again</button></div> : null}
     {!draft && !error ? <p className="homework-loading" role="status">Loading homework…</p> : null}
     {draft && start ? busy === "transcribe" || busy === "generate" ? <HomeworkWorking key="working" seed={bookingId} reading={busy === "transcribe"} pages={photos.length || read.length} level={draft.level} minutes={draft.minutes} />
       : <div className="homework-steps">
@@ -289,14 +289,14 @@ export function TeacherHomework({ bookingId, token, onBusy }: { bookingId: strin
               {photoInput(true)}
             </label> : null}
             <div className="homework-step__options">
-              {photos.length ? <button type="button" className="button button--coral homework-step__next" disabled={Boolean(busy)} onClick={() => go("level")}>Next<ArrowRight size={16} aria-hidden="true" /></button> : null}
+              {photos.length ? <button type="button" className="button button--coral button--compact homework-step__next" disabled={Boolean(busy)} onClick={() => go("level")}>Next<ArrowRight size={16} aria-hidden="true" /></button> : null}
               {photos.length < HOMEWORK_PHOTO_LIMIT ? <label className="homework-option"><ImageIcon size={17} aria-hidden="true" />Gallery{photoInput(false)}</label> : null}
               {photos.length ? null : <button type="button" className="homework-option" onClick={() => setWriting(true)}><PenLine size={17} aria-hidden="true" />Type it</button>}
             </div>
           </> : <>
             {notesField(`${inputId}-step`)}{thumbs(read, false)}{fullPhoto}
             <div className="homework-step__options">
-              <button type="button" className="button button--coral homework-step__next" disabled={draft.aiAvailable && draft.notes.trim().length < 10} onClick={() => go("level")}>Next<ArrowRight size={16} aria-hidden="true" /></button>
+              <button type="button" className="button button--coral button--compact homework-step__next" disabled={draft.aiAvailable && draft.notes.trim().length < 10} onClick={() => go("level")}>Next<ArrowRight size={16} aria-hidden="true" /></button>
               {draft.aiAvailable ? <button type="button" className="homework-option" onClick={() => setWriting(false)}><Camera size={17} aria-hidden="true" />Photo instead</button> : null}
             </div>
           </>}
@@ -332,7 +332,7 @@ export function TeacherHomework({ bookingId, token, onBusy }: { bookingId: strin
             <Choices label="Level" small options={levels.map(level => [level, level])} value={draft.level} onPick={level => edit({ level })} />
             <Choices label="Length" small options={lengths.map(minutes => [String(minutes), `${minutes} mins`])} value={String(draft.minutes)} onPick={minutes => edit({ minutes: Number(minutes) })} />
           </div>
-          {draft.aiAvailable ? <button className="button button--outline homework-remake" type="button" disabled={!canMake} onClick={() => void make()}><Sparkles size={17} aria-hidden="true" />Make a new draft</button> : null}
+          {draft.aiAvailable ? <button className="button button--outline button--compact homework-remake" type="button" disabled={!canMake} onClick={() => void make()}><Sparkles size={17} aria-hidden="true" />Make a new draft</button> : null}
         </fieldset>
       </details>
       {busy === "transcribe" || busy === "generate" ? <HomeworkWorking seed={bookingId} reading={busy === "transcribe"} pages={photos.length} level={draft.level} minutes={draft.minutes} /> : null}
@@ -356,7 +356,7 @@ export function TeacherHomework({ bookingId, token, onBusy }: { bookingId: strin
           marks={draft.progress.submission?.marks} markedAnswers={draft.progress.submission?.answers} preview tools={draft.publishedAt ? undefined : draftTools} />}
       {draft.publishedAt ? returned ? null : <p className="homework-help homework-help--state">{draft.progress.updatedAt ? `${firstName} has started.` : `Waiting for ${firstName}.`}</p> : <div className="homework-publish">
         <label><input type="checkbox" checked={reviewed} disabled={Boolean(busy)} onChange={event => setReviewed(event.target.checked)} />I checked the {LANGUAGE} and the answers</label>
-        <button type="button" className="button button--coral" disabled={Boolean(busy) || !reviewed} onClick={() => void run("publish")}>{busy === "publish" ? "Publishing…" : "Publish for student"}</button>
+        <button type="button" className="button button--coral button--compact" disabled={Boolean(busy) || !reviewed} onClick={() => void run("publish")}>{busy === "publish" ? "Publishing…" : "Publish for student"}</button>
       </div>}
     </> : null}
     <p className="homework-notice" role="status">{busy === "photo" ? "Preparing photo…" : notice || (dirty && !start ? "Unsaved changes" : "")}</p>
@@ -415,7 +415,7 @@ function SheetEditor({ sheet, disabled, ai, onChange }: { sheet: HomeworkSheet; 
       </div>)}
       {section.questions.length < 6 && sheet.sections.flatMap(s => s.questions).length < 12 ? <button className="homework-link" type="button" onClick={() => sectionChange(si, { questions: [...section.questions, { id: `new-${Date.now()}`, prompt: "", answer: "", explanation: "" }] })}><Plus size={16} aria-hidden="true" />Add question</button> : null}
     </section>)}
-    {sheet.sections.length < 4 && sheet.sections.flatMap(s => s.questions).length < 12 ? <button type="button" className="button button--outline homework-editor__add" onClick={() => onChange({ ...sheet, sections: [...sheet.sections, { title: "", instruction: "", example: "", questions: [{ id: `new-${Date.now()}`, prompt: "", answer: "", explanation: "" }] }] })}>Add section</button> : null}
+    {sheet.sections.length < 4 && sheet.sections.flatMap(s => s.questions).length < 12 ? <button type="button" className="button button--outline button--compact homework-editor__add" onClick={() => onChange({ ...sheet, sections: [...sheet.sections, { title: "", instruction: "", example: "", questions: [{ id: `new-${Date.now()}`, prompt: "", answer: "", explanation: "" }] }] })}>Add section</button> : null}
     <label>Review reminder<textarea maxLength={400} rows={2} value={sheet.reminder} onChange={e => onChange({ ...sheet, reminder: e.target.value })} /></label>
   </fieldset>;
 }
@@ -488,7 +488,7 @@ function HomeworkReview({ sheet, answers, marks, marking, note, busy, onChange, 
     </fieldset>
     <div className="homework-publish homework-publish--review">
       <p className="homework-help">{marking ? "" : open ? `${open} left to mark` : "All marked"}</p>
-      <button type="button" className="button button--coral" disabled={busy || marking || Boolean(open)} onClick={onApprove}>{busy ? "Sending…" : "Approve & send back"}</button>
+      <button type="button" className="button button--coral button--compact" disabled={busy || marking || Boolean(open)} onClick={onApprove}>{busy ? "Sending…" : "Approve & send back"}</button>
     </div>
   </div>;
 }

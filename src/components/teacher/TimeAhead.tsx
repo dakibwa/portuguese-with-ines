@@ -15,20 +15,29 @@ import {
   type StretchClash,
 } from "@/lib/admin-api";
 import { formatShortDay, formatSlotTime } from "@/lib/booking-api";
-import { dateLabel, shiftDate, timeAhead, timeOffClashes } from "@/lib/teacher-calendar";
+import { onlineOnlyLabel, shiftDate, shortDateLabel, timeAhead, timeOffClashes } from "@/lib/teacher-calendar";
 import { BookedLessonCard } from "@/components/teacher/BookedLessonCard";
 import { IN_PERSON } from "@/lib/tutor";
 
-/** Stretches shown, beyond which `And 3 more later on` stands for the rest. */
+/** Single dates shown, beyond which `And 3 more later on` stands for the rest.
+    A run she added always shows, since its bin is here and nowhere else. */
 const SHOWN = 4;
 
 const SHORT_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-function formatStretchDates(fromDate: string, untilDate: string) {
-  const from = dateLabel(fromDate, { day: "numeric", month: "short" });
-  if (fromDate === untilDate) return from;
-  const until = dateLabel(untilDate, { day: "numeric", month: "short" });
-  return `${from} – ${until}`;
+/** A run's dates, as a single date beside it is said. */
+function stretchDates(fromDate: string, untilDate: string) {
+  return fromDate === untilDate ? shortDateLabel(fromDate) : `${shortDateLabel(fromDate)} – ${shortDateLabel(untilDate)}`;
+}
+
+function stretchDetail(stretch: AdminStretch) {
+  const hours = stretch.kind === "online_only" && stretch.startMinute != null && stretch.endMinute != null
+    ? onlineOnlyLabel([{ start: stretch.startMinute, end: stretch.endMinute }])
+    : "All day";
+  const what = stretch.kind === "closed"
+    ? stretch.days > 1 ? `${stretch.days} days off` : "Day off"
+    : `${stretch.days > 1 ? `${stretch.days} days online only` : "Online only"}${hours === "All day" ? "" : `, ${hours}`}`;
+  return stretch.note ? `${what} · ${stretch.note}` : what;
 }
 
 function formatWaitlistPreference(entry: AdminWaitlistEntry) {
@@ -47,9 +56,11 @@ function formatWaitlistPreference(entry: AdminWaitlistEntry) {
 /**
  * Under the Timetable week:
  * - `Clashes`: booked lessons that clash with time off or online-only hours.
- * - `Coming up`: upcoming time off, multi-day stretches (holidays / online-only)
- *   with inline add/remove and clash preview (`Keep them` / `Cancel them`),
- *   and quiet waitlist entries when anyone is waiting for an opening.
+ * - `Coming up`: every date she has set ahead, once and in date order. A run
+ *   she added here (holidays, online-only dates) also carries the bin that
+ *   takes it away; `Add time off` opens the form in place, with its clash
+ *   preview (`Keep them` / `Cancel them`).
+ * - `Waitlist`, while anyone is waiting for an opening.
  */
 export function TimeAhead({
   token,
@@ -102,13 +113,25 @@ export function TimeAhead({
     () => timeOffClashes(bookings, exceptions, onlineOnly, now),
     [bookings, exceptions, onlineOnly, now],
   );
-  const ahead = useMemo(() => {
+  const { rows, later } = useMemo(() => {
+    // The Worker keeps a run's days among her other days off, so what a run
+    // already says is left out of the single dates.
+    const inRun = (date: string) => stretches.some((run) => run.kind === "closed" && run.from_date <= date && date <= run.until_date);
+    const others = exceptions.filter((exception) => !(exception.kind === "blocked" && exception.date && inRun(exception.date)));
+    const periods = onlineOnly.filter((period) => !stretches.some((run) => run.id === period.id));
     const nextWeek = shiftDate(weekStart, 7);
     const before = today < weekStart
-      ? timeAhead(exceptions, onlineOnly, today, interval, shiftDate(weekStart, -1))
+      ? timeAhead(others, periods, today, interval, shiftDate(weekStart, -1))
       : [];
-    return [...before, ...timeAhead(exceptions, onlineOnly, nextWeek > today ? nextWeek : today, interval)];
-  }, [exceptions, onlineOnly, today, interval, weekStart]);
+    const single = [...before, ...timeAhead(others, periods, nextWeek > today ? nextWeek : today, interval)];
+    return {
+      rows: [
+        ...stretches.map((stretch) => ({ from: stretch.from_date, label: stretchDates(stretch.from_date, stretch.until_date), detail: stretchDetail(stretch), stretch })),
+        ...single.slice(0, SHOWN).map((row) => ({ from: row.dates[0], label: row.label, detail: row.detail, stretch: null })),
+      ].sort((a, b) => a.from.localeCompare(b.from)),
+      later: Math.max(0, single.length - SHOWN),
+    };
+  }, [exceptions, onlineOnly, stretches, today, interval, weekStart]);
 
   function resetForm() {
     setFormOpen(false);
@@ -159,7 +182,7 @@ export function TimeAhead({
         clash_action: clashAction,
         ...(clashAction === "cancel" && cancelMessage.trim() ? { message: cancelMessage.trim() } : {}),
       });
-      const rangeText = formatStretchDates(result.from_date, result.until_date);
+      const rangeText = stretchDates(result.from_date, result.until_date);
       const kindText = result.kind === "closed" ? "off" : "online only";
       const cancelSummary = result.cancelled.length
         ? ` ${result.cancelled.length} ${result.cancelled.length === 1 ? "lesson" : "lessons"} cancelled.`
@@ -183,7 +206,7 @@ export function TimeAhead({
     setStatus("");
     try {
       await deleteStretch(token, stretch.id);
-      setStatus(`${formatStretchDates(stretch.from_date, stretch.until_date)} removed.`);
+      setStatus(`${stretchDates(stretch.from_date, stretch.until_date)} removed.`);
       onStretchesChanged(false);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "That date stretch couldn’t be removed.");
@@ -219,9 +242,9 @@ export function TimeAhead({
         </section>
       ) : null}
 
-      <section className="teacher-ahead__stretches" aria-labelledby="teacher-stretches-title">
+      <section className="teacher-ahead__upcoming" aria-labelledby="teacher-upcoming-title">
         <div className="teacher-ahead__bar">
-          <h3 className="teacher-eyebrow" id="teacher-stretches-title">Holidays &amp; online-only</h3>
+          <h3 className="teacher-eyebrow" id="teacher-upcoming-title">Coming up</h3>
           {!formOpen ? (
             <button
               className="teacher-quiet"
@@ -236,7 +259,7 @@ export function TimeAhead({
               type="button"
             >
               <CalendarRange size={14} aria-hidden="true" />
-              Add date stretch
+              Add time off
             </button>
           ) : null}
         </div>
@@ -392,53 +415,32 @@ export function TimeAhead({
           </form>
         ) : null}
 
-        {stretches.length ? (
+        {rows.length ? (
           <ul className="teacher-stretch-list">
-            {stretches.map((stretch) => (
-              <li className="teacher-stretch-row" key={stretch.id}>
-                <button
-                  className="teacher-stretch-row__go"
-                  onClick={() => onGoTo(stretch.from_date)}
-                  type="button"
-                >
-                  <strong>{formatStretchDates(stretch.from_date, stretch.until_date)}</strong>
-                  <span>
-                    {stretch.kind === "closed" ? "Time off" : "Online only"}
-                    {stretch.note ? ` · ${stretch.note}` : ""}
-                  </span>
+            {rows.map(({ from, label, detail, stretch }) => (
+              <li className="teacher-stretch-row" key={stretch?.id ?? `${from} ${detail}`}>
+                <button aria-label={`${label}, ${detail}`} className="teacher-stretch-row__go" onClick={() => onGoTo(from)} type="button">
+                  <strong>{label}</strong>
+                  <span>{detail}</span>
                 </button>
-                <button
-                  aria-label={`Remove ${formatStretchDates(stretch.from_date, stretch.until_date)}`}
-                  className="teacher-icon-button"
-                  disabled={removingId === stretch.id}
-                  onClick={() => void handleDeleteStretch(stretch)}
-                  title="Remove"
-                  type="button"
-                >
-                  <Trash2 size={15} aria-hidden="true" />
-                </button>
+                {stretch ? (
+                  <button
+                    aria-label={`Remove ${label}`}
+                    className="teacher-icon-button"
+                    disabled={removingId === stretch.id}
+                    onClick={() => void handleDeleteStretch(stretch)}
+                    title="Remove"
+                    type="button"
+                  >
+                    <Trash2 size={15} aria-hidden="true" />
+                  </button>
+                ) : null}
               </li>
             ))}
           </ul>
         ) : null}
+        {later ? <p className="teacher-ahead__more">And {later} more later on</p> : null}
       </section>
-
-      {ahead.length ? (
-        <section className="teacher-ahead__upcoming" aria-labelledby="teacher-upcoming-title">
-          <h3 className="teacher-eyebrow" id="teacher-upcoming-title">Coming up</h3>
-          <ul>
-            {ahead.slice(0, SHOWN).map((row) => (
-              <li key={`${row.dates[0]} ${row.detail}`}>
-                <button aria-label={`${row.label}, ${row.detail}`} onClick={() => onGoTo(row.dates[0])} type="button">
-                  <strong>{row.label}</strong>
-                  <span>{row.detail}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {ahead.length > SHOWN ? <p className="teacher-ahead__more">And {ahead.length - SHOWN} more later on</p> : null}
-        </section>
-      ) : null}
 
       {waitlist.length ? (
         <section className="teacher-ahead__waitlist" aria-labelledby="teacher-waitlist-title">

@@ -6,25 +6,6 @@
  * marks and the terms dialog) stays in globals.css.
  */
 
-.button--lilac {
-  background: var(--lavender-soft);
-  color: var(--ink);
-}
-
-.button--lilac:hover {
-  background: var(--lilac-pressed);
-}
-
-/* Pointed at or focused, the cut shifts on the soft spring. The booking
-   journey's own control grammar, later in this file, keeps its buttons as
-   they are. */
-@media (prefers-reduced-motion: no-preference) {
-
-  .booking-confirm-button:where(:hover, :focus-visible):not(:disabled) {
-    border-radius: var(--squiggle-button-alt-shift);
-  }
-}
-
 .booking-composition {
   display: grid;
   flex: 1 0 auto;
@@ -128,9 +109,6 @@ main.book-page .booking-composition {
 }
 
 .booking-provider {
-  --booking-control-height: 52px;
-  --booking-control-font-size: 0.7rem;
-  --booking-control-tracking: 0.12em;
   min-width: 0;
   padding: 1.5rem var(--page-pad) 3rem;
   background-color: var(--paper);
@@ -140,51 +118,6 @@ main.book-page .booking-composition {
      the middle sizes — at 900px the two-column confirm step overflowed. */
   container-type: inline-size;
   container-name: booking;
-}
-
-/* The booking journey has one control grammar. Importance still comes from
-   fill, outline or text treatment, not from unrelated heights and type sizes. */
-.booking-provider .button,
-.booking-provider .booking-back {
-  min-height: var(--booking-control-height);
-  border-radius: var(--squiggle-button);
-  padding: 0.72rem clamp(1.1rem, 2vw, 1.6rem);
-  font-family: var(--ui);
-  font-size: var(--booking-control-font-size);
-  font-weight: 700;
-  letter-spacing: var(--booking-control-tracking);
-  line-height: 1.2;
-  text-transform: uppercase;
-}
-
-/* An outlined or quiet button keeps its mirrored cut here too, so a pair in
-   one card is never the same drawing twice. */
-.booking-provider :is(.button--outline, .button--quiet) {
-  border-radius: var(--squiggle-button-alt);
-}
-
-/*
- * The small button for a rare or second action beside a line of text
- * (27 October 2026, Dan: no underlined one-word buttons). It is the site's
- * button at Inês's compact size, outlined or lilac, so Sign out, Try again,
- * Clear or Back reads as something to press, never as a stray underline.
- * Declared after the booking grammar above so it holds inside booking too.
- */
-.button--small,
-.booking-provider .button--small {
-  min-height: 40px;
-  padding: 0.55rem 1rem;
-  gap: 0.4rem;
-  font-size: 0.66rem;
-  letter-spacing: 0.14em;
-  line-height: 1.15;
-}
-
-@media (pointer: coarse) {
-  .button--small,
-  .booking-provider .button--small {
-    min-height: 44px;
-  }
 }
 
 .booking-placeholder {
@@ -295,31 +228,6 @@ main.book-page .booking-composition {
   animation: booking-content-in 150ms ease-out both;
 }
 
-.booking-back {
-  display: inline-flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  /* A thumb target, not just a pill: 37px tall missed the 44px minimum. */
-  min-height: 44px;
-  border: 0;
-  border-radius: var(--squiggle-button-alt);
-  padding: 0.55rem 1.1rem 0.55rem 0.9rem;
-  background: var(--lavender-soft);
-  color: var(--ink);
-  cursor: pointer;
-  gap: 0.4rem;
-  font-family: var(--ui);
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
-  text-transform: uppercase;
-  transition: background var(--motion-surface) var(--motion-ease), color var(--motion-surface) var(--motion-ease);
-}
-
-.booking-back:is(:hover, :focus-visible) { background: var(--lavender); }
-.booking-provider .booking-back--tertiary { min-height: 44px; padding-inline: 1rem; }
-
 /* Room beneath for Beth Ellen's descenders, which reach about 0.4em below
    the line: the f of "Confirm" never touches the label under it. */
 .booking-step-heading {
@@ -351,64 +259,19 @@ main.book-page .booking-composition {
 }
 
 .booking-add-lesson {
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
-  align-items: center;
-  width: 100%;
-  border: 0;
-  border-radius: var(--squiggle-field);
-  padding: 0.7rem 0.9rem;
-  background: var(--lavender-soft);
-  /* Blue, the colour of the choices: coral is kept for what went wrong. */
-  color: var(--blue);
-  cursor: pointer;
-  font-family: var(--ui);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-align: left;
-  text-transform: uppercase;
-  gap: 0.75rem;
-  transition: background var(--motion-surface) var(--motion-ease), border-color var(--motion-surface) var(--motion-ease);
-}
-
-.booking-add-lesson__mark {
-  display: grid;
-  width: 56px;
-  height: 56px;
-  place-items: center;
-  border-radius: var(--squiggle-thumb);
-  background: var(--sheet);
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.booking-add-lesson:hover,
-.booking-add-lesson:focus-visible {
-  background: var(--lavender);
-}
-
-.booking-add-lesson:hover .booking-add-lesson__mark {
-  transform: rotate(90deg);
-}
-
-.booking-add-lesson:disabled {
-  cursor: default;
-  opacity: 0.5;
+  justify-self: start;
 }
 
 .booking-selection-summary {
+  position: relative;
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) auto;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
   align-items: center;
   border: 1px solid var(--rule);
   border-radius: var(--squiggle-field);
   padding: 0.7rem var(--pad-card);
   background: var(--sheet);
   gap: 0.75rem;
-}
-
-.booking-selection-summary {
-  grid-template-columns: 56px minmax(0, 1fr) auto;
 }
 
 .booking-selection-summary__mark {
@@ -443,10 +306,6 @@ main.book-page .booking-composition {
 }
 
 /* The whole summary opens the lesson for changes. */
-.booking-selection-summary {
-  position: relative;
-}
-
 .booking-provider button.booking-choice-summary__change {
   position: static;
   width: 44px;
@@ -649,8 +508,8 @@ main.book-page .booking-composition {
   background: var(--raised);
 }
 
-/* Changing a lesson: which one, then its Remove as a small outline button on
-   the same row while both fit, rather than an underline floating on a line. */
+/* Changing a lesson: which one, then its Remove as a small button on the same
+   row while both fit, rather than an underline floating on a line. */
 .booking-bar__note {
   display: flex;
   flex-wrap: wrap;
@@ -662,14 +521,6 @@ main.book-page .booking-composition {
 .booking-bar__note p {
   margin: 0;
   font-size: 0.875rem;
-}
-
-.booking-bar__note .button {
-  width: auto;
-  min-height: 44px;
-  padding: 0.4rem 1rem;
-  font-size: 0.875rem;
-  letter-spacing: 0.06em;
 }
 
 /* Each group starts as wide as its options need and a row shares out what is
@@ -727,7 +578,6 @@ main.book-page .booking-composition {
 }
 
 .booking-bar .segmented label {
-  gap: 0.35rem;
   white-space: nowrap;
 }
 
@@ -739,17 +589,28 @@ main.book-page .booking-composition {
   cursor: default;
 }
 
-/* Every choice's legend is set alike, in the booking bar and in the change
-   overlay. */
+/* One name over every field and every choice, in booking, the account and the
+   change overlay: small lilac capitals, never with an icon. Inês's forms set
+   theirs the same way. */
+.booking-bar__group legend,
+.managed-lesson__duration legend,
+.auth-panel label > span,
+.student-details-form label > span,
+.my-lessons__fact-label,
+.my-lessons__rates-list li > span,
+.booking-waitlist__fields label,
+.booking-waitlist__controls label {
+  color: var(--lavender-ink);
+  font: 600 0.72rem/1.4 var(--ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .booking-bar__group legend,
 .managed-lesson__duration legend {
   display: block;
   margin: 0 0 0.35rem;
   padding: 0;
-  color: var(--lavender-ink);
-  font: 700 0.64rem/1.3 var(--ui);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 
 .booking-bar .segmented {
@@ -765,10 +626,10 @@ main.book-page .booking-composition {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: var(--booking-control-height);
+  min-height: 52px;
   margin: 0;
   color: var(--ink);
-  font: 600 0.875rem/1.5 var(--ui);
+  font: 600 0.88rem/1.5 var(--ui);
 }
 
 @container booking (min-width: 700px) {
@@ -875,17 +736,6 @@ main.book-page .booking-composition {
   line-height: 1.4;
 }
 
-/* Of a piece with each lesson row's `Change`: the same small outline with the
-   same 14 px label. */
-.unified-calendar__panel-head .button {
-  width: auto;
-  min-height: 44px;
-  flex: none;
-  padding: 0.4rem 1rem;
-  font-size: 0.875rem;
-  letter-spacing: 0.06em;
-}
-
 .unified-calendar__date-short {
   display: none;
 }
@@ -926,22 +776,13 @@ main.book-page .booking-composition {
   .booking-bar__head .eyebrow {
     min-width: 0;
   }
-
-  /* Beside the heading, not the full-width buttons phones use elsewhere. */
-  .booking-bar__head .button {
-    width: auto;
-    min-height: 44px;
-    flex: none;
-    padding: 0.5rem 1rem;
-  }
 }
 
 /* Four lengths of run fit one line on most phones. */
 @media (min-width: 361px) and (max-width: 560px) {
   .booking-bar .segmented--four label {
-    padding-inline: 0.15rem;
-    font-size: 0.68rem;
-    letter-spacing: 0.02em;
+    padding-inline: 0.1rem;
+    font-size: 0.76rem;
     white-space: nowrap;
   }
 }
@@ -1152,18 +993,20 @@ main.book-page .booking-composition {
   min-height: 36px;
   align-items: center;
   border-radius: var(--squiggle-chip);
-  padding: 0.35rem 0.75rem;
+  padding: 0.35rem 0.85rem;
   gap: 0.35rem;
-  font: 700 0.66rem / 1.2 var(--ui);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font: 700 0.8rem / 1.2 var(--ui);
   white-space: nowrap;
 }
 
+/* A state, not something to press: small capitals, as every state is. */
 .past-lesson__status {
   min-height: 0;
   padding: 0;
   color: var(--coral-action);
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .past-lesson__homework {
@@ -1212,22 +1055,8 @@ main.book-page .booking-composition {
   }
 }
 
-.past-lessons__more,
-.past-lessons__retry {
-  display: inline-flex;
-  min-height: 36px;
-  align-items: center;
+.past-lessons__more {
   justify-self: start;
-  border: 0;
-  border-radius: var(--squiggle-chip);
-  padding: 0.35rem 0.6rem;
-  background: none;
-  color: var(--ink);
-  cursor: pointer;
-  gap: 0.35rem;
-  font: 700 0.66rem / 1.2 var(--ui);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .past-lessons__more[aria-expanded="true"] svg {
@@ -1238,13 +1067,6 @@ main.book-page .booking-composition {
   margin: 0;
   color: var(--lavender-ink);
   font: 500 0.78rem / 1.4 var(--ui);
-}
-
-.past-lessons__retry {
-  min-height: 40px;
-  padding: 0.2rem .85rem;
-  background: var(--lavender-soft);
-  border-radius: var(--squiggle-chip);
 }
 
 .unified-calendar__expand {
@@ -1323,12 +1145,6 @@ main.book-page .booking-composition {
   outline: none;
 }
 
-.lesson-overview__book {
-  min-height: 44px;
-  padding: 0.6rem 1.15rem;
-  gap: 0.35rem;
-}
-
 /* On the card's own colour, as everything around it is (9 October 2026, at
    Dan's request): the lesson's mark and its words carry the row. */
 .lesson-overview__next {
@@ -1396,13 +1212,10 @@ main.book-page .booking-composition {
   /* Booking keeps the calendar's top right on a phone: a short visible label
      rather than the full-width button phones use elsewhere. */
   .lesson-overview__header .lesson-overview__book {
-    font: 700 .89rem/1.3 var(--body);
-    text-transform: none;
-    letter-spacing: normal;
     width: auto;
     min-height: 44px;
     margin-left: auto;
-    padding: 0.5rem 1rem;
+    padding-inline: 1.1rem;
   }
 
   .lesson-overview__book svg {
@@ -1429,7 +1242,6 @@ main.book-page .booking-composition {
 }
 
 @media (min-width: 440px) and (max-width: 560px) {
-  .lesson-overview__header .lesson-overview__book { gap: .28em; }
   .lesson-overview__book-more { position: static; width: auto; height: auto; clip-path: none; }
 }
 
@@ -2075,20 +1887,13 @@ p.lesson-when > span {
   gap: 0.65rem;
 }
 
-.lesson-manage-dialog__actions .button {
-  font: 700 .9rem/1.35 var(--body);
-  text-transform: none;
-  letter-spacing: normal;
-  min-height: 48px;
-  padding: 0.72rem 0.8rem;
-}
-
 /* fit-content is the label's one-line width, or the row's when a label is
    longer than the row itself (min(100%, max-content) is not valid CSS). */
 .lesson-manage-dialog__actions > .button {
   flex: 1 1 0;
   width: auto;
   min-width: fit-content;
+  padding-inline: 0.8rem;
 }
 
 .lesson-manage-dialog__actions > :not(.button) {
@@ -2562,13 +2367,8 @@ p.lesson-when > span {
   width: 100%;
 }
 
-.unified-calendar__panel .manage-booking__actions > .button,
-.unified-calendar__panel .manage-booking__actions > .booking-back {
+.unified-calendar__panel .manage-booking__actions > .button {
   width: 100%;
-  min-height: 48px;
-  padding: 0.65rem;
-  line-height: 1.2;
-  white-space: normal;
 }
 
 /* Stacked, the one filled button keeps the panel's width, as the sliders
@@ -2576,7 +2376,6 @@ p.lesson-when > span {
 .unified-calendar__panel .manage-booking__actions > .button--quiet {
   justify-self: start;
   width: auto;
-  padding-inline: 1.4rem;
 }
 
 @container booking (min-width: 480px) and (max-width: 699px) {
@@ -2617,12 +2416,7 @@ p.lesson-when > span {
     grid-template-columns: 44px minmax(0, 1fr) auto;
   }
 
-  .booking-add-lesson {
-    grid-template-columns: 44px minmax(0, 1fr);
-  }
-
-  .booking-selection-summary__mark,
-  .booking-add-lesson__mark {
+  .booking-selection-summary__mark {
     width: 44px;
     height: 44px;
   }
@@ -2642,20 +2436,9 @@ p.lesson-when > span {
     gap: 0.6rem;
   }
 
-  .booking-add-lesson {
-    grid-template-columns: 36px minmax(0, 1fr);
-    gap: 0.6rem;
-  }
-
-  .booking-selection-summary__mark,
-  .booking-add-lesson__mark {
+  .booking-selection-summary__mark {
     width: 36px;
     height: 36px;
-  }
-
-  .unified-calendar__panel-head .button {
-    padding-inline: 0.75rem;
-    letter-spacing: 0.04em;
   }
 
   .booking-choice-summary__copy strong {
@@ -3150,14 +2933,8 @@ p.lesson-when > span {
 }
 
 .student-details-form label > span {
-  display: flex;
-  align-items: center;
-  margin-bottom: 0.45rem;
-  gap: 0.35rem;
-  font-family: var(--ui);
-  font-size: 0.72rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  display: block;
+  margin-bottom: 0.35rem;
 }
 
 .student-details-form input,
@@ -3191,29 +2968,8 @@ p.lesson-when > span {
 .booking-confirm-button {
   width: 100%;
   margin-top: 0.4rem;
-  border: 0;
-  background: var(--coral-action);
-  color: var(--paper-light);
-  cursor: pointer;
   /* Where it must take two lines it takes two even ones, never a lone `Pay`. */
   text-wrap: balance;
-}
-
-.booking-confirm-button:disabled {
-  border-color: transparent;
-  background: var(--lilac-pressed);
-  color: var(--ink);
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-/* On the narrowest phones `Book 2 lessons & agree to pay` fits one line with
-   a little less room at its sides and between its letters. */
-@container booking (max-width: 340px) {
-  .booking-provider .booking-confirm-button {
-    padding-inline: 0.9rem;
-    letter-spacing: 0.08em;
-  }
 }
 
 /* Accounts — sign in, register, reset */
@@ -3376,10 +3132,7 @@ p.lesson-when > span {
   background: transparent;
   color: var(--ink);
   cursor: pointer;
-  font-family: var(--ui);
-  font-size: 0.76rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font: 700 0.88rem/1.2 var(--ui);
   opacity: 0.72;
   /*
    * Matched to the thumb, easing included. At 140ms the text turned white a
@@ -3395,17 +3148,25 @@ p.lesson-when > span {
   white-space: nowrap;
 }
 
-/* On a 320px phone the card gives its tabs a little more of its width, and
-   their labels close up, so "Create account" still fits on its line. */
-@media (max-width: 360px) {
+/* On a phone the labels close up, so "Create an account" and "Cedofeita,
+   Porto" stay on their line with air round them; the narrowest also give the
+   sign-in card's tabs a little more of its width. */
+@media (max-width: 430px) {
+  .auth-tabs button,
+  .segmented label {
+    padding-inline: 0.25rem;
+    font-size: 0.82rem;
+  }
+}
+
+@media (max-width: 340px) {
   .auth-panel {
     padding-inline: 0.9rem;
   }
 
-  .auth-tabs button {
-    padding-inline: 0.3rem;
-    font-size: 0.7rem;
-    letter-spacing: 0;
+  .auth-tabs button,
+  .segmented label {
+    font-size: 0.75rem;
   }
 }
 
@@ -3416,8 +3177,12 @@ p.lesson-when > span {
   justify-content: center;
   min-height: 44px;
   margin: 0;
+  gap: 0.35rem;
   text-align: center;
-  text-transform: uppercase;
+}
+
+.segmented label svg {
+  flex: none;
 }
 
 /* The radio still holds the state and still takes focus — it is only unpainted,
@@ -3530,16 +3295,9 @@ p.lesson-when > span {
   text-align: left;
 }
 
-/* A little room between each label and its field. */
 .auth-panel label > span {
-  display: flex;
-  align-items: center;
-  margin-bottom: 0.45rem;
-  gap: 0.35rem;
-  font-family: var(--ui);
-  font-size: 0.72rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  display: block;
+  margin-bottom: 0.35rem;
 }
 
 /* 44 px, the usual touch height, rather than taller (10 October 2026, at
@@ -3567,14 +3325,6 @@ p.lesson-when > span {
 .auth-panel input[type="password"] {
   font-size: 1.3rem;
   letter-spacing: 0.2em;
-}
-
-/* Scoped to the class, not to .auth-panel. A signed-in student sees this button
-   inside .student-details-form instead, where the panel-scoped rule never
-   reached it and `.button { border-radius: 0 }` won — so the one button they
-   actually press to book was the only square thing on the page. */
-.booking-confirm-button {
-  border-radius: var(--squiggle-button-alt);
 }
 
 .auth-panel label small {
@@ -3714,12 +3464,8 @@ p.lesson-when > span {
   color: var(--ink);
   cursor: pointer;
   gap: 0.75rem;
-  font-family: var(--ui);
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font: 700 0.88rem/1.2 var(--ui);
   text-align: left;
-  text-transform: uppercase;
 }
 
 /* The places are one kind of row and need no rules between them; one rule
@@ -3743,8 +3489,7 @@ p.lesson-when > span {
   border-radius: 50%;
   background: rgba(194, 58, 39, 0.12);
   color: var(--coral-action);
-  font-size: 0.62rem;
-  letter-spacing: 0;
+  font-size: 0.72rem;
 }
 
 /* Folded, the places are rows of the dropdown; the sliding thumb belongs to
@@ -3840,8 +3585,6 @@ p.lesson-when > span {
     background: transparent;
     color: var(--ink);
     gap: 0.45rem;
-    font-size: var(--booking-control-font-size);
-    letter-spacing: var(--booking-control-tracking);
     opacity: 0.72;
     white-space: nowrap;
     transition: color 260ms var(--motion-ease), opacity 260ms var(--motion-ease);
@@ -3872,6 +3615,7 @@ p.lesson-when > span {
   .lesson-overview__book {
     grid-area: book;
     justify-self: end;
+    min-height: 52px;
     white-space: nowrap;
   }
 }
@@ -4167,15 +3911,6 @@ p.lesson-when > span {
 }
 @media (prefers-reduced-motion: reduce) { .teacher-quiet { transition: none; } }
 
-.my-lessons__fact-label {
-  color: var(--lavender-ink);
-  font-family: var(--ui);
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
 .my-lessons__fact-value {
   display: grid;
   min-width: 0;
@@ -4192,35 +3927,6 @@ p.lesson-when > span {
 
 .my-lessons__fact-value > .my-lessons__details-note {
   margin: 0;
-}
-
-/* Secondary account actions. */
-.my-lessons__change {
-  min-height: 44px;
-  justify-self: end;
-  border: 0;
-  border-radius: var(--squiggle-button-alt);
-  padding: 0.4rem 1rem;
-  background: var(--lavender-soft);
-  color: var(--ink);
-  cursor: pointer;
-  font-family: var(--ui);
-  font-size: 0.875rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  transition: background 160ms var(--motion-ease), border-color 160ms var(--motion-ease);
-}
-
-.my-lessons__change:hover,
-.my-lessons__change:focus-visible {
-  background: var(--lavender);
-}
-
-.my-lessons__change:disabled {
-  cursor: default;
-  opacity: 0.5;
 }
 
 /* Open, a detail is its field in the value's place, ending in a tick and a
@@ -4244,7 +3950,6 @@ p.lesson-when > span {
 
 .my-lessons__edit > .teacher-edit-actions .button {
   width: auto;
-  min-height: 44px;
   white-space: nowrap;
 }
 
@@ -4257,18 +3962,7 @@ p.lesson-when > span {
 
 .my-lessons__edit-actions .button {
   width: auto;
-  min-height: 44px;
-  padding-right: 1.1rem;
-  padding-left: 1.1rem;
   white-space: nowrap;
-}
-
-/* Cancel beside Save speaks at Save's size, so the pair reads as one. In
-   the booking column Save is a booking control, smaller than the site's
-   button, so Cancel takes the control's size too. */
-.my-lessons__edit-actions > .my-lessons__change {
-  font-size: var(--booking-control-font-size);
-  letter-spacing: var(--booking-control-tracking);
 }
 
 /* On a phone an open detail's buttons follow the dialog's rule: they share
@@ -4276,7 +3970,7 @@ p.lesson-when > span {
    width when they don't, so Cancel never dangles alone under Send
    confirmation link or Agree & add card. */
 @container booking (max-width: 519.98px) {
-  .my-lessons__edit-actions > :is(.button, .my-lessons__change) {
+  .my-lessons__edit-actions > .button {
     flex: 1 1 0;
     min-width: fit-content;
   }
@@ -4446,15 +4140,6 @@ p.lesson-when > span {
 .my-lessons__rates-list li {
   font-size: 1rem;
   line-height: 1.5;
-}
-
-.my-lessons__rates-list li > span {
-  color: var(--lavender-ink);
-  font-family: var(--ui);
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .my-lessons__rates-list strong {
@@ -4719,6 +4404,10 @@ p.lesson-when > span {
 /* The payment facts read as a short list, two to a row where the column
    allows. Each follows a little dab of paint, the one in the FAQ mark, turned
    and coloured differently from its neighbours as her marks are. */
+.booking-payment__back {
+  justify-self: start;
+}
+
 .booking-payment-facts {
   display: grid;
   /* One column, read top to bottom: paired in a narrow column the facts
@@ -4787,12 +4476,6 @@ p.lesson-when > span {
   color: var(--coral-action);
   white-space: nowrap;
 }
-/* What costs nothing is bold in the text's own blue; coral is for a charge. */
-.booking-payment-facts strong.is-free {
-  color: var(--ink);
-  white-space: normal;
-}
-
 /* What costs nothing is bold in the text's own blue; coral is for a charge. */
 .booking-payment-facts strong.is-free {
   color: var(--ink);
@@ -5239,7 +4922,6 @@ p.lesson-when > span {
 
 .booking-alert__actions .button {
   width: auto;
-  min-height: 44px;
 }
 
 /* On a phone they keep their own width at the row's end, as across a wide
@@ -5298,14 +4980,6 @@ p.lesson-when > span {
   gap: 0.65rem;
 }
 
-.manage-booking__actions .button:disabled {
-  border-color: transparent;
-  background: var(--lilac-pressed);
-  color: var(--ink);
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
 /* Good news is a calm lavender panel in the fields' hand with a tick, never a
    ruled box: a coloured stripe down one side read as a warning. */
 .booking-outcome {
@@ -5360,10 +5034,6 @@ p.lesson-when > span {
   display: flex;
   flex-wrap: wrap;
   gap: 0.65rem;
-}
-
-.calendar-booking-prompt__actions .button {
-  min-height: 44px;
 }
 
 @media (max-width: 820px) {
@@ -5466,16 +5136,6 @@ p.lesson-when > span {
     background: var(--raised);
     gap: .55rem;
   }
-  .booking-confirmation-summary .booking-add-lesson {
-    min-height: 46px;
-    grid-template-columns: auto auto;
-    justify-content: center;
-    padding: .45rem .8rem;
-    font: 650 .88rem/1.25 var(--ui);
-    text-transform: none;
-    letter-spacing: 0;
-  }
-  .booking-confirmation-summary .booking-add-lesson__mark { width: auto; height: auto; background: none; }
   .unified-calendar--booking > .calendar-panel,
   .unified-calendar--booking > .unified-calendar__panel {
     border-top: 1px solid var(--rule-soft);
@@ -5658,10 +5318,8 @@ p.lesson-when > span {
     border-radius: var(--squiggle-thumb);
     padding: 0.5rem 1.15rem;
     color: var(--ink);
-    font: 700 var(--booking-control-font-size) / 1 var(--ui);
-    letter-spacing: var(--booking-control-tracking);
+    font: 700 0.88rem/1.2 var(--ui);
     opacity: 0.72;
-    text-transform: uppercase;
     white-space: nowrap;
   }
 
@@ -6262,19 +5920,6 @@ p.lesson-when > span {
   margin-top: .75rem;
   align-items: center;
 }
-.residence-prompt .email-prompt__form .button {
-  min-height: 48px;
-  padding: .6rem 1.2rem;
-  font: 700 .91rem var(--body);
-  text-transform: none;
-  letter-spacing: 0;
-}
-.residence-prompt .email-prompt__form .button:disabled {
-  background: var(--lavender-soft);
-  color: var(--lavender-ink);
-  border-color: transparent;
-  opacity: .85;
-}
 @container booking (min-width: 840px) {
   .residence-prompt.card-prompt { grid-template-columns: auto minmax(0, 1fr) clamp(22rem, 38%, 30rem); align-items: center; }
   .residence-prompt .email-prompt__form { grid-column: 3; grid-row: 1 / 3; margin: 0; }
@@ -6671,7 +6316,7 @@ p.lesson-when > span {
 .expression-reading__actions { position: relative; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem 1rem; min-width: 0; }
 .expression-reading > .expression-reading__actions { grid-row: 3; padding: 0.35rem 1rem 1rem; }
 /* Compact at every width (phones otherwise stretch every button full width), and still a 44px target. */
-.expression-reading__actions .button { width: auto; min-width: 9.5rem; min-height: 48px; padding-inline: 1.6rem; }
+.expression-reading__actions .button { width: auto; min-width: 9.5rem; }
 .expression-reading__go { display: inline-grid; place-items: center; }
 .expression-reading__go > span { grid-area: 1 / 1; }
 .expression-reading__go-sizer { visibility: hidden; }
@@ -6697,7 +6342,7 @@ p.lesson-when > span {
 .expression-translations__form :is(input, textarea) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; border: 1px solid var(--rule-soft); border-radius: var(--squiggle-field); padding: 0.55rem 0.75rem; background: var(--raised); color: inherit; font: inherit; }
 .expression-translations__form textarea { resize: vertical; }
 .expression-translations__left { font-size: 0.74rem; opacity: 0.8; }
-.expression-translations__form .button { justify-self: start; width: auto; min-height: 44px; margin-top: 0.3rem; }
+.expression-translations__form .button { justify-self: start; width: auto; margin-top: 0.3rem; }
 .expression-translations__form .booking-alert { margin: 0; }
 .expression-translations__error { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
 .expression-translations a { display: inline; min-height: 0; }
@@ -7013,11 +6658,7 @@ p.lesson-when > span {
 
 .booking-waitlist__fields label {
   display: grid;
-  gap: 0.25rem;
-  color: var(--lavender-ink);
-  font: 600 0.72rem / 1.3 var(--ui);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  gap: 0.35rem;
 }
 
 .booking-waitlist__fields input {
@@ -7049,10 +6690,6 @@ p.lesson-when > span {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  color: var(--lavender-ink);
-  font: 600 0.72rem / 1.3 var(--ui);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .booking-waitlist__controls select {
@@ -7075,7 +6712,6 @@ p.lesson-when > span {
 
 .booking-waitlist__controls .button {
   width: auto;
-  min-height: 44px;
 }
 
 .booking-waitlist__joined {
@@ -7314,8 +6950,6 @@ dialog.monthly-receipt-dialog::backdrop {
 
 .monthly-receipt-dialog .teacher-dialog-actions .button {
   width: auto;
-  min-height: 44px;
-  gap: 0.4rem;
 }
 
 
@@ -7335,5 +6969,4 @@ dialog.monthly-receipt-dialog::backdrop {
 }
 .weekly-dates .booking-skipped { display: grid; padding: .35rem; margin: 0; color: var(--coral-pressed); }
 
-.booking-bar__group .booking-area { font: 650 .8rem/1.2 var(--body); text-transform: none; letter-spacing: normal; text-align: center; white-space: normal; }
 .booking-confirmation-main .auth-panel .asset-mark { display: none; }

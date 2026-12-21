@@ -21,8 +21,6 @@ import {
   Globe,
   CircleX,
   Mail,
-  MapPin,
-  MessageSquareText,
   CalendarDays,
   Plus,
   Repeat,
@@ -3251,7 +3249,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
     return (
       <button
         aria-label="Back to your selection"
-        className="booking-back booking-back--tertiary booking-selection-back"
+        className="button button--quiet button--small"
         onClick={reviewSavedLessons}
         type="button"
       >
@@ -3336,10 +3334,8 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
         ) : null}
         {bookingChoices.length > 1 ? selectedLessonsList(bookingChoices, true) : null}
         {canAddLesson ? (
-          <button className="booking-add-lesson" disabled={submitting} onClick={addAnotherLesson} type="button">
-            <span className="booking-add-lesson__mark" aria-hidden="true">
-              <Plus size={20} strokeWidth={2.2} />
-            </span>
+          <button className="button button--quiet button--small booking-add-lesson" disabled={submitting} onClick={addAnotherLesson} type="button">
+            <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
             {bookingKind === "recurring" ? "Add a second weekly time" : "Add another lesson"}
           </button>
         ) : null}
@@ -3403,8 +3399,8 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
         ) : null}
         {changeable || (activeManagedSeries && preview.status === "confirmed") ? (
           <div className="lesson-manage-dialog__actions" inert>
-            <button className="button button--coral" type="button">Move lesson</button>
-            <button className="button button--quiet" type="button">Cancel lesson</button>
+            <button className="button button--coral button--compact" type="button">Move lesson</button>
+            <button className="button button--quiet button--compact" type="button">Cancel lesson</button>
           </div>
         ) : null}
         {resolvedManagedSeriesId && preview.status === "confirmed" ? (
@@ -3445,7 +3441,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                 />
               </strong>
             </p>
-            <button className="button button--outline button--compact" type="button" onClick={removeChangingLesson}>Remove this lesson</button>
+            <button className="button button--outline button--small" type="button" onClick={removeChangingLesson}>Remove this lesson</button>
           </div>
         ) : null}
       </div>
@@ -3725,7 +3721,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
 
           <div className="booking-success__actions">
             <button
-              className="button button--coral"
+              className="button button--coral button--compact"
               onClick={returnFromConfirmationToUpcoming}
               type="button"
             >
@@ -3735,7 +3731,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                 on the calendar, where every one opens on its own. */}
             {several || !confirmation.manageToken ? null : (
               <button
-                className="button button--outline"
+                className="button button--outline button--compact"
                 onClick={() => {
                   transitionBooking(() => {
                     setConfirmation(null);
@@ -3990,7 +3986,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                     <p>{manageOutcome}</p>
                   </div>
                   {accountRefreshNotice}
-                  <button className="button button--quiet lesson-manage-dialog__done" onClick={dismissManagedDialog} type="button">
+                  <button className="button button--quiet button--compact lesson-manage-dialog__done" onClick={dismissManagedDialog} type="button">
                     Done
                   </button>
                 </>
@@ -4071,10 +4067,10 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                           </> : null}
                       </ul>
                       <div className="lesson-manage-dialog__actions">
-                        <button className="button button--coral" disabled={manageWorking} onClick={rebookManagedLesson} type="button">
+                        <button className="button button--coral button--compact" disabled={manageWorking} onClick={rebookManagedLesson} type="button">
                           {manageWorking ? "Booking…" : "Book again"}
                         </button>
-                        <button className="button button--quiet" disabled={manageWorking} onClick={dismissManagedDialog} type="button">
+                        <button className="button button--quiet button--compact" disabled={manageWorking} onClick={dismissManagedDialog} type="button">
                           Done
                         </button>
                       </div>
@@ -4085,7 +4081,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                       {managed.booking.status === "pending_payment" ? (
                         <div className="lesson-calendar__notice">
                           <p>This lesson isn’t booked yet, as your card wasn’t saved. Book it again to finish.</p>
-                          <button className="button button--coral" onClick={() => {
+                          <button className="button button--coral button--compact" onClick={() => {
                             closeManagedLesson();
                             startBookingJourney();
                           }} type="button">Book a lesson</button>
@@ -4094,7 +4090,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                       {([ ["lesson", managed.paymentsDue?.lesson, "lesson payment"], ["same-day-fee", managed.paymentsDue?.sameDayFee, "late change fee"] ] as const).map(([purpose, amount, label]) => amount != null ? (
                         <div className="lesson-calendar__notice" key={purpose}>
                           <p>Your {label} of {formatMoneyCents(amount)} is still to pay.</p>
-                          <button className="button button--coral" disabled={manageWorking} type="button" onClick={async () => {
+                          <button className="button button--coral button--compact" disabled={manageWorking} type="button" onClick={async () => {
                             if (!managedToken) return;
                             const request = managedRequest.current;
                             // As with a new booking: leaving the page retires the payment.
@@ -4135,11 +4131,11 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                           this lesson or every week inside each. */}
                       {lessonChangeable || weeklyRun ? (
                         <div className="lesson-manage-dialog__actions">
-                          <button className="button button--coral" onClick={() => beginManagedReschedule(!lessonChangeable)} type="button">
+                          <button className="button button--coral button--compact" onClick={() => beginManagedReschedule(!lessonChangeable)} type="button">
                             Move lesson
                           </button>
                           <button
-                            className="button button--quiet"
+                            className="button button--quiet button--compact"
                             onClick={() => transitionBooking(() => {
                               setManageError("");
                               setCancelEveryWeek(!lessonChangeable);
@@ -4192,17 +4188,17 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                           ) : <p>No new weeks will be added.</p>}
                           <div className="lesson-manage-dialog__actions" aria-live="polite">
                             {movingLessons.length || uncertain.size ? (
-                              <button className="button button--coral" disabled={manageWorking} onClick={() => stopManagedSequence(true)} type="button">
+                              <button className="button button--coral button--compact" disabled={manageWorking} onClick={() => stopManagedSequence(true)} type="button">
                                 {manageAction === "cancel" ? "Cancelling…" : uncertain.size ? "Cancel eligible lessons"
                                   : `Cancel ${movingLessons.length} ${movingLessons.length === 1 ? "lesson" : "lessons"}`}
                               </button>
                             ) : (
-                              <button className="button button--coral" disabled={manageWorking} onClick={() => stopManagedSequence(false)} type="button">
+                              <button className="button button--coral button--compact" disabled={manageWorking} onClick={() => stopManagedSequence(false)} type="button">
                                 {manageAction === "stop" ? "Stopping…" : "Stop repeating"}
                               </button>
                             )}
                             <button
-                              className="button button--quiet"
+                              className="button button--quiet button--compact"
                               disabled={manageWorking}
                               onClick={() => transitionBooking(() => setManageMode("view"))}
                               type="button"
@@ -4240,11 +4236,11 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                             </ul>
                           ) : null}
                           <div className="lesson-manage-dialog__actions">
-                            <button className="button button--coral" disabled={manageWorking} onClick={cancelManagedLesson} type="button">
+                            <button className="button button--coral button--compact" disabled={manageWorking} onClick={cancelManagedLesson} type="button">
                               {manageWorking ? "Cancelling…" : "Yes, cancel it"}
                             </button>
                             <button
-                              className="button button--quiet"
+                              className="button button--quiet button--compact"
                               disabled={manageWorking}
                               onClick={() => transitionBooking(() => setManageMode("view"))}
                               type="button"
@@ -4294,11 +4290,11 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                         </li>
                       </ul>
                       <div className="lesson-manage-dialog__actions">
-                        <button aria-describedby="lesson-card-terms" className="button button--coral" disabled={manageWorking} onClick={startManagedLessonCard} type="button">
+                        <button aria-describedby="lesson-card-terms" className="button button--coral button--compact" disabled={manageWorking} onClick={startManagedLessonCard} type="button">
                           {manageWorking ? "Opening…" : "Agree & add card"}
                         </button>
                         <button
-                          className="button button--quiet"
+                          className="button button--quiet button--compact"
                           disabled={manageWorking}
                           onClick={() => transitionBooking(() => { setManageError(""); setManageMode("view"); })}
                           type="button"
@@ -4310,7 +4306,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                   ) : null}
 
                   {(manageOutcome || ((managed.booking.status === "cancelled" || Date.parse(managed.booking.endAt) <= clock || managed.changeLocked) && !weeklyRun)) && !(rebookOffered && manageMode === "view") ? (
-                    <button className="button button--quiet lesson-manage-dialog__done" onClick={dismissManagedDialog} type="button">
+                    <button className="button button--quiet button--compact lesson-manage-dialog__done" onClick={dismissManagedDialog} type="button">
                       Done
                     </button>
                   ) : null}
@@ -4375,7 +4371,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                       Sign in to see your lessons
                     </button>
                   ) : null}
-                  <button className="button button--quiet lesson-manage-dialog__done" onClick={dismissManagedDialog} type="button">
+                  <button className="button button--quiet button--compact lesson-manage-dialog__done" onClick={dismissManagedDialog} type="button">
                     Close
                   </button>
                 </>
@@ -4632,7 +4628,8 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                     onClick={() => startBookingJourney()}
                     type="button"
                   >
-                    Book<span className="lesson-overview__book-more"> a lesson</span> <ChevronRight size={16} aria-hidden="true" />
+                    <span>Book<span className="lesson-overview__book-more"> a lesson</span></span>
+                    <ChevronRight size={16} aria-hidden="true" />
                   </button>
                 </div>
                 {nextLesson ? (
@@ -5252,7 +5249,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                 <div className="manage-booking__actions" aria-live="polite">
                   <button
                     aria-describedby={manageMode === "reschedule" && ((!managed.booking.paidByHand && managed.sameDayFeeApplies) || (managed.booking.paidByHand && Date.parse(managed.booking.startAt) - clock < managedNoticeHours * 3_600_000)) ? "managed-change-fee" : undefined}
-                    className="button button--coral"
+                    className="button button--coral button--compact"
                     disabled={!selectedSlot || manageWorking || loadingSlots || managedChangeIsEmpty || Boolean(lengthConflict || availabilityError)}
                     onClick={moveManagedLesson}
                     type="button"
@@ -5268,7 +5265,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                         : "Choose a time"}
                   </button>
                   <button
-                    className="button button--quiet"
+                    className="button button--quiet button--compact"
                     disabled={manageWorking}
                     onClick={() => transitionBooking(() => { setManageError(""); setManageMode("view"); })}
                     type="button"
@@ -5453,7 +5450,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                       </div>
                     ) : null}
                     <div className="booking-payment__mount" ref={paymentMountRef} />
-                    <button className="booking-back booking-back--tertiary" onClick={() => setPayment(null)} type="button">
+                    <button className="button button--quiet button--small booking-payment__back" onClick={() => setPayment(null)} type="button">
                       <ArrowLeft size={16} aria-hidden="true" /> Back to make a change
                     </button>
                   </div>
@@ -5486,10 +5483,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                     <div className="booking-confirmation-columns">
                       {asksResidence ? (
                         <label className="booking-confirmation-residence">
-                          <span>
-                            <MapPin size={16} aria-hidden="true" />
-                            Where you live
-                          </span>
+                          <span>Where you live</span>
                           <ResidenceSelect
                             ariaDescribedBy="booking-residence-hint"
                             disabled={submitting}
@@ -5503,10 +5497,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                         </label>
                       ) : null}
                       <label className="booking-confirmation-notes">
-                        <span>
-                          <MessageSquareText size={16} aria-hidden="true" />
-                          Add a note <em>(optional)</em>
-                        </span>
+                        <span>Add a note <em>(optional)</em></span>
                         <textarea
                           disabled={submitting}
                           maxLength={1000}

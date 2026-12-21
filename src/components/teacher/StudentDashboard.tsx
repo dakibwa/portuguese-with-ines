@@ -333,7 +333,7 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
       <p>{dates.length > 0 && dates.length <= 3 && `${dates.map(short).join(" & ")} · `}
         {count} direct payment{count === 1 ? "" : "s"}</p>
       <details>
-        <summary>Review payments <ChevronRight size={17} /></summary>
+        <summary className="button button--blue button--compact">Review payments <ChevronRight aria-hidden="true" size={17} /></summary>
         {direct.map((lesson) => <button className="profile-line" key={lesson.id} disabled={busy} type="button" onClick={() => inspect(lesson.id)}>
           {short(lesson.starts_at)} · {formatSlotTime(lesson.starts_at)} · Direct payment {lesson.amount_cents != null && formatMoneyCents(lesson.amount_cents)}
           <ChevronRight size={16} />

@@ -35,7 +35,8 @@ export function LessonsLoading({ todayKey }: { todayKey: string }) {
             <span className="lessons-loading__name" />
           </div>
           <span className="button button--coral button--compact lesson-overview__book">
-            Book<span className="lesson-overview__book-more"> a lesson</span> <ChevronRight size={16} aria-hidden="true" />
+            <span>Book<span className="lesson-overview__book-more"> a lesson</span></span>
+            <ChevronRight size={16} aria-hidden="true" />
           </span>
         </div>
         {/* On a phone the next lesson has its own row: the splat turns where

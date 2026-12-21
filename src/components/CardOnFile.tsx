@@ -144,24 +144,24 @@ export function CardTerms({ change = false, setup = false, onCancel, onSkip, boo
   const nothingAsked = noneIn && !needsCard;
   const actions = nothingAsked ? (
     <div className="my-lessons__edit-actions">
-      <button className="my-lessons__change" onClick={() => onLeaveOut?.(bookingId.split(","), true)} type="button">See your lessons</button>
+      <button className="button button--quiet button--compact" onClick={() => onLeaveOut?.(bookingId.split(","), true)} type="button">See your lessons</button>
     </div>
   ) : (
     <div className="my-lessons__edit-actions">
       <button
         aria-describedby={approval ? "card-terms-summary card-terms-rules" : "card-terms-summary"}
-        className="button button--coral"
+        className="button button--coral button--compact"
         disabled={busy || (approval && (!ready || !bookingConsent))}
         onClick={() => void open()}
         type="button"
       >
         {busy ? (savedCard ? "Authorising…" : "Opening…") : savedCard ? "Authorise payments" : paying ? "Agree & confirm payments" : change ? "Agree & change card" : "Agree & add card"}
       </button>
-      {bookingId && error ? <button className="my-lessons__change" onClick={() => { setError(""); setReview(null); setBookingConsent(false); setAttempt(value => value + 1); }} type="button">Try again</button> : null}
+      {bookingId && error ? <button className="button button--quiet button--compact" onClick={() => { setError(""); setReview(null); setBookingConsent(false); setAttempt(value => value + 1); }} type="button">Try again</button> : null}
       {onCancel ? (
-        <button className="my-lessons__change" disabled={busy} onClick={onCancel} type="button">{approval ? "Not now" : "Cancel"}</button>
+        <button className="button button--quiet button--compact" disabled={busy} onClick={onCancel} type="button">{approval ? "Not now" : "Cancel"}</button>
       ) : null}
-      {onSkip && error ? <button className="my-lessons__change" disabled={busy} onClick={onSkip} type="button">See your lessons</button> : null}
+      {onSkip && error ? <button className="button button--quiet button--compact" disabled={busy} onClick={onSkip} type="button">See your lessons</button> : null}
     </div>
   );
 

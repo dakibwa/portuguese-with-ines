@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, type KeyboardEvent, useId, useLayoutEffect, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, Lock, Mail, ReceiptText, UserRound } from "lucide-react";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { AssetMark } from "@/components/BrandMarks";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 import { browserTimeZone } from "@/lib/booking-api";
@@ -249,10 +249,7 @@ export function AuthPanel({
       >
         {mode === "register" ? (
           <label>
-            <span>
-              <UserRound size={16} aria-hidden="true" />
-              Your name
-            </span>
+            <span>Your name</span>
             <input
               autoComplete="name"
               onChange={(event) => update({ name: event.target.value })}
@@ -263,10 +260,7 @@ export function AuthPanel({
         ) : null}
 
         <label>
-          <span>
-            <Mail size={16} aria-hidden="true" />
-            Email
-          </span>
+          <span>Email</span>
           <input
             aria-describedby={error ? `${tabsId}-error` : undefined}
             aria-invalid={Boolean(error) || undefined}
@@ -282,10 +276,7 @@ export function AuthPanel({
 
         {!byEmail ? (
           <label>
-            <span>
-              <Lock size={16} aria-hidden="true" />
-              Password
-            </span>
+            <span>Password</span>
             <input
               aria-describedby={[mode === "register" ? `${tabsId}-hint` : "", error ? `${tabsId}-error` : ""].filter(Boolean).join(" ") || undefined}
               aria-invalid={Boolean(error) || undefined}
@@ -303,10 +294,7 @@ export function AuthPanel({
 
         {mode === "register" ? (
           <label>
-            <span>
-              <ReceiptText size={16} aria-hidden="true" />
-              NIF
-            </span>
+            <span>NIF</span>
             {/* What it is for is its placeholder, as in Your details. */}
             <input
               aria-label="NIF (optional, for your receipts)"

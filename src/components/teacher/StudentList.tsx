@@ -355,7 +355,7 @@ export function StudentList({
               />
             </label>
             <button
-              className="button button--coral"
+              className="button button--coral button--compact"
               aria-label="Add a student"
               disabled={Boolean(busyStudent)}
               onClick={onAddStudent}
