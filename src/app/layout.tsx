@@ -4,10 +4,6 @@ import type { Metadata } from "next";
 import { Beth_Ellen, Montserrat } from "next/font/google";
 import { preload } from "react-dom";
 import { BookingInformation } from "@/components/BookingInformation";
-import {
-  AKIBWA_PROJECT_VIEW_BOOTSTRAP,
-  AkibwaProjectBanner
-} from "@/components/AkibwaProjectBanner";
 import { shareImage, SITE_URL } from "@/lib/page-metadata";
 import { BRAND, LANGUAGE, LANGUAGE_VARIETY, TUTOR_CITY, TUTOR_NAME } from "@/lib/tutor";
 import { publicAssetPath } from "@/lib/paths";
@@ -105,7 +101,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       suppressHydrationWarning
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: AKIBWA_PROJECT_VIEW_BOOTSTRAP }} />
         <noscript>
           <style>{`
             html:has(.book-page) .policy-information-fallback { display: block; }
@@ -123,7 +118,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           ["--paper-texture" as string]: paperTexture
         }}
       >
-        <AkibwaProjectBanner />
         {children}
         <BookingInformation />
       </body>

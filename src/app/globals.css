@@ -218,276 +218,6 @@ p {
   margin-top: 0;
 }
 
-/* Akibwa project view is intentionally external to Inês's visual system. It
- * appears only when the portfolio sends a visitor here, stays across the
- * site's client-side navigation, and preserves the whole Portuguese site
- * untouched below the green rule. */
-.akibwa-project-banner {
-  position: sticky;
-  top: 0;
-  z-index: 80;
-  display: none;
-  width: 100%;
-  background: #faf8f3;
-  color: #101217;
-  font-family: "Avenir Next", "Inter", "Helvetica Neue", Arial, sans-serif;
-}
-
-.akibwa-project-banner::after {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 4px;
-  background: #1b947d;
-  content: "";
-}
-
-html[data-akibwa-project="true"] .akibwa-project-banner {
-  display: block;
-}
-
-.akibwa-project-banner__inner {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
-  align-items: center;
-  width: min(calc(100% - 48px), 1310px);
-  min-height: 104px;
-  margin: 0 auto;
-  padding: 12px 0 15px;
-  gap: clamp(34px, 5vw, 78px);
-}
-
-.akibwa-project-banner__identity {
-  margin: 0;
-  color: #030405;
-  font-size: clamp(2.15rem, 3.8vw, 3.45rem);
-  font-weight: 540;
-  line-height: 0.92;
-  letter-spacing: -0.06em;
-  white-space: nowrap;
-}
-
-.akibwa-project-banner__name-stack {
-  display: inline-grid;
-  white-space: nowrap;
-}
-
-.akibwa-project-banner__name {
-  position: relative;
-  grid-area: 1 / 1;
-  justify-self: start;
-  width: max-content;
-  padding-bottom: 0.1em;
-  font-weight: 660;
-}
-
-.akibwa-project-banner__name::after {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 0.1em;
-  border-radius: 0.05em;
-  background: currentColor;
-  content: "";
-  opacity: 0.5;
-}
-
-.akibwa-project-banner__name--daniel {
-  color: #236bb8;
-  animation: akibwa-name-daniel 8.4s ease infinite;
-}
-
-.akibwa-project-banner__name--akibwa {
-  color: #99451f;
-  animation: akibwa-name-akibwa 8.4s ease infinite;
-}
-
-@keyframes akibwa-name-daniel {
-  0%,
-  47% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-
-  49%,
-  98% {
-    opacity: 0;
-    transform: translateY(0.04em);
-  }
-
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes akibwa-name-akibwa {
-  0%,
-  47% {
-    opacity: 0;
-    transform: translateY(0.04em);
-  }
-
-  49%,
-  98% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-
-  100% {
-    opacity: 0;
-    transform: translateY(0.04em);
-  }
-}
-
-.akibwa-project-banner__copy {
-  display: grid;
-  justify-items: start;
-  min-width: 0;
-  gap: 10px;
-}
-
-.akibwa-project-banner__lede {
-  margin: 0;
-  color: #101217;
-  font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
-  font-size: clamp(1.18rem, 2vw, 1.72rem);
-  line-height: 1.04;
-  letter-spacing: -0.035em;
-  white-space: nowrap;
-}
-
-.akibwa-project-banner__nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  color: #596169;
-  font-size: clamp(0.7rem, 0.88vw, 0.82rem);
-  font-weight: 680;
-  line-height: 1.2;
-  gap: 0.35em 1em;
-}
-
-.akibwa-project-banner__nav a {
-  transition: color 120ms ease;
-}
-
-.akibwa-project-banner__nav a:nth-child(1) {
-  color: #303438;
-}
-
-.akibwa-project-banner__nav a:nth-child(2) {
-  color: #247366;
-}
-
-.akibwa-project-banner__nav a:nth-child(3) {
-  color: #9e3b50;
-}
-
-.akibwa-project-banner__nav a:nth-child(4) {
-  color: #087997;
-}
-
-.akibwa-project-banner__nav a:hover,
-.akibwa-project-banner__nav a:focus-visible {
-  color: #101217;
-}
-
-.akibwa-project-banner__nav a:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 4px;
-}
-
-@media (max-width: 800px) {
-  .akibwa-project-banner__inner {
-    grid-template-columns: 1fr;
-    min-height: 132px;
-    padding: 10px 0 14px;
-    gap: 7px;
-  }
-
-  .akibwa-project-banner__identity {
-    font-size: clamp(2rem, 10vw, 2.8rem);
-  }
-
-  .akibwa-project-banner__copy {
-    gap: 7px;
-  }
-
-  .akibwa-project-banner__lede {
-    font-size: 1.05rem;
-  }
-
-  .akibwa-project-banner__nav {
-    font-size: 0.7rem;
-    gap: 0.3em 0.78em;
-  }
-}
-
-@media (max-width: 420px) {
-  .akibwa-project-banner__inner {
-    width: min(calc(100% - 32px), 1310px);
-  }
-
-  .akibwa-project-banner__identity {
-    font-size: 2rem;
-  }
-
-  .akibwa-project-banner__lede {
-    font-size: 0.95rem;
-  }
-
-}
-
-@media (max-height: 560px) and (orientation: landscape) {
-  .akibwa-project-banner__inner {
-    grid-template-columns: auto minmax(0, 1fr);
-    min-height: 58px;
-    padding: 8px 0 10px;
-    gap: 18px;
-  }
-
-  .akibwa-project-banner__identity {
-    font-size: 1.7rem;
-  }
-
-  .akibwa-project-banner__copy {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 16px;
-  }
-
-  .akibwa-project-banner__lede {
-    display: block;
-    font-size: clamp(0.78rem, 2vw, 0.95rem);
-    line-height: 1;
-    white-space: normal;
-  }
-
-  .akibwa-project-banner__nav {
-    flex-wrap: nowrap;
-    font-size: 0.62rem;
-    white-space: nowrap;
-    gap: 0.72em;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .akibwa-project-banner__name--daniel {
-    opacity: 1;
-    transform: none;
-    animation: none;
-  }
-
-  .akibwa-project-banner__name--akibwa {
-    opacity: 0;
-    transform: none;
-    animation: none;
-  }
-}
-
 /*
  * The coral ring alone drops to 2.2:1 on the blue hero and 1.5:1 on the
  * lavender panels. The cream and deep-blue halos keep at least one ring above
@@ -558,10 +288,6 @@ html[data-akibwa-project="true"] .akibwa-project-banner {
   view-transition-name: site-header;
 }
 
-.akibwa-project-banner {
-  view-transition-name: portfolio-banner;
-}
-
 /* Leave the duplicate menu heading out of the page snapshot. In
    particular the blue account header is shorter than the public one. */
 .nav-mobile.is-open .nav-mobile__heading {
@@ -572,22 +298,19 @@ html[data-akibwa-project="true"] .akibwa-project-banner {
   pointer-events: none;
 }
 
-/* The header and the portfolio banner above it hold still: the new one is
-   simply there, so a page left scrolled down does not drag either into view. */
-::view-transition-group(site-header),
-::view-transition-group(portfolio-banner) {
+/* The header holds still: the new one is simply there, so a page left
+   scrolled down does not drag it into view. */
+::view-transition-group(site-header) {
   z-index: 3;
   animation: none;
 }
 
 ::view-transition-old(menu-heading),
-::view-transition-old(site-header),
-::view-transition-old(portfolio-banner) {
+::view-transition-old(site-header) {
   display: none;
 }
 
-::view-transition-new(site-header),
-::view-transition-new(portfolio-banner) {
+::view-transition-new(site-header) {
   animation: none;
 }
 

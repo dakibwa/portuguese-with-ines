@@ -282,8 +282,8 @@ try {
   // Exercise full document navigation and legacy redirects with motion enabled.
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 390, height: 420 });
-  await page.goto(`${base}/faq/?from=akibwa`, { waitUntil: "domcontentloaded" });
-  await openMenuWithStationaryHeader("Portfolio header");
+  await page.goto(`${base}/faq/`, { waitUntil: "domcontentloaded" });
+  await openMenuWithStationaryHeader("FAQ header");
   await menu.getByRole("link", { name: "Booking", exact: true }).click();
   await page.locator("#booking-title").waitFor();
   await page.emulateMedia({ reducedMotion: "reduce" });

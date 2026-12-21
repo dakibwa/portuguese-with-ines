@@ -94,7 +94,7 @@ export function SiteNav({ currentPage, bar }: { currentPage: SitePage; bar?: { t
     const previousRootOverflow = root.style.overflow;
     const releaseScroll = lockPageScroll();
     root.style.overflow = "hidden";
-    const background = [...document.querySelectorAll<HTMLElement>("main, .site-footer, .akibwa-project-banner, .site-header")]
+    const background = [...document.querySelectorAll<HTMLElement>("main, .site-footer, .site-header")]
       .filter((element) => !element.inert);
     background.forEach((element) => { element.inert = true; });
     const focusFrame = requestAnimationFrame(() => closeRef.current?.focus({ preventScroll: true }));
