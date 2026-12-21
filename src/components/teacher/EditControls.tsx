@@ -1,9 +1,10 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
-import { Check, X } from "lucide-react";
+import { Check, Pencil, X } from "lucide-react";
 
-/** What it says is its description, so its name can say what pressing it does. */
+/** A value that opens in place, with a small pencil at its end to say so.
+    What it says is its description, so its name can say what pressing it does. */
 export function EditValue({ label, field, controls, disabled, empty, onEdit, children }: {
   label: string;
   field?: string;
@@ -17,6 +18,7 @@ export function EditValue({ label, field, controls, disabled, empty, onEdit, chi
   const valueId = useId();
   return <button aria-controls={controls} aria-describedby={valueId} aria-label={label} className={`teacher-edit${empty ? " is-empty" : ""}`} data-edit={field} disabled={disabled} onClick={onEdit} type="button">
     <span className="teacher-edit__value" id={valueId}>{children}</span>
+    <Pencil size={13} strokeWidth={2.2} aria-hidden="true" />
   </button>;
 }
 

@@ -1,5 +1,5 @@
 .idioms-page { display: flex; flex-direction: column; min-height: 100svh; }
-.idioms-main { flex: 1; width: 100%; max-width: 84rem; margin-inline: auto; padding: clamp(1rem, 3vw, 3rem); }
+.idioms-main { flex: 1; width: 100%; max-width: 84rem; margin-inline: auto; padding: clamp(1rem, 2vw, 1.5rem) var(--page-pad) 3rem; }
 .idioms-workspace { min-width: 0; }
 .idioms-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; color: var(--blue-deep); font-size: 0.85rem; }
 .idioms-account { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; font-weight: 600; }
@@ -8,7 +8,6 @@
 .idioms-main .student-expressions--page { margin: 0; }
 .idioms-state { max-width: 34rem; margin: 2rem auto; text-align: center; }
 .idioms-state p { margin: 0 0 1rem; }
-.idioms-main .auth-panel { margin-block: 1rem; }
 @media (max-width: 30rem) {
   .idioms-account > span { max-width: 7rem; }
   .idioms-toolbar { gap: 0.75rem; font-size: 0.75rem; }

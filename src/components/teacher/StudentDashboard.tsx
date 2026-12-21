@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
-import { BookOpen, Check, ChevronRight, CreditCard, UserRound } from "lucide-react";
+import { BookOpen, Check, ChevronRight, CreditCard, Pencil, UserRound } from "lucide-react";
 import { LessonDetails } from "@/components/teacher/LessonDetails";
 import { StudentLessons, sharedFacts, settles } from "@/components/teacher/StudentLessons";
 import {
@@ -24,7 +24,8 @@ import { dateKey, dateLabel } from "@/lib/teacher-calendar";
 import { formatMoneyCents, formatSlotTime } from "@/lib/booking-api";
 import { readSession } from "@/lib/auth-api";
 
-/** The section name is a real button. Its hit area covers the values too. */
+/** The section name is a real button. Its hit area covers the values too, and
+    a small pencil ends its line. */
 export function FactRow({ label, labelId, edit, extra, action, children, wide }: {
   label: string;
   /** For a control that names itself by the row. */
@@ -43,6 +44,7 @@ export function FactRow({ label, labelId, edit, extra, action, children, wide }:
         aria-label={edit.label} disabled={edit.disabled} onClick={edit.onClick}>{label}</button>
         : <span className="teacher-fact__label" id={labelId}>{label}</span>}
       {extra}
+      {edit ? <Pencil size={13} strokeWidth={2.2} aria-hidden="true" /> : null}
     </div>
     <div className="teacher-fact__value">{children}</div>
     {action ? <div className="teacher-fact__action">{action}</div> : null}

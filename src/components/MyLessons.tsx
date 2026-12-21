@@ -618,18 +618,9 @@ export function MyLessons({
     }
   }
 
-  // A repeating schedule counts once, however many of its dates are booked.
-  const activeSeriesIds = new Set(series.map((entry) => entry.id));
   const unpaidAdded = bookings.some((booking) =>
     Date.parse(booking.endAt) > clock && booking.status === "confirmed" && booking.addedByTeacher && booking.paymentStatus === "not_required" && !booking.paidByHand
   );
-  const upcomingCount = new Set(
-    bookings
-      .filter((booking) => Date.parse(booking.endAt) > clock && booking.status === "confirmed")
-      .map((booking) =>
-        booking.seriesId && activeSeriesIds.has(booking.seriesId) ? `series:${booking.seriesId}` : `booking:${booking.reference}`
-      )
-  ).size;
   if (loading) return section === "upcoming" ? null : <p className="booking-state-note" role="status">Loading your lessons…</p>;
 
   /*
@@ -706,10 +697,10 @@ export function MyLessons({
       if (readSession() !== session) return;
       setCalendarFeedUrl(null);
       setOpenField((field) => field === "calendar" ? null : field);
-      setDetailsNote("Calendar feed turned off.");
+      setDetailsNote("Calendar link turned off.");
     } catch (caught) {
       if (readSession() === session) {
-        setError(caught instanceof Error ? caught.message : "Your calendar feed couldn’t be turned off.");
+        setError(caught instanceof Error ? caught.message : "Your calendar link couldn’t be turned off.");
       }
     } finally {
       if (readSession() === session) setCalendarBusy(false);
@@ -751,7 +742,6 @@ export function MyLessons({
       name={student.name}
       onSelect={async (next) => { if (!homeworkLeave.current || await homeworkLeave.current()) onSelectSection?.(next); }}
       onSignOut={async () => { if (!homeworkLeave.current || await homeworkLeave.current()) onSignOut?.(); }}
-      upcomingCount={upcomingCount}
     />
   );
   const heading = (id: string, title: string, current: AccountSection, aside?: React.ReactNode) => (
@@ -1047,13 +1037,13 @@ export function MyLessons({
           {/* Subscribable rotatable calendar feed row (details-are-rows). */}
           {calendarFeedUrl !== undefined && hasStudentSide(student) ? (
             <div className="my-lessons__fact" data-field="calendar">
-              <span className="my-lessons__fact-label">Calendar feed</span>
+              <span className="my-lessons__fact-label">Calendar link</span>
               {openField === "calendar" ? (
                 <div className="my-lessons__edit my-lessons__calendar-feed" onKeyDown={cancelOnEscape}>
                   {calendarFeedUrl ? (
                     <>
                       <input
-                        aria-label="Calendar feed link"
+                        aria-label="Calendar link"
                         onFocus={(event) => event.currentTarget.select()}
                         readOnly
                         type="url"
@@ -1078,7 +1068,7 @@ export function MyLessons({
                           type="button"
                         >
                           <RefreshCw size={13} aria-hidden="true" />
-                          {calendarBusy ? "Updating…" : "Rotate link"}
+                          {calendarBusy ? "Updating…" : "New link"}
                         </button>
                         <button
                           className="teacher-quiet"
@@ -1090,7 +1080,7 @@ export function MyLessons({
                         </button>
                       </div>
                       <p className="my-lessons__details-note">
-                        Subscribe in Apple Calendar, Google Calendar or Outlook. Rotating creates a new link and stops the old one.
+                        Subscribe in Apple Calendar, Google Calendar or Outlook. A new link stops the old one.
                       </p>
                     </>
                   ) : (
@@ -1107,7 +1097,7 @@ export function MyLessons({
                         <CancelEdit disabled={calendarBusy} onCancel={() => setOpenField(null)} />
                       </span>
                       <p className="my-lessons__details-note">
-                        Add your lessons to Apple Calendar, Google Calendar or Outlook. Updates automatically.
+                        Keeps your lessons in Apple Calendar, Google Calendar or Outlook.
                       </p>
                     </>
                   )}
@@ -1117,7 +1107,7 @@ export function MyLessons({
                   <EditValue
                     empty={!calendarFeedUrl}
                     field="calendar"
-                    label={calendarFeedUrl ? "Manage calendar feed" : "Set up calendar feed"}
+                    label={calendarFeedUrl ? "Manage your calendar link" : "Set up your calendar link"}
                     onEdit={() => openDetail("calendar")}
                   >
                     {calendarFeedUrl ? "Active" : "Not turned on"}
@@ -1265,7 +1255,7 @@ export function MyLessons({
                   value={details.email}
                 />
               </label>
-              <button className="button button--coral button--compact" disabled={emailBusy || !details.email.trim()} type="submit">
+              <button className="button button--blue button--compact" disabled={emailBusy || !details.email.trim()} type="submit">
                 {emailBusy ? "Sending…" : "Add email"}
               </button>
             </form>

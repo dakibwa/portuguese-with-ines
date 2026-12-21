@@ -3034,7 +3034,7 @@
    above them. */
 .teacher-dashboard { display: grid; gap: 1.1rem 1.5rem; min-width: 0; }
 .teacher-dashboard__about { display: grid; align-content: start; gap: 0.5rem; min-width: 0; }
-.teacher-facts { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; min-width: 0; }
+.teacher-facts { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; min-width: 0; gap: var(--gap-row); }
 .teacher-fact {
   position: relative;
   display: grid;
@@ -3042,11 +3042,15 @@
   grid-template-areas: "label action" "value value";
   align-content: start;
   align-items: center;
-  gap: .25rem .75rem;
+  gap: 0.1rem 0.75rem;
   min-width: 0;
-  padding: .9rem 0;
+  padding: 0.55rem 0.9rem 0.65rem 1rem;
+  border-radius: var(--squiggle-field);
+  background-color: var(--raised);
 }
-.teacher-fact + .teacher-fact { border-top: 1px solid var(--rule-soft); }
+/* Open, it lies flat on the sheet and its fields are what is raised. */
+.teacher-fact:has(.teacher-details-edit, .teacher-price__row, .teacher-plan__edit) { padding-inline: 0; background-color: transparent; }
+.teacher-fact__head > svg { flex: none; margin-left: auto; color: var(--lavender-ink); }
 button.teacher-fact__label {
   border: 0;
   padding: 0;
@@ -3094,8 +3098,7 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
 /* Between a phone and the wide card the rows pair up, filling the card's
    width: an odd one out takes the whole line, as the Plan does. */
 @container student-card (min-width: 30rem) and (max-width: 41.99rem) {
-  .teacher-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.5rem; }
-  .teacher-facts > .teacher-fact:nth-child(2) { border-top: 0; }
+  .teacher-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .teacher-facts > .teacher-fact:nth-child(odd):not(.teacher-fact--wide):is(:last-child, :has(+ .teacher-fact--wide)) { grid-column: 1 / -1; }
 }
 @container student-card (min-width: 42rem) {
@@ -3550,7 +3553,7 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
   line-height: 1.4;
 }
 /* A switch ends its row, and the whole row takes the press. */
-.my-lessons__fact.teacher-settings__toggle { grid-template-columns: 9rem minmax(0, 1fr) auto; }
+.my-lessons__fact.teacher-settings__toggle { grid-template-columns: 9rem minmax(0, 1fr) auto; padding-right: 1rem; }
 .teacher-settings__toggle > .teacher-day-toggle { min-height: 0; padding: 0; }
 .teacher-settings__toggle > .teacher-day-toggle::after {
   content: "";
@@ -3562,7 +3565,7 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
 .teacher-settings__toggle .teacher-day-toggle__track::after { width: 18px; height: 18px; }
 .teacher-settings__toggle > [aria-checked="true"] .teacher-day-toggle__track::after { transform: translateX(16px); }
 @media (hover: hover) {
-  .teacher-settings__toggle:has(.teacher-day-toggle:hover:not(:disabled)) { background-color: var(--hover-wash); }
+  .teacher-settings__toggle:has(.teacher-day-toggle:hover:not(:disabled)) { background-image: linear-gradient(var(--hover-wash), var(--hover-wash)); }
   .teacher-settings__toggle > .teacher-day-toggle:hover:not(:disabled) { background: none; }
 }
 .teacher-settings__unit { color: var(--ink); font: 600 1rem/1.4 var(--ui); }

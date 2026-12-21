@@ -1,9 +1,16 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { SITE_BASE_PATH } from "@/lib/paths";
-import { readSession, resetPassword, SessionStorageError, storeSession } from "@/lib/auth-api";
+import { AuthApiError, readSession, resetPassword, SessionStorageError, storeSession } from "@/lib/auth-api";
+import { deferred } from "@/lib/deferred";
+
+const { Component: AuthPanel } = deferred(
+  () => import("@/components/AuthPanel").then((module) => module.AuthPanel),
+  { waiting: "Loading…" }
+);
 
 export function ResetPassword() {
   const [token, setToken] = useState<string | null>(null);
@@ -12,6 +19,9 @@ export function ResetPassword() {
   const [error, setError] = useState("");
   // The server turned the link down, so the only way on is a new one.
   const [linkRefused, setLinkRefused] = useState(false);
+  const router = useRouter();
+  // Nothing here works without a link, so asking for one takes the form's place.
+  const [askForLink, setAskForLink] = useState(false);
   const [done, setDone] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const [teacher, setTeacher] = useState(false);
@@ -25,7 +35,7 @@ export function ResetPassword() {
   useEffect(() => {
     const found = new URLSearchParams(window.location.search).get("token") || resetToken.current;
     resetToken.current = found;
-    if (!found) setError("This page needs the link from your reset email.");
+    if (!found) setAskForLink(true);
     setToken(found);
     // Retain it across an effect restart after clearing the address, including
     // Strict Mode's replay. It stays out of history and screenshots.
@@ -67,7 +77,7 @@ export function ResetPassword() {
     } catch (caught) {
       if (request !== resetRequest.current) return;
       setError(caught instanceof Error ? caught.message : "That didn’t work. Please request a new link.");
-      setLinkRefused(true);
+      setLinkRefused(caught instanceof AuthApiError);
     } finally {
       if (request === resetRequest.current) setBusy(false);
     }
@@ -79,12 +89,24 @@ export function ResetPassword() {
         <CheckCircle2 size={20} aria-hidden="true" />
         <div>
           <strong>Your password has been changed.</strong>
-          <p>
-            {signedIn ? <>You&rsquo;re signed in. <a href={teacher ? "/schedule/?tab=profile" : "/book/?view=lessons"}>{teacher ? "Go to your profile" : "Go to your lessons"}</a>.</>
-              : storageNote || <>You can now <a href={`${SITE_BASE_PATH}/book/?view=lessons`}>sign in with your new password</a>.</>}
-          </p>
+          <p>{signedIn ? "You’re signed in." : storageNote || "You can now sign in with it."}</p>
+          <a className="button button--blue button--compact" href={`${SITE_BASE_PATH}${signedIn && teacher ? "/schedule/?tab=profile" : "/book/?view=lessons"}`}>
+            {!signedIn ? "Sign in" : teacher ? "Go to your profile" : "Go to your lessons"}
+          </a>
         </div>
       </div>
+    );
+  }
+
+  if (askForLink) {
+    return (
+      <AuthPanel
+        heading="Your account"
+        headingLevel={2}
+        initialError={token ? "" : "This page needs the link from your reset email."}
+        initialMode="forgot"
+        onSignedIn={(account) => router.push(account.role === "teacher" ? "/schedule/" : "/book/?view=lessons")}
+      />
     );
   }
 
@@ -127,16 +149,16 @@ export function ResetPassword() {
             <AlertCircle size={18} aria-hidden="true" />
             <div className="booking-alert__body">
               <p>{error}</p>
-              {!token || linkRefused ? (
+              {linkRefused ? (
                 <div className="booking-alert__actions">
-                  <a className="button button--outline button--compact" href={`${SITE_BASE_PATH}/book/?view=lessons`}>Ask for a new link</a>
+                  <button className="button button--outline button--compact" onClick={() => setAskForLink(true)} type="button">Ask for a new link</button>
                 </div>
               ) : null}
             </div>
           </div>
         ) : null}
 
-        <button className="button button--coral booking-confirm-button" disabled={!token || busy} type="submit">
+        <button className="button button--blue booking-confirm-button" disabled={!token || busy} type="submit">
           {busy ? "Saving…" : "Save my new password"}
         </button>
       </form>

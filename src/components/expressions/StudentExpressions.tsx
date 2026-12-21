@@ -246,8 +246,11 @@ export function StudentExpressions({ studentId, token, source, fullPage = false 
   const painted = Boolean(expression && !reading);
   const actions = (
     <div className="expression-reading__actions" lang="en">
+      {/* Inês's tab already has View page beside Add an expression: the same
+          way to the same page is said once (9 November 2026). */}
+      {!fullPage && !source ? <Link className="teacher-quiet expression-reading__page" href="/idioms/">Open full page</Link> : null}
       {canPaint || painted ? (
-        <button className="button button--coral button--compact expression-reading__go" disabled={Boolean(busy)} ref={button} type="button" onClick={painted ? showMeaning : () => void pick()}>
+        <button className="button button--blue button--compact expression-reading__go" disabled={Boolean(busy)} ref={button} type="button" onClick={painted ? showMeaning : () => void pick()}>
           <span>{busy ? "Painting…" : error ? "Try again" : painted ? "Show meaning" : reading ? "Paint another" : "Paint it"}</span>
           {/* The button keeps the width of its longest labels, so nothing reflows as it changes. */}
           <span aria-hidden="true" className="expression-reading__go-sizer">Show meaning</span>
@@ -288,9 +291,6 @@ export function StudentExpressions({ studentId, token, source, fullPage = false 
           {actions}
         </div>
       ) : <p className="expression-reading__note">{EXHAUSTED}</p>}
-      {/* Inês's tab already has View page beside Add an expression: the same
-          way to the same page is said once (9 November 2026). */}
-      {!fullPage && !source ? <p className="expression-page-link"><Link className="button button--outline button--small" href="/idioms/">Open full page</Link></p> : null}
     </section>
   );
 }

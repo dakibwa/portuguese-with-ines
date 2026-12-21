@@ -30,6 +30,7 @@ export function AuthPanel({
   keepCopy = false,
   onSignedIn,
   heading,
+  headingLang,
   headingLevel = 3,
   intro,
   signInOnly = false
@@ -38,7 +39,8 @@ export function AuthPanel({
   /** Why the panel opened, such as a sign-in link that had already been used. */
   initialError?: string;
   /**
-   * Hold the caller's intro (and a "Sign in" heading) across the two tabs.
+   * The last step of a booking: the button keeps the booking's coral, and the
+   * caller's intro (and a "Sign in" heading) holds across the two tabs.
    * Without it, the intro follows the tab, and so does a heading that names
    * one of them, or it would contradict it. A heading that names neither,
    * like "Your account" or "Almost there", always stays: the tabs alone name
@@ -47,6 +49,8 @@ export function AuthPanel({
   keepCopy?: boolean;
   onSignedIn: (student: Student) => void;
   heading?: string;
+  /** The heading's own language, where it is not the page's. */
+  headingLang?: string;
   headingLevel?: 2 | 3;
   intro?: string;
   /** Only signing in, with no tabs: Inês's schedule has no accounts to make. */
@@ -101,9 +105,9 @@ export function AuthPanel({
   const headingNamesTab = !heading || heading === "Sign in";
   const introText =
     mode === "forgot"
-      ? `Enter the email you booked with and we’ll send you a link to choose a new password. ${RESET_LINK_LIFETIME}`
+      ? `You’ll get a link by email to choose a new one. ${RESET_LINK_LIFETIME}`
       : mode === "link"
-        ? `We’ll email you a link. Open it to sign in, no password needed. ${SIGN_IN_LINK_LIFETIME}`
+        ? `You’ll get a link by email that signs you in, no password needed. ${SIGN_IN_LINK_LIFETIME}`
       : mode === "register" && !keepCopy
         ? "Keeps all your lessons in one place, so you can change them yourself."
         : intro;
@@ -179,7 +183,7 @@ export function AuthPanel({
           tab. Any other heading, such as "Your account", stays put rather
           than repeating the selected tab above it. Forgotten password is its
           own task, so it overrides the copy either way. */}
-      <Heading>
+      <Heading lang={byEmail ? undefined : headingLang}>
         {mode === "forgot"
           ? "Forgotten password"
           : mode === "link"
@@ -333,7 +337,7 @@ export function AuthPanel({
           </div>
         ) : null}
 
-        <button className="button button--coral booking-confirm-button" disabled={busy} type="submit">
+        <button className={`button ${keepCopy ? "button--coral" : "button--blue"} booking-confirm-button`} disabled={busy} type="submit">
           {busy
             ? mode === "register" ? "Creating your account…" : byEmail ? "Sending…" : "Signing in…"
             : mode === "register"

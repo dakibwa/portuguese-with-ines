@@ -48,9 +48,9 @@ function homeworkState(item: HomeworkSummary) {
  * one schedule, with each lesson's homework at the end of its own row (9
  * November 2026, Dan: "even the idea of a student having your lessons, past
  * lessons, homework, can that all be consolidated? … into a super simple
- * scheduling system for them to view of their own"). Two lines a lesson:
- * when, and its homework or Cancelled at the line's end; then how long and
- * where.
+ * scheduling system for them to view of their own"). A lesson is one line:
+ * when, then how long and where, or Cancelled. One with homework, or whose
+ * time can be booked again, takes a second for it.
  */
 export function PastLessons({ bookings, clock, onOpenHomework, onOpenLesson, zone }: {
   bookings: MyBooking[];

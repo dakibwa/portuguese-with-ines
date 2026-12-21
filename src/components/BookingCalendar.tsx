@@ -16,7 +16,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Circle,
-  CircleHelp,
   Clock3,
   Globe,
   CircleX,
@@ -162,7 +161,8 @@ type Step = "day" | "time" | "details";
 
 /** Each booked date has its own price, including within a weekly run. */
 const bookedPrice = (lesson: Pick<MyBooking, "status" | "lessonType" | "paymentStatus">) =>
-  lesson.status === "confirmed" ? ` · ${formatPriceCents(lesson.paymentStatus === "free" ? 0 : lesson.lessonType.priceCents)}` : "";
+  // Held to the word before it, so a line never begins with the dot.
+  lesson.status === "confirmed" ? `\u00a0·\u00a0${formatPriceCents(lesson.paymentStatus === "free" ? 0 : lesson.lessonType.priceCents)}` : "";
 type BookingIntent = "choose" | "book" | "lessons";
 type BookingKind = "" | "trial" | "once" | "recurring";
 /** One selected week, or the paged view of four weeks at a time. */
@@ -3498,7 +3498,6 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                 name={student.name}
                 onSelect={openAccountView}
                 onSignOut={signOut}
-                upcomingCount={upcomingCount}
               />
             ) : null}
             {/* Signed out, the way in is the site header's `Sign in`, on every
@@ -3799,12 +3798,6 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
   // Signed in, the workspace is the student's account: one section holding the
   // lessons calendar card, or Past lessons or Your details in its place.
   const StageElement = student ? "section" : "div";
-  // A repeating schedule counts once, however many of its dates are booked.
-  const upcomingCount = new Set(
-    myBookings
-      .filter((booking) => Date.parse(booking.endAt) > clock && booking.status === "confirmed")
-      .map((booking) => (isWeeklyLesson(booking) ? `series:${booking.seriesId}` : `booking:${booking.reference}`))
-  ).size;
 
   /** The account's places, from the name's menu or a card's way back. */
   function openAccountView(section: AccountSection) {
@@ -4383,7 +4376,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                   </div>
                   {/* An old or forwarded email link: signing in shows every lesson. */}
                   {!student ? (
-                    <button className="button button--coral booking-confirm-button" onClick={openLessonsJourney} type="button">
+                    <button className="button button--blue booking-confirm-button" onClick={openLessonsJourney} type="button">
                       Sign in to see your lessons
                     </button>
                   ) : null}
@@ -4442,7 +4435,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                   Dan: "rather than repeated"). */}
               <p className="auth-panel__intro">
                 {/* A payment approval link says what it is for (2 November 2026). */}
-                {cardBookingId ? "Sign in to pay for your lessons." : `Your lessons with ${TUTOR_NAME}, all in one place.`} No password needed.
+                {cardBookingId ? "Sign in to pay for your lessons." : `Your lessons with ${TUTOR_NAME}, all in one place.`}
                 {/* Someone else's account open on this device: say what the press does. */}
                 {student ? ` You’re signed in as ${student.name}; this switches to the account the link was sent for.` : null}
               </p>
@@ -4454,7 +4447,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
               ) : null}
               {signInLinkError ? (
                 <button
-                  className="button button--coral booking-confirm-button"
+                  className="button button--blue booking-confirm-button"
                   onClick={() => {
                     setPendingSignIn("");
                     // Signed out, the panel opens on asking for a new link.
@@ -4527,7 +4520,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                     </label>
                   ) : null}
                   <button
-                    className="button button--coral booking-confirm-button"
+                    className={`button ${cardBookingId ? "button--coral" : "button--blue"} booking-confirm-button`}
                     disabled={usingSignInLink || (signInAddEmail && !welcomeEmailReady)}
                     type="submit"
                   >
@@ -4635,7 +4628,6 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                         name={student.name}
                         onSelect={openAccountView}
                         onSignOut={signOut}
-                        upcomingCount={upcomingCount}
                       />
                     ) : null}
                   </div>
@@ -4700,21 +4692,6 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                   <p aria-live="polite" className="unified-calendar__month">
                     <WhenText long={calendarMonthsLabel.long} short={calendarMonthsLabel.short} />
                   </p>
-                  {isLessonsCalendarOverview ? (
-                    <>
-                      <button
-                        aria-describedby="upcoming-lessons-tip"
-                        aria-label="How your lesson calendar works"
-                        className="upcoming-lessons__hint"
-                        type="button"
-                      >
-                        <CircleHelp size={16} aria-hidden="true" />
-                      </button>
-                      <span className="upcoming-lessons__tip" id="upcoming-lessons-tip" role="tooltip">
-                        Choose a booked lesson to see its details, change it or cancel it. Choose any other day to book a lesson then.
-                      </span>
-                    </>
-                  ) : null}
                 </div>
                 {/* A student whose clock differs from Porto's is told which clock
                     the times are on, one at a time: their own, or Porto's for
