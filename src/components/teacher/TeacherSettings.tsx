@@ -413,6 +413,7 @@ export function TeacherSettings({
         <div className="teacher-settings__lesson-fields">
           <input
             aria-label="Snippet title"
+            className="teacher-settings__wide-field"
             disabled={locked}
             maxLength={120}
             onChange={(event) => setSnippetDraft((current) => ({ ...current, title: event.target.value }))}
@@ -423,7 +424,7 @@ export function TeacherSettings({
           />
           <textarea
             aria-label="Snippet text"
-            className="teacher-settings__textarea"
+            className="teacher-settings__textarea teacher-settings__wide-field"
             disabled={locked}
             maxLength={2000}
             onChange={(event) => setSnippetDraft((current) => ({ ...current, body: event.target.value }))}

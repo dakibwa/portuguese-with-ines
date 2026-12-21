@@ -44,7 +44,12 @@ export default function LessonsPage() {
         </section>
 
         <section className="lessons-closing" aria-label="Where lessons happen and paying">
-          <AssetMark asset="/visuals/v2-splats/in-porto-or-online-splat-v2.svg" className="lessons-closing__mark" lands />
+          <AssetMark
+            asset="/visuals/generated-splats/open-centre-lavender-splat-mobile.webp"
+            avifAsset="/visuals/generated-splats/open-centre-lavender-splat-mobile.avif"
+            className="lessons-closing__mark"
+            lands
+          />
           <div className="lessons-closing__copy">
             <p className="lessons-closing__title">Online or in {LESSON_AREA}</p>
             <p>Book one lesson or keep a weekly time. You pay after each lesson.</p>

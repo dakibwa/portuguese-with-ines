@@ -27,7 +27,7 @@ export function LessonsProgramme() {
         const description = product.description;
         const bookingLabel = product.id === "trial"
           ? product.bookingLabel
-          : `Choose ${durationMinutes} mins`;
+          : `Book a ${durationMinutes}-minute lesson`;
 
         return (
           <article className={`lesson-product lesson-product--${product.id}`} key={product.id}>
@@ -54,8 +54,7 @@ export function LessonsProgramme() {
                 onNavigate={() => saveDraft(null)}
                 prefetch={false}
               >
-                <span className="lesson-product__full">{bookingLabel}</span>
-                <span className="lesson-product__short">{product.id === "trial" ? "Book" : "Choose"}</span>
+                Book
               </Link>
             </div>
           </article>

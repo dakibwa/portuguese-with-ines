@@ -130,7 +130,7 @@ export function FaqSections() {
           <label className="faq-search">
             <Search aria-hidden size={19} />
             <input type="search" onFocus={() => setTopicsOpen(false)} aria-label="Search all questions" autoComplete="off" value={query}
-              placeholder="Try “price” or “where in Porto”" onChange={(event) => search(event.target.value)} />
+              placeholder="Try “price” or “Porto”" onChange={(event) => search(event.target.value)} />
           </label>
           <button type="button" className="faq-picker" ref={picker}
             aria-expanded={topicsOpen} aria-controls="faq-topics" onClick={() => setTopicsOpen(!topicsOpen)}>
@@ -141,7 +141,7 @@ export function FaqSections() {
           </button>
           <span className="visually-hidden" role="status">{ready && searching ? `${matches.length} answers` : ""}</span>
           <ol id="faq-topics">
-            {sections.map((section, index) => (
+            {sections.map((section) => (
               <li key={section.id}>
                 <a
                   aria-current={ready && !searching && active === section.id ? "true" : undefined}
@@ -149,7 +149,6 @@ export function FaqSections() {
                   href={`#faq-${section.id}`}
                   onClick={(event) => choose(section.id, event)}
                 >
-                  <span>{String(index + 1).padStart(2, "0")}</span>
                   {section.title}
                 </a>
               </li>
@@ -200,10 +199,10 @@ export function FaqSections() {
           <section className="faq-contact">
             <h2>Ask me before you book.</h2>
             <div className="faq-contact__actions">
-              <LiveWhatsAppAction className="button button--coral button--compact">
+              <LiveWhatsAppAction className="button button--blue button--compact">
                 WhatsApp me<span className="visually-hidden"> (opens in a new tab)</span>
               </LiveWhatsAppAction>
-              <Link className="button button--blue button--compact" href="/book/?view=book" prefetch={false}>
+              <Link className="button button--coral button--compact" href="/book/?view=book" prefetch={false}>
                 Book a lesson
               </Link>
             </div>
