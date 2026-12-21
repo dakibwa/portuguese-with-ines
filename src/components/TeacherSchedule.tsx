@@ -1332,12 +1332,12 @@ export function TeacherSchedule() {
         ) : null}
         {editingWeekly ? (
           <ul className="booking-payment-facts teacher-week-hint">
-            <li>Tap or drag to mark your <strong>working hours</strong></li>
-            <li>Saves automatically · repeats every week</li>
+            <li>Tap or drag to mark your working hours</li>
+            <li>Saves automatically, for every week</li>
           </ul>
         ) : activeHoursMode === "week" ? (
           <ul className="booking-payment-facts teacher-week-hint">
-            <li>Toggle a day or click/drag times for <strong>time off, online only or extra hours</strong></li>
+            <li>Tap or drag times for time off, online only or extra hours</li>
             <li>Saves automatically</li>
           </ul>
         ) : null}

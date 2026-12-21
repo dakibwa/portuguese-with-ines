@@ -117,7 +117,7 @@ try {
     await item.getByRole("button", { name: /^Approve/ }).click();
     await expect(review.getByRole("status").filter({ hasText: "Approved." })).toContainText("Approved.");
     await expect(review.locator(".teacher-translations__count")).toHaveCount(0);
-    await expect(review).toContainText("Nothing to check just now.");
+    await expect(review).toContainText("None just now.");
     await expect(preview).toContainText("To laugh your head off");
 
     // Back as the student, it now shows, without any name.

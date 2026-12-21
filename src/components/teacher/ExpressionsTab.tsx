@@ -113,27 +113,25 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
 
   return (
     <section className="teacher-expressions" aria-label="Expressions collection">
-      <div className="teacher-expressions__intro">
-        <dl lang={LANGUAGE_CODE}>
-          <dt>expressão idiomática <span>nome feminino</span></dt>
-          <dd>Conjunto de palavras com um significado próprio, diferente do seu sentido literal.</dd>
-        </dl>
-        <div className="teacher-expressions__intro-actions">
-          <Link className="teacher-quiet" href="/idioms/">
-            View page
-          </Link>
-          <button className="button button--coral button--small" ref={addButton} type="button" disabled={!expressions || busy || editing !== null}
-            onClick={() => open("new")}>
-            <Plus size={17} aria-hidden="true" />
-            Add an expression
-          </button>
+      <div className="teacher-expressions__top">
+        <div className="teacher-expressions__intro">
+          <dl lang={LANGUAGE_CODE}>
+            <dt>expressão idiomática <span>nome feminino</span></dt>
+            <dd>Conjunto de palavras com um significado próprio, diferente do seu sentido literal.</dd>
+          </dl>
+          {openToStudents === false ? <p className="teacher-expressions__hint">Only you can see expressions for now.</p> : null}
+          <div className="teacher-expressions__intro-actions">
+            <button className="button button--blue button--small" ref={addButton} type="button" disabled={!expressions || busy || editing !== null}
+              onClick={() => open("new")}>
+              <Plus size={17} aria-hidden="true" />
+              Add an expression
+            </button>
+            <Link className="button button--outline-light button--small" href="/idioms/">View page</Link>
+          </div>
         </div>
+        {rows.length ? <TeacherExpressionTryOut accountId={accountId} rows={rows} token={token} /> : null}
       </div>
-      {rows.length ? <TeacherExpressionTryOut accountId={accountId} rows={rows} token={token} /> : null}
-      <ul className="booking-payment-facts teacher-expressions__help">
-        {openToStudents === true ? <li>Your students can pick published expressions from Your lessons.</li> : null}
-        {openToStudents === false ? <li>Only you can see expressions for now.</li> : null}
-      </ul>
+      {pendingTranslations !== null ? <TranslationsReview initialPending={pendingTranslations} token={token} /> : null}
       <div className="teacher-form teacher-expressions__filters">
         <label><span>Search</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="A word or phrase" /></label>
         <label><span>Theme</span><select value={theme} onChange={(event) => setTheme(event.target.value)}>
@@ -143,7 +141,6 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
         </select></label>
         {filtered ? <button className="teacher-quiet" type="button" onClick={() => { setSearch(""); setTheme(""); }}>Clear filters</button> : null}
       </div>
-      {pendingTranslations !== null ? <TranslationsReview initialPending={pendingTranslations} token={token} /> : null}
       {notice ? <p className="teacher-inline-success" role="status">{notice}</p> : null}
       {error ? <div className="teacher-inline-error" role="alert"><p>{error}</p><button className="button button--outline button--small" disabled={busy} onClick={() => setAttempt((value) => value + 1)} type="button">Reload collection</button></div> : null}
       {!expressions && !error ? <p className="teacher-expressions__hint" role="status">Loading expressions…</p> : null}
@@ -167,13 +164,15 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
             <div className="teacher-expression" data-expression-id={item.id} key={item.id}>
               <div className="teacher-expression__head">
                 <span className={`teacher-receipts__state${item.published ? " is-ready" : ""}`}>{item.published ? "Published" : "Draft"}</span>
-                <button className="teacher-quiet" type="button" disabled={busy} onClick={() => void change(() => publish(item))}>{item.published ? "Unpublish" : "Publish"}<span className="visually-hidden"> {item.expression}</span></button>
                 <div className="teacher-expression__order">
                   <button className="teacher-icon-button" type="button" disabled={busy || filtered || index === 0} aria-label={`Move ${item.expression} up`} onClick={() => void change(() => move(index, -1))}><ArrowUp size={18} aria-hidden="true" /></button>
                   <button className="teacher-icon-button" type="button" disabled={busy || filtered || index === rows.length - 1} aria-label={`Move ${item.expression} down`} onClick={() => void change(() => move(index, 1))}><ArrowDown size={18} aria-hidden="true" /></button>
                 </div>
               </div>
-              <ExpressionCard expression={item} edit={<button type="button" className="teacher-quiet" data-edit="expression" disabled={busy || editing !== null} onClick={() => open(item.id)}>Edit</button>} />
+              <ExpressionCard expression={item} actions={<>
+                <button className="teacher-quiet" type="button" disabled={busy} onClick={() => void change(() => publish(item))}>{item.published ? "Unpublish" : "Publish"}<span className="visually-hidden"> {item.expression}</span></button>
+                <button className="teacher-quiet" data-edit="expression" type="button" disabled={busy || editing !== null} onClick={() => open(item.id)}>Edit</button>
+              </>} />
             </div>
           );
         })}

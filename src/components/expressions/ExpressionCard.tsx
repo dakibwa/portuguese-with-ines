@@ -103,9 +103,9 @@ function ExpressionTags({ item }: { item: ExpressionInput }) {
 }
 
 /** Its themes, in her collection and preview only: a student's card shows none (7 November 2026, Dan). */
-function ExpressionExtras({ item }: { item: ExpressionInput }) {
-  if (!item.tags.length) return null;
-  return <div className="expression-card__extras"><ExpressionTags item={item} /></div>;
+function ExpressionExtras({ item, actions }: { item: ExpressionInput; actions?: ReactNode }) {
+  if (!item.tags.length && !actions) return null;
+  return <div className="expression-card__extras"><ExpressionTags item={item} />{actions ? <div className="expression-card__actions" lang="en">{actions}</div> : null}</div>;
 }
 
 export function ExpressionImage({ item }: { item: ExpressionInput }) {
@@ -119,15 +119,14 @@ export function ExpressionImage({ item }: { item: ExpressionInput }) {
  * paints the title instead and lays the same parts out round the painting.
  * No teacher controls or publication state belong in the student content.
  */
-export function ExpressionCard({ expression: item, edit }: { expression: ExpressionInput; /** Her pencil, at the title's end. */ edit?: ReactNode }) {
-  const title = <h3 className="expression-card__title">{item.expression}</h3>;
+export function ExpressionCard({ expression: item, actions }: { expression: ExpressionInput; /** What she can do with it, at the card's foot. */ actions?: ReactNode }) {
   return (
     <article className="expression-card" lang={LANGUAGE_CODE}>
-      {edit ? <div className="expression-card__head">{title}{edit}</div> : title}
+      <h3 className="expression-card__title">{item.expression}</h3>
       {item.imageUrl ? <ExpressionImage item={item} /> : null}
       <ExpressionMeanings item={item} />
       <ExpressionExamples item={item} />
-      <ExpressionExtras item={item} />
+      <ExpressionExtras actions={actions} item={item} />
     </article>
   );
 }

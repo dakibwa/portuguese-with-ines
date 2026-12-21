@@ -133,8 +133,8 @@ export function TeacherMeetConnection({
             {healthy ? (
               <>
                 <a className="teacher-quiet" href="https://calendar.google.com/" target="_blank" rel="noopener noreferrer">Open Google Calendar</a>
-                <button className="teacher-quiet" disabled={busy} onClick={() => void connect()} type="button">
-                  {busy ? "Opening Google…" : "Reconnect Google Meet"}
+                <button aria-label={busy ? undefined : "Reconnect Google Meet"} className="teacher-quiet" disabled={busy} onClick={() => void connect()} type="button">
+                  {busy ? "Opening Google…" : "Reconnect"}
                 </button>
               </>
             ) : (
@@ -142,10 +142,10 @@ export function TeacherMeetConnection({
                 {busy ? "Opening Google…" : connection.connected || connection.needsReconnect ? "Reconnect Google Meet" : "Connect Google Meet"}
               </button>
             )}
+            {connection.connected ? (
+              <details className="teacher-meet-note"><summary className="teacher-quiet"><ChevronDown size={15} aria-hidden="true" />Share your calendar</summary><p>In Google Calendar, open “{BRAND} — lessons” → Settings and sharing → Add people.</p></details>
+            ) : null}
           </div>
-          {connection.connected ? (
-            <details className="teacher-meet-note"><summary className="teacher-quiet"><ChevronDown size={15} aria-hidden="true" />Share your calendar</summary><p>In Google Calendar, open “{BRAND} — lessons” → Settings and sharing → Add people.</p></details>
-          ) : null}
         </>
       ) : null}
     </section>

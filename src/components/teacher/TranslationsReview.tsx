@@ -57,7 +57,8 @@ export function TranslationsReview({ token, initialPending }: { token: string; i
           Translations to check
           {pendingCount ? <span className="teacher-translations__count" aria-label={`${pendingCount} waiting`}>{pendingCount}</span> : null}
         </h2>
-        <div className="teacher-form teacher-translations__filter"><label><span>Show</span>
+        {rows && !rows.length ? <p className="teacher-expressions__hint">{status === "pending" ? "None just now." : status === "approved" ? "No approved translations yet." : "No rejected translations."}</p> : null}
+        <div className="teacher-form teacher-translations__filter"><label><span className="visually-hidden">Show</span>
           <select value={status} onChange={(event) => { setError(""); setNotice(""); setStatus(event.target.value as TranslationStatus); }}>
             <option value="pending">Waiting for you</option>
             <option value="approved">Approved</option>
@@ -68,7 +69,6 @@ export function TranslationsReview({ token, initialPending }: { token: string; i
       {notice ? <p className="teacher-inline-success" role="status">{notice}</p> : null}
       {error ? <div className="teacher-inline-error" role="alert"><p>{error}</p><button className="button button--outline button--small" disabled={busy} onClick={() => { setError(""); setAttempt((value) => value + 1); }} type="button">Reload</button></div> : null}
       {!rows && !error ? <p className="teacher-expressions__hint" role="status">Loading translations…</p> : null}
-      {rows && !rows.length ? <p className="teacher-expressions__hint">{status === "pending" ? "Nothing to check just now." : status === "approved" ? "No approved translations yet." : "No rejected translations."}</p> : null}
       {rows?.length ? <p className="teacher-expressions__hint">Only those you approve are shown, never with a name.</p> : null}
       {rows?.length ? (
         <ul className="teacher-translations__list">
