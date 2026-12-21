@@ -31,7 +31,7 @@ import {
   type KeptLesson,
   type TeacherSnippet,
 } from "@/lib/admin-api";
-import { fetchAvailability, formatBookedLessonLabel, formatMoneyCents, formatPriceCents, formatShortDay, formatSlotTime, portoTimeToUtc } from "@/lib/booking-api";
+import { formatBookedLessonLabel, formatMoneyCents, formatPriceCents, formatShortDay, formatSlotTime, portoTimeToUtc } from "@/lib/booking-api";
 import { NO_SHOW_FEE_CENTS, NO_SHOW_WINDOW_HOURS_AFTER } from "@/lib/config";
 import { useLiveSiteConfig } from "@/lib/live-config";
 

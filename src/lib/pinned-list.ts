@@ -17,7 +17,7 @@ export function usePinnedList(
     if (!open || !panel || !input) return;
     const viewport = window.visualViewport;
     panel.showPopover?.();
-    panel.style.width = "max-content";
+    Object.assign(panel.style, { width: "max-content" });
     const least = narrowest ?? Math.ceil(panel.getBoundingClientRect().width);
     const position = () => {
       const rect = input.getBoundingClientRect();

@@ -1062,7 +1062,7 @@ p {
 }
 .button--outline:is(:hover, :focus-visible),
 .button--quiet:is(:hover, :focus-visible) {
-  background: var(--lavender);
+  background: var(--lilac-pressed);
 }
 
 .button--outline-light {
