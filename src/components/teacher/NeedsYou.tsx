@@ -49,7 +49,7 @@ function was(booking: AdminBooking) {
  * said again. The choosing and the windows live in needsYou(); this only
  * words and renders them.
  */
-export function NeedsYou({ items, onMeet, onStudent, onDismiss, onWaive, waivingId = "", onSeeAll, embedded = false, heading = "Needs you" }: {
+export function NeedsYou({ items, onMeet, onStudent, onDismiss, onWaive, waivingId = "", onSeeAll, embedded = false }: {
   items: NeedsYouItem[];
   onMeet: () => void;
   /** Opens a student's card on their lessons. */
@@ -61,7 +61,6 @@ export function NeedsYou({ items, onMeet, onStudent, onDismiss, onWaive, waiving
   /** The Timetable shows only the first few notices. */
   onSeeAll?: () => void;
   embedded?: boolean;
-  heading?: string;
 }) {
   if (!items.length) return null;
 
@@ -131,9 +130,7 @@ export function NeedsYou({ items, onMeet, onStudent, onDismiss, onWaive, waiving
         {!embedded && <strong>{student.name}</strong>}
         <div className="teacher-decline__amount">{amount && <strong>{amount}</strong>} Card declined</div>
         <div>{[what, when].filter(Boolean).join(" · ")}</div>
-        <div className="teacher-decline__sent"><MailCheck size={16} aria-hidden />Payment link sent
-          <span>{payment.reference}</span>
-        </div>
+        <div className="teacher-decline__sent"><MailCheck size={16} aria-hidden />Payment link sent</div>
         <div className="teacher-decline__actions">
           <button className="button button--blue button--compact" type="button" onClick={() => onStudent(student, "history", payment.bookingId)}>
             View lesson<ChevronRight size={16} aria-hidden />
@@ -190,8 +187,8 @@ export function NeedsYou({ items, onMeet, onStudent, onDismiss, onWaive, waiving
   if (embedded) return <ul className="teacher-lesson-cards teacher-student-notices">{items.map(card)}</ul>;
 
   return <div className="teacher-needs-you">
-    <section aria-label={heading}>
-      <h2 className="teacher-eyebrow">{heading}</h2>
+    <section aria-label="Needs you">
+      <h2 className="teacher-eyebrow">Needs you</h2>
       <ul className="teacher-lesson-cards">{(onSeeAll ? items.slice(0, SHOWN) : items).map(card)}</ul>
       {onSeeAll && items.length > SHOWN ? <button className="teacher-quiet teacher-needs-you__all" onClick={onSeeAll} type="button">See all in Students</button> : null}
     </section>

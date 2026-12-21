@@ -1303,6 +1303,9 @@ export function TeacherSchedule() {
             </h2>
           </div>
         </div>
+        <button className="teacher-quiet teacher-week-mode" type="button" onClick={() => switchHoursMode(editingHours ? null : "week")}>
+          {editingHours ? "Done" : "Edit hours"}
+        </button>
         {editingHours ? (
           <div className="teacher-hours-switcher" role="group" aria-label="Hours mode">
             <div className={`segmented${editingWeekly ? " segmented--second" : ""}`}>
@@ -1315,7 +1318,7 @@ export function TeacherSchedule() {
                   type="radio"
                   value="week"
                 />
-                This week
+                One week
               </label>
               <label className={editingWeekly ? "is-active" : ""}>
                 <input
@@ -1330,15 +1333,9 @@ export function TeacherSchedule() {
             </div>
           </div>
         ) : null}
-        {editingWeekly ? (
+        {editingHours ? (
           <ul className="booking-payment-facts teacher-week-hint">
-            <li>Tap or drag to mark your working hours</li>
-            <li>Saves automatically, for every week</li>
-          </ul>
-        ) : activeHoursMode === "week" ? (
-          <ul className="booking-payment-facts teacher-week-hint">
-            <li>Tap or drag times for time off, online only or extra hours</li>
-            <li>Saves automatically</li>
+            <li>{editingWeekly ? "Press or drag over the times you teach" : "Press a time, or switch a whole day off"}</li>
           </ul>
         ) : null}
         {editingWeekly ? (
@@ -1346,13 +1343,6 @@ export function TeacherSchedule() {
             <div className="teacher-week-exact" ref={setExactHost} />
           </div>
         ) : null}
-        <button
-          className={`${editingHours ? "button button--outline button--compact" : "teacher-quiet"} teacher-week-mode`}
-          type="button"
-          onClick={() => switchHoursMode(editingHours ? null : "week")}
-        >
-          {editingHours ? "Done" : "Edit hours"}
-        </button>
         {activeHoursMode === "week" ? <div className="teacher-week-day-control" ref={setDayControlHost} /> : null}
         {!editingWeekly ? (
           <TeacherPager

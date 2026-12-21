@@ -290,14 +290,14 @@ export function TeacherHomework({ bookingId, token, onBusy }: { bookingId: strin
               {photoInput(true)}
             </label> : null}
             <div className="homework-step__options">
-              {photos.length ? <button type="button" className="button button--coral button--compact homework-step__next" disabled={Boolean(busy)} onClick={() => go("level")}>Next<ArrowRight size={16} aria-hidden="true" /></button> : null}
+              {photos.length ? <button type="button" className="button button--blue button--compact homework-step__next" disabled={Boolean(busy)} onClick={() => go("level")}>Next<ArrowRight size={16} aria-hidden="true" /></button> : null}
               {photos.length < HOMEWORK_PHOTO_LIMIT ? <label className="homework-option"><ImageIcon size={17} aria-hidden="true" />Gallery{photoInput(false)}</label> : null}
               {photos.length ? null : <button type="button" className="homework-option" onClick={() => setWriting(true)}><PenLine size={17} aria-hidden="true" />Type it</button>}
             </div>
           </> : <>
             {notesField(`${inputId}-step`)}{thumbs(read, false)}{fullPhoto}
             <div className="homework-step__options">
-              <button type="button" className="button button--coral button--compact homework-step__next" disabled={draft.aiAvailable && draft.notes.trim().length < 10} onClick={() => go("level")}>Next<ArrowRight size={16} aria-hidden="true" /></button>
+              <button type="button" className="button button--blue button--compact homework-step__next" disabled={draft.aiAvailable && draft.notes.trim().length < 10} onClick={() => go("level")}>Next<ArrowRight size={16} aria-hidden="true" /></button>
               {draft.aiAvailable ? <button type="button" className="homework-option" onClick={() => setWriting(false)}><Camera size={17} aria-hidden="true" />Photo instead</button> : null}
             </div>
           </>}
@@ -310,12 +310,12 @@ export function TeacherHomework({ bookingId, token, onBusy }: { bookingId: strin
         </> : step === "check" ? <>
           {stepHead("Check the notes", "check")}
           {notesField(`${inputId}-step`)}{uncertainList}{thumbs(read, false)}{fullPhoto}
-          <button className="button button--coral homework-make" type="button" disabled={draft.notes.trim().length < 10} onClick={() => void make()}><Sparkles size={17} aria-hidden="true" />Generate homework</button>
+          <button className="button button--blue homework-make" type="button" disabled={draft.notes.trim().length < 10} onClick={() => void make()}><Sparkles size={17} aria-hidden="true" />Generate homework</button>
         </> : <>
           {stepHead(draft.aiAvailable ? "Ready" : "Ready to write", "ready")}
           {draft.aiAvailable
-            ? <button className="button button--coral homework-make" type="button" disabled={!canMake} onClick={() => void make()}><Sparkles size={17} aria-hidden="true" />Generate homework</button>
-            : <button className="button button--coral homework-make" type="button" onClick={() => { edit({ sheet: emptySheet() }); setMode("edit"); }}><PenLine size={17} aria-hidden="true" />Write the sheet</button>}
+            ? <button className="button button--blue homework-make" type="button" disabled={!canMake} onClick={() => void make()}><Sparkles size={17} aria-hidden="true" />Generate homework</button>
+            : <button className="button button--blue homework-make" type="button" onClick={() => { edit({ sheet: emptySheet() }); setMode("edit"); }}><PenLine size={17} aria-hidden="true" />Write the sheet</button>}
         </>}
         {error ? <div className="homework-error" role="alert"><p>{error}</p></div> : null}
       </div>
@@ -357,7 +357,7 @@ export function TeacherHomework({ bookingId, token, onBusy }: { bookingId: strin
           marks={draft.progress.submission?.marks} markedAnswers={draft.progress.submission?.answers} preview tools={draft.publishedAt ? undefined : draftTools} />}
       {draft.publishedAt ? returned ? null : <p className="homework-help homework-help--state">{draft.progress.updatedAt ? `${firstName} has started.` : `Waiting for ${firstName}.`}</p> : <div className="homework-publish">
         <Tick checked={reviewed} disabled={Boolean(busy)} onChange={setReviewed}>I checked the {LANGUAGE} and the answers</Tick>
-        <button type="button" className="button button--coral button--compact" disabled={Boolean(busy) || !reviewed} onClick={() => void run("publish")}>{busy === "publish" ? "Publishing…" : "Publish for student"}</button>
+        <button type="button" className="button button--blue button--compact" disabled={Boolean(busy) || !reviewed} onClick={() => void run("publish")}>{busy === "publish" ? "Publishing…" : "Publish for student"}</button>
       </div>}
     </> : null}
     <p className="homework-notice" role="status">{busy === "photo" ? "Preparing photo…" : notice || (dirty && !start ? "Unsaved changes" : "")}</p>
@@ -489,7 +489,7 @@ function HomeworkReview({ sheet, answers, marks, marking, note, busy, onChange, 
     </fieldset>
     <div className="homework-publish homework-publish--review">
       <p className="homework-help">{marking ? "" : open ? `${open} left to mark` : "All marked"}</p>
-      <button type="button" className="button button--coral button--compact" disabled={busy || marking || Boolean(open)} onClick={onApprove}>{busy ? "Sending…" : "Approve & send back"}</button>
+      <button type="button" className="button button--blue button--compact" disabled={busy || marking || Boolean(open)} onClick={onApprove}>{busy ? "Sending…" : "Approve & send back"}</button>
     </div>
   </div>;
 }

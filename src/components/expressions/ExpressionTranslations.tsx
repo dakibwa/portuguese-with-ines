@@ -135,7 +135,7 @@ function TranslationForm({ expressionId, token }: { expressionId: string; token:
       <textarea aria-describedby={`${ids}-left`} id={`${ids}-text`} maxLength={TRANSLATION_LIMITS.text} required rows={3} value={text} onChange={(event) => setText(event.target.value)} />
       <p className="expression-translations__left" id={`${ids}-left`}>{left === 1 ? "1 character left" : `${left} characters left`}</p>
       {error ? <p className="booking-alert" role="alert">{error}</p> : null}
-      <button className="button button--coral button--compact" disabled={state === "sending"} type="submit">{state === "sending" ? "Sending…" : `Send to ${TUTOR_NAME}`}</button>
+      <button className="button button--blue button--compact" disabled={state === "sending"} type="submit">{state === "sending" ? "Sending…" : `Send to ${TUTOR_NAME}`}</button>
     </form>
   );
 }

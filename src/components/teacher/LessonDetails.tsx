@@ -40,7 +40,7 @@ import { useLiveSiteConfig } from "@/lib/live-config";
 const CHARGED = NO_SHOW_WINDOW_HOURS_AFTER ? "after the lesson" : "at the end of the lesson";
 import { dateKey, dateLabel, shownAsAdded, studentEmailHref, studentTelHref, studentWhatsAppHref } from "@/lib/teacher-calendar";
 import { AssetMark } from "@/components/BrandMarks";
-import { studentMark } from "@/lib/student-marks";
+import { defaultStudentMark, studentMark } from "@/lib/student-marks";
 import { MeetingLink } from "@/components/MeetingLink";
 import { restoreDialogFocus } from "@/lib/dialog-focus";
 import { lockPageScroll } from "@/lib/scroll-lock";
@@ -810,7 +810,7 @@ export function LessonDetails({
         {/* The student's own splat when they have chosen one, so Inês knows
             them at a glance (10 October 2026, at Dan's request). */}
         <AssetMark
-          asset={studentMark(booking.student_mark)?.src ?? "/visuals/v2-splats/one-to-one-splat-v2.svg"}
+          asset={studentMark(booking.student_mark || defaultStudentMark(booking.student_id ?? ""))?.src ?? "/visuals/v2-splats/one-to-one-splat-v2.svg"}
           className="teacher-lesson-mark"
         />
         <h2 id="teacher-lesson-title">

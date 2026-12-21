@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronRight, Mail, Pause, Repeat, UserPlus } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Mail, UserPlus } from "lucide-react";
 import { AccountAvatar } from "@/components/AccountMenu";
 import { DefaultComeBackEmail } from "@/components/teacher/DormantEmail";
 import { NeedsYou } from "@/components/teacher/NeedsYou";
@@ -16,12 +16,12 @@ export type StudentOpenRequest = StudentRowSelection & { key: number };
 
 type StudentFilter = "all" | "active" | "weekly" | "attention" | "dormant";
 
+/** A dormant student rests, unless something of theirs has come in. */
 function needsAttention(row: StudentWorkspaceRow) {
   return (
     row.items.length > 0 ||
     (HOMEWORK && Boolean(row.student.homeworkToReview?.length)) ||
-    row.progress.stage === "todo" ||
-    row.progress.openLessons > 0
+    (!row.student.dormant && (row.progress.stage === "todo" || row.progress.openLessons > 0))
   );
 }
 
@@ -135,7 +135,7 @@ export function StudentList({
       all: allRows.length,
       active: allRows.filter((row) => !row.student.dormant).length,
       weekly: allRows.filter((row) => !row.student.dormant && (Boolean(row.student.weekly) || Boolean(row.student.pausedWeekly))).length,
-      attention: allRows.filter((row) => !row.student.dormant && needsAttention(row)).length,
+      attention: allRows.filter(needsAttention).length,
       dormant: workspace.dormant.length,
     }),
     [allRows, workspace.dormant.length],
@@ -147,7 +147,7 @@ export function StudentList({
       allRows.filter((row) => {
         if (filter === "active" && row.student.dormant) return false;
         if (filter === "weekly" && (row.student.dormant || (!row.student.weekly && !row.student.pausedWeekly))) return false;
-        if (filter === "attention" && (row.student.dormant || !needsAttention(row))) return false;
+        if (filter === "attention" && !needsAttention(row)) return false;
         if (filter === "dormant" && !row.student.dormant) return false;
         if (!term) return true;
         return (
@@ -268,7 +268,7 @@ export function StudentList({
     { key: "all", label: "All", count: counts.all },
     { key: "active", label: "Active", count: counts.active },
     { key: "weekly", label: "Weekly", count: counts.weekly },
-    { key: "attention", label: "Needs attention", count: counts.attention },
+    { key: "attention", label: "To do", count: counts.attention },
     ...(dormantCount ? [{ key: "dormant" as const, label: "Dormant", count: dormantCount }] : []),
   ];
 
@@ -284,6 +284,7 @@ export function StudentList({
         const taught = taughtGlanceLabel(student.lessonsTaught, student.minutesTaught);
         const hasFlag = needsAttention(entry);
         const stageLabel = rowStageHint(entry);
+        const weekly = student.weekly ? "Weekly" : student.pausedWeekly ? "Paused" : "";
         return (
           <li
             className={`teacher-master-row${isSelected ? " is-selected" : ""}${student.dormant ? " is-dormant" : ""}`}
@@ -292,7 +293,7 @@ export function StudentList({
           >
             <button
               aria-label={isDesktopSplit ? undefined : `Open ${student.name}’s profile`}
-              aria-describedby={`student-glance-${student.id}`}
+              aria-describedby={`student-glance-${student.id}${weekly ? ` student-weekly-${student.id}` : ""}`}
               aria-current={isSelected ? "true" : undefined}
               className="teacher-master-row__button"
               disabled={Boolean(busyStudent)}
@@ -304,29 +305,12 @@ export function StudentList({
             >
               <AccountAvatar mark={student.mark || defaultStudentMark(student.id)} name={student.name} />
               <span className="teacher-master-row__text">
-                <span className="teacher-master-row__top">
-                  <strong>{student.name}</strong>
-                  {hasFlag ? <span className="teacher-master-row__dot" aria-label="Needs attention" /> : null}
-                </span>
-                <span className="teacher-master-row__meta" id={`student-glance-${student.id}`}>
-                  <span className={hasFlag && !isDesktopSplit ? "needs-attention" : undefined}>
-                    {taught && (isDesktopSplit || (!hasFlag && entry.progress.stage !== "waiting")) ? taught : stageLabel}
-                  </span>
-                  {student.weekly ? (
-                    <span className="teacher-master-row__tag">
-                      <Repeat size={11} strokeWidth={2.4} aria-hidden="true" />
-                      Weekly
-                    </span>
-                  ) : student.pausedWeekly ? (
-                    <span className="teacher-master-row__tag">
-                      <Pause size={11} strokeWidth={2.4} aria-hidden="true" />
-                      Paused
-                    </span>
-                  ) : student.dormant && taught ? (
-                    <span className="teacher-master-row__tag">Dormant</span>
-                  ) : null}
+                <strong>{student.name}</strong>
+                <span className={`teacher-master-row__meta${hasFlag ? " needs-attention" : ""}`} id={`student-glance-${student.id}`}>
+                  {taught && !hasFlag && !student.dormant && entry.progress.stage !== "waiting" ? taught : stageLabel}
                 </span>
               </span>
+              {weekly ? <span className="teacher-master-row__weekly" id={`student-weekly-${student.id}`}>{weekly}</span> : null}
               {!isDesktopSplit && <ChevronRight size={17} aria-hidden />}
             </button>
           </li>
@@ -355,7 +339,7 @@ export function StudentList({
               />
             </label>
             <button
-              className="button button--coral button--compact"
+              className="button button--blue button--compact"
               aria-label="Add a student"
               disabled={Boolean(busyStudent)}
               onClick={onAddStudent}
@@ -394,7 +378,7 @@ export function StudentList({
               }}>
               <button className="teacher-students__filter" type="button" ref={chooser} aria-expanded={choosing}
                 aria-controls="student-filters" disabled={Boolean(busyStudent)} onClick={() => setChoosing(!choosing)}>
-                <span>{chosen.key === "attention" ? "To check" : chosen.label} · {chosen.count}</span>
+                <span>{chosen.label} · {chosen.count}</span>
                 <ChevronDown size={16} aria-hidden />
               </button>
               <div id="student-filters" className="teacher-filter-chips" role="group" aria-label="Filter students">
@@ -448,7 +432,7 @@ export function StudentList({
             </p>
           ) : null}
 
-          <NeedsYou {...noticeProps} heading="Check first" items={workspace.general} />
+          <NeedsYou {...noticeProps} items={workspace.general} />
         </>
       )}
 
@@ -463,7 +447,7 @@ export function StudentList({
 
       {!students && !error ? <p role="status">Loading your students…</p> : null}
       {students && !students.length ? (
-        <p>No students yet. Press Add a student to set up your first.</p>
+        <p>No students yet.</p>
       ) : !isDesktopSplit && students && !filteredRows.length && !openRow ? (
         <p role="status">
           {query.trim() ? `No students match “${query.trim()}”.` : "No students in this filter."}
@@ -488,10 +472,7 @@ export function StudentList({
                   {renderFullCard(openRow)}
                 </ul>
               ) : (
-                <div className="teacher-students-detail__empty">
-                  <p className="teacher-eyebrow">Student profile</p>
-                  <p>Choose a student on the left to view their details, plan, lessons and receipts.</p>
-                </div>
+                <p className="teacher-students-detail__empty">Choose a student.</p>
               )}
             </div>
           </div>

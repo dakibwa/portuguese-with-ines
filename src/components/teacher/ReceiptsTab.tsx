@@ -173,9 +173,9 @@ export function ReceiptsTab({ token, today, students = [], onOpenStudent }: {
               {waiting.length} to check <strong>{due}</strong>
             </button>
           </div>
-          <button className="teacher-quiet" onClick={(event) => { if (event.detail <= 1) download(); }} type="button">
+          <button className="teacher-quiet" aria-label="Download CSV · full month" title="Download CSV · full month" onClick={(event) => { if (event.detail <= 1) download(); }} type="button">
             <Download size={15} aria-hidden="true" />
-            Download CSV · full month
+            <span className="teacher-receipts__csv">Download CSV</span>
           </button>
         </>}
       </div>

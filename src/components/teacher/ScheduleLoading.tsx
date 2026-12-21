@@ -13,7 +13,7 @@ const noChange = () => () => {};
  * four steps: "Opening your schedule…", then "Loading your weekly hours…",
  * then the week with an empty box, then her next lesson dropping in on top
  * and pushing the week down. Now one held shape stands where the week will
- * be, the next lesson's band included, from the first moment to the last,
+ * be, her next lesson's card beside it, from the first moment to the last,
  * and the week replaces it once, whole, as Your lessons' placeholder does
  * for a student (LessonsLoading).
  */
@@ -24,25 +24,28 @@ export function WeekLoading({ weekStart }: { weekStart: string }) {
   return (
     <>
       <p className="visually-hidden" role="status">Loading your schedule…</p>
-      <div aria-hidden="true" className="teacher-week teacher-week-loading">
-        <span className="teacher-week-loading__next" />
-        <div className="teacher-week-toolbar">
-          <div className="teacher-week-title">
-            <div className="teacher-week-heading">
-              <h2>{awake ? <MonthLabel month={weekStart} /> : "\u00a0"}</h2>
+      <div aria-hidden="true" className="teacher-week-layout teacher-week-loading">
+        <div className="teacher-week-main">
+          <div className="teacher-week-toolbar">
+            <div className="teacher-week-title">
+              <div className="teacher-week-heading">
+                <h2>{awake ? <MonthLabel month={weekStart} /> : "\u00a0"}</h2>
+              </div>
             </div>
+            <span className="teacher-quiet teacher-week-mode">Edit hours</span>
+            <span className="teacher-pager">
+              <span className="teacher-quiet teacher-pager-current is-idle">This week</span>
+              <span className="teacher-icon-button"><ChevronLeft size={19} /></span>
+              <span className="teacher-icon-button"><ChevronRight size={19} /></span>
+            </span>
           </div>
-          <span className="teacher-quiet teacher-week-mode">Edit weekly hours</span>
-          <div className="teacher-week-day-control" />
-          <span className="teacher-pager">
-            <span className="teacher-quiet teacher-pager-current is-idle">This week</span>
-            <span className="teacher-icon-button"><ChevronLeft size={19} /></span>
-            <span className="teacher-icon-button"><ChevronRight size={19} /></span>
-          </span>
+          <div className="teacher-week-loading__grid">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img alt="" className="teacher-week-loading__splat" src="/visuals/v2-splats/one-to-one-splat-v2.svg" />
+          </div>
         </div>
-        <div className="teacher-week-loading__grid">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img alt="" className="teacher-week-loading__splat" src="/visuals/v2-splats/one-to-one-splat-v2.svg" />
+        <div className="teacher-week-rail">
+          <span className="teacher-week-loading__next" />
         </div>
       </div>
     </>

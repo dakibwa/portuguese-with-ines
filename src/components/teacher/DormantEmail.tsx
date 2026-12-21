@@ -99,7 +99,7 @@ export function ComeBackEmail({ token, student, defaultVersion, onBusy, onSent, 
     {!unsubscribed && sentRecently ? <p className="teacher-come-back__wait">Each student gets it at most once a day, so this can go again 24 hours after the last one.</p> : null}
     <div className="teacher-dialog-actions">
       {written && !unsubscribed ? <button className="button button--outline button--compact" disabled={busy} onClick={() => setWritten(null)} type="button">Start again</button> : null}
-      <button className="button button--coral button--compact" disabled={!ready || busy || sentRecently || unsubscribed} type="submit">
+      <button className="button button--blue button--compact" disabled={!ready || busy || sentRecently || unsubscribed} type="submit">
         {busy ? "Sending…" : `Send to ${firstName(student)}`}
       </button>
     </div>
@@ -142,7 +142,7 @@ export function DefaultComeBackEmail({ token, onSaved, onClose }: {
       {problem ? <p className="teacher-inline-error" role="alert">{problem}</p> : null}
       {/* Its cross closes it, as a student's own come-back email's does. */}
       <div className="teacher-dialog-actions">
-        <button className="button button--coral button--compact" disabled={!ready || busy} type="submit">{busy ? "Saving…" : "Save default"}</button>
+        <button className="button button--blue button--compact" disabled={!ready || busy} type="submit">{busy ? "Saving…" : "Save default"}</button>
       </div>
     </form> : <Loading problem={loadProblem} retry={retry} />}
   </section>;

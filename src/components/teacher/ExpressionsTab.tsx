@@ -111,28 +111,27 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
   const visible = rows.filter((row) => row.id === editing || ((!theme || (theme === "__unthemed" ? !row.tags.length : row.tags.includes(theme))) &&
     (!query || searchExpression([row.expression, row.meaningPt, row.meaningEn, row.literalEn, ...row.examples, row.notes, ...row.tags].join(" ")).includes(query))));
   const filtered = Boolean(query || theme);
+  // Translations lead while any wait for her; with none, they follow her collection.
+  const review = pendingTranslations === null ? null : <TranslationsReview initialPending={pendingTranslations} token={token} />;
 
   return (
     <section className="teacher-expressions" aria-label="Expressions collection">
-      <div className="teacher-expressions__top">
-        <div className="teacher-expressions__intro">
-          <dl lang={LANGUAGE_CODE}>
-            <dt>expressão idiomática <span>nome feminino</span></dt>
-            <dd>Conjunto de palavras com um significado próprio, diferente do seu sentido literal.</dd>
-          </dl>
-          {openToStudents === false ? <p className="teacher-expressions__hint">Only you can see expressions for now.</p> : null}
-          <div className="teacher-expressions__intro-actions">
-            <button className="button button--blue button--small" ref={addButton} type="button" disabled={!expressions || busy || editing !== null}
-              onClick={() => open("new")}>
-              <Plus size={17} aria-hidden="true" />
-              Add an expression
-            </button>
-            <Link className="button button--outline-light button--small" href="/idioms/">View page</Link>
-          </div>
+      <div className="teacher-expressions__intro">
+        <dl lang={LANGUAGE_CODE}>
+          <dt>expressão idiomática <span>nome feminino</span></dt>
+          <dd>Conjunto de palavras com um significado próprio, diferente do seu sentido literal.</dd>
+        </dl>
+        <div className="teacher-expressions__intro-actions">
+          <button className="button button--blue button--small" ref={addButton} type="button" disabled={!expressions || busy || editing !== null}
+            onClick={() => open("new")}>
+            <Plus size={17} aria-hidden="true" />
+            Add an expression
+          </button>
+          <Link className="button button--outline button--small" href="/idioms/">View page</Link>
         </div>
-        {rows.length ? <TeacherExpressionTryOut accountId={accountId} rows={rows} token={token} /> : null}
+        {openToStudents === false ? <ul className="booking-payment-facts teacher-expressions__help"><li>Only you can see expressions for now.</li></ul> : null}
       </div>
-      {pendingTranslations !== null ? <TranslationsReview initialPending={pendingTranslations} token={token} /> : null}
+      {pendingTranslations ? review : null}
       <div className="teacher-form teacher-expressions__filters">
         <label><span>Search</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="A word or phrase" /></label>
         <label><span>Theme</span><Choice
@@ -148,7 +147,6 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
       {!expressions && !error ? <p className="teacher-expressions__hint" role="status">Loading expressions…</p> : null}
       {expressions && !rows.length ? <p className="teacher-expressions__hint">Your collection is empty. Add your first expression.</p> : null}
       {rows.length > 0 && !visible.length ? <p className="teacher-expressions__hint" role="status">No expressions match those filters.</p> : null}
-      {filtered && visible.length ? <p className="teacher-expressions__hint">Clear the filters to change the order.</p> : null}
       <div className="teacher-expressions__list" ref={list}>
         {editing === "new" ? (
           <div className="teacher-expression is-editing" data-expression-id="new">
@@ -164,14 +162,13 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
           );
           return (
             <div className="teacher-expression" data-expression-id={item.id} key={item.id}>
-              <div className="teacher-expression__head">
-                <span className={`teacher-receipts__state${item.published ? " is-ready" : ""}`}>{item.published ? "Published" : "Draft"}</span>
-                <div className="teacher-expression__order">
-                  <button className="teacher-icon-button" type="button" disabled={busy || filtered || index === 0} aria-label={`Move ${item.expression} up`} onClick={() => void change(() => move(index, -1))}><ArrowUp size={18} aria-hidden="true" /></button>
-                  <button className="teacher-icon-button" type="button" disabled={busy || filtered || index === rows.length - 1} aria-label={`Move ${item.expression} down`} onClick={() => void change(() => move(index, 1))}><ArrowDown size={18} aria-hidden="true" /></button>
-                </div>
-              </div>
+              {item.published ? null : <span className="teacher-receipts__state teacher-expression__draft">Draft</span>}
               <ExpressionCard expression={item} actions={<>
+                {/* Its place in the whole collection, so not while only some of it shows. */}
+                {filtered ? null : <span className="teacher-expression__order">
+                  <button className="teacher-icon-button" type="button" disabled={busy || index === 0} aria-label={`Move ${item.expression} up`} onClick={() => void change(() => move(index, -1))}><ArrowUp size={17} aria-hidden="true" /></button>
+                  <button className="teacher-icon-button" type="button" disabled={busy || index === rows.length - 1} aria-label={`Move ${item.expression} down`} onClick={() => void change(() => move(index, 1))}><ArrowDown size={17} aria-hidden="true" /></button>
+                </span>}
                 <button className="teacher-quiet" type="button" disabled={busy} onClick={() => void change(() => publish(item))}>{item.published ? "Unpublish" : "Publish"}<span className="visually-hidden"> {item.expression}</span></button>
                 <button className="teacher-quiet" data-edit="expression" type="button" disabled={busy || editing !== null} onClick={() => open(item.id)}>Edit</button>
               </>} />
@@ -179,6 +176,8 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
           );
         })}
       </div>
+      {pendingTranslations === 0 ? review : null}
+      {rows.length ? <TeacherExpressionTryOut accountId={accountId} rows={rows} token={token} /> : null}
     </section>
   );
 }

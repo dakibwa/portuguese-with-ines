@@ -147,7 +147,7 @@ export function StudentHomework({ bookingId, leaveGuard, onBack }: {
             <button type="button" className="button button--outline button--compact" disabled={busy} onClick={() => void refresh()}>Check for feedback</button>
           </> : <>
             <button type="button" className="button button--outline button--compact" disabled={busy || !dirty} onClick={() => void save()}>Save answers</button>
-            <button type="button" className="button button--coral button--compact" disabled={busy || !answered || Boolean(submission && !changedSinceSubmission)} onClick={() => void save(true)}>{busy ? "Sending…" : submission ? "Send again" : `Submit to ${TUTOR_NAME}`}</button>
+            <button type="button" className="button button--blue button--compact" disabled={busy || !answered || Boolean(submission && !changedSinceSubmission)} onClick={() => void save(true)}>{busy ? "Sending…" : submission ? "Send again" : `Submit to ${TUTOR_NAME}`}</button>
           </>}
         </div>
       </div> : <p className="homework-help homework-help--paper">Paper answers aren’t marked automatically. To send them to {TUTOR_NAME}, type them in Do online.</p>}

@@ -34,14 +34,15 @@ function ProgressChecks({ progress, declined }: { progress: StudentProgress; dec
     { key: "in", done: progress.signedIn, label: progress.signedIn ? "Signed in" : progress.invitedAt ? `Link sent ${shortDate(progress.invitedAt)}` : "Not signed in" },
     ...(progress.card === null ? [] : [
       { key: "card", done: progress.card, label: progress.card ? "Card saved" : progress.cardSaved ? "Lessons not on card" : "No card yet" },
-      { key: "paid", done: !declined && !progress.openLessons, owed: declined || Boolean(progress.openLessons),
-        label: declined ? "Card declined" : progress.openLessons ? `${formatMoneyCents(progress.openCents)} open` : "Paid up" },
+      // A declined card has its own notice just beneath, which says so.
+      ...(declined ? [] : [{ key: "paid", done: !progress.openLessons, owed: Boolean(progress.openLessons),
+        label: progress.openLessons ? `${formatMoneyCents(progress.openCents)} open` : "Paid up" }]),
     ]),
   ];
   return <ul className="teacher-student__checks">
     {checks.map(check => <li className={check.done ? "is-done" : check.owed ? "is-owed" : ""} key={check.key}>
       <i aria-hidden="true">{check.done ? <Check size={11} strokeWidth={3} /> : null}</i>
-      <span>{check.label}{check.owed && !declined ? <span className="visually-hidden"> in {progress.openLessons === 1 ? "1 lesson" : `${progress.openLessons} lessons`} not marked paid</span> : null}</span>
+      <span>{check.label}{check.owed ? <span className="visually-hidden"> in {progress.openLessons === 1 ? "1 lesson" : `${progress.openLessons} lessons`} not marked paid</span> : null}</span>
     </li>)}
   </ul>;
 }
@@ -284,13 +285,13 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
    * email, or on WhatsApp without an address.
    */
   const comeBack = student.dormant && Boolean(student.email);
-  const next: { panel: StudentPanel; label: string; tone: "coral" | "lilac" } | null = student.dormant
-    ? { panel: comeBack ? "come-back" : "invite", label: comeBack ? "Come-back email" : "Invite back", tone: "lilac" }
-    : progress.stage === "waiting" ? { panel: "invite", label: "Send again", tone: "lilac" }
-    : progress.next === "invite" ? { panel: "invite", label: "Invite", tone: "coral" }
+  const next: { panel: StudentPanel; label: string; tone: "coral" | "blue" | "outline" } | null = student.dormant
+    ? { panel: comeBack ? "come-back" : "invite", label: comeBack ? "Come-back email" : "Invite back", tone: "outline" }
+    : progress.stage === "waiting" ? { panel: "invite", label: "Send again", tone: "outline" }
+    : progress.next === "invite" ? { panel: "invite", label: "Invite", tone: "blue" }
     : progress.next === "pay" ? { panel: "invite", label: "Ask to pay", tone: "coral" }
     : progress.next === "card" ? { panel: "invite", label: "Ask for card", tone: "coral" } : null;
-  const nextTone = confirmingDelete && next?.tone === "coral" ? "outline" : next?.tone;
+  const nextTone = confirmingDelete ? "outline" : next?.tone;
   const nextButton = next && step === "history" ? <button
     aria-controls={paneId}
     aria-expanded={false}
@@ -429,8 +430,8 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
   return <li ref={row} data-student-id={student.id} className={`teacher-setup teacher-setup--inline teacher-student teacher-student--inline${step ? " is-open" : ""}`}>
     <div className={`teacher-setup__header${overview ? " profile-head" : ""}`} ref={header} data-homework-exit>
       {overview && <div className="profile-tools">
-        <button type="button" disabled={disabled} onClick={close}><ChevronLeft size={17} />Students</button>
-        <button type="button" data-edit="details" disabled={disabled} aria-expanded={editing.details}
+        <button className="teacher-quiet" type="button" disabled={disabled} onClick={close}><ChevronLeft size={16} aria-hidden="true" />Students</button>
+        <button className="teacher-quiet" type="button" data-edit="details" disabled={disabled} aria-expanded={editing.details}
           onClick={() => setEditing((value) => ({ ...value, details: !value.details }))}>
           Edit details
         </button>

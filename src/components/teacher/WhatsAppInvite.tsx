@@ -228,7 +228,7 @@ export function WhatsAppInvite({ student, token, progress, sending, onBusy, onEm
       <ApprovalTerms first={first} future={future} owed={chosen} showOwed onRetry={() => void loadFuture()} />
       {error}
       <div className="teacher-card-link__actions">
-        <button className="button button--coral button--small" disabled={busy} onClick={() => void make(chosen)} type="button">
+        <button className="button button--blue button--small" disabled={busy} onClick={() => void make(chosen)} type="button">
           {busy ? "Making their link…" : chosen.length ? `Make link with ${formatMoneyCents(sum(chosen))} to pay` : "Make link, nothing to pay"}
         </button>
       </div>
@@ -259,7 +259,7 @@ export function WhatsAppInvite({ student, token, progress, sending, onBusy, onEm
         <Copy size={15} aria-hidden="true" />{copied ? "Copied" : "Copy"}
       </button>
       <a
-        className="button button--coral button--compact"
+        className="button button--blue button--compact"
         href={`https://wa.me/${number}?text=${encodeURIComponent(text)}`}
         rel="noopener noreferrer"
         target="_blank"

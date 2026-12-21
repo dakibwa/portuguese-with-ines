@@ -387,7 +387,7 @@ export function TimeAhead({
                   </div>
                 ) : (
                   <div className="teacher-dialog-actions">
-                    <button className="button button--coral button--compact" disabled={busy || !fromDate} type="submit">
+                    <button className="button button--blue button--compact" disabled={busy || !fromDate} type="submit">
                       {busy ? "Checking…" : kind === "closed" ? "Add time off" : "Add online-only days"}
                     </button>
                     <button className="button button--outline button--compact" disabled={busy} onClick={resetForm} type="button">

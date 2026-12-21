@@ -5,7 +5,9 @@ import { ChevronRight, Globe, UserRound } from "lucide-react";
 import { type AdminBooking } from "@/lib/admin-api";
 import { formatSlotTime } from "@/lib/booking-api";
 import { meetingHref } from "@/components/MeetingLink";
+import { AssetMark } from "@/components/BrandMarks";
 import { GoogleMeetLogo } from "@/components/GoogleMeetLogo";
+import { defaultStudentMark, studentMark } from "@/lib/student-marks";
 import { dateKey, dateLabel, shiftDate, shownAsAdded } from "@/lib/teacher-calendar";
 
 /**
@@ -43,10 +45,13 @@ export function NextLesson({
   const laterToday = later.length;
   const meet = meetingHref({ meetingUrl: next.meeting_url, location: next.location, status: next.status });
   const porto = next.location === "porto";
+  const mark = next.student_id ? studentMark(next.student_mark || defaultStudentMark(next.student_id)) : null;
 
   return (
     <>
-    <section className={`teacher-next${live ? " is-live" : ""}`} aria-labelledby="teacher-next-title">
+    <section className="teacher-next" aria-labelledby="teacher-next-title">
+      {/* Their own splat, as at the head of the lesson itself. */}
+      {mark ? <AssetMark asset={mark.src} className="teacher-next__mark" /> : null}
       <div className="teacher-next__text">
         <p className="teacher-eyebrow" id="teacher-next-title">
           {live ? "Happening now" : "Next lesson"}

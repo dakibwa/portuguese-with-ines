@@ -761,7 +761,7 @@ export function WeeklyTimetable({
   /**
    * A date is open, off or online only (11 November 2026, Dan: "a selecter
    * that ticks online only like the day off button"): two switches, and
-   * turning one on turns the other off. Past dates are as they were.
+   * turning one on turns the other off. A date that has gone has neither.
    */
   function daySwitches(index: number) {
     const date = shiftDate(weekStart, index);
@@ -769,11 +769,11 @@ export function WeeklyTimetable({
     const online = !off && onlineAllDay(date);
     return <span className="teacher-day-switches">
       <button className="teacher-day-toggle" type="button" role="switch" aria-checked={off}
-        aria-label={`Day off, ${dateLabel(date)}`} disabled={date < today} onClick={() => onDayOff(date, !off)}>
+        aria-label={`Day off, ${dateLabel(date)}`} onClick={() => onDayOff(date, !off)}>
         <span className="teacher-day-toggle__track" aria-hidden="true" />Day off
       </button>
       <button className="teacher-day-toggle teacher-day-toggle--online" type="button" role="switch" aria-checked={online}
-        aria-label={`Online only, ${dateLabel(date)}`} disabled={date < today} onClick={() => onOnlineDay(date, !online)}>
+        aria-label={`Online only, ${dateLabel(date)}`} onClick={() => onOnlineDay(date, !online)}>
         <span className="teacher-day-toggle__track" aria-hidden="true" />Online only
       </button>
     </span>;
@@ -797,7 +797,7 @@ export function WeeklyTimetable({
 
   return (
     <>
-      {editingWeek && dayControlHost ? createPortal(daySwitches(activeDay), dayControlHost) : null}
+      {editingWeek && dayControlHost && shiftDate(weekStart, activeDay) >= today ? createPortal(daySwitches(activeDay), dayControlHost) : null}
       {editing && exactHost ? createPortal(
         <button
           aria-controls={exactOpen ? exactId : undefined}
@@ -886,7 +886,7 @@ export function WeeklyTimetable({
                     onSelectDay(index);
                     setFocus(current => ({ ...current, day: day.value }));
                   }}>{dayLabel(index)}</button>
-                {editingWeek && !collapsed ? daySwitches(index) : null}
+                {editingWeek && !collapsed && date >= today ? daySwitches(index) : null}
               </div>
             </div>;
           })}
