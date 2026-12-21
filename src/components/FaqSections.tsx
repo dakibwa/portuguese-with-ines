@@ -172,7 +172,7 @@ export function FaqSections() {
             </header>
             {!section.questions.length && <>
               <p>Try another word, or send me your question.</p>
-              <LiveWhatsAppAction className="button answer-action">
+              <LiveWhatsAppAction className="button button--outline button--small">
                 Message me on WhatsApp
               </LiveWhatsAppAction>
             </>}
@@ -188,7 +188,7 @@ export function FaqSections() {
                       <p key={paragraph}>{paragraph}</p>
                     ))}
                   </div>
-                  {item.link && <Link className="button answer-action" href={item.link.href} prefetch={false}>
+                  {item.link && <Link className="button button--outline button--small" href={item.link.href} prefetch={false}>
                     {item.link.label}
                   </Link>}
                 </div>

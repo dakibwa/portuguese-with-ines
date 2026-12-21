@@ -49,12 +49,9 @@ export default function LessonsPage() {
             <p className="lessons-closing__title">Online or in {LESSON_AREA}</p>
             <p>Book one lesson or keep a weekly time. You pay after each lesson.</p>
           </div>
-          <div className="lessons-closing__actions">
-            <Link className="button button--coral button--compact" href="/book/?view=book" prefetch={false}>Book a lesson</Link>
-            <Link className="button button--outline-light button--compact" href="/faq#faq-payment" prefetch={false}>
-              Payment questions
-            </Link>
-          </div>
+          <Link className="button button--outline-light button--compact" href="/faq#faq-payment" prefetch={false}>
+            Payment questions
+          </Link>
         </section>
       </main>
 
