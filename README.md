@@ -489,6 +489,3 @@ The `www` redirect is similarly small and changes only when the canonical host
 changes. Its source and Custom Domain configuration live in
 `workers/www-redirect`; validate it with `npm run worker:www:dry-run` and deploy
 it with `npm run worker:www:deploy`.
-
-The Akibwa website does not contain a copy of this build. Its Portuguese with
-Inês project card and former `/portugal/` route point to the canonical site.

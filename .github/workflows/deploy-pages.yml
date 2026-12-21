@@ -284,7 +284,7 @@ jobs:
       fail-fast: false
       matrix:
         checks:
-          - "qa-teacher-calendar:1/2 ; qa-meet-links | qa-profile-rates check-portfolio-banner"
+          - "qa-teacher-calendar:1/2 ; qa-meet-links | qa-profile-rates"
           - "qa-teacher-calendar:2/2 ; qa-booking-selection | qa-auth-recovery"
           - "qa-transition-kit ; qa-workspace-navigation | qa-student-nif qa-payment-recovery"
           - "qa-selection-calendar-recovery | qa-request-recovery qa-expression-translations"
