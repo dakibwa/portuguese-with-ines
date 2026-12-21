@@ -4589,7 +4589,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
             <div className="managed-lesson__head">
               {/* One screen for its time, length and place (11 November
                   2026); a weekly lesson chooses this lesson or every week. */}
-              <h3 id="managed-reschedule-heading">Change your lesson</h3>
+              <h2 id="managed-reschedule-heading">Change your lesson</h2>
               {weeklyRun ? (
                 <WeekChoice
                   disabled={manageWorking}

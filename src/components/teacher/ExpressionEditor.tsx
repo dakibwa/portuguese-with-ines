@@ -127,7 +127,7 @@ export function ExpressionEditor({ expression, onSave, onDelete, onClose, onReve
         ))}
       </dl>
       <div className="expression-card__examples">
-        <h4 className="expression-card__label" id={`${id}-examples`}>Exemplos</h4>
+        <h3 className="expression-card__label" id={`${id}-examples`}>Exemplos</h3>
         <ul>
           {[0, 1].map((index) => <li key={index}><textarea aria-label={index ? "Another example" : "Example"} aria-describedby={`${id}-examples`} value={draft.examples[index] ?? ""} maxLength={1200} rows={1} disabled={busy}
             placeholder={index ? "Outro exemplo (opcional)" : undefined} onChange={(event) => example(index, event.target.value)} /></li>)}

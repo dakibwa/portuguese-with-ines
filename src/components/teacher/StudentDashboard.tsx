@@ -331,9 +331,10 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
   const dates = direct.map((item) => item.starts_at).sort();
   return <div className="teacher-dashboard" ref={root}>
     {count > 0 && <section className="profile-balance" aria-label="Outstanding payments">
-      <div><strong>{total === null ? `${count} ${count === 1 ? "payment" : "payments"}` : formatMoneyCents(total)}</strong> to check</div>
-      <p>{dates.length > 0 && dates.length <= 3 && `${dates.map(short).join(" & ")} · `}
-        {count} direct payment{count === 1 ? "" : "s"}</p>
+      <div><strong>{total === null ? `${count} ${count === 1 ? "payment" : "payments"}` : formatMoneyCents(total)}</strong> to check
+        <p>{dates.length > 0 && dates.length <= 3 && `${dates.map(short).join(" & ")} · `}
+          {count} direct payment{count === 1 ? "" : "s"}</p>
+      </div>
       <details>
         <summary className="button button--blue button--compact">Review payments <ChevronRight aria-hidden="true" size={17} /></summary>
         {direct.map((lesson) => <button className="profile-line" key={lesson.id} disabled={busy} type="button" onClick={() => inspect(lesson.id)}>

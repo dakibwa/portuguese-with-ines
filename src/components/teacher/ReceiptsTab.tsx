@@ -8,6 +8,7 @@ import { readSession } from "@/lib/auth-api";
 import { formatMoneyCents, formatSlotTime } from "@/lib/booking-api";
 import { dateKey, dateLabel } from "@/lib/teacher-calendar";
 import { csvCell } from "@/lib/csv";
+import { IN_PERSON } from "@/lib/tutor";
 
 function shiftMonth(month: string, amount: number) {
   const date = new Date(`${month}-01T12:00:00Z`);
@@ -51,7 +52,7 @@ function csv(lines: ReceiptLine[]) {
       paidLabel(line),
       line.ready ? "yes" : "no",
       line.stripePaymentIntent,
-      line.place === "porto" ? "In Porto" : line.place === "online" ? "Online" : "",
+      line.place === "porto" ? IN_PERSON : line.place === "online" ? "Online" : "",
       livesIn(line),
       line.vatCode ?? "",
       line.vatReason ?? "",

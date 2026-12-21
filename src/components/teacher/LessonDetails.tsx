@@ -848,19 +848,19 @@ export function LessonDetails({
       {action === "view" && hasContactLinks ? (
         <div className="teacher-contact-links" aria-label={`Contact ${firstName}`}>
           {contactWhatsApp ? (
-            <a className="teacher-contact-chip" href={contactWhatsApp} rel="noopener noreferrer" target="_blank">
+            <a className="teacher-quiet" href={contactWhatsApp} rel="noopener noreferrer" target="_blank">
               <MessageCircle size={13} aria-hidden="true" />
               WhatsApp
             </a>
           ) : null}
           {contactTel ? (
-            <a className="teacher-contact-chip" href={contactTel}>
+            <a className="teacher-quiet" href={contactTel}>
               <Phone size={13} aria-hidden="true" />
               Call
             </a>
           ) : null}
           {contactEmail ? (
-            <a className="teacher-contact-chip" href={contactEmail}>
+            <a className="teacher-quiet" href={contactEmail}>
               <Mail size={13} aria-hidden="true" />
               Email
             </a>

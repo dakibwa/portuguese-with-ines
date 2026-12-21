@@ -1129,7 +1129,8 @@ export function WeeklyTimetable({
                           const top = `calc(${(bookingStart - start) / step} * var(--teacher-slot-height) + 2px)`;
                           const short = bookingEnd - bookingStart < 60;
                           const height = `max(var(--teacher-lesson-min-height, 38px), calc(${(bookingEnd - bookingStart) / step} * var(--teacher-slot-height) - 4px))`;
-                          const meet = meetingHref({
+                          // A call that is over, or that nobody came to, needs no button.
+                          const meet = past || booking.attendance_status === "no_show" ? null : meetingHref({
                             meetingUrl: booking.meeting_url,
                             location: booking.location,
                             status: booking.status,
@@ -1160,8 +1161,10 @@ export function WeeklyTimetable({
                             }}
                           >
                             <span className="teacher-lesson-time">
-                              {formatSlotTime(booking.starts_at)}–
-                              {formatSlotTime(booking.ends_at)}
+                              <span className="teacher-lesson-clock">
+                                {formatSlotTime(booking.starts_at)}
+                                <span className="teacher-lesson-until">–{formatSlotTime(booking.ends_at)}</span>
+                              </span>
                               {booking.attendance_status === "no_show" ? (
                                 <em className="teacher-lesson-no-show">No-show</em>
                               ) : null}

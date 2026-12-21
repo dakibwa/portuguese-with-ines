@@ -6,7 +6,7 @@
    splats lead sections and items as they lead the student cards, and numbers
    sit on little lilac dabs. Paper keeps none of that colour (see Paper). */
 
-.teacher-homework, .student-homework { --hw-dab: 42% 58% 49% 51% / 63% 43% 57% 37%; --hw-dab-alt: 60% 40% 32% 68% / 40% 58% 42% 60%; min-width: 0; color: var(--ink); }
+.teacher-homework, .student-homework { min-width: 0; color: var(--ink); }
 .teacher-homework { container: homework / inline-size; }
 .homework-worksheet { container: worksheet / inline-size; }
 .teacher-history-lesson .teacher-homework { margin-top: 1rem; }
@@ -91,7 +91,6 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
 }
 .homework-editor textarea, .homework-sheet textarea, .homework-review textarea { resize: vertical; min-height: 3.1rem; }
 .homework-review textarea { min-height: 4.6rem; }
-.homework-review textarea::placeholder { color: #6e6aa0; }
 .homework-editor :is(input, textarea):focus-visible, .homework-sheet textarea:focus-visible, .homework-review textarea:focus-visible {
   border-color: var(--blue-deep); outline: 0; box-shadow: inset 0 0 0 1px var(--blue-deep);
 }

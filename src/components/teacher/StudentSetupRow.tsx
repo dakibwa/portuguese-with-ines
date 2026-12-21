@@ -323,7 +323,7 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
   }
   const tool = (panel: StudentPanel, label: string, Icon: typeof Euro) => <button
     aria-controls={paneId}
-    className={`button button--${panel === "lessons" && !next ? "blue" : "outline"} button--small`}
+    className={`button button--${panel === "lessons" && !next && !declined && !outstanding ? "blue" : "outline"} button--small`}
     disabled={disabled}
     onClick={() => open(panel)}
     type="button"
@@ -405,19 +405,19 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
                 {hasContactLinks ? (
                   <div className="teacher-contact-links teacher-fact__contacts" aria-label={`Contact ${first}`}>
                     {contactWhatsApp ? (
-                      <a className="teacher-contact-chip" href={contactWhatsApp} rel="noopener noreferrer" target="_blank">
+                      <a className="teacher-quiet" href={contactWhatsApp} rel="noopener noreferrer" target="_blank">
                         <MessageCircle size={13} aria-hidden="true" />
                         WhatsApp
                       </a>
                     ) : null}
                     {contactTel ? (
-                      <a className="teacher-contact-chip" href={contactTel}>
+                      <a className="teacher-quiet" href={contactTel}>
                         <Phone size={13} aria-hidden="true" />
                         Call
                       </a>
                     ) : null}
                     {contactEmail ? (
-                      <a className="teacher-contact-chip" href={contactEmail}>
+                      <a className="teacher-quiet" href={contactEmail}>
                         <Mail size={13} aria-hidden="true" />
                         Email
                       </a>

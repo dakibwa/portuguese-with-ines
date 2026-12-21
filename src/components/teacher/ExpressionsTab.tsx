@@ -116,6 +116,7 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
 
   return (
     <section className="teacher-expressions" aria-label="Expressions collection">
+      <h2 className="visually-hidden">Expressions</h2>
       <div className="teacher-expressions__intro">
         <dl lang={LANGUAGE_CODE}>
           <dt>expressão idiomática <span>nome feminino</span></dt>

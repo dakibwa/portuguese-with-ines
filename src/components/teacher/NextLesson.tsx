@@ -53,11 +53,11 @@ export function NextLesson({
       {/* Their own splat, as at the head of the lesson itself. */}
       {mark ? <AssetMark asset={mark.src} className="teacher-next__mark" /> : null}
       <div className="teacher-next__text">
-        <p className="teacher-eyebrow" id="teacher-next-title">
+        <h2 className="teacher-eyebrow" id="teacher-next-title">
           {live ? "Happening now" : "Next lesson"}
           {laterToday ? <span className="teacher-next__more"> · {laterToday} more today</span> : null}
           {shownAsAdded(next) ? <span className="teacher-next__added">Added by you</span> : null}
-        </p>
+        </h2>
         <div className="teacher-next__row">
           {onOpenStudent && next.student_id ? (
             <button
@@ -92,7 +92,7 @@ export function NextLesson({
           href={meet}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={`Join Google Meet with ${next.student_name}`}
+          aria-label={`Join Meet with ${next.student_name}`}
         >
           <span className="teacher-next__logo">
             <GoogleMeetLogo />

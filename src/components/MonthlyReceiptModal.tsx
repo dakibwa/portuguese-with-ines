@@ -12,6 +12,7 @@ import { formatMoneyCents, formatShortDay, formatSlotTime, portoDateKey } from "
 import { useDialogBackdrop } from "@/lib/dialog-backdrop";
 import { restoreDialogFocus } from "@/lib/dialog-focus";
 import { lockPageScroll } from "@/lib/scroll-lock";
+import { IN_PERSON } from "@/lib/tutor";
 
 function shiftMonth(month: string, delta: number) {
   const date = new Date(`${month}-01T12:00:00Z`);
@@ -209,7 +210,7 @@ export function MonthlyReceiptModal({
                       <span className="monthly-receipt__amount">{formatMoneyCents(line.netCents)}</span>
                     </div>
                     <p className="monthly-receipt__line-meta">
-                      {line.label} · {line.place === "porto" ? "In Porto" : "Online"} · {line.method === "by hand" ? "Direct" : "Card"}
+                      {line.label} · {line.place === "porto" ? IN_PERSON : "Online"} · {line.method === "by hand" ? "Direct" : "Card"}
                       {line.state === "refunded"
                         ? " · Refunded"
                         : line.refundedCents > 0

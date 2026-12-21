@@ -32,7 +32,7 @@ export function LessonsProgramme() {
         return (
           <article className={`lesson-product lesson-product--${product.id}`} key={product.id}>
             <div className="lesson-product__head">
-              <p className="eyebrow">{title}</p>
+              <h2 className="eyebrow">{title}</h2>
               <LessonMark
                 className="lesson-product__mark"
                 durationMinutes={durationMinutes}

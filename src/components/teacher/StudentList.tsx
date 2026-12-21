@@ -306,11 +306,11 @@ export function StudentList({
               <AccountAvatar mark={student.mark || defaultStudentMark(student.id)} name={student.name} />
               <span className="teacher-master-row__text">
                 <strong>{student.name}</strong>
+                {weekly ? <span className="teacher-master-row__weekly" id={`student-weekly-${student.id}`}>{weekly}</span> : null}
                 <span className={`teacher-master-row__meta${hasFlag ? " needs-attention" : ""}`} id={`student-glance-${student.id}`}>
                   {taught && !hasFlag && !student.dormant && entry.progress.stage !== "waiting" ? taught : stageLabel}
                 </span>
               </span>
-              {weekly ? <span className="teacher-master-row__weekly" id={`student-weekly-${student.id}`}>{weekly}</span> : null}
               {!isDesktopSplit && <ChevronRight size={17} aria-hidden />}
             </button>
           </li>
@@ -385,7 +385,7 @@ export function StudentList({
                 {filterChips.map((chip) => (
                   <button
                     aria-pressed={filter === chip.key}
-                    className={`teacher-filter-chip${filter === chip.key ? " is-active" : ""}`}
+                    className="teacher-filter-chip"
                     disabled={Boolean(busyStudent)}
                     key={chip.key}
                     onMouseDown={event => event.preventDefault()}
@@ -454,10 +454,10 @@ export function StudentList({
         </p>
       ) : null}
 
-      {isDesktopSplit ? (
-        students?.length ? (
-          <div className="teacher-students-split">
-            <div className="teacher-students-master" aria-label="Student list">
+      {students?.length ? (
+        <div className={isDesktopSplit ? "teacher-students-split" : undefined}>
+          {isDesktopSplit ? (
+            <div className="teacher-students-master" aria-label="Student list" key="list">
               {filteredRows.length ? (
                 list
               ) : (
@@ -466,27 +466,20 @@ export function StudentList({
                 </p>
               )}
             </div>
-            <div className="teacher-students-detail" aria-label="Student details">
-              {openRow ? (
-                <ul className="teacher-students__open" aria-label="Open student">
-                  {renderFullCard(openRow)}
-                </ul>
-              ) : (
-                <p className="teacher-students-detail__empty">Choose a student.</p>
-              )}
-            </div>
+          ) : !openRow && filteredRows.length ? list : null}
+          {/* One place for the open card at every width, so turning a tablet
+              keeps the lesson she has open and what she is writing in it. */}
+          <div className="teacher-students-detail" key="open">
+            {openRow ? (
+              <ul className="teacher-students__open" aria-label="Open student">
+                {renderFullCard(openRow)}
+              </ul>
+            ) : isDesktopSplit ? (
+              <p className="teacher-students-detail__empty">Choose a student.</p>
+            ) : null}
           </div>
-        ) : null
-      ) : (
-        <>
-          {openRow ? (
-            <ul className="teacher-students__open" aria-label="Open student">
-              {renderFullCard(openRow)}
-            </ul>
-          ) : null}
-          {!openRow && filteredRows.length ? list : null}
-        </>
-      )}
+        </div>
+      ) : null}
     </section>
   );
 }

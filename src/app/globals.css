@@ -54,7 +54,6 @@
      hatch leaning the other way, so each reads alone and a day that is both
      shows both. The light one is for a day already filled in a deep colour. */
   --hatch-booked: repeating-linear-gradient(45deg, transparent 0 6px, rgba(32, 62, 130, 0.15) 6px 7px);
-  --hatch-booked-light: repeating-linear-gradient(45deg, transparent 0 6px, rgba(251, 244, 229, 0.26) 6px 7px);
   /*
    * The colours the design system lists as "set in code" (9 November 2026),
    * named once here so every button, menu and dialog draws from the same
@@ -229,6 +228,11 @@ p {
   box-shadow:
     0 0 0 2px var(--paper-light),
     0 0 0 5px var(--blue-deep);
+}
+/* A field's example, quiet but readable: never the browser's grey. */
+::placeholder {
+  color: var(--lavender-ink);
+  opacity: 1;
 }
 
 .skip-link {
@@ -752,8 +756,9 @@ p {
 }
 
 .site-nav__link--book:focus-visible .site-nav__book {
-  outline: 2px solid var(--ink);
-  outline-offset: 3px;
+  outline: 2px solid var(--coral);
+  outline-offset: 5px;
+  box-shadow: 0 0 0 2px var(--paper-light), 0 0 0 5px var(--blue-deep);
 }
 
 /*
@@ -1093,12 +1098,12 @@ p {
   }
 }
 
+/* Not yet: the palest lilac, its words still easy to read. */
 .button:disabled {
   border-color: transparent;
-  background: var(--lilac-pressed);
-  color: var(--ink);
+  background: var(--hover-wash);
+  color: var(--lavender-ink);
   box-shadow: none;
-  opacity: .6;
   cursor: not-allowed;
 }
 
@@ -2146,7 +2151,7 @@ p {
 }
 
 .faq-index a:hover {
-  color: var(--blue);
+  color: var(--blue-hover);
 }
 
 /* From 821px wide the rail sits on lavender-soft, where coral-action is 4.25:1;
@@ -2315,7 +2320,7 @@ p {
 }
 
 .faq-row summary:hover > span:first-child {
-  color: var(--blue);
+  color: var(--blue-hover);
 }
 
 .faq-row__answer p {
@@ -2442,15 +2447,19 @@ textarea,
 
 /* One scrim behind every dialog, the student's and Inês's alike: the page
    lightly dimmed and softened, never darker for one task than another. */
-.policy-dialog::backdrop {
+dialog::backdrop,
+.lesson-manage-overlay {
   background: rgba(26, 49, 105, 0.24);
   backdrop-filter: blur(3px);
 }
 
 /* Every dialog's way out is the same round lilac button in the same top
-   right corner: the lesson dialog, the change overlay, Terms & privacy and a
-   day's lessons. Focus keeps the site's ring. */
-.policy-dialog__heading button {
+   right corner: the lesson dialog, the change overlay, Terms & privacy, a
+   day's lessons and a monthly receipt. Focus keeps the site's ring. */
+.policy-dialog__heading button,
+.lesson-manage-dialog__close,
+.lesson-manage-workspace__close,
+.teacher-dialog-close {
   position: absolute;
   z-index: 3;
   top: 0.8rem;
@@ -2468,9 +2477,10 @@ textarea,
 }
 
 .policy-dialog__heading button:hover,
-.policy-dialog__heading button:focus-visible {
+.lesson-manage-dialog__close:hover,
+.lesson-manage-workspace__close:hover,
+.teacher-dialog-close:hover {
   background: rgba(170, 164, 230, 0.34);
-  color: var(--coral-action);
 }
 
 /* The menu shares the header's geometry so its wordmark stays still. Only
@@ -2898,6 +2908,14 @@ dialog[open]::backdrop {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
+  position: relative;
+}
+/* A short word such as FAQ still answers to a whole thumb. */
+.site-footer__nav a::after,
+.site-nav__link::after {
+  position: absolute;
+  inset: 0 -8px;
+  content: "";
 }
 
 .site-footer__nav a:hover,
@@ -3520,8 +3538,6 @@ dialog[open]::backdrop {
   .lesson-product { grid-template-areas: "mark name action" "mark price action" "mark copy action"; }
   .lesson-product__description { margin-top: .3rem; }
 }
-@media (max-width: 559px) {
-}
 @media (max-width: 369px) {
   .lesson-programme { padding-inline: .75rem; }
   .lesson-product { grid-template-columns: 2.8rem minmax(0, 1fr) auto; padding: .9rem .8rem; gap: .25rem .55rem; }
@@ -3542,7 +3558,7 @@ dialog[open]::backdrop {
   font: 500 1rem var(--body);
 }
 .faq-search input { background: transparent; border: 0; width: 100%; min-width: 0; font: inherit; color: inherit; }
-.faq-search input::placeholder { color: var(--lavender-ink); font-size: .92rem; }
+.faq-search input::placeholder { font-size: .92rem; }
 /* Every search field clears with the site's own cross. */
 input[type="search"]::-webkit-search-cancel-button {
   width: 1.1rem;
