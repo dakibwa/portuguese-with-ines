@@ -2,6 +2,7 @@
 
 import { LANGUAGE_CODE } from "@/lib/tutor";
 import { useEffect, useId, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { CancelEdit, EditActions } from "@/components/teacher/EditControls";
 import { EMPTY_EXPRESSION, expressionInput, type Expression, type ExpressionInput } from "@/lib/expressions";
 
@@ -133,10 +134,10 @@ export function ExpressionEditor({ expression, onSave, onDelete, onClose, onReve
         </ul>
       </div>
       <div className="expression-card__extras">
-        <input aria-label="Themes" lang="en" value={themes} maxLength={334} disabled={busy} placeholder="Themes, separated by commas" onChange={(event) => setThemes(event.target.value)} />
+        <label lang="en"><span>Themes</span><input value={themes} maxLength={334} disabled={busy} placeholder="Separated by commas" onChange={(event) => setThemes(event.target.value)} /></label>
       </div>
       <details className="expression-form__more" lang="en" open={Boolean(expression?.imageUrl || expression?.sourceUrl) || undefined}>
-        <summary>Image and link</summary>
+        <summary className="teacher-quiet"><ChevronDown size={15} aria-hidden="true" />Image and link</summary>
         <div>
           <label><span>Reference link</span><input type="url" value={draft.sourceUrl} maxLength={2048} disabled={busy} onChange={(event) => edit("sourceUrl", event.target.value)} /></label>
           <label><span>Image on this website</span><input value={draft.imageUrl} placeholder="/visuals/expressions/name.webp" maxLength={2048} disabled={busy} onChange={(event) => edit("imageUrl", event.target.value)} /></label>

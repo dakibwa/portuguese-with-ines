@@ -598,8 +598,7 @@ main.book-page .booking-composition {
 .student-details-form label > span,
 .my-lessons__fact-label,
 .my-lessons__rates-list li > span,
-.booking-waitlist__fields label,
-.booking-waitlist__controls label {
+.booking-waitlist__fields label {
   color: var(--lavender-ink);
   font: 600 0.72rem/1.4 var(--ui);
   letter-spacing: 0.06em;
@@ -2938,8 +2937,7 @@ p.lesson-when > span {
 }
 
 .student-details-form input,
-.student-details-form textarea,
-.student-details-form select {
+.student-details-form textarea {
   width: 100%;
   border: 1px solid var(--rule);
   border-radius: var(--squiggle-field);
@@ -2958,8 +2956,7 @@ p.lesson-when > span {
   resize: vertical;
 }
 
-.student-details-form textarea:focus-visible,
-.student-details-form select:focus-visible {
+.student-details-form textarea:focus-visible {
   border: 2px solid var(--blue-deep);
   outline: 0;
   box-shadow: none;
@@ -3263,6 +3260,24 @@ p.lesson-when > span {
 
 .segmented--position-3 .segmented__thumb {
   transform: translateX(calc(300% + 12px));
+}
+
+/* Any number of choices: the thumb's width and place come from how many. */
+.segmented--of {
+  grid-template-columns: repeat(var(--of), minmax(0, 1fr));
+  margin: 0;
+}
+
+.segmented--of .segmented__thumb {
+  width: calc((100% - 4px * (var(--of) + 1)) / var(--of));
+  transform: translateX(calc((100% + 4px) * var(--at)));
+}
+
+.toggle-field {
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
 }
 
 .auth-panel__form {
@@ -3741,7 +3756,7 @@ p.lesson-when > span {
   margin-inline: auto;
 }
 
-.my-lessons__details :is(input, select) {
+.my-lessons__details input {
   width: 100%;
   min-height: 44px;
   border: 1px solid var(--rule);
@@ -3753,7 +3768,7 @@ p.lesson-when > span {
 }
 
 /* The booking notes' single blue boundary, never a ring outside the border. */
-.my-lessons__details :is(input, select):focus-visible {
+.my-lessons__details input:focus-visible {
   border: 2px solid var(--blue-deep);
   outline: 0;
   box-shadow: none;
@@ -3909,7 +3924,13 @@ p.lesson-when > span {
   .teacher-quiet { min-height: 44px; }
   .teacher-quiet::after { inset: 0; }
 }
-@media (prefers-reduced-motion: reduce) { .teacher-quiet { transition: none; } }
+/* A disclosure is that chip with a chevron that turns as it opens (10
+   November 2026), never an underlined line (27 October 2026, Dan). */
+summary.teacher-quiet { width: fit-content; list-style: none; }
+summary.teacher-quiet::-webkit-details-marker { display: none; }
+:is(summary, .teacher-exact-toggle).teacher-quiet > svg { transition: rotate var(--motion-surface) var(--motion-ease); }
+:is(details[open] > summary, .teacher-exact-toggle[aria-expanded="true"]).teacher-quiet > svg { rotate: 180deg; }
+@media (prefers-reduced-motion: reduce) { .teacher-quiet, .teacher-quiet > svg { transition: none !important; } }
 
 .my-lessons__fact-value {
   display: grid;
@@ -5965,7 +5986,9 @@ p.lesson-when > span {
   pointer-events: none;
   color: var(--blue-deep);
 }
-.country-options {
+/* An open list, the site's own wherever something is chosen from several
+   (21 December 2026, Dan: a "drop down beautiful selecter"). */
+.option-list {
   position: fixed;
   inset: auto;
   margin: 0;
@@ -5977,12 +6000,12 @@ p.lesson-when > span {
   z-index: 25;
   overflow-y: auto;
   overscroll-behavior: contain;
-  font: 550 .91rem/1.3 var(--body);
+  font: 600 .91rem/1.3 var(--ui);
   letter-spacing: 0;
   text-transform: none;
   color: var(--ink);
 }
-.country-options [role=option] {
+.option-list [role=option] {
   display: flex;
   align-items: center;
   gap: .75rem;
@@ -5991,6 +6014,9 @@ p.lesson-when > span {
   border-radius: var(--squiggle-chip);
   cursor: pointer;
 }
+.option-list [role=option] > svg { margin-left: auto; flex-shrink: 0; }
+.option-list [aria-selected=true] { color: var(--blue-deep); font-weight: 700; }
+.option-list [data-active=true] { background: var(--lavender-soft); }
 .country-options [role=option] > span {
   color: var(--lavender-ink);
   font: 700 .72rem var(--ui);
@@ -6004,12 +6030,125 @@ p.lesson-when > span {
   padding-block: .35rem;
 }
 .country-options [data-active=true] > span { color: var(--blue-deep); }
-.country-options [role=option] > svg { margin-left: auto; flex-shrink: 0; }
-.country-options [aria-selected=true] { color: var(--blue-deep); font-weight: 700; }
-.country-options [data-active=true] { background: var(--lavender-soft); }
 @media (hover: hover) {
-  .country-options [role=option]:hover { background: var(--blue-deep); color: var(--paper-light); }
+  .option-list [role=option]:hover { background: var(--blue-deep); color: var(--paper-light); }
   .country-options [role=option]:hover > span { color: var(--lavender); background: transparent; }
+}
+/* Closed, it is a field that says what is chosen. */
+.choice { display: block; min-width: 0; }
+.choice > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--rule);
+  border-radius: var(--squiggle-field);
+  padding: 0.5rem 0.8rem 0.5rem 0.95rem;
+  background: var(--raised);
+  color: var(--ink);
+  cursor: pointer;
+  font: 600 0.88rem/1.3 var(--ui);
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+}
+.choice > button[aria-expanded="true"] { border-color: var(--blue-deep); box-shadow: inset 0 0 0 1px var(--blue-deep); }
+.choice > button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choice > button > svg { flex: none; transition: rotate var(--motion-surface) var(--motion-ease); }
+.choice > button[aria-expanded="true"] > svg { rotate: 180deg; }
+.choice > button:disabled { cursor: default; opacity: 0.55; }
+
+/*
+ * A number or a time she slides (21 December 2026, Dan: "sliders etc, rather
+ * than date selecter"): a painted stroke, and the blob that ends it. Its
+ * value is said above in words, and the blob takes a 44px touch.
+ */
+.slider { display: grid; flex: 1 1 14rem; min-width: 0; }
+.slider__value { color: var(--ink); font: 600 1rem/1.4 var(--ui); letter-spacing: 0; text-transform: none; }
+.slider__bar { position: relative; display: block; min-width: 0; }
+.slider__bar > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+.slider__track { position: relative; isolation: isolate; display: block; min-width: 0; height: 44px; cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.slider__track::before,
+.slider__track::after { content: ""; position: absolute; top: 17px; height: 10px; border-radius: 6px 4px 7px 5px / 5px 7px 4px 6px; }
+.slider__track::before { inset-inline: 0; background: var(--lavender-soft); }
+.slider__track::after { left: calc((100% - 28px) * var(--from)); width: calc((100% - 28px) * (var(--to) - var(--from)) + 14px); background: var(--lavender); }
+.slider__track > i { position: absolute; z-index: 1; top: 8px; left: calc((100% - 28px) * var(--at)); width: 28px; height: 28px; border-radius: 54% 46% 49% 51% / 47% 54% 46% 53%; box-shadow: 0 0 0 3px var(--raised); background: var(--blue-deep); transition: scale 140ms var(--motion-ease); }
+.slider__track.is-held > i { scale: 1.14; }
+@media (hover: hover) { .slider__track:hover > i { background: var(--blue-hover); } }
+.slider__bar:has(> input:focus-visible) i { outline: 2px solid var(--coral); outline-offset: 5px; box-shadow: 0 0 0 2px var(--paper-light), 0 0 0 5px var(--blue-deep); }
+.slider__bar:has(> input:disabled) .slider__track { cursor: default; opacity: 0.55; }
+.time-slider { display: grid; min-width: 0; }
+.time-slider__times { display: flex; align-items: center; gap: 0.4rem; color: var(--lavender-ink); }
+.time-slider__times > span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.time-slider .time-slider__times input { width: 4.6rem; min-width: 0; min-height: 44px; border: 1px solid var(--rule); border-radius: var(--squiggle-field); padding: 0.4rem; background: var(--raised); color: var(--ink); font: 600 0.95rem/1.3 var(--ui); letter-spacing: 0; text-align: center; }
+.time-slider .time-slider__times input:focus { border: 2px solid var(--blue-deep); outline: 0; box-shadow: none; }
+.time-slider .time-slider__times input[aria-invalid] { border-color: var(--warning-ink); }
+@media (prefers-reduced-motion: reduce) {
+  .choice > button > svg,
+  .slider__track > i { transition: none; }
+}
+
+/* Yes or no is one tick in the booking agreement's squiggle capsule, its box a
+   paint dab. Quiet lavender until ticked; ticked, blue with a coral dab. */
+.tick {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
+  border: 1px solid var(--rule);
+  border-radius: var(--squiggle-field);
+  padding: 0.5rem 1.05rem 0.5rem 0.7rem;
+  background: rgba(170, 164, 230, 0.1);
+  color: var(--ink);
+  cursor: pointer;
+  gap: 0.55rem;
+  font: 600 0.82rem/1.3 var(--ui);
+  letter-spacing: 0;
+  text-transform: none;
+  transition: background-color var(--motion-surface) var(--motion-ease), border-color var(--motion-surface) var(--motion-ease), color var(--motion-surface) var(--motion-ease);
+}
+.tick__dab {
+  position: relative;
+  display: grid;
+  flex: 0 0 1.45rem;
+  width: 1.45rem;
+  aspect-ratio: 1;
+  place-items: center;
+  color: var(--paper);
+}
+.tick__dab::before {
+  position: absolute;
+  inset: 0;
+  background: var(--lavender);
+  content: "";
+  opacity: 0.6;
+  -webkit-mask: var(--payment-dab) center / contain no-repeat;
+  mask: var(--payment-dab) center / contain no-repeat;
+  transform: rotate(-14deg);
+}
+.tick__dab svg {
+  position: relative;
+}
+.tick:hover:not(:disabled) {
+  border-color: var(--blue);
+}
+.tick.is-checked {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: var(--paper);
+}
+.tick.is-checked .tick__dab::before {
+  background: var(--coral);
+  opacity: 1;
+}
+.tick:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tick { transition: none; }
 }
 .country-empty { display: block; padding: .9rem; color: var(--lavender-ink); }
 
@@ -6018,7 +6157,7 @@ p.lesson-when > span {
   min-width: 0;
 }
 
-.email-prompt__form :is(input, select) {
+.email-prompt__form input {
   width: 100%;
   min-height: 44px;
   border: 1px solid var(--rule);
@@ -6029,7 +6168,7 @@ p.lesson-when > span {
   font: inherit;
 }
 
-.email-prompt__form :is(input, select):focus-visible {
+.email-prompt__form input:focus-visible {
   border: 2px solid var(--blue-deep);
   outline: 0;
   box-shadow: none;
@@ -6233,7 +6372,6 @@ p.lesson-when > span {
 .expression-card__extras { display: grid; justify-items: start; gap: 0.3rem; margin-top: 0.9rem; padding-left: 1.75rem; }
 .expression-card__tags { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.25rem 0 0; padding: 0; list-style: none; }
 .expression-card__tags li { border-radius: var(--squiggle-pill); padding: 0.2rem 0.7rem; background: color-mix(in srgb, var(--paint-tag, var(--paint-2, var(--lavender))) 30%, var(--raised)); font-size: 0.74rem; }
-.expression-form__more summary { min-height: 44px; padding-block: 0.7rem; cursor: pointer; font-weight: 600; }
 .expression-card__image { display: block; width: 100%; max-height: 18rem; object-fit: contain; border-radius: var(--squiggle-field); margin-bottom: 1rem; }
 
 /* A student's expression: "Pinta e descobre" (13 October 2026, at Dan's
@@ -6643,13 +6781,6 @@ p.lesson-when > span {
   gap: 0.65rem;
 }
 
-.booking-waitlist__window {
-  margin: 0;
-  color: var(--lavender-ink);
-  font-size: 0.8rem;
-  line-height: 1.45;
-}
-
 .booking-waitlist__fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
@@ -6684,30 +6815,6 @@ p.lesson-when > span {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.55rem 0.75rem;
-}
-
-.booking-waitlist__controls label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.booking-waitlist__controls select {
-  min-height: 44px;
-  border: 1px solid var(--rule);
-  border-radius: var(--squiggle-field);
-  padding: 0 0.8rem;
-  background: var(--paper-light);
-  color: var(--ink);
-  font: 500 0.88rem / 1.4 var(--ui);
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.booking-waitlist__controls select:focus-visible {
-  border: 2px solid var(--blue-deep);
-  outline: 0;
-  box-shadow: none;
 }
 
 .booking-waitlist__controls .button {

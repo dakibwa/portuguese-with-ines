@@ -4,6 +4,7 @@ import { LANGUAGE_CODE } from "@/lib/tutor";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
+import { Choice } from "@/components/Choice";
 import { ExpressionCard } from "@/components/expressions/ExpressionCard";
 import { TeacherExpressionTryOut } from "@/components/expressions/TeacherExpressionTryOut";
 import { ExpressionEditor } from "@/components/teacher/ExpressionEditor";
@@ -134,11 +135,12 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
       {pendingTranslations !== null ? <TranslationsReview initialPending={pendingTranslations} token={token} /> : null}
       <div className="teacher-form teacher-expressions__filters">
         <label><span>Search</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="A word or phrase" /></label>
-        <label><span>Theme</span><select value={theme} onChange={(event) => setTheme(event.target.value)}>
-          <option value="">All themes</option>
-          <option value="__unthemed">Without a theme</option>
-          {themes.map((item) => <option key={item} value={item}>{item}</option>)}
-        </select></label>
+        <label><span>Theme</span><Choice
+          label="Theme"
+          onChange={setTheme}
+          options={[["", "All themes"], ["__unthemed", "Without a theme"], ...themes.map((item) => [item, item] as const)]}
+          value={theme}
+        /></label>
         {filtered ? <button className="teacher-quiet" type="button" onClick={() => { setSearch(""); setTheme(""); }}>Clear filters</button> : null}
       </div>
       {notice ? <p className="teacher-inline-success" role="status">{notice}</p> : null}

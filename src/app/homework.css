@@ -27,20 +27,20 @@
 .homework-delete-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0 0 1rem; padding: 0.65rem 0.9rem; border-radius: var(--squiggle-field); background: rgba(170, 164, 230, 0.16); }
 .homework-delete-confirm p { margin: 0; flex: 1 1 14rem; font-size: 0.84rem; line-height: 1.45; }
 
-/* The little dabs: the booking journey's time chips, filled in cream with
-   coral lettering, filling coral when pointed at. On Inês's cream lesson rows
-   cream would vanish, so there they take the lilac wash. */
-.homework-back, .homework-answers-toggle, .homework-link, .homework-review summary {
+/* The little dabs: the site's quiet chip in cream, since coral is for booking
+   and money. On Inês's cream lesson rows cream would vanish, so there they
+   take the lilac wash. */
+.homework-back, .homework-answers-toggle, .homework-link {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; min-height: 40px; padding: 0.5rem 1rem; border: 0; border-radius: var(--squiggle-chip);
-  background: var(--raised); color: var(--coral-action); cursor: pointer; font: 700 0.86rem/1.2 var(--ui); text-decoration: none;
+  background: var(--raised); color: var(--blue-deep); cursor: pointer; font: 600 0.86rem/1.2 var(--ui); text-decoration: none;
   transition: background var(--motion-surface) var(--motion-ease), color var(--motion-surface) var(--motion-ease);
 }
-:is(.homework-back, .homework-answers-toggle, .homework-link, .homework-review summary):hover:not(:disabled) { background: var(--coral-action); color: var(--paper-light); }
+:is(.homework-back, .homework-answers-toggle, .homework-link):hover:not(:disabled) { background: var(--lavender); }
 :is(.homework-back, .homework-link):disabled { opacity: 0.55; cursor: default; }
 .homework-back { border-radius: var(--squiggle-button-alt); }
 .homework-back svg { transition: transform 160ms var(--motion-ease); }
 .homework-back:hover:not(:disabled) svg { transform: translateX(-3px); }
-.teacher-homework :is(.homework-link, .homework-review summary) { background: rgba(170, 164, 230, 0.26); }
+.teacher-homework .homework-link { background: rgba(170, 164, 230, 0.26); }
 
 /* State is a dab too: cream while it waits for someone, blue once it is done. */
 .homework-status {
@@ -84,27 +84,24 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
 .homework-toolbar__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-left: auto; }
 
 /* Fields: the site's cream fields with one blue boundary on focus. */
-.homework-source textarea, .homework-editor textarea, .homework-editor input, .homework-editor select, .homework-settings select,
-.homework-sheet textarea, .homework-review textarea {
+.homework-source textarea, .homework-editor textarea, .homework-editor input, .homework-sheet textarea, .homework-review textarea {
   display: block; box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 0.7rem 0.95rem;
   border: 1px solid var(--rule); border-radius: var(--squiggle-field); background: #fffaf0; color: var(--ink);
   font: 400 1rem/1.55 var(--body); field-sizing: content;
 }
 .homework-editor textarea, .homework-sheet textarea, .homework-review textarea { resize: vertical; min-height: 3.1rem; }
 .homework-review textarea { min-height: 4.6rem; }
-.homework-editor select, .homework-settings select { padding: 0.55rem 2rem 0.55rem 0.8rem; font-size: 0.92rem; field-sizing: fixed; cursor: pointer; }
 .homework-review textarea::placeholder { color: #6e6aa0; }
-.homework-source select:focus-visible, .homework-editor :is(input, textarea, select):focus-visible,
-.homework-settings select:focus-visible, .homework-sheet textarea:focus-visible, .homework-review textarea:focus-visible {
+.homework-editor :is(input, textarea):focus-visible, .homework-sheet textarea:focus-visible, .homework-review textarea:focus-visible {
   border-color: var(--blue-deep); outline: 0; box-shadow: inset 0 0 0 1px var(--blue-deep);
 }
 .homework-sheet textarea:disabled { background: transparent; border-style: dashed; color: var(--ink); opacity: 1; cursor: default; }
 
 /* Labels read above their field; a note such as Optional stays on the label's line. */
-.homework-settings label, .homework-editor label, .homework-review__feedback {
+.homework-editor :is(label, .homework-editor__marking), .homework-review__feedback {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 0.5rem; font: 600 0.84rem/1.4 var(--ui);
 }
-.homework-settings label > select, .homework-editor label > :is(input, textarea, select), .homework-review__feedback > textarea { flex: 1 0 100%; }
+.homework-editor label > :is(input, textarea), .homework-editor__marking > .segmented, .homework-review__feedback > textarea { flex: 1 0 100%; }
 .homework-editor small, .homework-review small { color: var(--lavender-ink); font-weight: 500; font-size: 0.76rem; }
 
 /* Lesson notes: Inês's private material, folded once a sheet exists, as an
@@ -289,8 +286,6 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
 
 /* Publish: one confirmation and its action on one row. */
 .homework-publish { margin-top: 1.75rem; }
-.homework-publish label, .homework-print-tools label { display: flex; align-items: center; gap: 0.55rem; min-height: 44px; font: 600 0.85rem/1.4 var(--ui); cursor: pointer; }
-.homework-publish input, .homework-print-tools input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--blue-deep); flex-shrink: 0; }
 .homework-publish .homework-help { margin: 0; }
 
 /* A section opens with its splat, its small number and its Beth Ellen name,

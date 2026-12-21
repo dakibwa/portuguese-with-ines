@@ -5,8 +5,9 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Camera, Sparkles, CheckCircle2, ChevronDown, Image as ImageIcon, Lock, PenLine, Plus, RotateCcw, Send, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { deleteTeacherHomework, HOMEWORK_PHOTO_LIMIT, prepareHomeworkPhoto, teacherHomeworkRequest, transcribeHomeworkPhotos, type HomeworkSheet, type TeacherHomeworkData, type HomeworkMark } from "@/lib/homework-api";
 import { readSession } from "@/lib/auth-api";
+import { Tick } from "@/components/Tick";
 import { HomeworkSplat } from "./HomeworkArt";
-import { HomeworkWorksheet } from "./HomeworkWorksheet";
+import { HomeworkToggle, HomeworkWorksheet } from "./HomeworkWorksheet";
 import "@/app/homework.css";
 
 const emptySheet = (): HomeworkSheet => ({
@@ -355,7 +356,7 @@ export function TeacherHomework({ bookingId, token, onBusy }: { bookingId: strin
           answers={draft.progress.submission?.answers ?? (draft.publishedAt ? draft.progress.answers : undefined)}
           marks={draft.progress.submission?.marks} markedAnswers={draft.progress.submission?.answers} preview tools={draft.publishedAt ? undefined : draftTools} />}
       {draft.publishedAt ? returned ? null : <p className="homework-help homework-help--state">{draft.progress.updatedAt ? `${firstName} has started.` : `Waiting for ${firstName}.`}</p> : <div className="homework-publish">
-        <label><input type="checkbox" checked={reviewed} disabled={Boolean(busy)} onChange={event => setReviewed(event.target.checked)} />I checked the {LANGUAGE} and the answers</label>
+        <Tick checked={reviewed} disabled={Boolean(busy)} onChange={setReviewed}>I checked the {LANGUAGE} and the answers</Tick>
         <button type="button" className="button button--coral button--compact" disabled={Boolean(busy) || !reviewed} onClick={() => void run("publish")}>{busy === "publish" ? "Publishing…" : "Publish for student"}</button>
       </div>}
     </> : null}
@@ -407,9 +408,9 @@ function SheetEditor({ sheet, disabled, ai, onChange }: { sheet: HomeworkSheet; 
         <div className="homework-editor__pair"><label>Question {qi + 1}<textarea rows={2} maxLength={800} value={q.prompt} onChange={e => sectionChange(si, { questions: section.questions.map((item, i) => i === qi ? { ...item, prompt: e.target.value } : item) })} /></label>
           <label>Answer or example answer<textarea rows={2} maxLength={1200} value={q.answer} onChange={e => sectionChange(si, { questions: section.questions.map((item, i) => i === qi ? { ...item, answer: e.target.value } : item) })} /></label></div>
         <label>Explanation <small>Optional</small><textarea rows={2} maxLength={800} value={q.explanation} onChange={e => sectionChange(si, { questions: section.questions.map((item, i) => i === qi ? { ...item, explanation: e.target.value } : item) })} /></label>
-        <label>Marking<select value={q.marking ?? "written"} onChange={e => sectionChange(si, { questions: section.questions.map((item, i) => i === qi ? { ...item, marking: e.target.value as "exact" | "written", acceptedAnswers: item.acceptedAnswers ?? [] } : item) })}>
-          <option value="written">{ai ? "Written answer · AI suggestion, then your approval" : "Written answer · you mark it"}</option><option value="exact">Short answer · checked against accepted answers</option>
-        </select></label>
+        <div className="homework-editor__marking">Marking<HomeworkToggle label={`Marking for question ${qi + 1}`} value={q.marking ?? "written"} options={[["written", "Written answer"], ["exact", "Short answer"]]}
+          onChange={marking => sectionChange(si, { questions: section.questions.map((item, i) => i === qi ? { ...item, marking, acceptedAnswers: item.acceptedAnswers ?? [] } : item) })} />
+          <small>{q.marking === "exact" ? "Checked against the accepted answers." : ai ? "AI suggests a mark, you approve it." : "You mark it."}</small></div>
         {q.marking === "exact" ? <label>Accepted answers <small>One per line. Include every valid alternative.</small><textarea rows={3} maxLength={9600} value={(q.acceptedAnswers ?? []).join("\n")} onChange={e => sectionChange(si, { questions: section.questions.map((item, i) => i === qi ? { ...item, acceptedAnswers: e.target.value.split("\n") } : item) })} /></label> : null}
         {section.questions.length > 1 ? <button className="homework-link" type="button" onClick={() => sectionChange(si, { questions: section.questions.filter((_, i) => i !== qi) })}><Trash2 size={15} aria-hidden="true" />Remove question {qi + 1}</button> : null}
       </div>)}
@@ -467,7 +468,7 @@ function HomeworkReview({ sheet, answers, marks, marking, note, busy, onChange, 
           return <div className={`homework-review__question${unresolved ? " is-open" : ""}`} key={question.id}>
             <div className="homework-review__work">
               {prompt}{answer}
-              <details><summary>Answer guide</summary><p lang={LANGUAGE_CODE}>{question.answer}</p>{question.explanation ? <p lang={LANGUAGE_CODE}>{question.explanation}</p> : null}</details>
+              <details className="homework-guide"><summary className="teacher-quiet"><ChevronDown size={15} aria-hidden="true" />Answer guide</summary><p lang={LANGUAGE_CODE}>{question.answer}</p>{question.explanation ? <p lang={LANGUAGE_CODE}>{question.explanation}</p> : null}</details>
             </div>
             <div className="homework-review__mark">
               <fieldset className="homework-review__choice">

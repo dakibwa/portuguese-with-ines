@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Trash2 } from "lucide-react";
 import { EditActions, EditValue } from "@/components/teacher/EditControls";
+import { Slider } from "@/components/Slider";
 import {
   createSnippet,
   deleteSnippet,
@@ -19,24 +20,23 @@ import { readSession } from "@/lib/auth-api";
 import { forgetAvailability, formatPriceCents } from "@/lib/booking-api";
 import { applyAdminToLiveConfig } from "@/lib/live-config";
 
-type FeeField = "same_day_change_fee_cents" | "no_show_fee_cents";
 type CountField = "minimum_notice_hours" | "booking_horizon_days" | "slot_interval_minutes" | "lesson_buffer_minutes";
+type FeeField = "same_day_change_fee_cents" | "no_show_fee_cents";
 type TextField = "reply_to_email" | "contact_whatsapp" | "contact_email" | "porto_address";
-type SettingField = FeeField | CountField | TextField;
 
+/**
+ * A count slides, landing on the values worth having; money and a lesson's
+ * length are typed (21 December 2026, Dan: "slide for a price doesn't make
+ * sense").
+ */
 type SettingRow = {
-  key: SettingField;
   label: string;
-  /** What it is now, in words. */
-  display: string;
-  empty?: boolean;
-  inputType: "text" | "number" | "email" | "tel";
-  inputMode?: "decimal" | "numeric" | "email";
-  placeholder?: string;
-  /** What the number counts, said after its field. */
-  unit?: string;
   hint?: string;
-};
+} & (
+  | { key: CountField; stops: readonly number[]; say: (value: number) => string }
+  | { key: FeeField }
+  | { key: TextField; inputType: "text" | "email" | "tel"; placeholder?: string; empty: string }
+);
 
 type ToggleKey =
   | "expressions_for_students"
@@ -51,16 +51,14 @@ const TOGGLES: { key: ToggleKey; label: string; detail: string }[] = [
   { key: "monday_digest_enabled", label: "Monday summary", detail: "The week ahead" },
 ];
 
-/** The least and most a count takes, and what to say outside them. */
-const LIMITS: Record<CountField, [number, number, string]> = {
-  minimum_notice_hours: [0, 168, "Notice is a whole number from 0 to 168 hours."],
-  booking_horizon_days: [1, 365, "Days ahead is a whole number from 1 to 365."],
-  slot_interval_minutes: [5, 240, "Start times can be 5 to 240 minutes apart."],
-  lesson_buffer_minutes: [0, 120, "A break can be 0 to 120 minutes."],
-};
+/** Every `step` from one number to another, for a slider to land on. */
+const steps = (from: number, to: number, step: number) =>
+  Array.from({ length: Math.round((to - from) / step) + 1 }, (_, index) => from + index * step);
 
-const isFee = (field: SettingField): field is FeeField => field === "same_day_change_fee_cents" || field === "no_show_fee_cents";
-const isCount = (field: SettingField): field is CountField => field in LIMITS;
+const NOTICE = [...steps(0, 24, 1), 30, 36, 48, 60, 72, 96, 120, 144, 168];
+const WEEKS_AHEAD = steps(7, 364, 7);
+const STARTS = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240];
+const BREAKS = [...steps(0, 60, 5), 75, 90, 105, 120];
 
 const euroInput = (cents: number) => (cents / 100).toFixed(cents % 100 ? 2 : 0);
 
@@ -71,7 +69,38 @@ function parseEurosToCents(raw: string): number | null {
 }
 
 const counted = (value: number, unit: string) => `${value} ${unit}${value === 1 ? "" : "s"}`;
-const feeWords = (cents: number) => cents ? formatPriceCents(cents) : "None";
+const isFee = (field: SettingRow["key"]): field is FeeField => field === "same_day_change_fee_cents" || field === "no_show_fee_cents";
+
+const RULES: SettingRow[] = [
+  {
+    key: "minimum_notice_hours",
+    label: "Notice",
+    stops: NOTICE,
+    say: (hours) => hours ? `${counted(hours, "hour")} before a lesson` : "None",
+    hint: "Students book, move or cancel free with at least this much notice.",
+  },
+  {
+    key: "booking_horizon_days",
+    label: "Open to book",
+    stops: WEEKS_AHEAD,
+    say: (days) => `${days % 7 ? counted(days, "day") : counted(days / 7, "week")} ahead`,
+  },
+  { key: "slot_interval_minutes", label: "Start times", stops: STARTS, say: (mins) => `Every ${mins} mins` },
+  { key: "lesson_buffer_minutes", label: "Break after", stops: BREAKS, say: (mins) => mins ? `${mins} mins after each lesson` : "None" },
+  {
+    key: "same_day_change_fee_cents",
+    label: "Late change fee",
+    hint: "For new bookings, when a lesson is moved or cancelled with less notice.",
+  },
+  { key: "no_show_fee_cents", label: "No-show fee", hint: "For new bookings, when you mark a no-show." },
+  { key: "reply_to_email", label: "Replies go to", inputType: "email", empty: "Default teacher email" },
+];
+
+const CONTACT: SettingRow[] = [
+  { key: "contact_whatsapp", label: "WhatsApp", inputType: "tel", placeholder: "+351 …", empty: "Not set" },
+  { key: "contact_email", label: "Public email", inputType: "email", placeholder: "name@example.com", empty: "Not set" },
+  { key: "porto_address", label: "Porto address", inputType: "text", placeholder: "Street, Porto, Portugal", empty: "Not set" },
+];
 
 /**
  * What Inês sets for herself: her prices, her booking rules, how students
@@ -102,7 +131,7 @@ export function TeacherSettings({
   const [note, setNote] = useState("");
 
   const [lessonDraft, setLessonDraft] = useState({ name: "", price: "", duration: "", description: "" });
-  const [fieldDraft, setFieldDraft] = useState("");
+  const [fieldDraft, setFieldDraft] = useState<string | number>("");
 
   const [snippets, setSnippets] = useState<TeacherSnippet[] | null>(null);
   const [snippetLimit, setSnippetLimit] = useState(30);
@@ -213,13 +242,13 @@ export function TeacherSettings({
     const row = `lesson:${item.id}`;
     const name = lessonDraft.name.trim();
     const priceCents = parseEurosToCents(lessonDraft.price);
-    const duration = Number(lessonDraft.duration.trim());
+    const duration = Number(lessonDraft.duration.trim() || NaN);
     if (!name) return setError({ row, text: "Give the lesson a title." });
     if (priceCents === null || priceCents > 50000 || (priceCents > 0 && priceCents < 50)) {
       return setError({ row, text: "Lesson price must be €0 (free) or between €0.50 and €500." });
     }
-    if (!Number.isInteger(duration) || duration < 15 || duration > 240 || duration % 5 !== 0) {
-      return setError({ row, text: "Duration must be a multiple of 5 minutes between 15 and 240." });
+    if (!Number.isInteger(duration) || duration < 15 || duration > 240 || duration % 5) {
+      return setError({ row, text: "Choose 15 to 240 minutes, in fives." });
     }
     void save(row, () => updateAdminLessonType(token, item.id, {
       name,
@@ -240,25 +269,14 @@ export function TeacherSettings({
     onSettingsSynced?.(next, lessonTypes);
   }
 
-  function openSetting(field: SettingField) {
-    if (!settings) return;
-    setFieldDraft(isFee(field) ? euroInput(settings[field]) : String(settings[field] ?? ""));
-    open(field);
-  }
-
-  function saveSetting(field: SettingField) {
-    let value: number | string = fieldDraft.trim();
+  function saveSetting(field: SettingRow["key"]) {
+    let value = typeof fieldDraft === "string" ? fieldDraft.trim() : fieldDraft;
     if (isFee(field)) {
-      const cents = parseEurosToCents(fieldDraft);
+      const cents = parseEurosToCents(String(value));
       if (cents === null || cents > 10000 || (cents > 0 && cents < 50)) {
         return setError({ row: field, text: "Enter 0 for no fee, or an amount between €0.50 and €100." });
       }
       value = cents;
-    } else if (isCount(field)) {
-      const [min, max, text] = LIMITS[field];
-      const count = Number(value || NaN);
-      if (!Number.isInteger(count) || count < min || count > max) return setError({ row: field, text });
-      value = count;
     }
     void save(field, () => saveAdminSettings(token, { [field]: value }), (result) => {
       forgetAvailability();
@@ -313,95 +331,6 @@ export function TeacherSettings({
     );
   }
 
-  const ruleRows: SettingRow[] = [
-    {
-      key: "minimum_notice_hours",
-      label: "Notice",
-      display: settings.minimum_notice_hours ? `${counted(settings.minimum_notice_hours, "hour")} before a lesson` : "None",
-      inputType: "number",
-      inputMode: "numeric",
-      unit: "hours before a lesson",
-      hint: "Students book, move or cancel free with at least this much notice.",
-    },
-    {
-      key: "booking_horizon_days",
-      label: "Open to book",
-      display: `${counted(settings.booking_horizon_days, "day")} ahead`,
-      inputType: "number",
-      inputMode: "numeric",
-      unit: "days ahead",
-    },
-    {
-      key: "slot_interval_minutes",
-      label: "Start times",
-      display: `Every ${settings.slot_interval_minutes} mins`,
-      inputType: "number",
-      inputMode: "numeric",
-      unit: "mins apart",
-    },
-    {
-      key: "lesson_buffer_minutes",
-      label: "Break after",
-      display: settings.lesson_buffer_minutes ? `${settings.lesson_buffer_minutes} mins after each lesson` : "None",
-      inputType: "number",
-      inputMode: "numeric",
-      unit: "mins after each lesson",
-    },
-    {
-      key: "same_day_change_fee_cents",
-      label: "Late change fee",
-      display: feeWords(settings.same_day_change_fee_cents),
-      inputType: "text",
-      inputMode: "decimal",
-      unit: "euros",
-      hint: "For new bookings, when a lesson is moved or cancelled with less notice.",
-    },
-    {
-      key: "no_show_fee_cents",
-      label: "No-show fee",
-      display: feeWords(settings.no_show_fee_cents),
-      inputType: "text",
-      inputMode: "decimal",
-      unit: "euros",
-      hint: "For new bookings, when you mark a no-show.",
-    },
-    {
-      key: "reply_to_email",
-      label: "Replies go to",
-      display: settings.reply_to_email || "Default teacher email",
-      empty: !settings.reply_to_email,
-      inputType: "email",
-      inputMode: "email",
-    },
-  ];
-
-  const contactRows: SettingRow[] = [
-    {
-      key: "contact_whatsapp",
-      label: "WhatsApp",
-      display: settings.contact_whatsapp || "Not set",
-      empty: !settings.contact_whatsapp,
-      inputType: "tel",
-      placeholder: "+351 …",
-    },
-    {
-      key: "contact_email",
-      label: "Public email",
-      display: settings.contact_email || "Not set",
-      empty: !settings.contact_email,
-      inputType: "email",
-      placeholder: "name@example.com",
-    },
-    {
-      key: "porto_address",
-      label: "Porto address",
-      display: settings.porto_address || "Not set",
-      empty: !settings.porto_address,
-      inputType: "text",
-      placeholder: "Street, Porto, Portugal",
-    },
-  ];
-
   const rowError = (row: string) => error?.row === row
     ? <p className="teacher-inline-error teacher-settings__error" role="alert">{error.text}</p>
     : null;
@@ -418,20 +347,33 @@ export function TeacherSettings({
             saveSetting(row.key);
           }}
         >
-          <input
-            aria-invalid={error?.row === row.key || undefined}
-            aria-label={row.unit ? `${row.label}, ${row.unit}` : row.label}
-            disabled={locked}
-            inputMode={row.inputMode}
-            onChange={(event) => {
-              setFieldDraft(event.target.value);
-              setError(null);
-            }}
-            placeholder={row.placeholder}
-            type={row.inputType}
-            value={fieldDraft}
-          />
-          {row.unit ? <span className="teacher-settings__unit">{row.unit}</span> : null}
+          {"stops" in row ? (
+            <Slider
+              disabled={locked}
+              label={row.label}
+              onChange={setFieldDraft}
+              say={row.say}
+              stops={row.stops}
+              value={Number(fieldDraft)}
+            />
+          ) : (
+            <>
+              {isFee(row.key) ? <span aria-hidden="true" className="teacher-settings__unit">€</span> : null}
+              <input
+                aria-invalid={error?.row === row.key || undefined}
+                aria-label={isFee(row.key) ? `${row.label} in euros` : row.label}
+                disabled={locked}
+                inputMode={isFee(row.key) ? "decimal" : undefined}
+                onChange={(event) => {
+                  setFieldDraft(event.target.value);
+                  setError(null);
+                }}
+                placeholder={"placeholder" in row ? row.placeholder : undefined}
+                type={"inputType" in row ? row.inputType : "text"}
+                value={fieldDraft}
+              />
+            </>
+          )}
           <EditActions busy={busyRow === row.key} onCancel={cancelRow} saveLabel={`Save ${row.label}`} />
           {rowError(row.key)}
           {row.hint ? <p className="my-lessons__details-note">{row.hint}</p> : null}
@@ -440,12 +382,17 @@ export function TeacherSettings({
         <span className="my-lessons__fact-value">
           <EditValue
             disabled={locked}
-            empty={row.empty}
+            empty={"empty" in row && !settings[row.key]}
             field={row.key}
             label={`Change ${row.label}`}
-            onEdit={() => openSetting(row.key)}
+            onEdit={() => {
+              setFieldDraft(isFee(row.key) ? euroInput(settings[row.key]) : settings[row.key] ?? "");
+              open(row.key);
+            }}
           >
-            {row.display}
+            {"stops" in row ? row.say(settings[row.key])
+              : "empty" in row ? settings[row.key] || row.empty
+              : settings[row.key] ? formatPriceCents(settings[row.key]) : "None"}
           </EditValue>
         </span>
       )}
@@ -551,36 +498,31 @@ export function TeacherSettings({
                           value={lessonDraft.name}
                         />
                       </label>
-                      <div className="teacher-settings__pair">
-                        <label className="teacher-settings__mini-field">
-                          <span>Price (€)</span>
-                          <input
-                            aria-label={`${item.name} price in euros`}
-                            disabled={locked}
-                            inputMode="decimal"
-                            onChange={(event) => setLessonDraft((current) => ({ ...current, price: event.target.value }))}
-                            required
-                            type="text"
-                            value={lessonDraft.price}
-                          />
-                        </label>
-                        <label className="teacher-settings__mini-field">
-                          <span>Minutes</span>
-                          <input
-                            aria-label={`${item.name} duration in minutes`}
-                            disabled={locked}
-                            inputMode="numeric"
-                            max={240}
-                            min={15}
-                            onChange={(event) => setLessonDraft((current) => ({ ...current, duration: event.target.value }))}
-                            required
-                            step={5}
-                            type="number"
-                            value={lessonDraft.duration}
-                          />
-                        </label>
-                      </div>
                       <label className="teacher-settings__mini-field">
+                        <span>Price (€)</span>
+                        <input
+                          aria-label={`${item.name} price in euros`}
+                          disabled={locked}
+                          inputMode="decimal"
+                          onChange={(event) => setLessonDraft((current) => ({ ...current, price: event.target.value }))}
+                          required
+                          type="text"
+                          value={lessonDraft.price}
+                        />
+                      </label>
+                      <label className="teacher-settings__mini-field">
+                        <span>Minutes</span>
+                        <input
+                          aria-label={`${item.name} length in minutes`}
+                          disabled={locked}
+                          inputMode="numeric"
+                          onChange={(event) => setLessonDraft((current) => ({ ...current, duration: event.target.value }))}
+                          required
+                          type="text"
+                          value={lessonDraft.duration}
+                        />
+                      </label>
+                      <label className="teacher-settings__mini-field teacher-settings__wide-field">
                         <span>Description</span>
                         <input
                           aria-label={`${item.name} description`}
@@ -618,7 +560,7 @@ export function TeacherSettings({
         <div className="teacher-account__heading">
           <h2 id="teacher-rules-title">Booking rules</h2>
         </div>
-        <div className="my-lessons__facts">{ruleRows.map(settingRow)}</div>
+        <div className="my-lessons__facts">{RULES.map(settingRow)}</div>
       </section>
 
       <section className="teacher-settings-card my-lessons__details" aria-labelledby="teacher-contact-title">
@@ -629,7 +571,7 @@ export function TeacherSettings({
           </div>
         </div>
         <div className="my-lessons__facts">
-          {contactRows.map(settingRow)}
+          {CONTACT.map(settingRow)}
           {TOGGLES.map((row) => (
             <div className="my-lessons__fact teacher-settings__toggle" data-field={row.key} key={row.key}>
               <span className="my-lessons__fact-label" id={`setting-label-${row.key}`}>{row.label}</span>

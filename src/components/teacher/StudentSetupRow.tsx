@@ -203,7 +203,7 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
   useEffect(() => {
     if (!step || !body.current) return;
     if (silentFocus && step === "history") return;
-    const field = step === "lessons" ? body.current.querySelector<HTMLButtonElement>('.teacher-lesson-picker [data-lesson-date][tabindex="0"]') : null;
+    const field = step === "lessons" ? body.current.querySelector<HTMLButtonElement>('.teacher-lesson-picker [data-day][tabindex="0"]') : null;
     (field ?? body.current).focus({ preventScroll: true });
     if (!header.current) return;
     const bounds = header.current.getBoundingClientRect();

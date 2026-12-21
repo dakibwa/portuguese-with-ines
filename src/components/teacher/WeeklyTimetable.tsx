@@ -19,6 +19,8 @@ import { createPortal } from "react-dom";
 import { CalendarCheck, CalendarMinus, CalendarPlus, ChevronDown, Plus, Trash2, Video, Globe, UserRound } from "lucide-react";
 import { type AdminBooking, type AvailabilityException, type OnlineOnlyPeriod } from "@/lib/admin-api";
 import { meetingHref } from "@/components/MeetingLink";
+import { Segmented } from "@/components/Segmented";
+import { TimeSlider } from "@/components/Slider";
 import { formatSlotTime, portoTimeToUtc } from "@/lib/booking-api";
 import { timetableBounds } from "@/lib/timetable-bounds";
 import {
@@ -356,7 +358,7 @@ export function WeeklyTimetable({
   function openSlotMenu(menu: SlotMenu) {
     setTimesError("");
     setExtraInView(false);
-    setTimes(menu.span ? { from: minuteLabel(menu.span.start), until: menu.span.end === 1440 ? "00:00" : minuteLabel(menu.span.end) } : { from: "", until: "" });
+    setTimes(menu.span ? { from: minuteLabel(menu.span.start), until: minuteLabel(menu.span.end) } : { from: "", until: "" });
     setSlotMenu(menu);
   }
 
@@ -506,7 +508,7 @@ export function WeeklyTimetable({
 
   /** The choice's times as minutes, or null until the end is after the start. */
   function chosenSpan(): Span | null {
-    const span = { start: parseMinute(times.from), end: times.until === "00:00" ? 1440 : parseMinute(times.until) };
+    const span = { start: parseMinute(times.from), end: parseMinute(times.until) };
     return Number.isFinite(span.start) && Number.isFinite(span.end) && span.start < span.end ? span : null;
   }
 
@@ -810,93 +812,57 @@ export function WeeklyTimetable({
       ) : null}
       {editing && exactOpen ? (
         <div className="teacher-exact-hours" id={exactId} ref={exactRef}>
-          <div className="teacher-form teacher-exact-hours__body">
-            <label>
-              <span>Day</span>
-              <select
-                value={exactDay}
-                onChange={(event) => setExactDay(Number(event.target.value))}
-              >
-                {WEEKDAYS.map((day) => (
-                  <option key={day.value} value={day.value}>
-                    {day.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="teacher-exact-windows">
-              {(hours[exactDay] ?? []).map((window, index) => (
-                <div className="teacher-exact-window" key={index}>
-                  <label>
-                    <span>Start</span>
-                    <input
-                      aria-label={`${WEEKDAYS.find((d) => d.value === exactDay)!.name} window ${index + 1}, start time`}
-                      type="time"
-                      disabled={disabled}
-                      value={
-                        Number.isFinite(window.start)
-                          ? minuteLabel(window.start)
-                          : ""
-                      }
-                      onChange={(event) =>
-                        updateExact(index, {
-                          start: parseMinute(event.target.value),
-                        })
-                      }
-                    />
-                  </label>
-                  <label>
-                    <span>Finish</span>
-                    <input
-                      aria-label={`${WEEKDAYS.find((d) => d.value === exactDay)!.name} window ${index + 1}, finish time`}
-                      type={window.end === 1440 ? "text" : "time"}
-                      disabled={disabled}
-                      value={
-                        Number.isFinite(window.end)
-                          ? minuteLabel(window.end)
-                          : ""
-                      }
-                      onChange={(event) =>
-                        updateExact(index, {
-                          end: parseMinute(event.target.value),
-                        })
-                      }
-                    />
-                  </label>
-                  <button
-                    className="teacher-icon-button"
-                    aria-label={`Remove teaching window ${index + 1}`}
-                    type="button"
-                    disabled={disabled}
-                    onClick={() =>
-                      onChange(
-                        exactDay,
-                        (hours[exactDay] ?? []).filter(
-                          (_, position) => position !== index,
-                        ),
-                      )
-                    }
-                  >
-                    <Trash2 size={17} aria-hidden="true" />
-                  </button>
-                </div>
-              ))}
-              <button
-                className="teacher-quiet"
-                type="button"
-                disabled={disabled}
-                onClick={() =>
-                  onChange(exactDay, [
-                    ...(hours[exactDay] ?? []),
-                    { start: 600, end: 690 },
-                  ])
-                }
-              >
-                <Plus size={15} aria-hidden="true" />
-                Add a time window
-              </button>
-            </div>
-          </div>
+          <Segmented
+            hideLegend
+            legend="Day"
+            onChange={(day) => setExactDay(Number(day))}
+            options={WEEKDAYS.map((day) => [String(day.value), day.short, day.name] as const)}
+            value={String(exactDay)}
+          />
+          {(hours[exactDay] ?? []).map((window, index) => {
+            const name = `${WEEKDAYS.find((day) => day.value === exactDay)!.name} window ${index + 1}`;
+            return (
+              <div className="teacher-exact-window" key={index}>
+                <TimeSlider
+                  disabled={disabled}
+                  invalid={window.end <= window.start}
+                  labels={[`${name}, start time`, `${name}, finish time`]}
+                  onChange={([start, end]) => updateExact(index, { start: parseMinute(start), end: parseMinute(end) })}
+                  times={[minuteLabel(window.start), minuteLabel(window.end)]}
+                />
+                <button
+                  className="teacher-icon-button"
+                  aria-label={`Remove teaching window ${index + 1}`}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() =>
+                    onChange(
+                      exactDay,
+                      (hours[exactDay] ?? []).filter(
+                        (_, position) => position !== index,
+                      ),
+                    )
+                  }
+                >
+                  <Trash2 size={17} aria-hidden="true" />
+                </button>
+              </div>
+            );
+          })}
+          <button
+            className="teacher-quiet"
+            type="button"
+            disabled={disabled}
+            onClick={() =>
+              onChange(exactDay, [
+                ...(hours[exactDay] ?? []),
+                { start: 600, end: 690 },
+              ])
+            }
+          >
+            <Plus size={15} aria-hidden="true" />
+            Add a time window
+          </button>
         </div>
       ) : null}
       <div
@@ -1362,11 +1328,12 @@ export function WeeklyTimetable({
               {choices ? (
                 <div className="teacher-slot-menu__hours">
                   {/* Exactly, to the minute, as hours off always could be. */}
-                  <div className="teacher-form teacher-slot-menu__times">
-                    <input aria-invalid={timesError ? true : undefined} aria-label="From" onChange={(event) => { setTimesError(""); setTimes({ ...times, from: event.target.value }); }} type="time" value={times.from} />
-                    <span aria-hidden="true">–</span>
-                    <input aria-invalid={timesError ? true : undefined} aria-label="Until" onChange={(event) => { setTimesError(""); setTimes({ ...times, until: event.target.value }); }} type="time" value={times.until} />
-                  </div>
+                  <TimeSlider
+                    invalid={Boolean(timesError)}
+                    labels={["From", "Until"]}
+                    onChange={([from, until]) => { setTimesError(""); setTimes({ from, until }); }}
+                    times={[times.from, times.until]}
+                  />
                   {timesError ? <p className="teacher-inline-error teacher-slot-menu__error" role="alert">{timesError}</p> : null}
                   {/* What extra hours at these times give a student; also the chip's description. */}
                   {starts ? (

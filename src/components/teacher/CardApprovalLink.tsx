@@ -42,13 +42,13 @@ export function OwedLessonChoices({ choices, ticked, busy, onToggle }: { choices
           <li key={lesson.id}>
             <button
               aria-checked={checked}
-              className={`paid-tick teacher-card-link__choice${checked ? " is-checked" : ""}`}
+              className={`tick teacher-card-link__choice${checked ? " is-checked" : ""}`}
               disabled={busy}
               role="checkbox"
               type="button"
               onClick={() => onToggle(lesson.id)}
             >
-              <span aria-hidden="true" className="paid-tick__dab">{checked ? <Check size={13} strokeWidth={3.4} /> : null}</span>
+              <span aria-hidden="true" className="tick__dab">{checked ? <Check size={13} strokeWidth={3.4} /> : null}</span>
               <span className="teacher-card-link__when">{formatShortDay(lesson.startAt)}, {formatSlotTime(lesson.startAt)}</span>
               <b>{formatMoneyCents(lesson.amountCents)}</b>
             </button>

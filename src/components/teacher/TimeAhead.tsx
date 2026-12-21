@@ -14,9 +14,12 @@ import {
   type OnlineOnlyPeriod,
   type StretchClash,
 } from "@/lib/admin-api";
-import { formatShortDay, formatSlotTime } from "@/lib/booking-api";
+import { formatShortDay, formatSlotTime, portoDateKey } from "@/lib/booking-api";
 import { onlineOnlyLabel, shiftDate, shortDateLabel, timeAhead, timeOffClashes } from "@/lib/teacher-calendar";
 import { BookedLessonCard } from "@/components/teacher/BookedLessonCard";
+import { CancelEdit } from "@/components/teacher/EditControls";
+import { MonthDays, monthStart } from "@/components/teacher/MonthDays";
+import { Segmented } from "@/components/Segmented";
 import { IN_PERSON } from "@/lib/tutor";
 
 /** Single dates shown, beyond which `And 3 more later on` stands for the rest.
@@ -58,8 +61,9 @@ function formatWaitlistPreference(entry: AdminWaitlistEntry) {
  * - `Clashes`: booked lessons that clash with time off or online-only hours.
  * - `Coming up`: every date she has set ahead, once and in date order. A run
  *   she added here (holidays, online-only dates) also carries the bin that
- *   takes it away; `Add time off` opens the form in place, with its clash
- *   preview (`Keep them` / `Cancel them`).
+ *   takes it away; `Add time off` opens a month in place, where she paints
+ *   the days (21 December 2026, Dan: something cleverer than two date boxes),
+ *   and any lessons already booked then ask `Keep them` / `Cancel them`.
  * - `Waitlist`, while anyone is waiting for an opening.
  */
 export function TimeAhead({
@@ -98,8 +102,9 @@ export function TimeAhead({
 }) {
   const [formOpen, setFormOpen] = useState(false);
   const [kind, setKind] = useState<"closed" | "online_only">("closed");
-  const [fromDate, setFromDate] = useState(today);
-  const [untilDate, setUntilDate] = useState(shiftDate(today, 3));
+  const [month, setMonth] = useState(monthStart(today));
+  const [fromDate, setFromDate] = useState("");
+  const [untilDate, setUntilDate] = useState("");
   const [note, setNote] = useState("");
   const [cancelMessage, setCancelMessage] = useState("");
   const [previewClashes, setPreviewClashes] = useState<StretchClash[] | null>(null);
@@ -133,6 +138,13 @@ export function TimeAhead({
     };
   }, [exceptions, onlineOnly, stretches, today, interval, weekStart]);
 
+  const days = fromDate ? Math.round((Date.parse(untilDate) - Date.parse(fromDate)) / 86_400_000) + 1 : 0;
+  // Said as she paints; the Worker's own list is what she then answers.
+  const booked = fromDate ? bookings.filter((booking) => {
+    const date = portoDateKey(new Date(booking.starts_at));
+    return booking.status === "confirmed" && fromDate <= date && date <= untilDate && (kind === "closed" || booking.location === "porto");
+  }).length : 0;
+
   function resetForm() {
     setFormOpen(false);
     setPreviewClashes(null);
@@ -142,13 +154,9 @@ export function TimeAhead({
   }
 
   async function checkOrSaveStretch() {
-    if (busy) return;
+    if (busy || !fromDate) return;
     setError("");
     setStatus("");
-    if (!fromDate || !untilDate || untilDate < fromDate) {
-      setError("Choose an end date on or after the start date.");
-      return;
-    }
     setBusy(true);
     try {
       const preview = await previewStretch(token, {
@@ -193,7 +201,7 @@ export function TimeAhead({
       resetForm();
       onStretchesChanged(result.cancelled.length > 0);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "That date stretch couldn’t be saved.");
+      setError(caught instanceof Error ? caught.message : "Those dates couldn’t be saved.");
     } finally {
       setBusy(false);
     }
@@ -209,7 +217,7 @@ export function TimeAhead({
       setStatus(`${stretchDates(stretch.from_date, stretch.until_date)} removed.`);
       onStretchesChanged(false);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "That date stretch couldn’t be removed.");
+      setError(caught instanceof Error ? caught.message : "Those dates couldn’t be removed.");
     } finally {
       setRemovingId("");
     }
@@ -249,8 +257,9 @@ export function TimeAhead({
             <button
               className="teacher-quiet"
               onClick={() => {
-                setFromDate(today);
-                setUntilDate(shiftDate(today, 3));
+                setMonth(monthStart(today));
+                setFromDate("");
+                setUntilDate("");
                 setPreviewClashes(null);
                 setError("");
                 setStatus("");
@@ -282,136 +291,112 @@ export function TimeAhead({
               void checkOrSaveStretch();
             }}
           >
-            <fieldset className="teacher-manual-choice">
-              <legend>Type</legend>
-              <div className={`segmented${kind === "online_only" ? " segmented--second" : ""}`}>
-                <span aria-hidden="true" className="segmented__thumb" />
-                {([["closed", "Time off"], ["online_only", "Online only"]] as const).map(([value, label]) => (
-                  <label className={kind === value ? "is-active" : ""} key={value}>
-                    <input
-                      checked={kind === value}
-                      disabled={busy}
-                      name="teacher-stretch-kind"
-                      onChange={() => {
-                        setKind(value);
-                        setPreviewClashes(null);
-                      }}
-                      type="radio"
-                      value={value}
-                    />
-                    {label}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-
-            <div className="teacher-stretch-form__dates">
-              <label>
-                <span>From</span>
-                <input
-                  disabled={busy}
-                  min={today}
-                  onChange={(event) => {
-                    const next = event.target.value;
-                    setFromDate(next);
-                    if (untilDate < next) setUntilDate(next);
-                    setPreviewClashes(null);
-                  }}
-                  required
-                  type="date"
-                  value={fromDate}
-                />
-              </label>
-              <label>
-                <span>Until</span>
-                <input
-                  disabled={busy}
-                  min={fromDate || today}
-                  onChange={(event) => {
-                    setUntilDate(event.target.value);
-                    setPreviewClashes(null);
-                  }}
-                  required
-                  type="date"
-                  value={untilDate}
-                />
-              </label>
-              <label className="teacher-stretch-form__note">
-                <span>Note <span className="teacher-field-optional">(optional)</span></span>
-                <input
-                  disabled={busy}
-                  maxLength={140}
-                  onChange={(event) => setNote(event.target.value)}
-                  placeholder={kind === "closed" ? "Holiday" : "Away from Porto"}
-                  type="text"
-                  value={note}
-                />
-              </label>
-            </div>
-
-            {previewClashes ? (
-              <div className="teacher-stretch-clashes" role="region" aria-label="Lessons during these dates">
-                <p className="teacher-hours-warning__lead">
-                  <AlertCircle size={16} aria-hidden="true" />
-                  {previewClashes.length === 1
-                    ? `1 ${kind === "online_only" ? "in-Porto " : ""}lesson is already booked during these dates.`
-                    : `${previewClashes.length} ${kind === "online_only" ? "in-Porto " : ""}lessons are already booked during these dates.`}
+            <div className="teacher-stretch-form__layout">
+              <MonthDays
+                disabled={busy}
+                earliestMonth={monthStart(today)}
+                from={fromDate}
+                gridClass={kind === "closed" ? "is-off" : "is-online"}
+                id="teacher-stretch-month"
+                min={today}
+                month={month}
+                onMonth={setMonth}
+                onPaint={(from, until) => {
+                  setFromDate(from);
+                  setUntilDate(until);
+                  setPreviewClashes(null);
+                }}
+                today={today}
+                until={untilDate}
+              />
+              <div className="teacher-stretch-form__side">
+                <p aria-live="polite" className="teacher-stretch-form__when">
+                  {fromDate ? <>
+                    <strong>{stretchDates(fromDate, untilDate)}</strong>
+                    <span>{[days > 1 ? `${days} days` : "", booked && !previewClashes ? `${booked} ${kind === "closed" ? "" : "in-Porto "}${booked === 1 ? "lesson" : "lessons"} booked` : ""].filter(Boolean).join(" · ")}</span>
+                  </> : "Tap or drag across the days"}
                 </p>
-                <ul className="booking-payment-facts">
-                  {previewClashes.map((clash) => (
-                    <li key={clash.id}>
-                      <strong>{clash.studentName}</strong> · {formatShortDay(clash.startsAt)}, {formatSlotTime(clash.startsAt)}–{formatSlotTime(clash.endsAt)}
-                    </li>
-                  ))}
-                </ul>
-                <label className="teacher-stretch-form__cancel-msg">
-                  <span>Cancellation message <span className="teacher-field-optional">(if cancelling, optional)</span></span>
-                  <textarea
+                <Segmented
+                  disabled={busy}
+                  hideLegend
+                  legend="Type"
+                  onChange={(value) => {
+                    setKind(value);
+                    setPreviewClashes(null);
+                  }}
+                  options={[["closed", "Time off"], ["online_only", "Online only"]]}
+                  value={kind}
+                />
+                <label>
+                  <span>Note <span className="teacher-field-optional">(optional)</span></span>
+                  <input
                     disabled={busy}
-                    maxLength={1000}
-                    onChange={(event) => setCancelMessage(event.target.value)}
-                    placeholder="I’ll be away on these dates. Shall we find another time?"
-                    rows={2}
-                    value={cancelMessage}
+                    maxLength={140}
+                    onChange={(event) => setNote(event.target.value)}
+                    placeholder={kind === "closed" ? "Holiday" : "Away from Porto"}
+                    type="text"
+                    value={note}
                   />
                 </label>
-                <div className="teacher-dialog-actions">
-                  <button
-                    className="button button--blue button--compact"
-                    disabled={busy}
-                    onClick={() => void commitStretch("keep")}
-                    type="button"
-                  >
-                    {busy ? "Saving…" : "Keep them"}
-                  </button>
-                  <button
-                    className="button button--coral button--compact"
-                    disabled={busy}
-                    onClick={() => void commitStretch("cancel")}
-                    type="button"
-                  >
-                    {busy ? "Cancelling…" : "Cancel them"}
-                  </button>
-                  <button
-                    className="button button--outline button--compact"
-                    disabled={busy}
-                    onClick={resetForm}
-                    type="button"
-                  >
-                    Back
-                  </button>
-                </div>
+
+                {previewClashes ? (
+                  <div className="teacher-stretch-clashes" role="region" aria-label="Lessons during these dates">
+                    <p className="teacher-hours-warning__lead">
+                      <AlertCircle size={16} aria-hidden="true" />
+                      {previewClashes.length === 1
+                        ? `1 ${kind === "online_only" ? "in-Porto " : ""}lesson is already booked during these dates.`
+                        : `${previewClashes.length} ${kind === "online_only" ? "in-Porto " : ""}lessons are already booked during these dates.`}
+                    </p>
+                    <ul className="booking-payment-facts">
+                      {previewClashes.map((clash) => (
+                        <li key={clash.id}>
+                          <strong>{clash.studentName}</strong> · {formatShortDay(clash.startsAt)}, {formatSlotTime(clash.startsAt)}–{formatSlotTime(clash.endsAt)}
+                        </li>
+                      ))}
+                    </ul>
+                    <label className="teacher-stretch-form__cancel-msg">
+                      <span>Cancellation message <span className="teacher-field-optional">(if cancelling, optional)</span></span>
+                      <textarea
+                        disabled={busy}
+                        maxLength={1000}
+                        onChange={(event) => setCancelMessage(event.target.value)}
+                        placeholder="I’ll be away on these dates. Shall we find another time?"
+                        rows={2}
+                        value={cancelMessage}
+                      />
+                    </label>
+                    <div className="teacher-dialog-actions">
+                      <button
+                        className="button button--blue button--compact"
+                        disabled={busy}
+                        onClick={() => void commitStretch("keep")}
+                        type="button"
+                      >
+                        {busy ? "Saving…" : "Keep them"}
+                      </button>
+                      <button
+                        className="button button--coral button--compact"
+                        disabled={busy}
+                        onClick={() => void commitStretch("cancel")}
+                        type="button"
+                      >
+                        {busy ? "Cancelling…" : "Cancel them"}
+                      </button>
+                      <CancelEdit disabled={busy} label="Close" onCancel={resetForm} />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="teacher-dialog-actions">
+                    <button className="button button--coral button--compact" disabled={busy || !fromDate} type="submit">
+                      {busy ? "Checking…" : kind === "closed" ? "Add time off" : "Add online-only days"}
+                    </button>
+                    <button className="button button--outline button--compact" disabled={busy} onClick={resetForm} type="button">
+                      Cancel
+                    </button>
+                  </div>
+                )}
               </div>
-            ) : (
-              <div className="teacher-dialog-actions">
-                <button className="button button--coral button--compact" disabled={busy} type="submit">
-                  {busy ? "Checking…" : kind === "closed" ? "Add time off" : "Add online-only dates"}
-                </button>
-                <button className="button button--outline button--compact" disabled={busy} onClick={resetForm} type="button">
-                  Cancel
-                </button>
-              </div>
-            )}
+            </div>
           </form>
         ) : null}
 

@@ -2393,18 +2393,6 @@ textarea,
 }
 
 /* Read and focused, but not drawn. */
-/* A list opens the device's own menu and wears the site's arrow, clear of its
-   field's edge. Named from the root, so a form's own field style never undoes it. */
-:root body select {
-  appearance: none;
-  padding-right: 2.2rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a3169' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-position: right 0.8rem center;
-  background-repeat: no-repeat;
-  background-size: 0.85rem;
-  cursor: pointer;
-}
-
 .visually-hidden {
   position: absolute;
   width: 1px;

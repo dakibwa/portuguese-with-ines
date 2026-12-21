@@ -2,6 +2,7 @@
 
 import { LANGUAGE_CODE, TUTOR_TIME_ZONE } from "@/lib/tutor";
 import { useEffect, useRef, useState } from "react";
+import { Choice } from "@/components/Choice";
 import { fetchTranslationsToReview, reviewTranslation, type AdminTranslation, type TranslationStatus } from "@/lib/admin-api";
 import { readSession } from "@/lib/auth-api";
 import { forgetTranslations } from "@/lib/expression-translations-api";
@@ -58,13 +59,12 @@ export function TranslationsReview({ token, initialPending }: { token: string; i
           {pendingCount ? <span className="teacher-translations__count" aria-label={`${pendingCount} waiting`}>{pendingCount}</span> : null}
         </h2>
         {rows && !rows.length ? <p className="teacher-expressions__hint">{status === "pending" ? "None just now." : status === "approved" ? "No approved translations yet." : "No rejected translations."}</p> : null}
-        <div className="teacher-form teacher-translations__filter"><label><span className="visually-hidden">Show</span>
-          <select value={status} onChange={(event) => { setError(""); setNotice(""); setStatus(event.target.value as TranslationStatus); }}>
-            <option value="pending">Waiting for you</option>
-            <option value="approved">Approved</option>
-            <option value="rejected">Rejected</option>
-          </select>
-        </label></div>
+        <div className="teacher-translations__filter"><Choice
+          label="Show"
+          onChange={(value) => { setError(""); setNotice(""); setStatus(value); }}
+          options={[["pending", "Waiting for you"], ["approved", "Approved"], ["rejected", "Rejected"]]}
+          value={status}
+        /></div>
       </div>
       {notice ? <p className="teacher-inline-success" role="status">{notice}</p> : null}
       {error ? <div className="teacher-inline-error" role="alert"><p>{error}</p><button className="button button--outline button--small" disabled={busy} onClick={() => { setError(""); setAttempt((value) => value + 1); }} type="button">Reload</button></div> : null}

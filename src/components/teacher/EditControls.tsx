@@ -40,6 +40,6 @@ export function EditActions({ busy, saveLabel = "Save", saveDisabled, onCancel }
 }
 
 /** The quiet cross that closes whatever is open in place, changing nothing. */
-export function CancelEdit({ disabled, onCancel }: { disabled?: boolean; onCancel: () => void }) {
-  return <button aria-label="Cancel" className="teacher-pencil" disabled={disabled} onClick={onCancel} title="Cancel" type="button"><X size={15} strokeWidth={2.4} aria-hidden="true" /></button>;
+export function CancelEdit({ disabled, label = "Cancel", onCancel }: { disabled?: boolean; label?: string; onCancel: () => void }) {
+  return <button aria-label={label} className="teacher-pencil" disabled={disabled} onClick={onCancel} title={label} type="button"><X size={15} strokeWidth={2.4} aria-hidden="true" /></button>;
 }

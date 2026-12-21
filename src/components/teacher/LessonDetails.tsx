@@ -47,7 +47,8 @@ import { lockPageScroll } from "@/lib/scroll-lock";
 import { useDialogBackdrop } from "@/lib/dialog-backdrop";
 import { TeacherHomework } from "@/components/homework/lazy";
 import { EditActions, EditValue } from "@/components/teacher/EditControls";
-import { PaidTick } from "@/components/teacher/PaidTick";
+import { LessonDatePicker } from "@/components/teacher/LessonDatePicker";
+import { Tick } from "@/components/Tick";
 import { CardApprovalLink } from "@/components/teacher/CardApprovalLink";
 import { priceFor, standardTrialPrice } from "@/components/teacher/StudentPrice";
 import { LessonPrice } from "@/components/teacher/LessonPrice";
@@ -308,7 +309,6 @@ export function LessonDetails({
     .filter(lesson => lesson.series_id === booking.series_id && lesson.status === "confirmed" && Date.parse(lesson.starts_at) > now.getTime())
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at)) : [];
   const [prep, setPrep] = useState<StudentNotes | null>(null);
-  const [suggestions, setSuggestions] = useState<string[] | null>(null);
   const type = booking.lesson_type_id === "trial" ? "trial" : length;
   useEffect(() => {
     const id = booking.student_id;
@@ -321,18 +321,6 @@ export function LessonDetails({
   }, [booking.student_id, action, toCome, token]);
   const previousNote = prep?.lessons.filter((lesson) => lesson.notes && lesson.lessonAt < booking.starts_at)
     .sort((a, b) => b.lessonAt.localeCompare(a.lessonAt))[0];
-  useEffect(() => {
-    if (!date || !toCome || action !== "change") return;
-    const controller = new AbortController();
-    setSuggestions(null);
-    void fetchAvailability(type, date, date, controller.signal, { session: token, teacher: true, location: place })
-      .then((reply) => {
-        if (controller.signal.aborted || readSession() !== token) return;
-        const times = (reply.slotsByDate[date] ?? []).map((slot) => formatSlotTime(slot.startAt));
-        setSuggestions(times);
-      }).catch(() => { if (!controller.signal.aborted) setSuggestions(null); });
-    return () => controller.abort();
-  }, [date, place, type, token, toCome, action]);
   const earlier = toCome ? upcomingRun.filter(lesson => lesson.starts_at < booking.starts_at) : [];
   const later = booking.series_id ? (weekly ?? [])
     .filter(lesson => lesson.series_id === booking.series_id && lesson.status === "confirmed" && lesson.starts_at >= booking.starts_at)
@@ -887,7 +875,7 @@ export function LessonDetails({
   const recordBlock = tickable || (booking.status !== "cancelled" && (canMarkAttendance || noShowLater)) ? (
     <div className="teacher-lesson-record">
       {tickable ? (
-        <PaidTick
+        <Tick
           plain={inline}
           checked={ticked}
           disabled={busy || locked || editingPrice}
@@ -910,7 +898,7 @@ export function LessonDetails({
               setBusy(false);
             }
           }}
-        />
+        >Already paid</Tick>
       ) : null}
       {booking.status !== "cancelled" && (canMarkAttendance || noShowLater) ? (
         <div className="teacher-no-show">
@@ -919,12 +907,12 @@ export function LessonDetails({
           <button
             aria-describedby={noShowLater ? noShowHintId : undefined}
             aria-label={noShow ? "Undo no-show" : "Mark no-show"}
-            className={`paid-tick ${inline ? "paid-tick--plain" : "paid-tick--action"}${noShow ? " is-checked" : ""}`}
+            className={`tick ${inline ? "tick--plain" : "tick--action"}${noShow ? " is-checked" : ""}`}
             type="button"
             disabled={busy || !canMarkAttendance || locked}
             onClick={() => setAction("no-show")}
           >
-            <span aria-hidden="true" className="paid-tick__dab">
+            <span aria-hidden="true" className="tick__dab">
               {inline ? noShow ? <Check size={13} strokeWidth={3.4} /> : null : <UserX size={13} strokeWidth={2.6} />}
             </span>
             No-show
@@ -1283,31 +1271,20 @@ export function LessonDetails({
                   onChange={(scope) => setFollowing(scope === "following")}
                 />
               ) : null}
-              <label>
-                <span>Date</span>
-                <input
-                  type="date"
-                  required
-                  disabled={busy}
-                  value={date}
-                  onChange={(event) => setDate(event.target.value)}
-                />
-              </label>
-              <label>
-                <span>Time in {TUTOR_CITY}</span>
-                <input
-                  type="time"
-                  required
-                  disabled={busy}
-                  value={time}
-                  onChange={(event) => setTime(event.target.value)}
-                />
-              </label>
-              {toCome && date && suggestions && <div className="teacher-suggested" aria-label="Suggested times">
-                <b>{suggestions.length ? "Free times on this date" : "No other times showing"}</b>
-                {suggestions.map((value) => <button key={value} disabled={busy} type="button"
-                  aria-pressed={time === value} onClick={() => setTime(value)}>{value}</button>)}
-              </div>}
+              <LessonDatePicker
+                date={date}
+                disabled={busy}
+                idPrefix={`teacher-change-${ids}`}
+                lessonType={type}
+                location={place}
+                moving
+                onChange={(when) => {
+                  setDate(when.date);
+                  if (when.time) setTime(when.time);
+                }}
+                time={time}
+                token={token}
+              />
               {lengthOffered ? (
                 // Each length with what this student pays for it, as her lesson form shows them.
                 <fieldset className="teacher-manual-choice">

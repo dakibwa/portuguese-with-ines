@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { AssetMark } from "@/components/BrandMarks";
 import { AccountMenu, AccountSignature, type AccountSection } from "@/components/AccountMenu";
+import { Choice } from "@/components/Choice";
 import { CalendarBookingPrompt } from "@/components/CalendarBookingPrompt";
 import { CHARGED_EACH, CHARGED_IT, FeeFacts } from "@/components/FeeFacts";
 import { deferred } from "@/lib/deferred";
@@ -4963,11 +4964,11 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
             {noFreeTimes ? (
               <div className="booking-waitlist">
                 <div className="booking-waitlist__row">
-                  <p className="booking-state-note">No free times in these weeks. I can email you if a time opens.</p>
+                  <p className="booking-state-note">No free times in these weeks.</p>
                   {waitlistJoined && waitlistJoined.lessonTypeId === lessonType?.id ? (
                     <span className="booking-waitlist__joined" role="status">
                       <CheckCircle2 size={15} aria-hidden="true" />
-                      We&rsquo;ll email you if a time opens.
+                      I&rsquo;ll email you if a time opens.
                       <button
                         className="teacher-quiet"
                         disabled={waitlistBusy}
@@ -4993,47 +4994,46 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                 </div>
                 {waitlistOpen && !(waitlistJoined && waitlistJoined.lessonTypeId === lessonType?.id) ? (
                   <form className="booking-waitlist__form" onSubmit={(event) => void submitWaitlist(event)}>
-                    {!student ? (
-                      <div className="booking-waitlist__fields">
-                        <label>
-                          <span>Email</span>
-                          <input
-                            autoComplete="email"
-                            disabled={waitlistBusy}
-                            onChange={(event) => setWaitlistEmail(event.target.value)}
-                            placeholder="you@example.com"
-                            required
-                            type="email"
-                            value={waitlistEmail}
-                          />
-                        </label>
-                        <label>
-                          <span>Your name <small>(optional)</small></span>
-                          <input
-                            autoComplete="name"
-                            disabled={waitlistBusy}
-                            maxLength={120}
-                            onChange={(event) => setWaitlistName(event.target.value)}
-                            type="text"
-                            value={waitlistName}
-                          />
-                        </label>
-                      </div>
-                    ) : null}
-                    <div className="booking-waitlist__controls">
-                      <label className="booking-waitlist__window">
+                    <div className="booking-waitlist__fields">
+                      {!student ? (
+                        <>
+                          <label>
+                            <span>Email</span>
+                            <input
+                              autoComplete="email"
+                              disabled={waitlistBusy}
+                              onChange={(event) => setWaitlistEmail(event.target.value)}
+                              placeholder="you@example.com"
+                              required
+                              type="email"
+                              value={waitlistEmail}
+                            />
+                          </label>
+                          <label>
+                            <span>Your name <small>(optional)</small></span>
+                            <input
+                              autoComplete="name"
+                              disabled={waitlistBusy}
+                              maxLength={120}
+                              onChange={(event) => setWaitlistName(event.target.value)}
+                              type="text"
+                              value={waitlistName}
+                            />
+                          </label>
+                        </>
+                      ) : null}
+                      <label>
                         <span>Preferred time</span>
-                        <select
+                        <Choice
                           disabled={waitlistBusy}
-                          onChange={(event) => setWaitlistWindow(event.target.value as "any" | "morning" | "afternoon" | "evening")}
+                          label="Preferred time"
+                          onChange={setWaitlistWindow}
+                          options={[["any", "Any time of day"], ["morning", "Mornings"], ["afternoon", "Afternoons"], ["evening", "Evenings"]]}
                           value={waitlistWindow}
-                        >
-                          <option value="any">Any time of day</option>
-                          <option value="morning">Mornings</option>
-                          <option value="afternoon">Afternoons</option>
-                          <option value="evening">Evenings</option>
-                        </select>
+                        />
                       </label>
+                    </div>
+                    <div className="booking-waitlist__controls">
                       <button className="button button--blue button--small" disabled={waitlistBusy} type="submit">
                         {waitlistBusy ? "Saving…" : "Notify me"}
                       </button>

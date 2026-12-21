@@ -9,7 +9,7 @@ import { useLiveSiteConfig } from "@/lib/live-config";
 import { priceFor, standardTrialPrice } from "@/components/teacher/StudentPrice";
 import { dateLabel } from "@/lib/teacher-calendar";
 import { LessonDatePicker } from "@/components/teacher/LessonDatePicker";
-import { PaidTick } from "@/components/teacher/PaidTick";
+import { Tick } from "@/components/Tick";
 
 type Repeat = "once" | 4 | 6 | 8 | "open";
 
@@ -104,7 +104,7 @@ export function LessonForm({
   const [busy, setBusyState] = useState(false);
   const [availabilityRefresh, setAvailabilityRefresh] = useState(0);
   const [error, setError] = useState("");
-  const tick = tickable ? <PaidTick checked={paid} disabled={busy} onChange={setPaid} /> : null;
+  const tick = tickable ? <Tick checked={paid} disabled={busy} onChange={setPaid}>Already paid</Tick> : null;
   const setBusy = (value: boolean) => {
     setBusyState(value);
     onBusy?.(value);
@@ -131,7 +131,7 @@ export function LessonForm({
   return (
     <>
       <form
-        className={`teacher-form teacher-manual-form${past ? " teacher-manual-form--past" : ""}`}
+        className="teacher-form teacher-manual-form"
         onSubmit={async (event) => {
           event.preventDefault();
           if (busy || !startAt) return;
@@ -225,11 +225,22 @@ export function LessonForm({
               ))}
             </div>
           </fieldset>
-          {/* A lesson already had needs only its length and place, then adding. */}
-          {past ? <>{tick}{submit}</> : null}
+        </div>
+        <LessonDatePicker
+          token={token}
+          date={lesson.date}
+          disabled={busy}
+          idPrefix={`${idPrefix}-date`}
+          lessonType={lesson.lessonType}
+          onChange={({ date: day, time: at, startAt: exact = "" }) => setLesson(current => ({ ...current, date: day, time: at ?? (current.time || empty.time), startAt: exact }))}
+          refresh={availabilityRefresh}
+          startAt={lesson.startAt}
+          time={lesson.time}
+        />
+        {past ? null : <div className="teacher-manual-settings">
           {/* A student she sees every week is set up once, as a student books a
               weekly slot (12 October 2026, Dan). A trial is one first lesson. */}
-          {lesson.lessonType !== "trial" && !past ? (
+          {lesson.lessonType !== "trial" ? (
             <fieldset className="teacher-manual-choice">
               <legend>How often</legend>
               <div className={`segmented${lesson.repeat === "once" ? "" : " segmented--second"}`}>
@@ -276,19 +287,9 @@ export function LessonForm({
               </div>
             </fieldset>
           ) : null}
-        </div>
-        <LessonDatePicker
-          token={token}
-          date={lesson.date}
-          disabled={busy}
-          idPrefix={`${idPrefix}-date`}
-          lessonType={lesson.lessonType}
-          onChange={choice => setLesson(current => ({ ...current, ...choice, startAt: choice.startAt ?? "" }))}
-          refresh={availabilityRefresh}
-          startAt={lesson.startAt}
-          time={lesson.time}
-        />
-        {past ? null : <>{tick}{submit}</>}
+        </div>}
+        {tick}
+        {submit}
       </form>
       {error ? (
         <p className="teacher-inline-error" role="alert">
