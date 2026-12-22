@@ -121,10 +121,6 @@
   gap: 0.3rem;
 }
 
-.booking-workflow-sign-in:focus {
-  outline: none;
-}
-
 .booking-workflow-sign-in > .auth-panel {
   max-width: none;
   margin: 0;
@@ -455,11 +451,6 @@
 /* With nothing to show but its unseen title, the head takes no row. */
 .booking-bar__head--quiet {
   display: contents;
-}
-
-.booking-bar__head h2:focus,
-.booking-bar__choices:focus {
-  outline: none;
 }
 
 /* Adding a lesson or changing one: the lessons so far, and the way back. */
@@ -1115,10 +1106,6 @@
 
 .lesson-overview__header .eyebrow {
   margin: 0;
-}
-
-.lesson-overview__header h2:focus {
-  outline: none;
 }
 
 /* On the card's own colour, as everything around it is (9 October 2026, at
@@ -2258,10 +2245,6 @@ p.lesson-when > span {
   rotate: -10deg;
 }
 
-.account-card:focus {
-  outline: none;
-}
-
 .account-card__head {
   position: relative;
   z-index: 3;
@@ -2440,6 +2423,10 @@ p.lesson-when > span {
 .booking-state-note {
   margin-bottom: 1rem;
   font-size: 0.92rem;
+}
+
+.booking-confirmation-summary > .booking-state-note:last-child {
+  margin-bottom: 0;
 }
 
 /* A teacher who is also a student, on Your lessons: the way back to the
@@ -3030,13 +3017,16 @@ p.lesson-when > span {
 /*
  * Google's button is Google's. What is ours is the frame around it, white
  * and cut to her corner shape, which is as far as this can go without
- * breaking the sign-in itself.
+ * breaking the sign-in itself. Theirs stops at 400px, so the frame stops
+ * there too: white beyond it looks like the button and ignores a press.
  */
 .google-signin__frame {
   display: flex;
   overflow: hidden;
   justify-content: center;
+  width: min(100%, 408px);
   min-height: 46px;
+  margin-inline: auto;
   align-items: center;
   border-radius: var(--squiggle-thumb);
   background: white;
@@ -6186,8 +6176,6 @@ p.booking-alert,
    another" sits in a footer with the themes and notes' toggle. On a phone
    the reading opens beneath the sheet. On a wide card the painting and its
    examples sit beside the facts, above a footer spanning both columns. */
-/* The section holds the focus while "Paint another" paints (the reading is out of reach), with no ring of its own. */
-.student-expressions:focus { outline: none; }
 .student-expressions { position: relative; container: expressions / inline-size; width: 100%; min-width: 0; margin-top: 1.5rem; padding: var(--pad-card); border: 1px solid var(--rule); border-radius: var(--squiggle-panel); background: var(--sheet); }
 .expression-reading__note { margin: 0; font-size: 0.8rem; line-height: 1.6; text-wrap: balance; }
 .student-expressions > .expression-reading__note { text-align: center; }

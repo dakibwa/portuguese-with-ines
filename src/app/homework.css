@@ -140,7 +140,6 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
 .homework-step > * { width: 100%; }
 .homework-step__head { display: grid; justify-items: center; gap: 0.35rem; }
 .homework-step__head h4 { display: grid; justify-items: center; gap: 0.4rem; margin: 0; color: var(--ink); font: 400 clamp(1.9rem, 5.5cqi, 2.5rem)/1.15 var(--display); letter-spacing: -0.03em; text-align: center; text-wrap: balance; }
-.homework-step__head h4:focus { outline: 0; }
 .homework-step__mark { width: 2.75rem; height: 2.75rem; }
 .homework-step__back { position: absolute; top: 0.9rem; left: 0.9rem; min-height: 36px; padding: 0.4rem 0.85rem; }
 .homework-step__options { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.6rem 0.75rem; }

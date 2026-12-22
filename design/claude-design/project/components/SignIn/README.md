@@ -9,7 +9,7 @@ Almost there: the chosen lesson stays on the left while the card on the right cr
 - One `legend-label` name per field in `lavender-ink`, with no icon (`Your name`, `Email`, `Password`); the password hint sits small under its field (`At least 8 characters.`). NIF is optional and its placeholder says what it is for.
 - The final action is full width, and coral only as a booking’s last step (`keepCopy`). Everywhere else it is blue.
 - Under `Sign in`, the other ways in (`Email a link`, `Forgot password`) are lavender chips side by side (`.teacher-quiet`), never underlined words.
-- Google’s own button stands above the toggle in a white frame, with `or` beneath it, wherever `GOOGLE_CLIENT_ID` is set and it loads. The preview is without it.
+- Google’s own button stands above the toggle in a white frame, no wider than the 400px it can fill, with `or` beneath it, wherever `GOOGLE_CLIENT_ID` is set and it loads. The preview is without it.
 
 ## Write
 

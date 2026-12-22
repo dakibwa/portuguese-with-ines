@@ -235,6 +235,12 @@ p {
     0 0 0 2px var(--paper-light),
     0 0 0 5px var(--blue-deep);
 }
+/* A heading or panel the page itself hands the focus to is where reading
+   carries on. There is nothing there to press, so it wears no ring. */
+:where(:is(h1, h2, h3, h4, p, div, section, article, aside)[tabindex="-1"]):focus-visible {
+  outline: 0;
+  box-shadow: none;
+}
 /* A field's example, quiet but readable: never the browser's grey. */
 ::placeholder {
   color: var(--lavender-ink);
@@ -2120,10 +2126,6 @@ p {
 
 .faq-group__header h2 {
   scroll-margin-top: 1.25rem;
-}
-
-.faq-group__header h2:focus {
-  outline: none;
 }
 
 .faq-group__header {
