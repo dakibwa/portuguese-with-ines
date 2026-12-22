@@ -246,6 +246,8 @@ export function checkBloat(rootDir, limits = DEFAULT_LIMITS) {
         if (!/^\s+paths-ignore:/m.test(active)) errors.push(`${rel}: missing paths-ignore.`);
         if (!/^\s+cancel-in-progress:\s*true\b/m.test(active)) errors.push(`${rel}: preview workflow must set cancel-in-progress: true.`);
       }
+      // A tag can be moved to different code; these steps are handed the Cloudflare token.
+      for (const [, use] of active.matchAll(/\buses:\s*(\S+)/g)) if (!/^\.\/|@[0-9a-f]{40}$/.test(use)) errors.push(`${rel}: pin ${use} to a full commit SHA.`);
       for (const job of parseWorkflowJobs(raw)) {
         if (!/^\s+timeout-minutes:\s*\d+/m.test(job.headerText)) errors.push(`${rel}: job "${job.name}" is missing job-level timeout-minutes.`);
         for (let idx = 0; idx < job.steps.length; idx++) {
@@ -280,6 +282,9 @@ export function checkBloat(rootDir, limits = DEFAULT_LIMITS) {
       if (envName === "staging") {
         if (!Array.isArray(crons) || crons.length > 0) errors.push(`${rel}: env.staging must explicitly set "triggers": { "crons": [] }.`);
       } else checkList(`env.${envName}`, crons ?? []);
+    }
+    if (rel === "workers/booking/wrangler.jsonc" && [cfg, ...Object.values(cfg?.env ?? {})].some((c) => c?.preview_urls !== false)) {
+      errors.push(`${rel}: every environment must set "preview_urls": false; a preview runs old code on live bookings and payments.`);
     }
     if (rel === "workers/booking/wrangler.jsonc" && !prod.some((e) => cronMatchesDailyUtc(e, 3, 10))) {
       errors.push(`${rel}: production triggers.crons must hit 03:10 UTC daily.`);
