@@ -167,7 +167,7 @@ const DARK = {
 const darkRules = `.pwi-page{background:${DARK.page}!important}
 .pwi-card{background:${DARK.card}!important}
 .pwi-panel{background:${DARK.panel}!important}
-.pwi-join{background:${BRAND.paperLight}!important;color:${BRAND.ink}!important}
+.pwi-join,.pwi-main{background:${BRAND.paperLight}!important;color:${BRAND.ink}!important}
 .pwi-text{color:${DARK.text}!important}
 .pwi-h1,.pwi-date{color:${DARK.heading}!important}
 .pwi-label,.pwi-quiet{color:${DARK.label}!important}
@@ -325,12 +325,14 @@ function layout({ heading, preheader, intro, hero, heroNote, rows = [], callout,
           const above = index ? (rows[index - 1].title ? 10 : endsList ? 22 : fact && rows[index - 1].fact ? 8 : 14) : 0;
           const mark = dab(dabs++);
           if (fact) {
+            // Beside a call's button the line stands at its middle, and so does its dab.
+            const beside = link && meeting;
             const text = link
               ? withCall(richTogether(fact, "row") + (meeting ? "" : ` · ${escapeHtml(link)}`), meeting, link)
               : meeting ? meetLink(url, fact) : richTogether(fact, "row");
             return `
         <tr>
-          <td width="28" valign="top" style="width:28px;padding:${above + 4}px 0 0;line-height:0">${mark}</td>
+          <td width="28" valign="${beside ? "middle" : "top"}" style="width:28px;padding:${above + (beside ? 0 : 4)}px 0 0;line-height:0">${mark}</td>
           <td class="${valueClass}" valign="top" style="padding:${above}px 0 0;font:400 15px/1.5 ${SANS};color:${valueColour};overflow-wrap:anywhere">${text}</td>
         </tr>`;
           }
@@ -362,15 +364,16 @@ function layout({ heading, preheader, intro, hero, heroNote, rows = [], callout,
   const timeBlock = hour ? `<p class="pwi-text" style="margin:5px 0 0;font:700 18px/1.25 ${SANS};color:${BRAND.ink}">${escapeHtml(hour)}</p>${
     zone ? `<p class="pwi-text" style="margin:1px 0 0;font:400 14px/1.4 ${SANS};color:${BRAND.ink}">${escapeHtml(zone)}</p>` : ""
   }` : "";
+  // Coral only books or pays, as on the site; any other main button is blue.
   function button(item, secondary = false) {
     const quiet = secondary || item.secondary;
-    const colour = quiet ? BRAND.lavenderWash : BRAND.coralAction;
+    const colour = quiet ? BRAND.lavenderWash : item.coral ? BRAND.coralAction : BRAND.ink;
     const radius = quiet ? shape.alternate : shape.button;
     const ink = quiet ? BRAND.ink : BRAND.paperLight;
     const icon = safeMeetingLink(item.url) ? meetMark(!quiet) : "";
     return section(`<table class="pwi-btn-wrap" role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:separate">
           <tr><td bgcolor="${colour}" style="background:${colour};border-radius:${radius}" align="center">
-            <a class="pwi-btn${quiet ? " pwi-secondary" : ""}" href="${escapeHtml(item.url)}" style="display:block;padding:15px 30px;font:700 15px/1.2 ${SANS};color:${ink};text-decoration:none;border-radius:${radius}">${icon}${escapeHtml(item.label)}</a>
+            <a class="pwi-btn${quiet ? " pwi-secondary" : item.coral ? "" : " pwi-main"}" href="${escapeHtml(item.url)}" style="display:block;padding:15px 30px;font:700 15px/1.2 ${SANS};color:${ink};text-decoration:none;border-radius:${radius}">${icon}${escapeHtml(item.label)}</a>
           </td></tr>
         </table>`, { top: secondary ? 10 : 20, align: "center" });
   }
@@ -405,7 +408,8 @@ ${STYLE}${signOff?.phrase && signOff?.gloss ? idiomStyles() : ""}
 
       ${message?.body?.trim()
         ? section(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">
-          <tr><td style="border-left:4px solid ${BRAND.lavender};padding:2px 0 2px 18px;overflow-wrap:anywhere;word-break:break-word">
+          <tr><td width="28" valign="top" style="width:28px;padding:1px 0 0;line-height:0">${dab(1)}</td>
+          <td valign="top" style="overflow-wrap:anywhere;word-break:break-word">
             <p class="pwi-label" style="margin:0;${LABEL}">${escapeHtml(message.label)}</p>
             <p class="pwi-text" style="margin:8px 0 0;font:400 15px/1.65 ${SANS};color:${BRAND.ink}">${escapeRich(message.body)}</p>
           </td></tr>

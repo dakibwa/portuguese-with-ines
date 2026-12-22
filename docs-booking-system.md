@@ -1819,6 +1819,8 @@ than as one long scroll.
   amounts; under 480px margins tighten and the button fills the width. Inline
   styles alone still give the full light design, and every text has an
   explicit colour so a client that inverts backgrounds cannot leave it unreadable.
+- **Buttons.** Coral is for booking, paying and adding a card (`coral` on the
+  action), as on the site. Any other main button is blue, or cream in dark mode.
 - Customer emails lead with the date, time and lesson details where applicable.
   A single lesson with a valid Meet link puts joining first and keeps a separate
   button for changes. Account setup takes priority when needed. A weekly booking
