@@ -35,7 +35,7 @@ import { deferred } from "@/lib/deferred";
 import { holdFocus } from "@/lib/dialog-focus";
 
 /* Homework comes with its own code and stylesheet, fetched only when a
-   lesson's homework opens. Nothing opens it while features.homework is false. */
+   lesson's homework opens. Nothing opens it while homework is switched off. */
 const { Component: StudentHomework } = deferred(() => import("@/components/homework/StudentHomework").then((m) => m.StudentHomework), { waiting: "Loading…" });
 
 /** The two lengths a code from Inês can set a weekly price for. */

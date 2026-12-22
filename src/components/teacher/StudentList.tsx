@@ -9,7 +9,6 @@ import { StudentSetupRow, type StudentRowSelection } from "@/components/teacher/
 import type { AdminStudent } from "@/lib/admin-api";
 import { formatMoneyCents, formatShortDay } from "@/lib/booking-api";
 import { defaultStudentMark } from "@/lib/student-marks";
-import { HOMEWORK } from "@/lib/tutor";
 import { taughtGlanceLabel, type StudentWorkspaceRow, type studentWorkspace } from "@/lib/teacher-calendar";
 
 export type StudentOpenRequest = StudentRowSelection & { key: number };
@@ -20,7 +19,7 @@ type StudentFilter = "all" | "active" | "weekly" | "attention" | "dormant";
 function needsAttention(row: StudentWorkspaceRow) {
   return (
     row.items.length > 0 ||
-    (HOMEWORK && Boolean(row.student.homeworkToReview?.length)) ||
+    Boolean(row.student.homeworkToReview?.length) ||
     (!row.student.dormant && (row.progress.stage === "todo" || row.progress.openLessons > 0))
   );
 }
@@ -34,7 +33,7 @@ function rowStageHint(row: StudentWorkspaceRow): { label: string; owed?: boolean
     const what = item.kind === "first" ? "First lesson" : item.kind === "cancelled" ? "Cancelled" : "Lesson moved";
     return { label: `${what} · ${formatShortDay(item.booking.starts_at)}` };
   }
-  if (HOMEWORK && row.student.homeworkToReview?.length) return { label: "Homework to review" };
+  if (row.student.homeworkToReview?.length) return { label: "Homework to review" };
   if (row.student.dormant) return { label: "Dormant" };
   if (row.progress.openCents) return { label: `${formatMoneyCents(row.progress.openCents)} open`, owed: true };
   if (row.progress.stage === "todo") {

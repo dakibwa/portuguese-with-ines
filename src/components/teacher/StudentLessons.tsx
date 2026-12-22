@@ -9,7 +9,8 @@ import { PutBackButton } from "@/components/teacher/PutBack";
 import { addedByTeacher, canPutBack, paidByHand, setLessonPaid, type AdminBooking, type AdminSeries, type NoteHomework, type StudentNoteLesson } from "@/lib/admin-api";
 import { formatBookedLessonLabel, formatMoneyCents, formatSlotTime } from "@/lib/booking-api";
 import { WEEKDAYS, dateKey, dateLabel, minuteLabel, mondayOf, shiftDate, shortDateLabel, shownAsAdded } from "@/lib/teacher-calendar";
-import { HOMEWORK, IN_PERSON } from "@/lib/tutor";
+import { useLiveSiteConfig } from "@/lib/live-config";
+import { IN_PERSON } from "@/lib/tutor";
 
 /** A pause slides up to twelve weeks, or has no end date. Either way only Resume starts the run again. */
 const OPEN_PAUSE = 13;
@@ -199,6 +200,7 @@ export function StudentLessons({ bookings, series = [], notes, level, error, now
   const [runBusyId, setRunBusyId] = useState("");
   const [runError, setRunError] = useState<{ id: string; message: string } | null>(null);
   const [showEarlier, setShowEarlier] = useState(false);
+  const { homeworkOn } = useLiveSiteConfig();
   const listed = bookings ?? [];
   const upcoming = upcomingLessons(listed, now);
   const entries = upcomingEntries(upcoming, now);
@@ -257,7 +259,7 @@ export function StudentLessons({ bookings, series = [], notes, level, error, now
     const opened = Boolean(note) && openNotes === booking.id;
     const selected = selectedId === booking.id;
     const detailsId = `teacher-lesson-details-${booking.id}`;
-    const state = HOMEWORK && note ? homeworkState[note.homework] : "";
+    const state = homeworkOn && note ? homeworkState[note.homework] : "";
     const refund = cancelled && paidByHand(booking) && booking.payment_status !== "refunded" && selectedId !== booking.id;
     // Her own cancellation of a lesson still to come goes back from the row's end too, as a refund is recorded there.
     const putBack = cancelled && canPutBack(booking, now) && selectedId !== booking.id;

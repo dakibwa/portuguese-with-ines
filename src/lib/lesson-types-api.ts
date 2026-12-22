@@ -38,6 +38,7 @@ export type LessonTypesResponse = {
   contactEmail?: string;
   portoAddress?: string;
   expressionsOpenToStudents?: boolean;
+  homeworkOn?: boolean;
   expressionOfTheWeek?: ExpressionOfTheWeek | null;
 };
 
@@ -75,6 +76,7 @@ function validateLessonTypes(data: LessonTypesResponse) {
     (data.contactEmail !== undefined && typeof data.contactEmail !== "string") ||
     (data.portoAddress !== undefined && typeof data.portoAddress !== "string") ||
     (data.expressionsOpenToStudents !== undefined && typeof data.expressionsOpenToStudents !== "boolean") ||
+    (data.homeworkOn !== undefined && typeof data.homeworkOn !== "boolean") ||
     (data.expressionOfTheWeek !== undefined && data.expressionOfTheWeek !== null && (
       !isRecord(data.expressionOfTheWeek) ||
       typeof data.expressionOfTheWeek.id !== "string" ||

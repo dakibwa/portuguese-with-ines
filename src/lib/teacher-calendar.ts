@@ -670,8 +670,8 @@ export type NeedsYouItem =
 
 /** Students she set up with no email hold this in place of one; nothing is ever shown or sent to it. */
 const NO_EMAIL_YET = "no-email:";
-/** Homework waiting for her, while homework is offered at all: hidden, it has nothing to press. */
-const reviewsHomework = (student: AdminStudent) => tutor.features.homework && Boolean(student.homeworkToReview?.length);
+/** Homework waiting for her. Switched off, the Worker sends none. */
+const reviewsHomework = (student: AdminStudent) => Boolean(student.homeworkToReview?.length);
 
 /** A past lesson counts too; her students do not need a future booking to stay set up. */
 export const hasLessons = (student: AdminStudent) => Boolean(student.hasLessons || student.nextLessonAt || student.upcoming || student.weekly);

@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Camera, Sparkles, CheckCircle2, ChevronDown, Image as ImageIcon, Lock, PenLine, Plus, RotateCcw, Send, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { deleteTeacherHomework, HOMEWORK_PHOTO_LIMIT, prepareHomeworkPhoto, teacherHomeworkRequest, transcribeHomeworkPhotos, type HomeworkSheet, type TeacherHomeworkData, type HomeworkMark } from "@/lib/homework-api";
 import { readSession } from "@/lib/auth-api";
+import { useLeaveGuard } from "@/lib/leave-guard";
 import { Tick } from "@/components/Tick";
 import { AskFirst } from "@/components/teacher/EditControls";
 import { HomeworkSplat } from "./HomeworkArt";
@@ -74,46 +75,10 @@ export function TeacherHomework({ bookingId, token, onBusy }: { bookingId: strin
   useEffect(() => {
     if (moved.current) stepHeading.current?.focus({ preventScroll: true });
   }, [step, busy]);
-  useEffect(() => {
-    if (!unsaved && !busy) return;
-    const warn = (event: BeforeUnloadEvent) => { if (unsaved) event.preventDefault(); };
-    // Rows, tabs, the dialog backdrop and site links can all remove this editor
-    // without a document unload. Guard those exits before their handlers run.
-    const leave = (event: Event) => {
-      const target = event.target;
-      if (!(target instanceof Element) || editor.current?.contains(target)) return;
-      if (event.type === "click") {
-        const click = event as MouseEvent;
-        if (click.button !== 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return;
-        const link = target.closest<HTMLAnchorElement>("a[href]");
-        const button = target.closest("button");
-        const dialog = target instanceof HTMLDialogElement ? target : null;
-        const bounds = dialog?.getBoundingClientRect();
-        const backdrop = bounds && (click.clientX < bounds.left || click.clientX > bounds.right || click.clientY < bounds.top || click.clientY > bounds.bottom);
-        if (link) {
-          if (link.hasAttribute("download") || (link.target && link.target !== "_self")) return;
-          const url = new URL(link.href);
-          if (!/^https?:$/.test(url.protocol) || (url.pathname === location.pathname && url.search === location.search && url.hash)) return;
-        } else if (!button?.closest("[data-homework-exit]") && !backdrop) return;
-      }
-      if (event.type === "beforeinput" && !target.matches("input[data-homework-exit]")) return;
-      if (busy || !window.confirm("Leave without saving this homework draft?")) {
-        event.preventDefault(); event.stopImmediatePropagation();
-      } else {
-        setDraft(saved); setReviewMarks(null); setReviewed(false); setPhotos([]); setStep("what");
-      }
-    };
-    window.addEventListener("beforeunload", warn);
-    document.addEventListener("click", leave, true);
-    document.addEventListener("cancel", leave, true);
-    document.addEventListener("beforeinput", leave, true);
-    return () => {
-      window.removeEventListener("beforeunload", warn);
-      document.removeEventListener("click", leave, true);
-      document.removeEventListener("cancel", leave, true);
-      document.removeEventListener("beforeinput", leave, true);
-    };
-  }, [unsaved, busy, saved]);
+  useLeaveGuard(editor, {
+    unsaved, busy: Boolean(busy), question: "Leave without saving this homework draft?",
+    onLeave: () => { setDraft(saved); setReviewMarks(null); setReviewed(false); setPhotos([]); setStep("what"); },
+  });
 
   function edit(values: Partial<TeacherHomeworkData>) {
     if (!draft) return;

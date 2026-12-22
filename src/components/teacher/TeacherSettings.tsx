@@ -40,12 +40,14 @@ type SettingRow = {
 
 type ToggleKey =
   | "expressions_for_students"
+  | "homework_on"
   | "teacher_notifications_enabled"
   | "morning_briefing_enabled"
   | "monday_digest_enabled";
 
 const TOGGLES: { key: ToggleKey; label: string; detail: string }[] = [
   { key: "expressions_for_students", label: "Expressions", detail: "Shown to students" },
+  { key: "homework_on", label: "Homework & notes", detail: "Homework for students, and a profile of each one from your notes" },
   { key: "teacher_notifications_enabled", label: "Booking emails", detail: "When a lesson is booked, moved or cancelled" },
   { key: "morning_briefing_enabled", label: "Morning briefing", detail: "Your day’s lessons, on days you teach" },
   { key: "monday_digest_enabled", label: "Monday summary", detail: "The week ahead" },

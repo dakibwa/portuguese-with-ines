@@ -110,24 +110,43 @@ export async function takeBackHomework(token: string, id: string, updatedAt: str
   return data.progress;
 }
 
-/** Canvas normalises orientation and strips the photo's original metadata. */
-export async function prepareHomeworkPhoto(file: File): Promise<string> {
+async function openPhoto(file: File): Promise<ImageBitmap> {
   if (!file.type.startsWith("image/") || file.size > 20 * 1024 * 1024) throw new Error("Choose a photo smaller than 20 MB.");
   let bitmap: ImageBitmap;
   try { bitmap = await createImageBitmap(file); }
   catch { throw new Error("This photo format couldn’t be opened. Try a JPEG, PNG or a screenshot of the photo."); }
+  if (bitmap.width * bitmap.height > 64_000_000) { bitmap.close(); throw new Error("Choose a smaller photo."); }
+  return bitmap;
+}
+/** Canvas normalises orientation and strips the photo's original metadata. */
+function drawPhoto(bitmap: ImageBitmap, longest: number, quality: number) {
+  const scale = Math.min(1, longest / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("This photo couldn’t be opened. Try another one.");
+  context.fillStyle = "white"; context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", quality);
+}
+export async function prepareHomeworkPhoto(file: File): Promise<string> {
+  const bitmap = await openPhoto(file);
   try {
-    if (bitmap.width * bitmap.height > 64_000_000) throw new Error("Choose a smaller photo of the lesson notes.");
-    const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("This photo couldn’t be opened. Try another one.");
-    context.fillStyle = "white"; context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const data = canvas.toDataURL("image/jpeg", 0.86);
+    const data = drawPhoto(bitmap, 2000, 0.86);
     if (data.length > 2800000) throw new Error("This photo is too large. Crop it to just the lesson notes.");
     return data;
+  } finally { bitmap.close(); }
+}
+/** A photo kept with a student's notes, and the small one their list shows. */
+export async function prepareNotePhoto(file: File): Promise<{ photo: string; thumb: string }> {
+  const bitmap = await openPhoto(file);
+  try {
+    // One database row holds it, so a very detailed photo is drawn smaller.
+    for (const [longest, quality] of [[1600, 0.8], [1400, 0.7], [1000, 0.6]]) {
+      const photo = drawPhoto(bitmap, longest, quality);
+      if (photo.length <= 1400000) return { photo, thumb: drawPhoto(bitmap, 200, 0.7) };
+    }
+    throw new Error("This photo is too large. Crop it and try again.");
   } finally { bitmap.close(); }
 }

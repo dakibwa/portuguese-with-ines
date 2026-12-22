@@ -9,7 +9,6 @@ import {
   SAME_DAY_RESCHEDULE_FEE_CENTS,
   whatsappUrlFor,
 } from "@/lib/config";
-import { HOMEWORK } from "@/lib/tutor";
 
 export type PolicyInformationValues = {
   minimumNoticeHours: number;
@@ -18,6 +17,8 @@ export type PolicyInformationValues = {
   contactEmail: string;
   contactWhatsapp: string;
   portoAddress: string;
+  /** Homework, and her notes on each student, are switched on in her Settings. */
+  homeworkOn?: boolean;
 };
 
 export function PolicyInformationBody({ values }: { values: PolicyInformationValues }) {
@@ -85,17 +86,19 @@ export function PolicyInformationBody({ values }: { values: PolicyInformationVal
         <li><strong>What we need.</strong> Online booking needs your name, email, sign-in details, time zone and booking history for your account, lessons and booking messages. Your phone number, notes and NIF are optional. If you give a NIF, it goes on the receipts Inês issues through Portal das Finanças. For online lessons we ask which country you live in, because the tax on your receipts depends on it, and keep it with the date you said it and the country your internet connection was in at the time, as evidence for those receipts.</li>
         <li><strong>Why.</strong> To provide lessons under our contract, meet financial record-keeping laws and prevent misuse or handle disputes (our legitimate interests).</li>
         <li><strong>How long.</strong> Account and booking records stay until you ask Inês to close your account or delete them. Financial records normally stay for 10 years under Portuguese tax law. Records needed for unpaid fees or disputes may stay until resolved. These duties can limit deletion.</li>
-        <li><strong>Who helps us.</strong> Cloudflare hosts the site and records; Resend sends emails; Google handles optional sign-in, email and online lesson meetings; Stripe handles payments{HOMEWORK ? "; Anthropic processes homework text and lesson-note photos when online homework is used" : ""}. We never store full card details.</li>
-        {HOMEWORK ? (
-          <li><strong>Homework.</strong> Inês can use Anthropic’s Claude to read lesson-note photos and prepare homework, which she checks before sharing. When you submit online, short answers are checked against her answer key and written answers may be sent to Anthropic for suggested feedback. Inês checks and approves all marks before you receive them, and she gets an email saying you have sent your homework, without your answers. Keep personal details out of your answers. The site keeps lesson notes, sheets, saved answers, your latest submission and feedback with your account; it does not keep photos. Your work is visible to you and Inês. Anthropic does not use this content to train its models by default and keeps it only for a limited time, longer where safety or the law requires. Read <a href="https://privacy.anthropic.com/">Anthropic’s Privacy Center</a>.</li>
-        ) : null}
+        <li><strong>Who helps us.</strong> Cloudflare hosts the site and records; Resend sends emails; Google handles optional sign-in, email and online lesson meetings; Stripe handles payments{values.homeworkOn ? "; Anthropic’s Claude helps with homework and Inês’s notes" : ""}. We never store full card details.</li>
+        {values.homeworkOn ? <>
+          <li><strong>Homework.</strong> Inês can use Anthropic’s Claude to read lesson-note photos and prepare homework, which she checks before sharing. When you submit online, short answers are checked against her answer key and written answers may be sent to Anthropic for suggested feedback. Inês checks and approves all marks before you receive them, and she gets an email saying you have sent your homework, without your answers. Keep personal details out of your answers. The site keeps lesson notes, sheets, saved answers, your latest submission and feedback with your account; it does not keep the photos homework is made from. Your work is visible to you and Inês.</li>
+          <li><strong>Inês’s notes.</strong> Inês can keep notes about your learning, such as what you’re working towards and what to practise next. She types, photographs or speaks them. Cloudflare turns her speech into text, and the recording isn’t kept. Claude sorts the notes into a short profile, which she uses to plan your lessons and homework. The notes, photos and profile stay with your account until she deletes them or you ask her to. They don’t show in your account, but you can ask Inês for a copy.</li>
+          <li><strong>Claude.</strong> Anthropic does not use homework or notes to train its models by default and keeps them only for a limited time, longer where safety or the law requires. Read <a href="https://privacy.anthropic.com/">Anthropic’s Privacy Center</a>.</li>
+        </> : null}
         <li><strong>Browser storage.</strong> Used for sign-in, security, checkout and your saved preferences. No advertising analytics.</li>
         <li>
           <strong>Data abroad.</strong> Providers may handle data outside the European Economic Area (EEA), including the US.
           Their terms explain EU adequacy decisions (including the EU–US Data Privacy Framework) and EU standard
           contractual clauses where applicable. Read the safeguards: <a href="https://www.cloudflare.com/cloudflare-customer-dpa/">Cloudflare</a>,
           {" "}<a href="https://resend.com/legal/dpa">Resend</a>, <a href="https://policies.google.com/privacy/frameworks?hl=en">Google</a>
-          {HOMEWORK ? (
+          {values.homeworkOn ? (
             <>
               , <a href="https://stripe.com/privacy">Stripe</a> and <a href="https://privacy.anthropic.com/">Anthropic</a>
             </>

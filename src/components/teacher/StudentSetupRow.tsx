@@ -15,7 +15,6 @@ import { countryName } from "@/lib/countries";
 import { deleteStudent, setStudentDormant, updateStudentDetails, type AdminStudent } from "@/lib/admin-api";
 import { dateKey, dateLabel, studentEmailHref, studentTelHref, studentWhatsAppHref, taughtGlanceLabel, type StudentProgress } from "@/lib/teacher-calendar";
 import { defaultStudentMark } from "@/lib/student-marks";
-import { HOMEWORK } from "@/lib/tutor";
 
 /** Their profile, or one piece of it open in its place. */
 export type StudentPanel = "history" | "lessons" | "invite" | "come-back";
@@ -494,7 +493,7 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
       </div> : null}
     </div>
     {attention && !profile ? <div className="teacher-setup__attention">{attention}</div> : null}
-    {HOMEWORK && student.homeworkToReview?.length ? <div className="teacher-setup__attention">
+    {student.homeworkToReview?.length ? <div className="teacher-setup__attention">
       <button className="button button--blue button--small" type="button" data-homework-exit disabled={disabled} onClick={() => onHomework?.(student.homeworkToReview![0].bookingId)}>
         Homework to review{student.homeworkToReview.length > 1 ? ` · ${student.homeworkToReview.length}` : ""}
       </button>
