@@ -233,7 +233,7 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
 .homework-done__text { display: grid; gap: 0.1rem; }
 .homework-done__text strong { font: 400 2.1rem/1.1 var(--display); letter-spacing: -0.03em; }
 .homework-done__text small { color: var(--lavender-ink); font: 600 0.86rem/1.4 var(--ui); }
-.homework-done__mark { position: absolute; z-index: -1; top: 50%; right: -1.5rem; width: 7.5rem; height: 7.5rem; translate: 0 -50%; }
+.homework-done__mark { position: absolute; z-index: -1; top: 50%; right: 0.75rem; width: clamp(3.5rem, 14cqi, 5.5rem); translate: 0 -50%; aspect-ratio: 1; }
 
 .homework-uncertain { margin: 0; padding: 0.7rem 1rem 0.7rem 2rem; border: 1px solid var(--coral); border-radius: var(--squiggle-field); background: rgba(239, 93, 60, 0.1); color: #862c21; font: 400 0.86rem/1.5 var(--ui); }
 .homework-remake.button { margin-top: 1rem; }
@@ -385,6 +385,7 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
 .homework-save { margin-top: 1.75rem; }
 .homework-save p { flex: 1 1 18rem; margin: 0; color: var(--lavender-ink); font: 400 0.84rem/1.55 var(--ui); }
 .homework-save__actions { display: flex; gap: 0.6rem; flex: 0 1 auto; }
+.homework-save > .homework-error { flex: 1 1 100%; color: #862c21; }
 
 /* The on-screen worksheet is one of the Lessons page's cards. Its head is the
    Lessons hero in small: a lilac field with a large Beth Ellen title and a
@@ -401,7 +402,7 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
   position: relative; margin: 0 calc(-1 * var(--pad)); padding: clamp(1.75rem, 5cqi, 3.25rem) clamp(6.5rem, 24cqi, 15rem) clamp(1.6rem, 4.5cqi, 2.75rem) var(--pad);
   background-color: var(--lavender-soft); background-image: var(--paper-texture);
 }
-.homework-sheet__splat { position: absolute; top: 50%; right: clamp(-3.5rem, -4cqi, -1.25rem); width: clamp(7rem, 24cqi, 15rem); height: clamp(7rem, 24cqi, 15rem); translate: 0 -50%; pointer-events: none; }
+.homework-sheet__splat { position: absolute; top: 50%; right: 1rem; width: clamp(7rem, 24cqi, 15rem); height: clamp(7rem, 24cqi, 15rem); translate: 0 -50%; pointer-events: none; }
 .homework-sheet__meta { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; color: var(--lavender-ink); font: 700 0.74rem/1.5 var(--ui); letter-spacing: 0.14em; text-transform: uppercase; }
 .homework-sheet__head h3 { margin: 0.7rem 0 0; color: var(--ink); font: 400 clamp(2.4rem, 6.6cqi, 4.4rem)/1.15 var(--display); letter-spacing: -0.035em; }
 .homework-sheet__objective { max-width: 40rem; margin: 0; font-size: clamp(1.02rem, 1.6cqi, 1.18rem); line-height: 1.5; }
@@ -546,12 +547,12 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
   .homework-paper-tools .homework-print-tools .button { width: 100%; margin-left: 0; }
   .homework-settings label { flex: 1 1 7rem; }
   .homework-settings .button, .homework-publish .button { width: 100%; margin-left: 0; }
-  .homework-save__actions { width: 100%; }
+  .homework-save__actions { width: 100%; flex-wrap: wrap; }
   .homework-save__actions .button { flex: 1; padding-inline: 0.6rem; }
   /* The head's splat moves into the corner, so it costs the phone no band of its own. */
   .homework-sheet:not(.homework-sheet--paper) .homework-sheet__head { padding-right: var(--pad); }
   .homework-sheet:not(.homework-sheet--paper) :is(.homework-sheet__meta, .homework-sheet__head h3) { padding-right: 4.5rem; }
-  .homework-sheet__splat { top: 0.6rem; right: -0.9rem; width: 6rem; height: 6rem; translate: none; }
+  .homework-sheet__splat { top: 0.6rem; right: 0.5rem; width: 6rem; height: 6rem; translate: none; }
   .homework-review__question { padding: 1rem; }
   /* Beside the way back, a state reads as plain capitals, so the two share a row. */
   .student-homework > .homework-toolbar { flex-wrap: nowrap; }

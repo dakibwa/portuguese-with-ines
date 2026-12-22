@@ -1991,8 +1991,9 @@
 .teacher-lesson-card__time { white-space: nowrap; }
 .teacher-lesson-card .button { flex: none; width: auto; padding-inline: 0.95rem; }
 .teacher-hours-clashes-more { margin-top: 0.55rem; }
-/* Under the week, what the Time off month used to show beside it (11
-   November 2026): Clashes, then Coming up, side by side where there is room.
+/* What the Time off month used to show (11 November 2026): Clashes, then
+   Coming up. Under the week they stand side by side where there is room; from
+   1040px they follow her next lesson in the side column, which was empty.
    No card around them: space and their capitals group them. */
 .teacher-ahead { display: grid; gap: 1rem 1.5rem; margin-top: 1rem; }
 @media (min-width: 900px) { .teacher-ahead { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -3595,19 +3596,28 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
 .teacher-week-rail .teacher-needs-you {
   margin: 0;
 }
-.teacher-rail-empty {
-  display: none;
-}
+/* One after the other round the week, until there is a column for both. */
+.teacher-week-side { display: contents; }
+.teacher-week-side > .teacher-ahead { margin-top: 0; }
 @media (min-width: 1040px) {
   .teacher-week-layout {
     grid-template-columns: minmax(0, 1fr) 21.5rem;
   }
-  .teacher-week-rail {
-    order: 0;
+  .teacher-week-side {
     position: sticky;
     top: 1rem;
+    display: grid;
+    align-content: start;
+    gap: 1.25rem;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
   }
-  .teacher-said ~ .teacher-tools-panel .teacher-week-rail { top: 5rem; }
+  /* While she paints days off, the month and its button are taller than the window. */
+  .teacher-week-side:has(.teacher-stretch-form) { position: static; }
+  .teacher-week-side > .teacher-ahead { grid-template-columns: minmax(0, 1fr); }
+  .teacher-week-rail { order: 0; }
+  .teacher-week-rail:empty { display: none; }
+  .teacher-said ~ .teacher-tools-panel .teacher-week-side { top: 5rem; }
   .teacher-week-rail .teacher-next {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -3620,22 +3630,6 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
   .teacher-week-rail .teacher-next__join { justify-content: center; }
   .teacher-week-rail .teacher-lesson-cards {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .teacher-rail-empty {
-    display: grid;
-    gap: 0.35rem;
-    border: 1px solid var(--rule);
-    border-radius: var(--squiggle-panel);
-    padding: 1rem 1.1rem;
-    background: var(--sheet);
-  }
-  .teacher-rail-empty .teacher-eyebrow {
-    margin: 0;
-  }
-  .teacher-rail-empty p:not(.teacher-eyebrow) {
-    margin: 0;
-    color: var(--lavender-ink);
-    font: 400 0.82rem/1.5 var(--ui);
   }
 }
 

@@ -267,7 +267,7 @@ try {
     staleHomeworkList = true; // Inês returns the work after this list was read.
     await page.evaluate(() => { localStorage.clear(); localStorage.setItem("ines-student-session", "isolated-homework-session"); });
     await page.goto(`${base}/book/?view=lessons`); await openHomework();
-    await expect(page.locator(".student-homework .homework-status")).toHaveText("Done");
+    await expect(page.locator(".student-homework .homework-status")).toHaveCount(0);
     await expect(page.locator(".student-homework .homework-done")).toContainText("Done");
     await expect(page.locator(".student-homework .homework-feedback")).toHaveCount(6);
     await expect(page.locator(".student-homework .homework-feedback").nth(4)).toContainText("O teu pedido está claro e educado.");

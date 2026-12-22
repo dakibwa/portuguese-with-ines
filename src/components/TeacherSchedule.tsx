@@ -1254,7 +1254,6 @@ export function TeacherSchedule() {
     />
   ) : null;
 
-  const hasNextLesson = bookingsShown && bookings.some((b) => b.status === "confirmed" && Date.parse(b.ends_at) > now.getTime());
   const saveNoteNode = (
     <div className="teacher-save-strip">
       <p
@@ -1447,42 +1446,44 @@ export function TeacherSchedule() {
           {weekEnd < today ? "No lessons that week." : "No lessons booked this week."}
         </p>
       ) : null}
-      {!editingWeekly && bookingsShown && !bookingsError ? (
-        <TimeAhead
-          token={token}
-          bookings={bookings}
-          exceptions={shownExceptions}
-          onlineOnly={onlineOnlyPeriods}
-          stretches={stretches}
-          waitlist={waitlist}
-          interval={interval}
-          now={now}
-          today={today}
-          weekStart={weekStart}
-          onOpenBooking={setSelectedBooking}
-          onOpenStudent={(studentId) => openStudentById(studentId)}
-          onGoTo={date => {
-            setWeekStart(mondayOf(date));
-            setMobileDay((new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7);
-            calendarTitleRef.current?.focus({ preventScroll: true });
-            calendarTitleRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-          }}
-          onStretchesChanged={(cancelledAny) => {
-            forgetAvailability();
-            void refreshSchedule();
-            void reloadStretchesAndWaitlist();
-            if (cancelledAny) {
-              void reloadBookings(true);
-              void reloadStudents();
-            }
-          }}
-          onWaitlistRemoved={(id) => {
-            setWaitlist((current) => current.filter((entry) => entry.id !== id));
-          }}
-        />
-      ) : null}
     </section>
   );
+
+  // Under the week, and in the side column where there is one.
+  const ahead = !editingWeekly && bookingsShown && !bookingsError ? (
+    <TimeAhead
+      token={token}
+      bookings={bookings}
+      exceptions={shownExceptions}
+      onlineOnly={onlineOnlyPeriods}
+      stretches={stretches}
+      waitlist={waitlist}
+      interval={interval}
+      now={now}
+      today={today}
+      weekStart={weekStart}
+      onOpenBooking={setSelectedBooking}
+      onOpenStudent={(studentId) => openStudentById(studentId)}
+      onGoTo={date => {
+        setWeekStart(mondayOf(date));
+        setMobileDay((new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7);
+        calendarTitleRef.current?.focus({ preventScroll: true });
+        calendarTitleRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }}
+      onStretchesChanged={(cancelledAny) => {
+        forgetAvailability();
+        void refreshSchedule();
+        void reloadStretchesAndWaitlist();
+        if (cancelledAny) {
+          void reloadBookings(true);
+          void reloadStudents();
+        }
+      }}
+      onWaitlistRemoved={(id) => {
+        setWaitlist((current) => current.filter((entry) => entry.id !== id));
+      }}
+    />
+  ) : null;
 
   // Putting it back or undoing it was refused: said in the same line, the button still beside it.
   const problem = error || [putBack, moveUndo].find((offer) => offer?.status === status)?.refused;
@@ -1538,44 +1539,42 @@ export function TeacherSchedule() {
         editingHours ? (
           <>
             {weekSection}
+            {ahead}
             {lessonInspector}
           </>
         ) : (
           <div className="teacher-week-layout" onFocus={warmDialogs} onPointerEnter={warmDialogs}>
             <div className="teacher-week-main">{weekSection}</div>
-            <aside className="teacher-week-rail" aria-label="Lesson details and overview">
-              {/* Drawn in one place at every width, so turning a tablet carries a
-                  half-written note from the panel to the pop-up and back. */}
-              {lessonInspector}
-              {bookingsShown ? (
-                <NextLesson
-                  bookings={bookings}
-                  now={now}
-                  onOpen={setSelectedBooking}
-                  onOpenStudent={(studentId) => openStudentById(studentId)}
-                />
-              ) : null}
-              {bookingsShown ? (
-                <NeedsYou
-                  items={needs}
-                  onMeet={() => {
-                    document.getElementById("teacher-tab-settings")?.focus({ preventScroll: true });
-                    setActiveTab("settings");
-                  }}
-                  onStudent={(student, panel = "lessons", lessonId) => openStudent(student, panel, lessonId)}
-                  onDismiss={key => void dismissNotice(key)}
-                  onWaive={(bookingId, part) => void waiveDeclinedCharge(bookingId, part)}
-                  waivingId={waivingId}
-                  onSeeAll={() => { setActiveTab("students"); document.getElementById("teacher-tab-students")?.focus({ preventScroll: true }); }}
-                />
-              ) : null}
-              {showDesktopRail && !selectedBooking && !hasNextLesson && !needs.length ? (
-                <section className="teacher-rail-empty" aria-label="Timetable tips">
-                  <p className="teacher-eyebrow">Lesson inspector</p>
-                  <p>Select a lesson to see notes, payment and options, or click any open time to add one.</p>
-                </section>
-              ) : null}
-            </aside>
+            <div className="teacher-week-side">
+              <aside className="teacher-week-rail" aria-label="Lesson details and overview">
+                {/* Drawn in one place at every width, so turning a tablet carries a
+                    half-written note from the panel to the pop-up and back. */}
+                {lessonInspector}
+                {bookingsShown ? (
+                  <NextLesson
+                    bookings={bookings}
+                    now={now}
+                    onOpen={setSelectedBooking}
+                    onOpenStudent={(studentId) => openStudentById(studentId)}
+                  />
+                ) : null}
+                {bookingsShown ? (
+                  <NeedsYou
+                    items={needs}
+                    onMeet={() => {
+                      document.getElementById("teacher-tab-settings")?.focus({ preventScroll: true });
+                      setActiveTab("settings");
+                    }}
+                    onStudent={(student, panel = "lessons", lessonId) => openStudent(student, panel, lessonId)}
+                    onDismiss={key => void dismissNotice(key)}
+                    onWaive={(bookingId, part) => void waiveDeclinedCharge(bookingId, part)}
+                    waivingId={waivingId}
+                    onSeeAll={() => { setActiveTab("students"); document.getElementById("teacher-tab-students")?.focus({ preventScroll: true }); }}
+                  />
+                ) : null}
+              </aside>
+              {ahead}
+            </div>
           </div>
         )
       ) : null}

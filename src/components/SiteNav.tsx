@@ -139,7 +139,11 @@ export function SiteNav({ currentPage, bar }: { currentPage: SitePage; bar?: { t
 
   function close() {
     setOpen(false);
-    requestAnimationFrame(() => openerRef.current?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => {
+      // Unless the page has moved them on since, to why a link was stopped.
+      const at = document.activeElement;
+      if (!at || at === document.body || menuRef.current?.contains(at)) openerRef.current?.focus({ preventScroll: true });
+    });
   }
 
   return (
