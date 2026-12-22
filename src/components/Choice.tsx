@@ -9,13 +9,14 @@ import { usePinnedList } from "@/lib/pinned-list";
  * browser's (21 December 2026, Dan: a "drop down beautiful selecter"). Up to
  * four short choices that share a line are the sliding toggle instead.
  */
-export function Choice<T extends string>({ label, options, value, onChange, disabled }: {
+export function Choice<T extends string>({ label, options, value, onChange, disabled, autoFocus }: {
   /** Its name to a screen reader, and what is written over it. */
   label: string;
   options: readonly (readonly [value: T, label: string])[];
   value: T;
   onChange: (value: T) => void;
   disabled?: boolean;
+  autoFocus?: boolean;
 }) {
   const id = useId();
   const field = useRef<HTMLButtonElement>(null);
@@ -67,6 +68,7 @@ export function Choice<T extends string>({ label, options, value, onChange, disa
         aria-expanded={open}
         aria-haspopup="listbox"
         aria-label={label}
+        autoFocus={autoFocus}
         disabled={disabled}
         onBlur={() => setActive(null)}
         onClick={(event) => {

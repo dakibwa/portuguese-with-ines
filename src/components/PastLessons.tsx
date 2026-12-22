@@ -117,7 +117,12 @@ export function PastLessons({ bookings, clock, onOpenHomework, onOpenLesson, zon
   if (!rows.length && !failed) return null;
   const shown = showAll ? rows : rows.slice(0, SHOWN);
   const hidden = rows.length - shown.length;
-  const initialReceiptMonth = rows[0] ? portoDateKey(new Date(rows[0].at)).slice(0, 7) : undefined;
+  // The latest lesson they had. A cancelled one can be months ahead, and a
+  // month of nothing but cancelled lessons has no receipt.
+  const thisMonth = portoDateKey(new Date(clock)).slice(0, 7);
+  const latest = rows.find((row) => !row.cancelled) ?? rows[0];
+  const latestMonth = latest ? portoDateKey(new Date(latest.at)).slice(0, 7) : "";
+  const initialReceiptMonth = !latest ? undefined : latestMonth > thisMonth ? thisMonth : latestMonth;
 
   return <section className="past-lessons" id="account-past-lessons" aria-labelledby="past-lessons-heading">
     <div className="past-lessons__head">

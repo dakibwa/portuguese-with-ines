@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, Circle, CreditCard, Repeat } from "lucide-react";
 import { AssetMark } from "@/components/BrandMarks";
 import { CHARGED_EACH, CHARGED_IT, FeeFacts } from "@/components/FeeFacts";
-import { openCardPage, previewCardBooking, readSession, type CardBooking } from "@/lib/auth-api";
+import { AuthApiError, openCardPage, previewCardBooking, readSession, type CardBooking } from "@/lib/auth-api";
 import { NO_SHOW_FEE_CENTS, NO_SHOW_WINDOW_HOURS_AFTER, NOTICE_HOURS, SAME_DAY_RESCHEDULE_FEE_CENTS } from "@/lib/config";
 import { formatMoneyCents, formatShortDay, formatSlotTime, stripePaymentUrl } from "@/lib/booking-api";
 
@@ -16,6 +16,8 @@ const LESSON_MARKS = [
   "/visuals/v2-splats/one-to-one-splat-v2.svg",
   "/visuals/v2-splats/real-life-splat-v2.svg",
 ];
+
+const isRefused = (caught: unknown) => caught instanceof AuthApiError && caught.status === 409;
 
 /** Lessons still to come that the agreement will pay for: one weekly run, or one lesson, with the starts it covers. */
 export type CardUpcoming = { key: string; when: string; weekly: boolean; lessons: { startAt: string; amountCents: number }[] };
@@ -52,6 +54,8 @@ export function CardTerms({ change = false, setup = false, onCancel, onSkip, boo
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Refused because the lessons have changed: pressing again can't help.
+  const [refused, setRefused] = useState(false);
   const [review, setReview] = useState<{ bookings: CardBooking[]; savedCardKey: string; sameDayFeeCents: number; noShowFeeCents?: number; minimumNoticeHours: number } | null>(null);
   const [bookingConsent, setBookingConsent] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -68,7 +72,9 @@ export function CardTerms({ change = false, setup = false, onCancel, onSkip, boo
       setReview(data);
       setCheckedAt(Date.now());
     }).catch(caught => {
-      if (active && readSession() === session) setError(caught instanceof Error ? caught.message : "We couldn’t check this lesson. Please try again.");
+      if (!active || readSession() !== session) return;
+      setRefused(isRefused(caught));
+      setError(caught instanceof Error ? caught.message : "We couldn’t check this lesson. Please try again.");
     });
     return () => { active = false; };
   }, [bookingId, attempt]);
@@ -122,6 +128,7 @@ export function CardTerms({ change = false, setup = false, onCancel, onSkip, boo
     const current = () => request === cardRequest.current && readSession() === session && window.location.pathname === page;
     setBusy(true);
     setError("");
+    setRefused(false);
     if (choosable) onLeaveOut?.(lessons.filter(lesson => leftOut.has(lesson.id)).map(lesson => lesson.id), false);
     try {
       const result = await openCardPage(session, paying ? kept : [], savedCard);
@@ -129,6 +136,7 @@ export function CardTerms({ change = false, setup = false, onCancel, onSkip, boo
       window.location.assign("authorised" in result ? "/book/?view=lessons&card=authorised" : stripePaymentUrl(result.checkoutUrl));
     } catch (caught) {
       if (!current()) return;
+      setRefused(isRefused(caught));
       setError(caught instanceof Error ? caught.message : "We couldn’t open the card form just now. Please try again.");
     } finally {
       if (request === cardRequest.current) setBusy(false);
@@ -143,22 +151,28 @@ export function CardTerms({ change = false, setup = false, onCancel, onSkip, boo
   ) : null;
   // Nothing to pay and no card needed: their lessons, for this visit.
   const nothingAsked = noneIn && !needsCard;
+  // Agreeing goes once there is nothing to agree to: the lessons couldn't be
+  // read, or have changed since. Reading them again is offered only where it
+  // could help, which a link whose lessons are settled is not.
+  const agreeable = !approval || !error || (ready && !refused);
   const actions = nothingAsked ? (
     <div className="my-lessons__edit-actions">
       <button className="button button--outline button--compact" onClick={() => onLeaveOut?.(bookingId.split(","), true)} type="button">See your lessons</button>
     </div>
   ) : (
     <div className="my-lessons__edit-actions">
-      <button
-        aria-describedby={approval ? "card-terms-summary card-terms-rules" : "card-terms-summary"}
-        className="button button--coral button--compact"
-        disabled={busy || (approval && (!ready || !bookingConsent))}
-        onClick={() => void open()}
-        type="button"
-      >
-        {busy ? (savedCard ? "Authorising…" : "Opening…") : savedCard ? "Authorise payments" : paying ? "Agree & confirm payments" : change ? "Agree & change card" : "Agree & add card"}
-      </button>
-      {bookingId && error ? <button className="button button--outline button--compact" onClick={() => { setError(""); setReview(null); setBookingConsent(false); setAttempt(value => value + 1); }} type="button">Try again</button> : null}
+      {agreeable ? (
+        <button
+          aria-describedby={approval ? "card-terms-summary card-terms-rules" : "card-terms-summary"}
+          className="button button--coral button--compact"
+          disabled={busy || (approval && (!ready || !bookingConsent))}
+          onClick={() => void open()}
+          type="button"
+        >
+          {busy ? (savedCard ? "Authorising…" : "Opening…") : savedCard ? "Authorise payments" : paying ? "Agree & confirm payments" : change ? "Agree & change card" : "Agree & add card"}
+        </button>
+      ) : null}
+      {bookingId && error && ready === refused ? <button className="button button--outline button--compact" onClick={() => { setError(""); setRefused(false); setReview(null); setBookingConsent(false); setAttempt(value => value + 1); }} type="button">Try again</button> : null}
       {onCancel ? (
         <button className="button button--outline button--compact" disabled={busy} onClick={onCancel} type="button">{approval ? "Not now" : "Cancel"}</button>
       ) : null}
