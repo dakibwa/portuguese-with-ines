@@ -425,9 +425,10 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
           if (readSession() !== token) return;
           setSeries((cur) => cur.map((entry) => (entry.id === seriesId ? result.series : entry)));
           setNotice(
-            result.cancelled > 0
-              ? `Weekly run paused · ${result.cancelled === 1 ? "1 upcoming lesson cancelled" : `${result.cancelled} upcoming lessons cancelled`}.`
-              : "Weekly run paused.",
+            [
+              `Weekly run paused${result.cancelled.length ? ` · ${result.cancelled.length} upcoming ${result.cancelled.length === 1 ? "lesson" : "lessons"} cancelled` : ""}.`,
+              result.kept.length ? `${result.kept.length} booked ${result.kept.length === 1 ? "lesson stays" : "lessons stay"} in place.` : "",
+            ].filter(Boolean).join(" "),
           );
           reload();
           onPaidChanged?.();
@@ -437,9 +438,7 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
           if (readSession() !== token) return;
           setSeries((cur) => cur.map((entry) => (entry.id === seriesId ? result.series : entry)));
           setNotice(
-            result.filled > 0
-              ? `Weekly run resumed · ${result.filled === 1 ? "1 lesson added" : `${result.filled} lessons added`}.`
-              : "Weekly run resumed.",
+            `Weekly run resumed${result.filled.length ? ` · ${result.filled.length} ${result.filled.length === 1 ? "lesson" : "lessons"} added` : ""}.`,
           );
           reload();
           onPaidChanged?.();

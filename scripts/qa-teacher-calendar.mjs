@@ -219,23 +219,23 @@ async function fixture(width, options = {}) {
         target.paused = true;
         target.pausedAt = "2026-09-07T10:15:00.000Z";
         target.pausedUntil = data?.until ?? null;
-        let cancelled = 0;
+        const cancelled = [];
         if (data?.cancel_upcoming) {
           const pool = state.history ?? state.bookings;
           for (const b of pool) {
             if (b.series_id === target.id && b.status === "confirmed") {
               b.status = "cancelled";
               b.cancelled_by = "teacher";
-              cancelled += 1;
+              cancelled.push({ id: b.id, reference: b.reference, startsAt: b.starts_at });
             }
           }
         }
-        return route.fulfill({ json: { ok: true, series: target, cancelled, kept: 0 } });
+        return route.fulfill({ json: { ok: true, series: target, cancelled, kept: [] } });
       }
       target.paused = false;
       target.pausedAt = null;
       target.pausedUntil = null;
-      return route.fulfill({ json: { ok: true, series: target, filled: 2, skipped: 0 } });
+      return route.fulfill({ json: { ok: true, series: target, filled: [{ id: "one" }, { id: "two" }], skipped: [] } });
     }
     if (path === "/admin/expressions" && request.method() === "GET") return route.fulfill({ json: { expressions: [{
       id: "original-1", expression: "Partir o coco a rir", meaningPt: "Rir muito.", meaningEn: "To split your sides laughing",
@@ -248,6 +248,7 @@ async function fixture(width, options = {}) {
       if (data) {
         if (state.failHours-- > 0)
           return fail("Hours could not be saved. Try again.");
+        await state.hoursHeld;
         state.rules = data.rules.map((rule, id) => ({
           id,
           weekday: rule.weekday,
@@ -880,6 +881,29 @@ try {
   assert.equal(state.writes.length, writesBeforeInvalid, "Invalid hours must not auto-save");
   await page.getByLabel("Wednesday window 1, finish time").fill("11:45");
   await expect(page.locator(".teacher-hours-invalid")).toHaveCount(0);
+  // Typed while the start is still saving, the finish is all there; and what she
+  // types replaces a time wherever the caret is, as Safari leaves it.
+  {
+    const wednesday = () => state.rules.find((rule) => rule.weekday === 3);
+    const type = async (which, digits) => {
+      const field = page.getByLabel(`Wednesday window 1, ${which} time`);
+      await field.click();
+      await field.evaluate((input) => input.setSelectionRange(3, 3));
+      await page.keyboard.type(digits);
+    };
+    let letGo;
+    state.hoursHeld = new Promise((resolve) => { letGo = resolve; });
+    const saving = page.waitForRequest((req) => new URL(req.url()).pathname.endsWith("/admin/availability") && req.method() !== "GET");
+    await type("start", "1045");
+    await saving;
+    await type("finish", "1230");
+    state.hoursHeld = null;
+    letGo();
+    await expect.poll(() => [wednesday().start_minute, wednesday().last_start_minute]).toEqual([645, 750]);
+    await type("start", "1015");
+    await type("finish", "1145");
+    await expect.poll(() => [wednesday().start_minute, wednesday().last_start_minute]).toEqual([615, 705]);
+  }
 
   // Desktop lesson inspector sits non-modally beside Timetable without jumping the grid.
   await showLessons(page);
@@ -1969,6 +1993,7 @@ try {
     await expect.poll(() => state.writes.filter((entry) => entry.path === "/admin/series/sam-weekly/pause").at(-1)?.data).toEqual({ until: "2026-10-06" });
     await expect(run).toContainText("Paused until 6 Oct");
     await run.getByRole("button", { name: "Resume weekly lessons · Every Tuesday", exact: true }).click();
+    await expect(history.locator(".teacher-inline-success")).toHaveText("Weekly run resumed · 2 lessons added.");
     await expect.poll(() => state.writes.filter((entry) => entry.path === "/admin/series/sam-weekly/resume").at(-1)?.data).toEqual({ fill_now: true });
     await expect(run.getByRole("button", { name: "Pause weekly lessons · Every Tuesday", exact: true })).toBeVisible();
     // Cancel on the weekly run card opens straight onto cancelling every week

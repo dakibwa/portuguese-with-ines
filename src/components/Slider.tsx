@@ -131,9 +131,16 @@ function readTime(text: string) {
   return Number(match[2] ?? 0) < 60 && minute <= DAY_END ? minuteLabel(minute) : "";
 }
 
-function TimeField({ label, time, disabled, invalid, onChange, onStep }: {
+/** Typed so far, it can only be this time: `9:30`, `930`, `0930`. */
+const WHOLE = /^(\d{1,2}[:.h ]\d{2}|\d{4}|[3-9]\d{2})$/;
+/** An hour by itself, on its way to `15:30` or already all she means. */
+const HOUR = /^([3-9]|[01]\d|2[0-4])$/;
+
+function TimeField({ label, time, alone, disabled, invalid, onChange, onStep }: {
   label: string;
   time: string;
+  /** The only time asked for: its hour counts at once, so what saves it is ready. */
+  alone: boolean;
   disabled?: boolean;
   invalid?: boolean;
   onChange: (time: string) => void;
@@ -152,13 +159,15 @@ function TimeField({ label, time, disabled, invalid, onChange, onStep }: {
       autoComplete="off"
       disabled={disabled}
       inputMode="numeric"
-      maxLength={5}
       onBlur={settle}
       onChange={(event) => {
-        const typed = event.target.value;
+        // The first thing typed takes the whole time’s place wherever the caret
+        // is: Safari lets go of the selection as the press that made it ends.
+        const first = draft === null ? (event.nativeEvent as InputEvent).data : null;
+        const typed = first ?? event.target.value;
+        if (typed.length > 5) return;
         setDraft(typed);
-        // Only a whole time moves the blob; `9` may be on its way to `09:15`.
-        const read = /^\d{2}:?\d{2}$/.test(typed) ? readTime(typed) : "";
+        const read = WHOLE.test(typed) || (alone && HOUR.test(typed)) ? readTime(typed) : "";
         if (read && read !== time) onChange(read);
       }}
       onFocus={(event) => event.target.select()}
@@ -217,6 +226,7 @@ export function TimeSlider({ labels, times, latest, disabled, invalid, onChange 
           <span key={labels[index]}>
             {index ? <span aria-hidden="true">–</span> : null}
             <TimeField
+              alone={times.length === 1}
               disabled={disabled}
               invalid={invalid}
               label={labels[index]}

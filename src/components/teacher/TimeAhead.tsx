@@ -119,10 +119,10 @@ export function TimeAhead({
     [bookings, exceptions, onlineOnly, now],
   );
   const { rows, later } = useMemo(() => {
-    // The Worker keeps a run's days among her other days off, so what a run
-    // already says is left out of the single dates.
+    // The Worker keeps a run's days among her other days off, so the whole days
+    // a run already says are left out of the single dates.
     const inRun = (date: string) => stretches.some((run) => run.kind === "closed" && run.from_date <= date && date <= run.until_date);
-    const others = exceptions.filter((exception) => !(exception.kind === "blocked" && exception.date && inRun(exception.date)));
+    const others = exceptions.filter((exception) => !(exception.kind === "blocked" && exception.start_minute == null && exception.date && inRun(exception.date)));
     const periods = onlineOnly.filter((period) => !stretches.some((run) => run.id === period.id));
     const nextWeek = shiftDate(weekStart, 7);
     const before = today < weekStart
@@ -142,7 +142,8 @@ export function TimeAhead({
   // Said as she paints; the Worker's own list is what she then answers.
   const booked = fromDate ? bookings.filter((booking) => {
     const date = portoDateKey(new Date(booking.starts_at));
-    return booking.status === "confirmed" && fromDate <= date && date <= untilDate && (kind === "closed" || booking.location === "porto");
+    return booking.status === "confirmed" && Date.parse(booking.starts_at) > now.getTime()
+      && fromDate <= date && date <= untilDate && (kind === "closed" || booking.location === "porto");
   }).length : 0;
 
   function resetForm() {

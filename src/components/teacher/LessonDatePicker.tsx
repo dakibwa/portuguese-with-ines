@@ -80,7 +80,7 @@ export function LessonDatePicker({ token, lessonType, location, date, time, star
         <MonthDays
           dayClass={day => slots[day]?.length ? "has-times" : ""}
           disabled={disabled}
-          earliestMonth={shiftMonth(currentMonth, -MONTHS_BACK)}
+          earliestMonth={[shiftMonth(currentMonth, -MONTHS_BACK), monthStart(date || today)].sort()[0]}
           from={date}
           gridClass={timesKnown ? "knows-times" : ""}
           id={`${idPrefix}-month`}

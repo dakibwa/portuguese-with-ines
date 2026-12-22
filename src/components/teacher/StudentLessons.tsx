@@ -8,7 +8,7 @@ import { Tick } from "@/components/Tick";
 import { PutBackButton } from "@/components/teacher/PutBack";
 import { addedByTeacher, canPutBack, paidByHand, setLessonPaid, type AdminBooking, type AdminSeries, type NoteHomework, type StudentNoteLesson } from "@/lib/admin-api";
 import { formatBookedLessonLabel, formatMoneyCents, formatSlotTime } from "@/lib/booking-api";
-import { WEEKDAYS, dateKey, dateLabel, minuteLabel, shiftDate, shortDateLabel, shownAsAdded } from "@/lib/teacher-calendar";
+import { WEEKDAYS, dateKey, dateLabel, minuteLabel, mondayOf, shiftDate, shortDateLabel, shownAsAdded } from "@/lib/teacher-calendar";
 import { HOMEWORK, IN_PERSON } from "@/lib/tutor";
 
 /** A pause slides up to twelve weeks; past them, it lasts until she resumes it. */
@@ -443,8 +443,16 @@ export function StudentLessons({ bookings, series = [], notes, level, error, now
     const runLocked = first.payment_status === "processing" || first.same_day_fee_status === "processing";
     const pausingHere = pausingRunId === run.id;
     const isWorking = runBusyId === run.id;
-    /** The last lesson day a pause that long takes in; nothing while it is open. */
-    const pausedTo = (weeks: number) => weeks === OPEN_PAUSE ? "" : shiftDate(dateKey(new Date(first.starts_at)), (weeks - 1) * 7);
+    /** The last lesson day a pause that long takes in, a moved one included; nothing while it is open. */
+    const pausedTo = (weeks: number) => {
+      if (weeks === OPEN_PAUSE) return "";
+      const days = run.lessons.map((lesson) => dateKey(new Date(lesson.starts_at)));
+      const usual = dateKey(new Date(pattern.starts_at));
+      const monday = shiftDate(mondayOf(days[0]), (weeks - 1) * 7);
+      const last = shiftDate(monday, (Date.parse(usual) - Date.parse(mondayOf(usual))) / 86_400_000);
+      const moved = days.filter((day) => day <= shiftDate(monday, 6)).at(-1)!;
+      return moved > last ? moved : last;
+    };
     const pauseUntilLabel = seriesMeta?.pausedUntil
       ? `Paused until ${dateLabel(seriesMeta.pausedUntil, { day: "numeric", month: "short" })}`
       : "Paused";

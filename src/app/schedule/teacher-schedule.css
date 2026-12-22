@@ -2003,6 +2003,13 @@
 @media (max-width: 600px) { .teacher-ahead { margin-top: 0.4rem; } }
 .teacher-ahead > section { display: grid; align-content: start; gap: 0.45rem; min-width: 0; }
 .teacher-ahead .teacher-eyebrow { margin: 0; }
+/* Side by side, both headings sit on the line of the button beside the second. */
+@media (min-width: 900px) {
+  .teacher-ahead__clashes > .teacher-eyebrow { display: flex; align-items: center; min-height: 32px; }
+}
+@media (min-width: 900px) and (pointer: coarse) {
+  .teacher-ahead__clashes > .teacher-eyebrow { min-height: 44px; }
+}
 .teacher-ahead .teacher-lesson-cards { grid-template-columns: minmax(0, 1fr); }
 /* A list alone has the whole width, its rows paired where they fit. */
 .teacher-ahead > section:only-child { grid-column: 1 / -1; }

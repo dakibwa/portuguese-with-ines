@@ -952,6 +952,7 @@ export function TeacherSchedule() {
           // Her next save is refused the same way, and reads again.
         }
       }
+      if (stretches.length) void reloadStretchesAndWaitlist();
     } finally {
       if (account === accountGeneration.current) {
         sendingDays.current = false;
@@ -1053,6 +1054,7 @@ export function TeacherSchedule() {
           }
         }
       }
+      if (stretches.length) void reloadStretchesAndWaitlist();
     } finally {
       if (account === accountGeneration.current) {
         sendingOnline.current = false;
@@ -1420,7 +1422,7 @@ export function TeacherSchedule() {
           selectedBookingId={selectedBooking?.id ?? null}
           now={now}
           interval={interval}
-          disabled={savingHours || movingLesson}
+          disabled={movingLesson}
           mobileDay={mobileDay}
           dayControlHost={dayControlHost}
           exactHost={exactHost}
