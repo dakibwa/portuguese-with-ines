@@ -219,7 +219,7 @@ const paintedIdiom = ({ phrase, gloss }, top) => `<table role="presentation" wid
               <td class="pwi-idiom" bgcolor="${IDIOM_BLUE}" background="https://${currentTutor().site.domain}/email/idiom.gif" valign="middle" height="96" style="background-color:${IDIOM_BLUE};background-image:url(https://${currentTutor().site.domain}/email/idiom.gif);background-position:center;background-repeat:no-repeat;background-size:100% 100%;border-radius:14px;padding:24px 112px 26px 38px">
                 <div class="pwi-screen"><div class="pwi-difference">
                 <p style="margin:0;font:400 25px/1.5 'Beth Ellen','Bradley Hand','Segoe Print',cursive;color:${BRAND.paperLight};text-wrap:balance;overflow-wrap:anywhere" lang="pt-PT">${escapeRich(phrase)}</p>
-                <p style="margin:2px 0 0;font:600 14px/1.5 ${SANS};color:${BRAND.paperLight};overflow-wrap:anywhere">${richTogether(gloss)}</p>
+                <p style="margin:7px 0 0;font:600 14px/1.5 ${SANS};color:${BRAND.paperLight};overflow-wrap:anywhere">${richTogether(gloss)}</p>
                 </div></div>
               </td>
             </tr></table>`;
