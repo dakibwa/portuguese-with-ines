@@ -5,7 +5,7 @@ import { deferred } from "@/lib/deferred";
 const { Component: ExpressionTranslations } = deferred(
   () => import("@/components/expressions/ExpressionTranslations").then((module) => module.ExpressionTranslations),
 );
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { ExpressionInput } from "@/lib/expressions";
 import { publicAssetPath } from "@/lib/paths";
 
@@ -43,10 +43,20 @@ export function findPhrase(example: string, phrase: string): [number, number] | 
   return [run[0].start, run[run.length - 1].end];
 }
 
+/**
+ * One line of the reading, which a student's card writes out at the same pace
+ * however long it is (22 December 2026, Dan: "the way the text comes out too").
+ * It is always one piece of text, to be read out, searched and copied.
+ */
+export function Value({ text, lang, children = text }: { text: string; lang?: string; children?: ReactNode }) {
+  return <span className="expression-card__value" lang={lang} style={{ "--letters": Math.min(120, text.length) } as CSSProperties}>{children}</span>;
+}
+
 function Example({ text, phrase }: { text: string; phrase: string }) {
   const found = findPhrase(text, phrase);
-  if (!found) return <>{text}</>;
-  return <>{text.slice(0, found[0])}<mark className="expression-card__phrase">{text.slice(found[0], found[1])}</mark>{text.slice(found[1])}</>;
+  if (!found) return text;
+  const [start, end] = found;
+  return <>{text.slice(0, start)}<mark className="expression-card__phrase">{text.slice(start, end)}</mark>{text.slice(end)}</>;
 }
 
 /**
@@ -54,11 +64,11 @@ function Example({ text, phrase }: { text: string; phrase: string }) {
  * it or its origin, all in one type style. Each value is a span, which a
  * student's card turns to wax while it paints another.
  */
-export function ExpressionMeanings({ item }: { item: ExpressionInput }) {
+export function ExpressionMeanings({ item, painted = false }: { item: ExpressionInput; /** Its literal and English versions are painted beside these. */ painted?: boolean }) {
   const facts = [
-    item.literalEn ? { key: "literal", label: "Tradução à letra", text: item.literalEn, lang: "en" } : null,
+    item.literalEn && !painted ? { key: "literal", label: "Tradução à letra", text: item.literalEn, lang: "en" } : null,
     item.meaningPt ? { key: "meaning", label: "Quer dizer", text: item.meaningPt } : null,
-    item.meaningEn ? { key: "english", label: "Em inglês", text: item.meaningEn, lang: "en" } : null,
+    item.meaningEn && !painted ? { key: "english", label: "Em inglês", text: item.meaningEn, lang: "en" } : null,
     item.notes ? { key: "notes", label: "Origem e notas", text: item.notes } : null,
   ].filter((fact) => fact !== null);
   if (!facts.length) return null;
@@ -67,7 +77,7 @@ export function ExpressionMeanings({ item }: { item: ExpressionInput }) {
       {facts.map((fact) => (
         <div className="expression-card__fact" data-fact={fact.key} key={fact.key}>
           <dt className="expression-card__label">{fact.label}</dt>
-          <dd lang={"lang" in fact ? fact.lang : undefined}><span className="expression-card__value">{fact.text}</span></dd>
+          <dd><Value lang={"lang" in fact ? fact.lang : undefined} text={fact.text} /></dd>
         </div>
       ))}
     </dl>
@@ -80,7 +90,7 @@ export function ExpressionExamples({ item }: { item: ExpressionInput }) {
   return (
     <div className="expression-card__examples">
       <h4 className="expression-card__label">{item.examples.length === 1 ? "Exemplo" : "Exemplos"}</h4>
-      <ul>{item.examples.map((example, index) => <li key={index}><span className="expression-card__value"><Example phrase={item.expression} text={example} /></span></li>)}</ul>
+      <ul>{item.examples.map((example, index) => <li key={index}><Value text={example}><Example phrase={item.expression} text={example} /></Value></li>)}</ul>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { readDraft, saveDraft } from "@/lib/booking-draft";
-import { LESSON_AREA, LESSON_NEIGHBOURHOOD, HOME_CLOCK, IN_PERSON, LANGUAGE, TUTOR_CITY, TUTOR_NAME } from "@/lib/tutor";
+import { LESSON_AREA, LESSON_NEIGHBOURHOOD, HOME_CLOCK, IN_PERSON, LANGUAGE, LANGUAGE_CODE, TUTOR_CITY, TUTOR_NAME } from "@/lib/tutor";
 import { proposedStarts, WeeklyChanges, WeeklyDates } from "@/components/WeeklyDates";
 import { MeetingLink } from "@/components/MeetingLink";
 import { LessonsLoading } from "@/components/LessonsLoading";
@@ -42,6 +42,9 @@ import { loadStripeJs } from "@/lib/stripe-js";
  */
 const { Component: AuthPanel, load: loadAuthPanel } = deferred(() => import("@/components/AuthPanel").then((m) => m.AuthPanel), { waiting: "Loading…", reveal: transitionBooking });
 const { Component: AccountControls, load: loadAccountControls } = deferred(() => import("@/components/MyLessons").then((m) => m.MyLessons), { reveal: transitionBooking });
+const { Component: WeekExpression, load: loadWeekExpression } = deferred(() => import("@/components/expressions/WeekExpression").then((m) => m.WeekExpression), {
+  instead: ({ expression }) => <p className="week-expression__phrase"><span className="week-expression__written" lang={LANGUAGE_CODE}>{expression.expression}</span>{expression.meaningEn}</p>,
+});
 const { Component: PastLessons, load: loadPastLessons } = deferred(() => import("@/components/PastLessons").then((m) => m.PastLessons));
 const { Component: ResidenceSelect, load: loadResidenceSelect } = deferred(() => import("@/components/ResidenceSelect").then((m) => m.ResidenceSelect), { waiting: "Loading…" });
 // A chunk that fails here is asked for again, with its own Try again, when
@@ -2406,6 +2409,11 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
     return () => cancelAnimationFrame(frame);
   }, [isConfirmingBooking]);
 
+  // The week's idiom is painted under the booking, by a painter that is fetched once a time is chosen.
+  useEffect(() => {
+    if (expressionOfTheWeek && selectedSlot) loadWeekExpression().catch(() => {});
+  }, [expressionOfTheWeek, selectedSlot]);
+
   /*
    * The confirmation mounts its region and its text in one commit, which is the
    * case a live region is least reliable at announcing. Moving focus to the
@@ -3848,15 +3856,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
         {expressionsOpenToStudents && expressionOfTheWeek ? (
           <aside className="booking-success__expression" aria-label="Expression of the week">
             <p className="booking-success__expression-label">Expression of the week</p>
-            <p className="booking-success__expression-phrase" lang="pt-PT">
-              {expressionOfTheWeek.expression}
-            </p>
-            {expressionOfTheWeek.meaningEn ? (
-              <p className="booking-success__expression-meaning">{expressionOfTheWeek.meaningEn}</p>
-            ) : null}
-            {expressionOfTheWeek.literalEn ? (
-              <p className="booking-success__expression-literal">Literally: {expressionOfTheWeek.literalEn}</p>
-            ) : null}
+            <WeekExpression expression={expressionOfTheWeek} />
           </aside>
         ) : null}
       </section>

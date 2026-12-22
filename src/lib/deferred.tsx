@@ -1,6 +1,6 @@
-import { type ComponentType, useEffect, useState } from "react";
+import { type ComponentType, type ReactNode, useEffect, useState } from "react";
 
-type DeferredOptions = {
+type DeferredOptions<Props> = {
   /** Said while the code is on its way; nothing is shown when it is empty. */
   waiting?: string;
   /** Shows the arrived code: the booking page eases it in with its own transition. */
@@ -10,6 +10,11 @@ type DeferredOptions = {
    * on without it rather than asking to try again.
    */
   quiet?: boolean;
+  /**
+   * Shown for good if the code is not here by the time it is wanted, so
+   * nothing jumps as it arrives late, or never does. Fetch it ahead with `load`.
+   */
+  instead?: (props: Props) => ReactNode;
 };
 
 /**
@@ -21,7 +26,7 @@ type DeferredOptions = {
  */
 export function deferred<Props extends object>(
   fetchComponent: () => Promise<ComponentType<Props>>,
-  { waiting = "", reveal = (show) => show(), quiet = false }: DeferredOptions = {}
+  { waiting = "", reveal = (show) => show(), quiet = false, instead }: DeferredOptions<Props> = {}
 ) {
   let ready: ComponentType<Props> | null = null;
   let loading: Promise<ComponentType<Props>> | null = null;
@@ -37,7 +42,7 @@ export function deferred<Props extends object>(
     const [Loaded, setLoaded] = useState(() => ready);
     const [failed, setFailed] = useState(false);
     useEffect(() => {
-      if (Loaded || failed) return;
+      if (Loaded || failed || instead) return;
       let live = true;
       load().then(
         (component) => {
@@ -52,6 +57,7 @@ export function deferred<Props extends object>(
       };
     }, [Loaded, failed]);
     if (Loaded) return <Loaded {...props} />;
+    if (instead) return instead(props);
     if (failed) {
       if (quiet) return null;
       return (

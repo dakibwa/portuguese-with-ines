@@ -28,6 +28,7 @@
     "test:teacher-calendar": "node --experimental-strip-types --test scripts/test-teacher-calendar.mjs",
     "test:reply-validation": "node --test scripts/test-reply-validation.mjs",
     "build:email-banner": "node scripts/build-email-banner.mjs",
+    "build:email-idiom": "node scripts/build-email-idiom.mjs",
     "build:email-icons": "node scripts/build-email-icons.mjs",
     "build:og-image": "node scripts/build-og-image.mjs"
   },

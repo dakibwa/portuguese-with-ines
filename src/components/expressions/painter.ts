@@ -1,6 +1,8 @@
 import { LANGUAGE_CODE } from "@/lib/tutor";
 import { PAINTS, hash, type PaintKey } from "@/lib/expression-paint";
-import { blob, layoutPhrase, makeCanvas, paintBead, paintLetters, paintStroke, rng, type PhraseLine, type Rand, type Solid } from "./paint-art";
+import { HandBrush } from "./hand-brush";
+import { byLetter, partsFor, perform, type Part, type Player, type Stage } from "./word-acts";
+import { PAPER, blob, layoutPhrase, makeCanvas, paintBead, paintLetters, paintStroke, rng, type PhraseLine, type Rand, type Solid } from "./paint-art";
 
 const EASE_OUT = "cubic-bezier(0.16, 1, 0.3, 1)";
 const STROKE_EASE = "cubic-bezier(0.42, 0.04, 0.24, 1)";
@@ -72,8 +74,6 @@ type Metrics = {
   wide: boolean;
   padL: number;
   padR: number;
-  /** The sheet sits beside the facts: its right edge is the gap before them. */
-  beside: boolean;
   /** Around the painted block, above and below. */
   marginV: number;
   /** Kept clear at the top of the resting sheet for the label over it. */
@@ -88,21 +88,26 @@ type Metrics = {
   room: (fs: number) => number;
 };
 
-function metricsFor(w: number, textX: number, labelRoom: number, beside: boolean): Metrics {
+/** The phrase itself, large enough to fill its sheet; or, a size down, what it means. */
+export type PaintSize = "phrase" | "words";
+
+function metricsFor(w: number, textX: number, labelRoom: number, size: PaintSize): Metrics {
   const wide = w >= 500;
   const tight = w < 290;
-  const padL = textX || (wide ? 64 : tight ? 40 : 44);
-  const padR = wide ? 10 : 6;
+  const words = size === "words";
+  const padL = words ? 0 : textX || (wide ? 64 : tight ? 40 : 44);
+  const padR = wide ? 10 : 4;
   // The words start where the reading's text does, unless large type needs more room for the blunt start.
   const start = (fs: number) => Math.max(padL, 3 + fs * (BLUNT * BAND + PAD_H));
-  const room = (fs: number) => w - start(fs) - padR - fs * (MARGIN_R + 0.3 + TAIL * BAND);
-  const shared = { w, wide, beside, padL, padR, labelRoom, textX: start, room };
+  const room = (fs: number) => w - start(fs) - padR - fs * (MARGIN_R + (wide ? 0.3 : 0.1) + TAIL * BAND);
+  const shared = { w, wide, padL, padR, labelRoom, textX: start, room };
+  const sizes: [number, number][] = words
+    ? w >= 700 ? [[50, 1], [44, 2], [38, 3], [32, 4]] : wide ? [[40, 1], [36, 2], [31, 3], [27, 4]] : tight ? [[25, 2], [22, 3], [19, 5]] : [[31, 2], [28, 3], [25, 4], [22, 5]]
+    : w >= 900 ? [[92, 1], [78, 1], [74, 2], [64, 2], [54, 3], [44, 4]] : w >= 700 ? [[74, 1], [62, 2], [52, 3], [42, 4]] : wide ? [[56, 1], [48, 2], [42, 3], [36, 4]]
+      : tight ? [[30, 3], [27, 4], [23, 4], [19, 5]] : [[42, 2], [39, 3], [35, 4], [31, 4], [27, 5]];
   // The pool sits far enough in that its dab, swollen and lobed, never reaches the sheet's edge.
-  if (wide) return { ...shared, marginV: 22, poolX: 45, poolSize: 70, sizes: [[46, 1], [40, 2], [34, 3], [30, 4]], tempo: 1.12, decoyFs: 28 };
-  return {
-    ...shared, marginV: tight ? 14 : 16, poolX: tight ? 32 : 36, poolSize: tight ? 50 : 56,
-    sizes: tight ? [[27, 3], [24, 3], [21, 3], [18, 4]] : [[30, 3], [27, 3], [23, 3], [20, 4]], tempo: 1, decoyFs: tight ? 20 : 22,
-  };
+  if (wide) return { ...shared, marginV: words ? 10 : 22, poolX: 45, poolSize: 70, sizes, tempo: 1.12, decoyFs: 28 };
+  return { ...shared, marginV: words ? 8 : tight ? 14 : 16, poolX: tight ? 32 : 36, poolSize: tight ? 50 : 56, sizes, tempo: 1, decoyFs: tight ? 20 : 22 };
 }
 
 /** One line of the phrase and its stroke: `top` is the line's place on the sheet, `base` its baseline on the line. */
@@ -115,6 +120,7 @@ type Art = {
   pool: HTMLDivElement;
   group: HTMLDivElement;
   decoy: HTMLDivElement;
+  hand: HTMLDivElement;
   strokes: HTMLDivElement;
   spatter: HTMLDivElement;
   letters: HTMLDivElement;
@@ -122,6 +128,21 @@ type Art = {
   swell: Animation | null;
   poolX: number;
   poolY: number;
+};
+
+/** Paint put on by the student: its canvas, the wax over it, and how much of the phrase it has reached. */
+type Hand = {
+  canvas: HTMLCanvasElement;
+  g: CanvasRenderingContext2D;
+  brush: HandBrush;
+  width: number;
+  pointer: number | null;
+  /** Points across the phrase's letters, each marked as the brush passes over it. */
+  marks: { x: number; y: number; hit: boolean }[];
+  /** Ink letters show only where there is paint: redrawn through the hand's paint as it goes on. */
+  veil: { letters: HTMLCanvasElement; view: CanvasRenderingContext2D; frame: number } | null;
+  enough: Promise<void>;
+  finish: () => void;
 };
 
 type Shown =
@@ -204,14 +225,26 @@ export class Painter {
   private spinAt = 0;
   private decoy: { fragment: string; until: number; el: HTMLElement } | null = null;
   /** The painting just landed, still in the sheet it was painted in: the height that hugs it. */
-  private unsettled: { hug: number } | null = null;
+  private unsettled: { hug: number; up: number } | null = null;
   private dead = false;
   private fontsReady = false;
   private readonly ready: Promise<void>;
   private readonly observer: ResizeObserver | null;
   private resizeTimer = 0;
+  private hand: Hand | null = null;
+  private idle = 0;
+  /** The painted lines, so their words can act; and whether they are at it. */
+  private lines: { s: Spec; holder: HTMLElement; canvas: HTMLCanvasElement; offset: number }[] = [];
+  private acting = false;
+  private fs = 0;
+  /** A finger that may yet be scrolling the page, before it has begun to paint. */
+  private maybe: { id: number; x: number; y: number; t: number } | null = null;
+  /** Told when the student starts to paint, so the phrase can be picked. Without it the sheet is not theirs to paint. */
+  onHand: ((paint: PaintKey) => void) | null = null;
+  /** Told when the brush takes over: their paint has found enough of the phrase, or they asked for the rest. */
+  onFound: (() => void) | null = null;
 
-  constructor(root: HTMLElement) {
+  constructor(root: HTMLElement, private readonly size: PaintSize = "phrase") {
     // Without a 2D canvas nothing can be painted: the reading names the expression instead.
     if (!document.createElement("canvas").getContext("2d")) throw new Error("No 2D canvas");
     this.root = root;
@@ -221,12 +254,18 @@ export class Painter {
     this.spring = spring && this.easingWorks(spring) ? spring : SPRING_FALLBACK;
     this.shaped = typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("clip-path", 'path("M0 0L1 0L1 1Z")');
     this.m = this.measure();
-    // Until the first painting is drawn, the example beside it waits under the sheet as it stands.
-    this.sheetHeight(Math.round(root.getBoundingClientRect().height));
-    const fonts = typeof document !== "undefined" && "fonts" in document ? document.fonts.load(`30px ${this.family}`) : Promise.resolve([]);
+    // The lettering is on the page already, so a second painting can be laid out at once.
+    this.fontsReady = "fonts" in document && document.fonts.check(`30px ${this.family}`);
+    const fonts = "fonts" in document ? document.fonts.load(`30px ${this.family}`) : Promise.resolve([]);
     this.ready = fonts.then(() => { this.fontsReady = true; }, () => { this.fontsReady = true; });
     this.observer = typeof ResizeObserver === "function" ? new ResizeObserver(() => this.resized()) : null;
     this.observer?.observe(root);
+    if (size === "phrase") {
+      root.addEventListener("pointerdown", this.touch);
+      root.addEventListener("pointermove", this.drag);
+      root.addEventListener("pointerup", this.lift);
+      root.addEventListener("pointercancel", this.lift);
+    }
   }
 
   private easingWorks(easing: string) {
@@ -244,8 +283,7 @@ export class Painter {
       const value = parseFloat(style.getPropertyValue(name));
       return Number.isFinite(value) ? value : 0;
     };
-    const card = this.root.parentElement?.clientWidth ?? 0;
-    this.m = metricsFor(Math.max(200, this.root.clientWidth), number("--paint-text-x"), number("--paint-label-room"), this.root.clientWidth < card - 40);
+    this.m = metricsFor(Math.max(200, this.root.clientWidth), number("--paint-text-x"), number("--paint-label-room"), this.size);
     return this.m;
   }
 
@@ -256,28 +294,10 @@ export class Painter {
     this.root.style.height = `${h}px`;
     // A taller phrase lets the sheet grow downwards; nothing above it moves.
     const options: KeyframeAnimationOptions = { duration: 360, easing: EASE_OUT };
-    if (animate && from && from !== h) this.play(this.root.animate([{ height: `${from}px` }, { height: `${h}px` }], options));
-    this.sheetHeight(h, animate ? from : 0, options);
+    if (animate && from && from !== h) this.run(this.root.animate([{ height: `${from}px` }, { height: `${h}px` }], options));
   }
 
-  /**
-   * Beside the facts, the reading's example sits straight under the sheet
-   * whatever the facts' height (globals.css): the card is told the sheet's
-   * height, in step with the sheet when it changes smoothly.
-   */
-  private sheetHeight(h: number, from = 0, options?: KeyframeAnimationOptions) {
-    const card = this.root.parentElement;
-    if (!card) return;
-    card.style.setProperty("--paint-sheet-h", `${h}px`);
-    if (!from || from === h || !options) return;
-    try {
-      this.play(card.animate([{ "--paint-sheet-h": `${from}px` }, { "--paint-sheet-h": `${h}px` }], options));
-    } catch {
-      // Without registered properties the example simply moves at once.
-    }
-  }
-
-  private play(animation: Animation) {
+  private run(animation: Animation) {
     this.anims.add(animation);
     const forget = () => this.anims.delete(animation);
     animation.finished.then(forget, forget);
@@ -302,6 +322,7 @@ export class Painter {
     for (const animation of [...this.anims]) animation.cancel();
     this.anims.clear();
     for (const done of [...this.waiters]) done();
+    this.dropHand();
     this.busy = false;
     this.decoy = null;
     this.unsettled = null;
@@ -311,6 +332,10 @@ export class Painter {
     this.dead = true;
     window.clearTimeout(this.resizeTimer);
     this.observer?.disconnect();
+    this.root.removeEventListener("pointerdown", this.touch);
+    this.root.removeEventListener("pointermove", this.drag);
+    this.root.removeEventListener("pointerup", this.lift);
+    this.root.removeEventListener("pointercancel", this.lift);
     this.halt();
     this.art?.el.remove();
     this.art = null;
@@ -329,10 +354,19 @@ export class Painter {
   private resized() {
     window.clearTimeout(this.resizeTimer);
     this.resizeTimer = window.setTimeout(() => {
-      if (this.dead || this.busy || this.unsettled) return;
-      const narrower = Math.abs(this.root.clientWidth - this.m.w) >= 2;
+      if (this.dead) return;
+      const by = Math.abs(this.root.clientWidth - this.m.w);
+      // A turned phone, not a scrollbar that came or went.
+      const turned = by > 40;
+      if (this.busy) {
+        // Their sheet is another shape now: the brush takes over, and the phrase is laid out again once it is down.
+        if (turned) this.finishHand();
+        return;
+      }
+      if (this.unsettled && !turned) return;
+      this.unsettled = null;
       const deeper = this.shown.kind === "rest" && Math.abs(this.root.getBoundingClientRect().height - this.h) >= 2;
-      if (narrower || deeper) this.render(false);
+      if (by >= 2 || deeper) this.render(false);
     }, 140);
   }
 
@@ -341,11 +375,11 @@ export class Painter {
     const pool = div("paint-sheet__pool");
     const group = div("paint-sheet__group");
     pool.append(group);
-    const layers = ["decoy", "strokes", "spatter", "letters"].map((name) => div(`paint-sheet__layer paint-sheet__layer--${name}`));
+    const layers = ["decoy", "hand", "strokes", "spatter", "letters"].map((name) => div(`paint-sheet__layer paint-sheet__layer--${name}`));
     el.append(pool, ...layers);
     this.root.append(el);
-    const [decoy, strokes, spatter, letters] = layers;
-    return { el, pool, group, decoy, strokes, spatter, letters, dab: null, swell: null, poolX: this.m.poolX, poolY: 0 };
+    const [decoy, hand, strokes, spatter, letters] = layers;
+    return { el, pool, group, decoy, hand, strokes, spatter, letters, dab: null, swell: null, poolX: this.m.poolX, poolY: 0 };
   }
 
   /** The last painting dries away behind the new one. */
@@ -374,7 +408,7 @@ export class Painter {
     if (Math.abs(art.poolY - y) < 1) return;
     const from = art.pool.style.transform;
     this.placePool(art, art.poolX, y);
-    this.play(art.pool.animate([{ transform: from }, { transform: art.pool.style.transform }], { duration: 360, delay, easing: EASE_OUT, fill: "backwards" }));
+    this.run(art.pool.animate([{ transform: from }, { transform: art.pool.style.transform }], { duration: 360, delay, easing: EASE_OUT, fill: "backwards" }));
   }
 
   /** The flat pool of paint waiting by the margin. */
@@ -402,7 +436,7 @@ export class Painter {
 
   /** Room for the first strokes, without drawing phrases or hints at rest. */
   private restHeight() {
-    return Math.round(this.m.marginV * 2 + this.m.sizes[0][0] * 4);
+    return this.m.wide ? 280 : 236;
   }
 
   /**
@@ -421,7 +455,15 @@ export class Painter {
     this.halt();
     this.shown = { kind: "rest", paint };
     this.paint = paint;
+    this.brushCursor(paint);
     this.render(fade);
+  }
+
+  /** A mouse over the waiting sheet is a loaded brush. */
+  private brushCursor(paint: PaintKey) {
+    const [canvas, g] = makeCanvas(40, 40, 1);
+    blob(g, 20, 20, 15, rng(11), PAINTS[paint].paint, { lobes: 0.12 });
+    this.root.style.setProperty("--brush", `url(${canvas.toDataURL()}) 20 20, crosshair`);
   }
 
   /** The finished painting, at once: for a returning student or reduced motion. */
@@ -466,7 +508,7 @@ export class Painter {
       this.dabCanvas(art, shown.paint, rng(hash(`dab${shown.id}`)));
       this.paintPlan(art, plan, top, R, shown.paint, { instant: true });
     }
-    if (fade) this.play(art.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: EASE_OUT, fill: "backwards" }));
+    if (fade) this.run(art.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: EASE_OUT, fill: "backwards" }));
   }
 
   /**
@@ -496,8 +538,8 @@ export class Painter {
     const R = rng(hash(`dab${paint}${Math.round(this.spinAt)}`));
     const dab = this.dabCanvas(art, paint, R);
     // The site's landing: soft at first, then sharp, blooming from the middle.
-    this.play(dab.animate([{ opacity: 0, filter: "blur(5px)" }, { opacity: 1, filter: "blur(0px)" }], { duration: 240, easing: EASE_OUT, fill: "both" }));
-    this.play(dab.animate([{ transform: "scale(0.34) rotate(-14deg)" }, { transform: "scale(1) rotate(0deg)" }], { duration: 360, easing: this.spring, fill: "both" }));
+    this.run(dab.animate([{ opacity: 0, filter: "blur(5px)" }, { opacity: 1, filter: "blur(0px)" }], { duration: 240, easing: EASE_OUT, fill: "both" }));
+    this.run(dab.animate([{ transform: "scale(0.34) rotate(-14deg)" }, { transform: "scale(1) rotate(0deg)" }], { duration: 360, easing: this.spring, fill: "both" }));
     // Satellite drops creep out as it pools.
     for (let i = 0; i < 2; i++) {
       const r = S * (i ? 0.055 : 0.08);
@@ -511,14 +553,14 @@ export class Painter {
       canvas.style.top = `${-r * 1.5}px`;
       art.group.append(canvas);
       const at = (d: number, scale: number) => `translate(${Math.cos(angle) * d}px, ${Math.sin(angle) * d}px) scale(${scale})`;
-      this.play(canvas.animate([
+      this.run(canvas.animate([
         { transform: at(near, 0.2), opacity: 0 },
         { transform: at(near, 1), opacity: 1, offset: 0.35 },
         { transform: at(far, 1), opacity: 1 },
       ], { duration: 760, delay: 200, easing: "cubic-bezier(.3,.6,.3,1)", fill: "both" }));
     }
     // It swells as wet paint spreads, then holds, however long the reply takes.
-    art.swell = this.play(art.group.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }], { duration: 500, delay: 360, easing: EASE_OUT, fill: "both" }));
+    art.swell = this.run(art.group.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }], { duration: 500, delay: 360, easing: EASE_OUT, fill: "both" }));
     if (decoy && this.fontsReady) {
       try {
         this.nearMiss(art, decoy, paint);
@@ -526,6 +568,197 @@ export class Painter {
         this.decoy = null;
       }
     }
+  }
+
+  /** Where a pointer is on the sheet. */
+  private place(event: PointerEvent): [number, number, number] {
+    const box = this.root.getBoundingClientRect();
+    return [event.clientX - box.left, event.clientY - box.top, event.timeStamp];
+  }
+
+  private readonly touch = (event: PointerEvent) => {
+    // A second finger is zooming the page: the first was never going to paint.
+    if (!event.isPrimary) this.maybe = null;
+    if (this.dead || !event.isPrimary || event.button !== 0) return;
+    const [x, y, t] = this.place(event);
+    // A painted phrase acts again when it is touched.
+    if (this.shown.kind === "show" && this.onHand) this.act();
+    if (this.hand) {
+      this.take(event, x, y, t);
+      return;
+    }
+    if (this.busy || this.shown.kind !== "rest" || !this.onHand || !this.fontsReady) return;
+    // A finger may be about to scroll the page: it paints once it moves across, or taps.
+    if (event.pointerType === "mouse") this.start(event, x, y, t);
+    else this.maybe = { id: event.pointerId, x, y, t };
+  };
+
+  private readonly drag = (event: PointerEvent) => {
+    const { maybe, hand } = this;
+    if (maybe && event.pointerId === maybe.id) {
+      const [x, y] = this.place(event);
+      const across = Math.abs(x - maybe.x);
+      if (across < 6 || across < Math.abs(y - maybe.y)) return;
+      this.start(event, maybe.x, maybe.y, maybe.t);
+    } else if (!hand || hand.pointer !== event.pointerId) return;
+    const events = event.getCoalescedEvents?.() ?? [];
+    for (const each of events.length ? events : [event]) this.hand?.brush.move(...this.place(each));
+    this.unveil();
+    this.found(false);
+  };
+
+  private readonly lift = (event: PointerEvent) => {
+    const { maybe } = this;
+    this.maybe = null;
+    if (maybe && event.pointerId === maybe.id && event.type === "pointerup") {
+      const [x, y] = this.place(event);
+      if (Math.hypot(x - maybe.x, y - maybe.y) < 10) this.start(event, maybe.x, maybe.y, maybe.t);
+    }
+    const { hand } = this;
+    if (!hand || hand.pointer !== event.pointerId) return;
+    hand.pointer = null;
+    const tapped = hand.brush.travelled < 6;
+    hand.brush.up();
+    this.unveil();
+    this.found(true);
+    // A tap asks for the whole thing; a hand that stops part way is finished for them after a moment.
+    window.clearTimeout(this.idle);
+    if (tapped) this.finishHand();
+    else this.idle = window.setTimeout(() => this.finishHand(), 2600);
+  };
+
+  /** The first touch: a fresh sheet of paint in this student's colour, and the phrase is asked for. */
+  private start(event: PointerEvent, x: number, y: number, t: number) {
+    this.maybe = null;
+    this.halt();
+    this.busy = true;
+    this.spinAt = performance.now();
+    this.setHeight(this.h || this.restHeight());
+    this.shown = { kind: "none" };
+    this.art?.el.remove();
+    const art = this.newArt();
+    this.art = art;
+    const { paint: colour, shade, streaks } = PAINTS[this.paint];
+    const width = clamp(this.m.w * 0.2, 58, 128);
+    const [canvas, g] = makeCanvas(this.m.w, this.h, this.dpr);
+    art.hand.append(canvas);
+    let finish = () => {};
+    const enough = new Promise<void>((resolve) => { finish = resolve; });
+    const brush = new HandBrush(g, width, colour, shade, streaks, rng(hash(`hand${Math.round(this.spinAt)}`)), (px, py) => this.passed(px, py), this.dpr);
+    art.hand.append(brush.tip);
+    this.hand = { canvas, g, brush, width, pointer: null, marks: [], veil: null, enough, finish };
+    this.take(event, x, y, t);
+    this.onHand?.(this.paint);
+  }
+
+  private take(event: PointerEvent, x: number, y: number, t: number) {
+    const { hand } = this;
+    if (!hand) return;
+    window.clearTimeout(this.idle);
+    hand.pointer = event.pointerId;
+    try {
+      this.root.setPointerCapture(event.pointerId);
+    } catch {
+      // A pointer already lifted cannot be held; its dab stays.
+    }
+    hand.brush.down(x, y, t);
+    this.unveil();
+  }
+
+  private passed(x: number, y: number) {
+    const { hand } = this;
+    if (!hand) return;
+    const reach = (hand.width * 0.46) ** 2;
+    for (const mark of hand.marks) if (!mark.hit && (mark.x - x) ** 2 + (mark.y - y) ** 2 < reach) mark.hit = true;
+  }
+
+  /** Enough of the phrase is out: most of it, or half once the brush is lifted. The brush does the rest. */
+  private found(lifted: boolean) {
+    const { hand } = this;
+    if (!hand || !hand.marks.length) return;
+    const share = hand.marks.filter((mark) => mark.hit).length / hand.marks.length;
+    if (share >= (lifted ? 0.5 : 0.82)) this.finishHand();
+  }
+
+  private dropHand() {
+    window.clearTimeout(this.idle);
+    // A stroke still under their hand is lifted off, never cut.
+    if (this.hand && this.hand.pointer !== null) this.hand.brush.up();
+    this.hand?.finish();
+    this.hand = null;
+    this.maybe = null;
+  }
+
+  /** The brush takes over from the student's hand, as soon as the phrase is known. */
+  finishHand() {
+    if (!this.hand) return;
+    this.hand.finish();
+    this.onFound?.();
+  }
+
+  /**
+   * The phrase in wax, laid over the student's paint exactly where the brush
+   * will paint it. In the paper's own cream it cannot be seen until there is
+   * paint round it; ink letters are drawn only through the paint.
+   */
+  private wax(hand: Hand, art: Art, plan: Plan, y: number) {
+    const ink = PAINTS[this.paint].letters;
+    const [sheet, g] = makeCanvas(this.m.w, this.h, this.dpr);
+    const R = rng(hash(`wax${plan.fs}`));
+    for (const s of plan.specs) {
+      const line = paintLetters(s.text, this.family, plan.fs, plan.T, ink, R, this.dpr, ink, s.base);
+      g.save();
+      const cx = (s.x0 + s.x1) / 2;
+      const cy = y + s.at;
+      g.translate(cx, cy);
+      g.rotate((s.rot * Math.PI) / 180);
+      g.drawImage(line.canvas, s.textX + line.offset - cx, -plan.T / 2, line.w, plan.T);
+      g.restore();
+      // A mark every half letter or so, along the middle of the letters.
+      const count = Math.max(2, Math.round(s.w / (plan.fs * 0.5)));
+      for (let i = 0; i <= count; i++) hand.marks.push({ x: s.textX + (s.w * i) / count, y: cy + s.base - plan.T / 2 - plan.fs * 0.3, hit: false });
+    }
+    if (ink === PAPER) art.hand.append(sheet);
+    else {
+      const [view, gv] = makeCanvas(this.m.w, this.h, this.dpr);
+      gv.setTransform(1, 0, 0, 1, 0, 0);
+      art.hand.append(view);
+      hand.veil = { letters: sheet, view: gv, frame: 0 };
+      this.unveil();
+    }
+    // What was painted while the phrase was on its way counts too.
+    const { data, width } = hand.g.getImageData(0, 0, hand.canvas.width, hand.canvas.height);
+    for (const mark of hand.marks) if ((data[(Math.round(mark.y * this.dpr) * width + Math.round(mark.x * this.dpr)) * 4 + 3] ?? 0) > 120) mark.hit = true;
+  }
+
+  private unveil() {
+    const veil = this.hand?.veil;
+    const canvas = this.hand?.canvas;
+    if (!veil || !canvas || veil.frame) return;
+    veil.frame = requestAnimationFrame(() => {
+      veil.frame = 0;
+      const { view, letters } = veil;
+      view.globalCompositeOperation = "source-over";
+      view.clearRect(0, 0, letters.width, letters.height);
+      view.drawImage(letters, 0, 0);
+      view.globalCompositeOperation = "destination-in";
+      view.drawImage(canvas, 0, 0);
+    });
+  }
+
+  /** The sheet has grown for a long phrase: the student's paint keeps its place on it. */
+  private stretchHand(hand: Hand) {
+    const { canvas, g } = hand;
+    const height = Math.ceil(this.h * this.dpr);
+    if (canvas.height >= height) return;
+    const [copy, gc] = makeCanvas(this.m.w, this.h, this.dpr);
+    gc.setTransform(1, 0, 0, 1, 0, 0);
+    gc.drawImage(canvas, 0, 0);
+    canvas.height = height;
+    canvas.style.height = `${this.h}px`;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(copy, 0, 0);
+    g.scale(this.dpr, this.dpr);
   }
 
   private nearMiss(art: Art, fragment: string, paint: PaintKey) {
@@ -558,7 +791,7 @@ export class Painter {
     const [w2, i2] = this.wipe(line, x0, Lb + BODY_RUN, T, [letters.canvas], front);
     line.prepend(tail);
     this.sweep([[w1, i1], [w2, i2]], travel, front, { duration: DECOY_STROKE, delay: DECOY_AT, easing: STROKE_EASE, fill: "both" });
-    this.play(tail.animate([{ transform: "scaleX(0.12)", opacity: 0 }, { transform: "scaleX(1)", opacity: 1 }], { duration: 220, delay: DECOY_AT + DECOY_STROKE - 60, easing: "cubic-bezier(.2,.75,.3,1)", fill: "both" }));
+    this.run(tail.animate([{ transform: "scaleX(0.12)", opacity: 0 }, { transform: "scaleX(1)", opacity: 1 }], { duration: 220, delay: DECOY_AT + DECOY_STROKE - 60, easing: "cubic-bezier(.2,.75,.3,1)", fill: "both" }));
 
     // The quick strike through the middle of the letters: not this one.
     const Bs = Math.max(4, Math.round(B * strikeWeight));
@@ -658,9 +891,9 @@ export class Painter {
       // Its own layer only while it moves: a finished painting holds none.
       wipe.style.willChange = "transform, opacity";
       inner.style.willChange = "transform";
-      const slide = this.play(wipe.animate([{ transform: `translateX(${-from}px)` }, { transform: "translateX(0px)" }], options));
-      this.play(inner.animate([{ transform: `translateX(${from}px)` }, { transform: "translateX(0px)" }], options));
-      if (front.depth) this.play(wipe.animate([{ opacity: 0 }, { opacity: 1 }], { duration: touch, delay: options.delay, easing: EASE_OUT, fill: "backwards" }));
+      const slide = this.run(wipe.animate([{ transform: `translateX(${-from}px)` }, { transform: "translateX(0px)" }], options));
+      this.run(inner.animate([{ transform: `translateX(${from}px)` }, { transform: "translateX(0px)" }], options));
+      if (front.depth) this.run(wipe.animate([{ opacity: 0 }, { opacity: 1 }], { duration: touch, delay: options.delay, easing: EASE_OUT, fill: "backwards" }));
       const settled = () => {
         wipe.style.willChange = "";
         inner.style.willChange = "";
@@ -727,6 +960,7 @@ export class Painter {
     const gap = gapFor(plan.n);
     let t = delay;
     const ends: { s: Spec; bodyLeft: number; Lb: number }[] = [];
+    this.lines = [];
     for (const s of plan.specs) {
       s.top = y + s.at - T / 2;
       const L = s.x1 - s.x0;
@@ -749,6 +983,8 @@ export class Painter {
       // Each line's letters go under the lines above, so its wet bead never covers their letters.
       const letterLine = line(art.letters, true);
       letters.canvas.style.left = `${s.textX + letters.offset - bodyLeft}px`;
+      this.lines.push({ s, holder: letterLine, canvas: letters.canvas, offset: letters.offset });
+      this.fs = plan.fs;
       // A rounded wet front leads the paint, never a straight cut; the letters
       // come out from under the bead just behind it, never ahead of it.
       const front = edge(Lb + BODY_RUN, T, B * 0.42, B * 0.62, this.shaped);
@@ -773,21 +1009,21 @@ export class Painter {
       const duration = (durations[s.i] ?? 320) * tempo * this.m.tempo;
       const start = t;
       // Each stroke draws its paint from the pool, which gives a little as it does.
-      if (art.dab) this.play(art.dab.animate([{ transform: "scale(1)" }, { transform: "scale(0.93) translateX(2px)", offset: 0.3 }, { transform: "scale(1)" }], { duration: 420, delay: start, easing: "ease-out" }));
+      if (art.dab) this.run(art.dab.animate([{ transform: "scale(1)" }, { transform: "scale(0.93) translateX(2px)", offset: 0.3 }, { transform: "scale(1)" }], { duration: 420, delay: start, easing: "ease-out" }));
       const options: KeyframeAnimationOptions = { duration, delay: start, easing: STROKE_EASE, fill: "both" };
       this.sweep([[w1, i1], [w2, i2]], travel, front, options);
       // It swells as the brush meets the paper, an oval at the touchdown, and holds over the body's end.
       const at = (p: number, scale: number, opacity: number): Keyframe => ({ offset: p, transform: `scale(${scale})`, opacity });
-      this.play(bead.canvas.animate([at(0, 0.88, 0), at(0.05, 0.94, 1), at(0.14, 1, 1), at(1, 1, 1)], options));
+      this.run(bead.canvas.animate([at(0, 0.88, 0), at(0.05, 0.94, 1), at(0.14, 1, 1), at(1, 1, 1)], options));
       // The brush lifts: the bead soaks back into the body it ends (it never
       // floats off as a pale disc), and the dry bristles drag out beside it.
       const lift = { dx: -bead.bw * 0.3, dy: last ? -4 * plan.lastFlick : 0, scale: 0.55, d: 180 };
-      this.play(bead.canvas.animate([
+      this.run(bead.canvas.animate([
         { transform: "scale(1)", opacity: 1 },
         { transform: `translate(${lift.dx * 0.4}px, ${lift.dy * 0.4}px) scale(${(1 + lift.scale) / 2})`, opacity: 0.5, offset: 0.4 },
         { transform: `translate(${lift.dx}px, ${lift.dy}px) scale(${lift.scale})`, opacity: 0 },
       ], { duration: lift.d, delay: start + duration + 60, easing: "ease-out", fill: "forwards" }));
-      this.play(tail.animate([{ transform: "scaleX(0.12)", opacity: 0 }, { transform: "scaleX(1)", opacity: 1 }], { duration: 190, delay: start + duration - 30, easing: "cubic-bezier(.2,.75,.3,1)", fill: "both" }));
+      this.run(tail.animate([{ transform: "scaleX(0.12)", opacity: 0 }, { transform: "scaleX(1)", opacity: 1 }], { duration: 190, delay: start + duration - 30, easing: "cubic-bezier(.2,.75,.3,1)", fill: "both" }));
       t = start + duration + gap;
     }
     const strokesEnd = instant ? 0 : t - gap;
@@ -799,7 +1035,7 @@ export class Painter {
       const current = getComputedStyle(art.group).transform;
       swell.cancel();
       art.swell = null;
-      this.play(art.group.animate([{ transform: current === "none" ? "scale(1)" : current }, { transform: "scale(1)" }], { duration: Math.max(300, strokesEnd - delay), delay, easing: "ease-in-out", fill: "both" }));
+      this.run(art.group.animate([{ transform: current === "none" ? "scale(1)" : current }, { transform: "scale(1)" }], { duration: Math.max(300, strokesEnd - delay), delay, easing: "ease-in-out", fill: "both" }));
     }
 
     // The flick off the last stroke throws a few drops across the sheet.
@@ -818,8 +1054,8 @@ export class Painter {
         return;
       }
       const at = strokesEnd + 30 + k * 45;
-      this.play(canvas.animate([{ opacity: 0, filter: "blur(3px)" }, { opacity: 1, filter: "blur(0px)" }], { duration: 220, delay: at, easing: EASE_OUT, fill: "both" }));
-      this.play(canvas.animate([{ transform: `${place} scale(0.3) rotate(${drop.turn}deg)` }, { transform: `${place} scale(1) rotate(0deg)` }], { duration: 360, delay: at, easing: this.spring, fill: "both" }));
+      this.run(canvas.animate([{ opacity: 0, filter: "blur(3px)" }, { opacity: 1, filter: "blur(0px)" }], { duration: 220, delay: at, easing: EASE_OUT, fill: "both" }));
+      this.run(canvas.animate([{ transform: `${place} scale(0.3) rotate(${drop.turn}deg)` }, { transform: `${place} scale(1) rotate(0deg)` }], { duration: 360, delay: at, easing: this.spring, fill: "both" }));
     });
     return strokesEnd;
   }
@@ -846,10 +1082,9 @@ export class Painter {
     out.push({ x: m.w * (0.55 + R() * 0.3), y: top - 10 - R() * 6, r: 3 * big, colour: colours.paint, turn: 20 });
     out.push({ x: m.w * (0.28 + R() * 0.25), y: bottom + 8 + R() * 6, r: 2.4 * big, colour: R() < 0.6 ? colours.accent : colours.companion, turn: -20 });
     for (const drop of out) {
-      // Every drop lands whole on the paper, never cut by its edge. Beside the
-      // facts the sheet's edge is the middle of the card: keep clear of them.
+      // Every drop lands whole on the paper, never cut by its edge.
       const reach = drop.r * 1.3 + 3;
-      drop.x = clamp(drop.x, reach, m.w - (m.beside ? 26 : 0) - reach);
+      drop.x = clamp(drop.x, reach, m.w - reach);
       drop.y = clamp(drop.y, y - m.marginV + reach, y + plan.blockH + m.marginV - reach);
     }
     return out;
@@ -869,7 +1104,8 @@ export class Painter {
       this.show(phrase, id, this.paint);
       return;
     }
-    const m = this.m;
+    // The phone may have been turned while the reply was on its way.
+    const m = this.measure();
     const R = rng(hash(id));
     const decoy = this.decoy;
     // A near-miss is left crossed out for a beat, then dries away as the brush
@@ -877,12 +1113,25 @@ export class Painter {
     // of the real phrase was no near-miss after all: it dries away at once.
     const missed = decoy && !normal(phrase).startsWith(normal(decoy.fragment)) ? decoy : null;
     const plan = this.build(phrase, R);
-    // At the sheet's top, where it stays: the paint never slides on the sheet.
-    const y = m.marginV;
-    // Grow now if the phrase needs it; a smaller one is painted where it is and settles later.
+    // Grow now if the phrase needs it; a smaller one is painted in the middle and settles later.
     const h = Math.max(this.h, plan.hug);
+    const y = Math.max(m.marginV, Math.round((h - plan.blockH) / 2));
     const grows = h > this.h;
     if (h !== this.h) this.setHeight(h, true);
+    const hand = this.hand;
+    if (hand) {
+      this.stretchHand(hand);
+      this.wax(hand, art, plan, y);
+      this.found(hand.pointer === null);
+      await hand.enough;
+      if (this.dead || this.art !== art) return;
+      // From here the brush paints it whole, over what they have found.
+      this.dropHand();
+      await this.wait(this.paintPlan(art, plan, y, R, this.paint, { delay: 60, tempo: 0.8 }) + FLICK);
+      if (this.dead) return;
+      this.landed(phrase, id, plan, y);
+      return;
+    }
     this.movePool(art, y + plan.blockH / 2, grows ? 140 : 0);
     const now = performance.now();
     const start = Math.max(now + 40, this.spinAt + 420, missed ? missed.until + MISS_BEAT : decoy ? now + 170 : 0);
@@ -893,9 +1142,139 @@ export class Painter {
     const strokesEnd = this.paintPlan(art, plan, y, R, this.paint, { delay: start - now, tempo });
     await this.wait(strokesEnd + FLICK);
     if (this.dead) return;
+    this.landed(phrase, id, plan, y);
+  }
+
+  private landed(phrase: string, id: string, plan: Plan, y: number) {
     this.busy = false;
     this.shown = { kind: "show", phrase, id, paint: this.paint };
-    this.unsettled = { hug: plan.hug };
+    this.unsettled = { hug: plan.hug, up: y - this.m.marginV };
+    this.act();
+    this.resized();
+  }
+
+  /**
+   * The words do what they say, once (word-acts.ts): each acting word is
+   * lifted off its line as letters of its own, moves, and is laid back where
+   * it was. Asked again while they are at it, they carry on.
+   */
+  act() {
+    if (this.dead || this.busy || this.acting || !this.lines.length) return;
+    try {
+      const probe = document.createElement("canvas").getContext("2d");
+      if (!probe) return;
+      probe.font = `${this.fs}px ${this.family}`;
+      const { letters: ink } = PAINTS[this.paint];
+      const R = rng(Math.round(performance.now()));
+      const words = this.lines.flatMap((line, at) => {
+        let from = 0;
+        return line.s.text.split(" ").map((text) => {
+          const start = from;
+          from += text.length + 1;
+          return { line, at, text, x: probe.measureText(line.s.text.slice(0, start)).width };
+        });
+      });
+      const parts = partsFor(words.map((word) => word.text));
+      const cast: Part[] = parts.length ? parts : words.map((_, word) => ({ word, move: "ripple" }));
+      const undo: (() => void)[] = [];
+      /** In pieces that can move alone: letters the hand joins, or tucks together, stay together. */
+      const pieces = (text: string) => [...text].reduce<string[]>((all, letter) => {
+        const last = all[all.length - 1] ?? "";
+        const apart = probe.measureText(last).width + probe.measureText(letter).width;
+        const joined = last.endsWith(letter) || Math.abs(probe.measureText(last + letter).width - apart) > this.fs * 0.02;
+        if (last && joined) all[all.length - 1] += letter;
+        else all.push(letter);
+        return all;
+      }, []);
+      const lift = (index: number, whole: boolean): Player => {
+        const { line, text, x } = words[index];
+        const { s, canvas, offset } = line;
+        const word = div("paint-sheet__word");
+        const w = probe.measureText(text).width;
+        Object.assign(word.style, { left: `${s.textX + x}px`, width: `${w}px`, height: `${canvas.style.height}` });
+        let before = "";
+        const letters = (whole ? [text] : pieces(text)).map((piece) => {
+          const drawn = paintLetters(piece, this.family, this.fs, parseFloat(canvas.style.height), ink, R, this.dpr, ink, s.base);
+          drawn.canvas.style.left = `${probe.measureText(before).width + drawn.offset}px`;
+          drawn.canvas.style.transformOrigin = `50% ${s.base}px`;
+          before += piece;
+          word.append(drawn.canvas);
+          return drawn.canvas;
+        });
+        // Off the line it was on, to the last hair, and back on when it is done.
+        const g = canvas.getContext("2d");
+        const [kept, gk] = makeCanvas(canvas.width, canvas.height, 1);
+        gk.drawImage(canvas, 0, 0);
+        if (g) {
+          g.globalCompositeOperation = "destination-out";
+          g.fillStyle = g.strokeStyle = "#000";
+          g.font = probe.font;
+          g.lineWidth = 2.5;
+          g.strokeText(text, x - offset, s.base);
+          g.fillText(text, x - offset, s.base);
+          g.globalCompositeOperation = "source-over";
+          undo.push(() => {
+            g.save();
+            g.setTransform(1, 0, 0, 1, 0, 0);
+            g.clearRect(0, 0, canvas.width, canvas.height);
+            g.drawImage(kept, 0, 0);
+            g.restore();
+          });
+        }
+        line.holder.append(word);
+        undo.push(() => line.holder.querySelectorAll(".paint-sheet__word, .paint-sheet__fleck").forEach((element) => element.remove()));
+        return { word, letters, em: this.fs, w, base: s.base };
+      };
+      const stage: Stage = {
+        R,
+        run: (animation) => this.run(animation),
+        fleck: (player, x, y, r) => {
+          const [canvas, g] = makeCanvas(r * 3, r * 3, this.dpr);
+          blob(g, r * 1.5, r * 1.5, r, R, ink, { rim: false, lobes: 0.12 });
+          canvas.className = "paint-sheet__fleck";
+          Object.assign(canvas.style, { left: `${player.word.offsetLeft + x - r * 1.5}px`, top: `${y - r * 1.5}px` });
+          player.word.parentElement?.append(canvas);
+          return canvas;
+        },
+      };
+      const { art } = this;
+      const played = cast.map((part) => ({ ...part, player: lift(part.word, !byLetter(part.move)), other: part.with === undefined ? undefined : lift(part.with, true) }));
+      const over = Math.max(...played.map(({ move, player, other }, k) => perform(stage, move, player, k * (parts.length ? 380 : 90), other)));
+      // Not again until they are laid back: a word lifted from a line already missing one would lose it for good.
+      this.acting = true;
+      void this.wait(over + 40).then(() => {
+        this.acting = false;
+        if (!this.dead && this.art === art) for (const back of undo.reverse()) back();
+      });
+    } catch {
+      // The painting stands as it is; its words simply keep still.
+    }
+  }
+
+  /** Paints `phrase` after `delay`, its sheet at its full height from the start so the card round it never moves. */
+  play(phrase: string, id: string, paint: PaintKey, delay: number) {
+    if (this.dead) return;
+    if (!this.fontsReady) {
+      this.show(phrase, id, paint);
+      return;
+    }
+    this.halt();
+    this.busy = true;
+    this.shown = { kind: "show", phrase, id, paint };
+    this.paint = paint;
+    this.measure();
+    const R = rng(hash(id));
+    const plan = this.build(phrase, R);
+    this.setHeight(plan.hug);
+    this.art?.el.remove();
+    const art = this.newArt();
+    this.art = art;
+    // A scrollbar that comes or goes as the card opens never shows them before their turn.
+    void this.wait(this.paintPlan(art, plan, this.m.marginV, R, paint, { delay }) + FLICK).then(() => {
+      if (this.dead || this.art !== art) return;
+      this.busy = false;
+      this.resized();
+    });
   }
 
   /**
@@ -913,12 +1292,17 @@ export class Painter {
     const shrinks = Math.abs(from - unsettled.hug) >= 1;
     if (shrinks) this.setHeight(unsettled.hug);
     const resized = Math.abs(this.root.clientWidth - this.m.w) >= 2;
+    const { art } = this;
+    // It was painted in the middle of a taller sheet: it rises as the sheet closes round it.
+    if (unsettled.up) art.el.style.transform = `translateY(${-unsettled.up}px)`;
     return (duration = FACTS_OPEN) => {
       if (this.dead) return;
       const options: KeyframeAnimationOptions = { duration, easing: OPEN_EASE };
+      if (unsettled.up) this.run(art.el.animate([{ transform: "translateY(0px)" }, { transform: `translateY(${-unsettled.up}px)` }], options));
+      // The student's own strokes past the phrase dry away, so the sheet's new foot never cuts them.
+      if (shrinks && art.hand.firstChild) this.run(art.hand.animate([{ opacity: 1 }, { opacity: 0 }], { duration: Math.min(duration, 320), easing: EASE_OUT, fill: "forwards" }));
       if (shrinks) {
-        this.play(this.root.animate([{ height: `${from}px` }, { height: `${unsettled.hug}px` }], options));
-        this.sheetHeight(unsettled.hug, from, options);
+        this.run(this.root.animate([{ height: `${from}px` }, { height: `${unsettled.hug}px` }], options));
       }
       // The sheet changed width while it was painting: lay the finished painting out again.
       if (resized) this.resized();
@@ -932,6 +1316,7 @@ export class Painter {
       this.busy = false;
       return;
     }
+    this.dropHand();
     for (const animation of this.anims) animation.pause();
     this.retire(art, 520);
     this.art = null;

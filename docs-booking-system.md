@@ -406,8 +406,9 @@ overwrites her edits.
 
 ## Student expression picker
 
-**Closed to students until Dan opens it.** The Worker var
-`EXPRESSIONS_FOR_STUDENTS` is the one switch, and only exactly `"1"` opens it;
+**Closed to students until Inês opens it**, with `Expressions` in her Settings
+(`expressions_for_students`). Until that is first saved, the Worker var
+`EXPRESSIONS_FOR_STUDENTS` decides, and only exactly `"1"` opens it;
 `workers/booking/wrangler.jsonc` sets `"0"`. Sign-in and the student-role check
 come first, as below. Then, while closed, `GET /me/expressions` answers
 `{ expression: null, canPick: false, hasPublished: false, shuffleLabels: [] }`
@@ -415,11 +416,8 @@ without reading the database, so Your lessons shows no card, and
 `POST /me/expressions/pick` is refused with HTTP 404 (`Expressions are not open
 yet.`) before anything is written. `GET /admin/expressions` reports the same
 switch as `openToStudents`. Inês can still draft, publish and reorder, and paint
-any expression in her own tab. To open expressions to students, set
-`"EXPRESSIONS_FOR_STUDENTS": "1"` in `workers/booking/wrangler.jsonc` and
-release: the Worker deploys first (the release's `worker` job, or
-`npm run worker:deploy` by hand). Setting it back to `"0"` closes them again
-without touching anyone's history.
+any expression in her own tab. Turning the switch off closes them again without
+touching anyone's history.
 
 Once open, a signed-in student can pick a published expression below Your lessons
 or at `/idioms/`, reached from that card's `Open full page` link. The
@@ -443,8 +441,10 @@ consuming another. History belongs to the account, across browsers and devices;
 unpublishing and republishing an expression does not reset it.
 
 The UI restores the last available result on return. The painting only
-presents the server's already-saved result. Reduced motion skips it, and
-navigation cancels it without undoing the pick. No published entries means no
+presents the server's already-saved result: painting by hand asks for the pick
+at the first stroke, as `Paint it` does, and shows what comes back under the
+brush. Reduced motion skips it, and navigation cancels it without undoing the
+pick. No published entries means no
 student card. An exhausted pool waits for newly published entries; there is no
 student reset or repeat action. Failed or lost replies retain the request UUID
 for retry. All replies use the existing no-cache and origin rules; POST bodies
@@ -459,7 +459,12 @@ page, an optional home-page expression and a weekly selection policy are plan
 only. `/idioms/` is an authenticated painting page: teachers use their local
 try-out, students use the same feature-gated endpoints, and signed-out visitors
 sign in first. It adds no anonymous collection access or main-menu item.
-Students' own translations are below.
+Students' own translations are below. The idiom at a reminder's foot is
+`paintedIdiom()` in `email.mjs`: live words over `public/email/idiom.gif`, a
+stroke that paints itself once, made by `npm run build:email-idiom`. With
+images off, or held still on their first frame, the words stay readable on the
+same blue. Gmail's dark mode on an iPhone darkens words but not pictures, so
+two blends only Gmail reads turn them light again.
 
 ## Students' translations of an expression
 
@@ -490,8 +495,8 @@ rejected ones). `GET /admin/expressions` also returns `pendingTranslations`.
 Admin means the usual `handleAdmin` path: `ADMIN_TOKEN`, or any signed-in
 account with `role = 'teacher'`, rechecked at each write. Adding is refused for
 a teacher with 403 (`Only students can add translations.`), including a
-teacher who is also a student, and with 404 while `EXPRESSIONS_FOR_STUDENTS`
-is not `"1"`, as the picker is. The insert is one conditional write: the
+teacher who is also a student, and with 404 while expressions are closed, as
+the picker is. The insert is one conditional write: the
 expression is published, the student's session still stands and they have sent
 fewer than 10 in the last 24 hours (counted from the table, any status; 429
 otherwise). A student has at most one translation waiting per expression (409,
@@ -1812,6 +1817,8 @@ than as one long scroll.
   amounts; under 480px margins tighten and the button fills the width. Inline
   styles alone still give the full light design, and every text has an
   explicit colour so a client that inverts backgrounds cannot leave it unreadable.
+- **Buttons.** Coral is for booking, paying and adding a card (`coral` on the
+  action), as on the site. Any other main button is blue, or cream in dark mode.
 - Customer emails lead with the date, time and lesson details where applicable.
   A single lesson with a valid Meet link puts joining first and keeps a separate
   button for changes. Account setup takes priority when needed. A weekly booking

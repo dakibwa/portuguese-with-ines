@@ -192,7 +192,7 @@ function welcomeSteps(welcome, book) {
 }
 
 function welcomeAction(welcome, { book = false } = {}) {
-  return { label: book ? "Choose a time" : welcome.card ? "Add your card" : "See your lessons", url: welcome.url };
+  return { label: book ? "Choose a time" : welcome.card ? "Add your card" : "See your lessons", url: welcome.url, coral: book || Boolean(welcome.card) };
 }
 
 /** How her own email says the student was brought in. */
@@ -843,7 +843,7 @@ export function paymentFailed({ tutor = currentTutor(), first, item, amount, les
         { fact: lessonLine({ lesson, when: shortWhen }) },
         { label: "Reference", value: reference }
       ],
-      action: { label: `Pay ${amount}`, url: payUrl },
+      action: { label: `Pay ${amount}`, url: payUrl, coral: true },
       footer: SIGN_OFF
     }
   };
@@ -891,7 +891,7 @@ export function dormantInvite({ tutor = currentTutor(), subject, message, signIn
       heading: "Book your next lesson",
       preheader: `Choose a time on ${tutor.shortName}’s website.`,
       intro: message,
-      action: signInUrl ? { label: "Choose a time", url: signInUrl } : { label: "Book a lesson", url: bookUrl },
+      action: { ...(signInUrl ? { label: "Choose a time", url: signInUrl } : { label: "Book a lesson", url: bookUrl }), coral: true },
       footer: signInUrl ? welcomeFooter(tutor) : `Reply to this email to write to ${tutor.shortName}.`,
       ...(unsubscribeUrl ? { unsubscribeUrl } : {})
     }
@@ -1037,7 +1037,7 @@ export function unpaidLessonFollowUp({ tutor = currentTutor(), first, amount, le
         { label: "Amount due", value: amount },
         { label: "Reference", value: reference }
       ],
-      action: { label: `Pay ${amount}`, url: payUrl },
+      action: { label: `Pay ${amount}`, url: payUrl, coral: true },
       ...(cardUrl ? { link: { label: "Update your saved card", url: cardUrl } } : {}),
       footer: [`Already sorted this with ${tutor.shortName}? Just reply to let ${tutor.pronouns.object} know.`, SIGN_OFF]
     }
@@ -1058,7 +1058,7 @@ export function waitlistSlotOpen({ tutor = currentTutor(), first = "", lessonNam
         { fact: lessonName, withDate: true },
         { fact: "The first person to book gets this time." }
       ],
-      action: { label: "Book this time", url },
+      action: { label: "Book this time", url, coral: true },
       footer: [
         "You’re off the waitlist now. Join again if you’d like another alert.",
         `Questions for ${tutor.shortName}? Just reply to this email.`
