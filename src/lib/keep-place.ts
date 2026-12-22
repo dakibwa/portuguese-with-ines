@@ -21,11 +21,12 @@ export function useKeptPlace() {
     let around: HTMLElement[] = [];
     let arrived: Node[] = [];
     let before: Node | null = null;
+    let gone = false;
     let frame = 0;
-    const lost = () => keyboard && held && (!document.activeElement || document.activeElement === document.body);
+    const lost = () => !document.activeElement || document.activeElement === document.body;
 
     function putBack() {
-      if (!lost() || !held) return;
+      if (!keyboard || !held || !lost()) return;
       if (held.isConnected) {
         if (held.matches(":disabled")) return;
         held.focus();
@@ -41,11 +42,19 @@ export function useKeptPlace() {
     }
 
     const watcher = new MutationObserver((changes) => {
+      if (!keyboard || !held) return;
+      // Still there to press once focus has left it, so she left it herself.
+      const shut = held.matches(":disabled") || !held.getClientRects().length;
+      gone = shut || (gone && lost());
       if (!lost()) return;
       for (const { addedNodes, previousSibling, removedNodes, target } of changes) {
-        if ([...removedNodes].some((node) => node.contains(held))) before = previousSibling ?? target.previousSibling;
+        if ([...removedNodes].some((node) => node.contains(held))) {
+          gone = true;
+          before = previousSibling ?? target.previousSibling;
+        }
         arrived.push(...addedNodes);
       }
+      if (!gone) return;
       // Three frames, one more than a step that moves focus itself waits.
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => { frame = requestAnimationFrame(putBack); }); });
@@ -59,6 +68,7 @@ export function useKeptPlace() {
       for (let element = held.parentElement; element; element = element.parentElement) around.push(element);
       arrived = [];
       before = null;
+      gone = false;
     };
     const onKey = () => { keyboard = true; };
     const onPointer = () => { keyboard = false; };
