@@ -153,6 +153,7 @@ export async function studentNotePhoto(env, student, noteId) {
   return { photo: full };
 }
 
+/** What Claude is asked to stay under, so running a little over still saves. */
 const PROFILE_LENGTH = PLAN_LIMIT - 500;
 const profileInstructions = (tutor, name) => `You keep one student's profile for their teacher of ${tutor.language.variety}, who teaches ${name} one to one. The teacher speaks, photographs or types notes as they come to mind. You sort them into the profile, so that one glance before a lesson is enough.
 

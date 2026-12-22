@@ -1,22 +1,19 @@
 # Lesson homework
 
-**Hidden for now** (11 November 2026, Dan: "Hide homework for now").
-`features.homework` in `tutors/ines/tutor.json` is `false`, so the site shows
-no way into homework or lesson notes, on Inês's pages or students', and a
-student's Your lessons does not ask the Worker for homework at all; nor does
-the Worker read homework waiting for review into her Students list. Nothing
-is deleted: the Worker's routes and tables are as described below, no
-homework had been saved on the live site when it was hidden, and setting the
-flag to `true` brings everything back. With it on, the row's **Add notes**
-pencil described below is gone: the pencil on a lesson's row now changes the
-lesson, and homework opens from **Homework** in the opened lesson.
-`scripts/qa-homework.mjs` is off the release while the flag is false; build
-with it true and run that journey before turning homework back on.
+**Off until Inês turns it on.** Homework was hidden on 11 November 2026 (Dan:
+"Hide homework for now"). Since 22 December 2026 **Homework & notes** in her
+Settings turns it on when she is ready, together with
+[her notes on each student](../docs-booking-system.md#her-notes-on-a-student-and-their-profile).
+The switch is the setting `homework_on`; until she first presses it the site
+starts from `features.homework` in `tutors/ines/tutor.json`, which is `false`.
+Switched off, the site shows no way into homework or lesson notes, on her pages
+or students', a student's Your lessons does not ask the Worker for homework at
+all, and the Worker answers its routes with 404. Nothing is deleted either way.
+The pages read the switch as `homeworkOn` in the public `GET /lesson-types`,
+and so does the privacy notice, which names Anthropic only while it is on.
 
-Inês opens **Homework** on a lesson from the timetable, or with **Add notes**
-or **Notes** on that lesson's row in the student's dashboard, where each
-lesson that has been shows her notes and where its homework is, beside her
-plan for them. A new sheet is one decision per step, as in
+Inês opens **Homework** in a lesson, from the timetable or from that lesson's
+row on the student's page. A new sheet is one decision per step, as in
 the booking journey (15 October 2026, Dan: far too much text). **What did you
 work on?** offers one big **Take a photo** blob, which opens the phone's rear
 camera (`capture="environment"`), with **Gallery** and **Type it** beneath.
@@ -200,9 +197,11 @@ Unreadable handwriting is marked for review; transcription and teaching
 accuracy still need Inês's review.
 
 The default ceiling is **200 AI requests per calendar month**, shared across
-all teachers and lessons, and six per lesson per hour. A photo transcription
+all teachers, lessons and [students' profiles](../docs-booking-system.md#her-notes-on-a-student-and-their-profile),
+and six an hour for each lesson or student. A photo transcription
 (of one to three photos) and a generated draft use one request each, so
-**Generate homework** from photos uses two. A submission containing written
+**Generate homework** from photos uses two. Organising her notes into a
+profile uses one. A submission containing written
 answers uses one additional request for marking; exact-answer checks and teacher
 approval do not use AI. Attempts, including errors, count;
 there are no automatic paid retries. The limit is an atomic database claim,
@@ -242,7 +241,8 @@ duplicate submissions during an AI call, the Messages API request shape
 tool call, and the submission notice: one email per submission, no answers or
 marks, a review link, a failed send retried by the sweep, and the 90-second
 hand-off. The defaults test checks the starting level and length.
-`scripts/qa-homework.mjs` exercises the AI-on steps: camera capture, auto-advance
+`scripts/qa-homework.mjs` first adds a typed, a photographed and a spoken note,
+organises them and undoes it. It then exercises the AI-on steps: camera capture, auto-advance
 through the default level and length, Back, the progress card, two pages read and
 drafted in one press, the preview, Fine-tune and publication, student
 save/reload/submission, folded teacher review, correction and approval, Done for

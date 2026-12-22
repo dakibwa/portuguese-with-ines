@@ -2933,6 +2933,8 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
     align-items: start;
     column-gap: clamp(1.5rem, 4cqi, 3.5rem);
   }
+  /* Their profile needs a line's length to read well. */
+  .teacher-dashboard--notes { grid-template-columns: minmax(15rem, 46%) minmax(0, 1fr); }
   .teacher-dashboard > .teacher-history {
     grid-column: 2;
     align-self: stretch;
@@ -4191,7 +4193,7 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
 /* Click-straight-in Plan textarea inside its raised FactRow (no nested card). */
 .teacher-plan__field {
   display: block;
-  width: 100%;
+  width: calc(100% + 0.9rem);
   min-width: 0;
   min-height: 3.4rem;
   border: 1px solid transparent;
@@ -4225,6 +4227,72 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
 .teacher-plan__status.is-saved {
   color: var(--blue-deep);
 }
+
+/* A student's profile, once homework is on (22 December 2026, Dan: "to build
+   their profile"): it leads their page, each heading over its few short lines,
+   and what she adds to it sits straight underneath. */
+.teacher-dashboard__about.is-coming { visibility: hidden; }
+.profile-text { display: grid; gap: 1.55em; min-width: 0; font: 400 0.86rem/1.55 var(--ui); overflow-wrap: anywhere; }
+.profile-text :is(h4, p) { margin: 0; }
+.profile-text h4 { color: var(--ink); font-size: inherit; font-weight: 700; line-height: inherit; }
+/* Set as its box is, so opening it to type moves nothing she is reading. */
+.teacher-fact__value > .profile-text { padding-block: 0.55rem 0.35rem; }
+.teacher-prep .profile-text { margin-top: 0.3rem; }
+.teacher-prep .profile-text p { font-size: inherit; }
+.profile-section > p { margin-block: 0.6rem; font: 400 0.86rem/1.5 var(--ui); }
+/* Above the card's own press. */
+.teacher-fact__action { position: relative; }
+
+.student-notes { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; min-width: 0; }
+.student-notes .teacher-inline-error { margin: 0; }
+.student-notes__add { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 0.4rem; }
+.student-notes__add > .button { padding-inline: 0.5rem; }
+/* Recording, writing down and organising each take the place of what started
+   them, at the same height, so nothing under them moves. */
+:is(.student-notes__add, .student-notes__voice, .student-notes__organise) { align-items: center; min-height: 48px; }
+@media (pointer: coarse) { :is(.student-notes__add, .student-notes__voice, .student-notes__organise) { min-height: 52px; } }
+.student-notes__voice {
+  display: flex;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.25rem 0.25rem 0.25rem 0.8rem;
+  border-radius: var(--squiggle-button);
+  background: var(--lavender-soft);
+  color: var(--blue-deep);
+  font: 600 0.86rem/1.4 var(--ui);
+}
+.student-notes__meter { flex: none; width: 32px; height: 32px; }
+.student-notes__meter:not(.teacher-week-loading__splat) { scale: calc(0.66 + var(--level, 0) * 0.6); transition: scale 90ms linear; }
+.student-notes__clock { margin-right: auto; font-variant-numeric: tabular-nums; }
+.student-notes__clock small { color: var(--lavender-ink); font-size: 0.78rem; font-weight: 400; }
+.student-notes__organise { display: grid; }
+.student-notes__sorted { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; }
+
+.student-notes__list { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+.student-note {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0.2rem 0.65rem;
+  padding-block: 0.35rem;
+  border-bottom: 1px solid var(--rule-soft);
+}
+.student-note__kind { display: grid; place-items: center; height: 44px; color: var(--lavender-ink); }
+.student-note__thumb { overflow: hidden; width: 2.5rem; height: 44px; border: 0; border-radius: var(--squiggle-thumb); padding: 0; background: var(--lavender-soft); cursor: pointer; }
+.student-note__thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.student-note > .teacher-edit { justify-self: stretch; max-width: none; font-size: 0.86rem; }
+.student-note > .teacher-edit > svg { margin-left: auto; }
+/* Waiting for one to be kept, the rest read as they did. */
+.student-note > .teacher-edit:disabled:not(.is-empty) { color: var(--ink); }
+.student-note > .teacher-inline-error { grid-column: 1 / -1; }
+.student-note .teacher-edit__value small { color: var(--lavender-ink); font-size: 0.74rem; }
+/* A long one shows its first few lines until it is opened. */
+.student-note__text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 5; white-space: pre-line; }
+.student-note__photo { grid-column: 1 / -1; width: 100%; height: auto; margin-block: 0.3rem 0.5rem; border-radius: var(--squiggle-field); }
+.student-note__form, .student-note__ask { display: grid; gap: 0.5rem; min-width: 0; padding-block: 0.3rem; }
+.student-note__ask p { margin: 0; font-size: 0.86rem; }
+.student-note__actions { display: flex; align-items: center; justify-content: flex-end; gap: 0.6rem; }
+.student-note__actions > .teacher-quiet { margin-right: auto; }
 
 /* Inline Pause panel on collapsed weekly runs. */
 .teacher-run-pause {

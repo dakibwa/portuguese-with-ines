@@ -6,7 +6,7 @@ The chosen student on their own screen, below 960px: the way back to Students, t
 
 - Put any payment to check above the next lesson. When none is owed but a next step waits (`Invite`, `Ask for card`), it stands under the name with the checks; otherwise the checks are in `Prices & payment`.
 - Keep `Add a lesson` beside the `Next lesson` heading. The lesson’s date is a small `paper-light` tile.
-- A `.profile-line` is 600, 0.91rem, over a `rule-soft` line, a chevron at its end: `Teaching plan & notes`, `Prices & payment` and `Contact details` open in place, `Monthly receipt` opens its dialog. Keep the controls for each task with its details.
+- A `.profile-line` is 600, 0.91rem, over a `rule-soft` line, a chevron at its end: `Teaching plan & notes` (`Profile & notes` once `StudentNotes` is on), `Prices & payment` and `Contact details` open in place, `Monthly receipt` opens its dialog. Keep the controls for each task with its details.
 - `Upcoming` and `Past & cancelled` follow, as on the wide card.
 
 ## Write

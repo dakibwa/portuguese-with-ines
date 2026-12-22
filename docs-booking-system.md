@@ -61,9 +61,17 @@ Inês on /schedule                     (her own account, role=teacher)
   → POST /admin/students/:id/invite-link             make a sign-in link for her to send on WhatsApp;
                                                      nothing emailed (ten an hour per student)
   → GET  /admin/students/:id/notes                   her plan for them and each lesson that has started, newest
-                                                     first, with her notes, level and homework state; hers alone
+                                                     first, with her notes, level and homework state; while
+                                                     Homework & notes is on, also what she has said, snapped or
+                                                     typed about them; hers alone
   → POST /admin/students/:id/plan                    save her plan { plan, updatedAt }; 409 over a newer save,
                                                      503 until migration 0038 is applied
+  → POST /admin/students/:id/notes                   one note: { id } with text, a photo and its thumb, or audio.
+                                                     This and the four below are 404 while Homework & notes is off
+  → POST/DELETE /admin/students/:id/notes/:noteId    her correction { text, updatedAt }, or away with it
+  → GET  /admin/students/:id/notes/:noteId/photo     that note's photo, full size
+  → POST /admin/students/:id/organise                Claude sorts the new notes into her plan { updatedAt }
+  → POST /admin/students/:id/organise/undo           put the plan back as it was before that
   → POST /admin/students/:id/dormant                 mark them dormant, or active again; nothing emailed
   → GET/POST /admin/dormant-email                    the default each come-back email starts from
   → POST /admin/students/:id/dormant-email           send one dormant student theirs, at most once a day
@@ -943,11 +951,11 @@ tolerate the column being absent (a warning, `student-changed-at`, in the
 Worker's log), so the move itself never depends on the migration. It plays no
 part in fee detection.
 
-### Notes & homework and her plan
+### Lesson notes and her plan
 
-Each student's dashboard (their open card in Students) carries her notes and
-their homework on each past lesson's row, and her plan for them beside their
-details. It is hers alone. The dashboard reads the lessons and the notes side
+Each student's dashboard (their open card in Students) carries her plan for
+them beside their details and, while **Homework & notes** is on in her Settings,
+her notes and their homework on each past lesson's row. It is hers alone. The dashboard reads the lessons and the notes side
 by side and
 matches them by booking id. `GET /admin/students/:id/notes` returns her plan and every confirmed
 lesson of theirs that has started (no-shows left out), newest first, with the
@@ -964,6 +972,53 @@ answers 409 when `updatedAt` isn't the saved one, so a stale window never
 overwrites a newer plan. **Ship order:** apply 0038 to staging and production
 D1, then deploy the Worker. Before it is applied the page reads an empty plan
 and saving one answers 503; nothing else depends on it.
+
+### Her notes on a student, and their profile
+
+(22 December 2026, Dan: "can she also voice dictate the information she knows
+about her student ... that stores the data then i can run claude on it to
+generate the information required ... and organise it".) **Homework & notes** in
+her Settings (`homework_on`, off until she turns it on) makes her plan for a
+student their **profile**, and beneath it she adds what she knows however is
+easiest: **Speak**, **Photo** or **Type**. Each note is kept as she gave it in
+`student_notes`, up to 200 a student. **Organise into their profile** has Claude
+sort what is new into the profile. All of it is hers alone: no student route
+reads the table, and the privacy notice says so while the switch is on.
+`workers/booking/student-notes.mjs` holds the rules and limits.
+
+- **Speaking.** Her browser records up to three minutes
+  (`src/lib/voice-note.ts`) and the Worker's `AI` binding writes it down
+  (Whisper on Workers AI, about $0.0005 a minute, 30 an hour for each student).
+  It is told the student's first name and the grammar words in the tutor
+  record's `speechWords`, which is what gets them spelt right. Only the words
+  are kept, never the recording, and nothing said is logged.
+- **Photos** are made smaller in the browser, at most 1,600 pixels long, and
+  kept in the note's own row with a thumbnail. The list never reads the big one.
+- **Organise** is one Claude request, within homework's monthly limit and six an
+  hour for each student. It takes up to 40 new notes, oldest first, and six
+  photos, with recent lessons' notes for background, and sends only the
+  student's first name with them. What a note says is material, never an
+  instruction. A photo without words gets a line saying what it shows. Nothing
+  is saved unless the profile and every note it read are still as they were.
+- **The profile** is `students.lesson_plan`, plain text under short headings,
+  at most 4,000 characters, and she can type in it whenever she likes. The one
+  before the last Organise stays in that student's `profile:` row, so **Undo
+  organising** can put it back until she next changes it.
+- **Deleting** a note takes its photo with it; what the profile already says
+  stays. Deleting or erasing a student takes every note.
+
+To read the notes outside the site, for Dan's own Claude on his Mac:
+
+```bash
+npx wrangler d1 execute ines-booking --remote --json --config workers/booking/wrangler.jsonc --command "SELECT s.name, s.lesson_plan, n.kind, n.body, n.created_at FROM student_notes n JOIN students s ON s.id = n.student_id WHERE n.kind <> 'profile' ORDER BY s.name, n.created_at"
+```
+
+They are private details about real people: never commit them or give them to a
+hosted coding agent.
+
+**Ship order:** apply `0044-student-notes.sql` to staging and production D1, then
+deploy the Worker. Until then the page reads no notes, and deleting or erasing a
+student fails, because the new Worker clears this table with them.
 
 ### Dormant students and the come-back email
 

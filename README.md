@@ -61,7 +61,7 @@ fetched while the page is idle, with the next likely step's free times, and
 the account's own code comes with the page whenever a session is stored.
 Expressions' code comes only with a student's lessons, and homework's code only
 when a lesson's homework opens, so an add-on that is closed to students, or a
-feature that is hidden, adds nothing to a visitor's first load. Homework's
+feature that is switched off, adds nothing to a visitor's first load. Homework's
 styles come with it for a student; her schedule loads them ahead of its own,
 as it always has, because a few of their rules tie with hers.
 
@@ -199,7 +199,7 @@ Porto times across the clock changes and how hours and time off are stored.
 it cannot read (a bad lesson, date, weekly run or saved hours) rather than
 showing it or reporting a change as done.
 
-On a fresh build the release runs thirteen customer journeys against the export it
+On a fresh build the release runs fourteen customer journeys against the export it
 publishes, at desktop and phone widths, shared between four machines so they
 take about two minutes: `qa-flow`
 (public pages, the booking page against the live Worker, and a student's
@@ -210,8 +210,10 @@ schedule), `qa-transition-kit` (sign-in links and saving a card),
 `qa-meet-links`, `qa-student-nif`, `qa-profile-rates`, `qa-request-recovery`
 (paying lands on Stripe; a checkout return stays pending until confirmed),
 `qa-auth-recovery` (password reset), `qa-selection-calendar-recovery` (the
-price posted and the card form after booking) and `qa-expression-translations`
-(translation review and preserving unfinished expression edits). Each expects a static or
+price posted and the card form after booking), `qa-expression-translations`
+(translation review and preserving unfinished expression edits) and `qa-homework`
+(notes on a student sorted into their profile, then a lesson's homework from
+photo to returned, with both switched on). Each expects a static or
 development server at `QA_BASE_URL` (default `http://localhost:3000`); all but
 `qa-flow`'s booking page use isolated API replies. A new check earns its place
 only by protecting a student, Inês or money in a way these don't already.
@@ -222,12 +224,6 @@ The booking tests and live Worker health check still run. A change to the site,
 fixtures, dependencies, public settings or runner starts a fresh proof. A manual
 release always builds afresh and runs every journey.
 Run `python3 scripts/serve-qa.py` after a build to serve the export locally on port 3000 with the same settings as CI.
-
-A fourteenth, `qa-homework`, waits off the release while homework is hidden
-(11 November 2026, Dan: "Hide homework for now"; `features.homework` in
-`tutors/ines/tutor.json`). A build with it false has no way in for the journey
-to follow. Before homework comes back, set it true, build, run `qa-homework`,
-and put it back on a `journeys` line.
 
 The journeys were trimmed on 11 November 2026 (Dan: "can we check to see if
 all the tests associated with this site are still required or they've become
