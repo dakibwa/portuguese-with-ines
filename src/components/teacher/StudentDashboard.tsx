@@ -63,7 +63,7 @@ type Notes = { token: string; studentId: string; notes: StudentNotes | null; err
  * thing is said once. What she does with the student (add a lesson, a sign-in
  * link) is in their card's top row, not here.
  */
-export function StudentDashboard({ student, token, facts, compact, addLesson, paymentActions, receipt, lessonToOpen, contact, homeworkId, homeworkRequestKey, onBusy, onPaidChanged, onBookingCount, onTaughtStats }: {
+export function StudentDashboard({ student, token, facts, compact, addLesson, paymentActions, receipt, more, lessonToOpen, contact, homeworkId, homeworkRequestKey, onBusy, onPaidChanged, onBookingCount, onTaughtStats }: {
   student: AdminStudent;
   token: string;
   /** Their details and price, as rows. */
@@ -73,6 +73,8 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
   paymentActions: ReactNode;
   contact: ReactNode;
   receipt: ReactNode;
+  /** On a phone, what the card's top row holds elsewhere: their sign-in link and the rarer actions. */
+  more: ReactNode;
   lessonToOpen?: { id: string };
   /** Homework to review opens that lesson's notes. */
   homeworkId?: string;
@@ -265,7 +267,7 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
   ) : planState === "saved" ? (
     <span className="teacher-plan__status is-saved" role="status"><Check size={12} aria-hidden="true" />Saved</span>
   ) : planState === "error" ? (
-    <button className="teacher-quiet" onClick={() => queuePlanSave(planDraft)} type="button">Retry save</button>
+    <button className="teacher-quiet" onClick={() => queuePlanSave(planDraft)} type="button">Try again</button>
   ) : null;
 
   const planRow = currentNotes?.notes ? <FactRow label="Plan" wide
@@ -346,7 +348,7 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
     </section>}
     <div className="teacher-dashboard__about">
       {compact && <>
-        <div className="profile-tools"><span className="teacher-eyebrow">Next lesson</span>{addLesson}</div>
+        <div className="profile-tools"><span className="teacher-history__legend">Next lesson</span>{addLesson}</div>
         {next && day ? <button type="button" className="profile-line profile-next" disabled={busy} onClick={() => inspect(next.id)}>
           <span>{dateLabel(day, { month: "short" })}<b>{Number(day.slice(-2))}</b></span>
           <span><b>{day === dateKey(new Date(now)) ? "Today" : dateLabel(day, { weekday: "long" })} · {formatSlotTime(next.starts_at)}</b>
@@ -374,6 +376,7 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
         <summary className="profile-line"><UserRound size={17} />Contact details<ChevronRight size={16} /></summary>
         {contact}
       </details>}
+      {compact && more}
     </div>
     <div className="teacher-history" ref={historyRef} tabIndex={-1}>
       {/* The live region is always in place, so a saved change is announced when it is said. */}

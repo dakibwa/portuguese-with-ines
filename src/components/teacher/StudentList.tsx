@@ -251,8 +251,6 @@ export function StudentList({
         student={student}
         progress={progress}
         step={selected?.panel ?? null}
-        date={selected?.date}
-        time={selected?.time}
         homeworkId={selected?.homeworkId}
         homeworkRequestKey={selected?.homeworkRequestKey}
         openDetails={selected?.openDetails}

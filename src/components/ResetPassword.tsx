@@ -6,8 +6,9 @@ import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { SITE_BASE_PATH } from "@/lib/paths";
 import { AuthApiError, readSession, resetPassword, SessionStorageError, storeSession } from "@/lib/auth-api";
 import { deferred } from "@/lib/deferred";
+import { holdFocus } from "@/lib/dialog-focus";
 
-const { Component: AuthPanel } = deferred(
+const { Component: AuthPanel, load: loadAuthPanel } = deferred(
   () => import("@/components/AuthPanel").then((module) => module.AuthPanel),
   { waiting: "Loading…" }
 );
@@ -53,6 +54,7 @@ export function ResetPassword() {
 
     const request = ++resetRequest.current;
     const session = readSession();
+    const giveFocusBack = holdFocus();
     setBusy(true);
     setError("");
     setLinkRefused(false);
@@ -78,9 +80,20 @@ export function ResetPassword() {
       if (request !== resetRequest.current) return;
       setError(caught instanceof Error ? caught.message : "That didn’t work. Please request a new link.");
       setLinkRefused(caught instanceof AuthApiError);
+      // Here before it is pressed for, so the way on opens at once.
+      if (caught instanceof AuthApiError) loadAuthPanel().catch(() => {});
     } finally {
-      if (request === resetRequest.current) setBusy(false);
+      if (request === resetRequest.current) {
+        setBusy(false);
+        giveFocusBack();
+      }
     }
+  }
+
+  function openAskForLink() {
+    const giveFocusBack = holdFocus();
+    setAskForLink(true);
+    giveFocusBack(() => document.querySelector<HTMLInputElement>('.auth-panel input[type="email"]'));
   }
 
   if (done) {
@@ -112,7 +125,7 @@ export function ResetPassword() {
 
   return (
     <div className="auth-panel">
-      <form onSubmit={submit}>
+      <form className="auth-panel__form" onSubmit={submit}>
         <label>
           <span>New password</span>
           <input
@@ -151,7 +164,7 @@ export function ResetPassword() {
               <p>{error}</p>
               {linkRefused ? (
                 <div className="booking-alert__actions">
-                  <button className="button button--outline button--compact" onClick={() => setAskForLink(true)} type="button">Ask for a new link</button>
+                  <button className="button button--outline button--compact" onClick={openAskForLink} type="button">Ask for a new link</button>
                 </div>
               ) : null}
             </div>

@@ -172,7 +172,7 @@ export function FaqSections() {
             {!section.questions.length && <>
               <p>Try another word, or send me your question.</p>
               <LiveWhatsAppAction className="button button--outline button--small">
-                Message me on WhatsApp
+                WhatsApp me<span className="visually-hidden"> (opens in a new tab)</span>
               </LiveWhatsAppAction>
             </>}
             {section.questions.map((item, questionIndex) => (

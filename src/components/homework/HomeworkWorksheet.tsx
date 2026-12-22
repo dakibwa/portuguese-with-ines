@@ -89,7 +89,6 @@ export function HomeworkWorksheet({ sheet, lessonAt, location, level, minutes, a
           {paper ? <p className="homework-sheet__brand">{BRAND}</p> : null}
           <div className="homework-sheet__meta"><span>Aula de {date}</span><span>{level} · {minutes} min</span></div>
           <h3>{sheet.title}</h3>
-          {paper ? null : <span className="short-rule" aria-hidden="true" />}
           <p className="homework-sheet__objective">{sheet.objective}</p>
           {/* The name line belongs to the worksheet alone; a printout with its answer key carries none. */}
           {paper && !printAnswers ? <p className="homework-sheet__name">Nome<span aria-hidden="true" /></p> : null}

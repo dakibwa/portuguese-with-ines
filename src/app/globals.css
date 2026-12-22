@@ -224,7 +224,7 @@ p {
 }
 
 /*
- * The coral ring alone drops to 2.2:1 on the blue hero and 1.5:1 on the
+ * The coral ring alone drops to 2.8:1 on the paper and 1.5:1 on the
  * lavender panels. The cream and deep-blue halos keep at least one ring above
  * 3:1 on every surface colour the site uses, while coral stays the identity.
  */
@@ -740,8 +740,8 @@ p {
 }
 
 /* Booking stands out as the nav's one button, in the links' own dark blue
-   (11 October 2026, at Dan's request). Pointed at, it answers as the links
-   beside it do: it turns coral, keeping its shape. */
+   (11 October 2026, at Dan's request). Pointed at, it turns coral, keeping
+   its shape. */
 .site-nav__book {
   display: inline-flex;
   min-height: 44px;
@@ -792,8 +792,8 @@ p {
    leading the menu instead on a phone, and gone once the page is a
    student's, whose own menu holds their lessons. A small cream button in
    the site's hand-cut shape (11 November 2026, Dan, of underlined words:
-   "can this be a stylised button"), as Join Meet is on her blue card;
-   pointed at, it turns coral as that one and the header's Booking do. */
+   "can this be a stylised button"), as Join Meet is on her blue card, and
+   pointed at it turns lilac as that one does. */
 .site-header__sign-in {
   position: relative;
   z-index: 2;
@@ -808,13 +808,12 @@ p {
   color: var(--blue-deep);
   font: 700 0.9rem/1 var(--ui);
   white-space: nowrap;
-  transition: background-color var(--motion-surface) var(--motion-ease), color var(--motion-surface) var(--motion-ease);
+  transition: background-color var(--motion-surface) var(--motion-ease);
 }
 
 .site-header__sign-in:hover,
 .site-header__sign-in:focus-visible {
-  background: var(--coral-action);
-  color: var(--paper-light);
+  background: var(--lilac-pressed);
 }
 
 :root[data-booking-account] .site-header__sign-in {
@@ -1051,13 +1050,12 @@ p {
 .button--coral:hover { background: var(--coral-pressed); }
 
 /* Secondary actions keep a solid fill in every state. */
-.button--outline, .button--quiet {
+.button--outline {
   border-radius: var(--squiggle-button-alt);
   background: var(--lavender-soft);
   color: var(--ink);
 }
-.button--outline:is(:hover, :focus-visible),
-.button--quiet:is(:hover, :focus-visible) {
+.button--outline:is(:hover, :focus-visible) {
   background: var(--lilac-pressed);
 }
 
@@ -1071,7 +1069,7 @@ p {
 .button--outline-light:hover,
 .button--outline-light:focus-visible {
   border-color: transparent;
-  background: var(--lavender-soft);
+  background: var(--lilac-pressed);
 }
 
 /* Pointed at or focused, the cut shifts on the soft spring. The booking
@@ -1083,7 +1081,6 @@ p {
   }
 
   .button--outline:where(:hover, :focus-visible):not(:disabled),
-  .button--quiet:where(:hover, :focus-visible):not(:disabled),
   .button--outline-light:where(:hover, :focus-visible):not(:disabled) {
     border-radius: var(--squiggle-button-alt-shift);
   }
@@ -1096,6 +1093,10 @@ p {
   color: var(--lavender-ink);
   box-shadow: none;
   cursor: not-allowed;
+}
+/* Its words may wrap or its box may narrow, but its mark never squashes. */
+.button > svg {
+  flex: none;
 }
 
 .button--compact {
@@ -1288,6 +1289,9 @@ p {
   background-image: var(--paper-texture);
   color: var(--paper);
   container-type: inline-size;
+  /* Her greeting is the page: it takes the blue column's own width, on a
+     phone as on a desk (21 December 2026). The rule beneath is as wide as it. */
+  --hero-title: clamp(2.6rem, 16.5cqi, 8.4rem);
 }
 
 .home-hero__copy h1 {
@@ -1296,9 +1300,7 @@ p {
   width: 100%;
   margin: 0;
   font-family: var(--display);
-  /* Her greeting is the page: it takes the blue column's own width, on a
-     phone as on a desk (21 December 2026). */
-  font-size: clamp(2.6rem, 16.5cqi, 8.4rem);
+  font-size: var(--hero-title);
   font-weight: 400;
   letter-spacing: -0.035em;
   line-height: 1;
@@ -1316,7 +1318,7 @@ p {
   letter-spacing: -0.04em;
 }
 .home-hero__copy .editorial-rule {
-  width: min(100%, calc(4.12 * clamp(2.6rem, 16.5cqi, 8.4rem)));
+  width: min(100%, calc(4.12 * var(--hero-title)));
 }
 
 /*
@@ -1495,7 +1497,13 @@ p {
 
 @media (min-width: 1101px) {
   .approach-intro :is(.editorial-rule, p) {
-    max-width: clamp(250px, 44.9vw - 307px, 400px);
+    max-width: clamp(250px, 44.9vw - 307px, 320px);
+  }
+}
+
+@media (min-width: 1521px) {
+  .approach-intro :is(.editorial-rule, p) {
+    max-width: 400px;
   }
 }
 
@@ -1506,7 +1514,6 @@ p {
   z-index: 1;
   width: min(48%, 295px);
   aspect-ratio: 1;
-  background-size: contain;
 }
 
 .approach-list {
@@ -1756,24 +1763,24 @@ p {
 .lesson-product__head {
   position: relative;
   z-index: 1;
-  padding-right: 4.5rem;
+  padding-right: 30cqi;
 }
 
 .lesson-product__head .eyebrow {
   margin: 0;
 }
 
-/* Each splat comes in from the card's top-right corner, cropped by the card's
-   own squiggle. It lands with the page; pointed at, the card turns it a few
+/* Each splat has its own lane beside the price, even on the narrowest
+   three-up card. It lands with the page; pointed at, the card turns it a few
    degrees and lets it swell a touch, neighbours turning opposite ways, and it
    settles back when the pointer leaves. The landing moves the picture inside,
    this the mark's box, so the two never meet. */
 .lesson-product__mark {
   position: absolute;
-  top: -30px;
-  right: -30px;
-  width: 118px;
-  height: 118px;
+  top: 12px;
+  right: -1cqi;
+  width: min(27cqi, 76px);
+  aspect-ratio: 1;
   pointer-events: none;
   --mark-turn: 8deg;
   transition:
@@ -1968,11 +1975,6 @@ p {
     transform: translate(-50%, -50%);
   }
 
-  .lesson-product__mark {
-    width: 108px;
-    height: 108px;
-  }
-
   .lesson-product__price {
     font-size: 3rem;
   }
@@ -2000,28 +2002,16 @@ p {
 /*
  * Three across from 901px, or alone at 320px, a card is about 250px inside,
  * and its button label broke onto a second line. There the labels set a
- * little tighter, so each button stays on one line. The corner splat steps
- * back a little and the name stops at its edge, so a name that still needs
- * two lines takes them rather than running into the splat.
+ * little tighter, so each button stays on one line.
  */
 .lesson-product {
   container-type: inline-size;
 }
 
 @container (max-width: 252px) {
-  .lesson-product__head {
-    padding-right: 4.625rem;
-  }
 
   .lesson-product__head .eyebrow {
     letter-spacing: 0.12em;
-  }
-
-  .lesson-product__mark {
-    top: -26px;
-    right: -26px;
-    width: 100px;
-    height: 100px;
   }
 
   .lesson-product .lesson-product__link {
@@ -2036,7 +2026,7 @@ p {
     transition: none;
   }
 
-  .faq-group {
+  .faq-index[data-ready] + .faq-groups .faq-group {
     animation: none;
   }
 }
@@ -2887,7 +2877,7 @@ dialog[open]::backdrop {
   color: var(--lavender-soft);
   font-family: var(--ui);
   font-size: 0.72rem;
-  font-weight: 500;
+  font-weight: 400;
   letter-spacing: 0.02em;
   gap: clamp(1.1rem, 2.2vw, 2.4rem);
 }
@@ -3202,10 +3192,7 @@ dialog[open]::backdrop {
        2026, Dan: too little space between the banner and the heading). */
     padding-top: clamp(1.75rem, 9vh, 3rem);
     padding-bottom: 1.25rem;
-  }
-
-  .home-hero__copy h1 {
-    font-size: clamp(2rem, 9.5vh, 2.9rem);
+    --hero-title: clamp(2rem, 14vh, 4rem);
   }
 
   .home-hero__copy .editorial-rule {
@@ -3213,8 +3200,9 @@ dialog[open]::backdrop {
   }
 
   .home-hero__copy > p {
+    max-width: none;
     margin-bottom: 1rem;
-    font-size: 1.15rem;
+    font-size: 1.05rem;
   }
 }
 
@@ -3429,15 +3417,6 @@ dialog[open]::backdrop {
   .coffee-lines header p { max-width: none; }
 }
 
-/* Leave a dedicated lane beside the price, even on the narrowest three-up card. */
-.lesson-product .lesson-product__head { padding-right: 30cqi; }
-.lesson-product .lesson-product__mark {
-  right: -1cqi;
-  top: 12px;
-  width: min(27cqi, 76px);
-  height: auto;
-  aspect-ratio: 1;
-}
 .lesson-product--trial .lesson-product__mark { width: min(31cqi, 88px); }
 .lesson-product__pricing { gap: 3cqi; padding-right: 31cqi; }
 .lesson-product .lesson-product__price { font-size: min(17cqi, 4.2rem); }
@@ -3512,7 +3491,7 @@ dialog[open]::backdrop {
   color: var(--ink);
   border-radius: var(--squiggle-pill);
   padding: .5rem 1rem;
-  font: 500 1rem var(--body);
+  font: 400 1rem var(--body);
 }
 .faq-search input { background: transparent; border: 0; width: 100%; min-width: 0; font: inherit; color: inherit; }
 .faq-search input::placeholder { font-size: .92rem; }

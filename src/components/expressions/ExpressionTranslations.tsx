@@ -118,7 +118,7 @@ function TranslationForm({ expressionId, token }: { expressionId: string; token:
       if (readSession() === token) setState("sent");
     } catch (caught) {
       // A lapsed session is forgotten by the API helper, and the page then asks
-      // them to sign in again, with a word about adding translations.
+      // them to sign in again.
       if (caught instanceof AuthApiError && caught.status === 401) { setState("ready"); return; }
       setState("ready");
       setError(caught instanceof Error ? caught.message : "Your translation couldn’t be sent. Please try again.");

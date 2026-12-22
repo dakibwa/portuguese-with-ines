@@ -3,7 +3,7 @@
 import { readSession } from "@/lib/auth-api";
 import { LESSON_AREA, HOMEWORK, IN_PERSON, TUTOR_CITY } from "@/lib/tutor";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { X, ArrowLeft, ArrowUpRight, Check, CheckCircle2, CircleX, Lock, Mail, MessageCircle, Phone, Plus, Trash2, UserX } from "lucide-react";
+import { X, ArrowLeft, ArrowUpRight, Check, CheckCircle2, CircleX, Globe, Mail, MessageCircle, Phone, Plus, Trash2, UserRound, UserX } from "lucide-react";
 import {
   addedByTeacher,
   canPutBack,
@@ -42,7 +42,7 @@ import { dateKey, dateLabel, shownAsAdded, studentEmailHref, studentTelHref, stu
 import { AssetMark } from "@/components/BrandMarks";
 import { defaultStudentMark, studentMark } from "@/lib/student-marks";
 import { MeetingLink } from "@/components/MeetingLink";
-import { restoreDialogFocus } from "@/lib/dialog-focus";
+import { holdFocus, restoreDialogFocus } from "@/lib/dialog-focus";
 import { lockPageScroll } from "@/lib/scroll-lock";
 import { useDialogBackdrop } from "@/lib/dialog-backdrop";
 import { TeacherHomework } from "@/components/homework/lazy";
@@ -638,6 +638,9 @@ export function LessonDetails({
     if (inline) panelRef.current?.focus({ preventScroll: true });
   }, [action, inline]);
 
+  // Said right over the buttons of what she was doing, or at the lesson's end.
+  const problem = error ? <p className="teacher-inline-error" role="alert">{error}</p> : null;
+  const asking = action !== "view" && action !== "homework";
   const backToLesson = (
     <button
       data-homework-exit
@@ -671,6 +674,7 @@ export function LessonDetails({
 
   async function perform() {
     if (busy) return;
+    const giveFocusBack = holdFocus();
     setBusy(true);
     setError("");
     try {
@@ -770,6 +774,7 @@ export function LessonDetails({
       );
     } finally {
       setBusy(false);
+      giveFocusBack();
     }
   }
 
@@ -1064,7 +1069,7 @@ export function LessonDetails({
         <div className="teacher-private-note my-lessons__facts">
           <div className="my-lessons__fact" data-field="private-note">
             <span className="my-lessons__fact-label">
-              <Lock size={11} strokeWidth={2.4} aria-hidden="true" /> Private note
+              Private note
             </span>
             {editingNote ? (
               <form
@@ -1324,6 +1329,7 @@ export function LessonDetails({
                           type="radio"
                           value={value}
                         />
+                        {value === "porto" ? <UserRound size={14} strokeWidth={2.4} aria-hidden="true" /> : <Globe size={14} strokeWidth={2.4} aria-hidden="true" />}
                         {label}
                       </label>
                     ))}
@@ -1354,7 +1360,8 @@ export function LessonDetails({
                 </> : null}
               </ul>
               <div className="teacher-dialog-actions">
-                <button className="button button--coral button--compact" type="submit" disabled={busy || !changeDirty || (editable && !changing.length)}>
+                {problem}
+                <button className="button button--blue button--compact" type="submit" disabled={busy || !changeDirty || (editable && !changing.length)}>
                   {busy ? "Saving…" : "Save changes"}
                 </button>
                 {backToLesson}
@@ -1426,6 +1433,7 @@ export function LessonDetails({
                 <li>Receipts and monthly statements adjust automatically</li>
               </ul>
               <div className="teacher-dialog-actions">
+                {problem}
                 <button className="button button--coral button--compact" disabled={busy} type="submit">
                   {busy ? "Refunding…" : `Issue €${refundAmount.trim() || "0"} refund`}
                 </button>
@@ -1534,6 +1542,7 @@ export function LessonDetails({
                 </div>
               ) : null}
               <div className="teacher-dialog-actions">
+                {problem}
                 <button
                   className={`button ${(action === "no-show" && noShow) || action === "undo-no-show" ? "button--blue" : "button--coral"} button--compact`}
                   type="button"
@@ -1560,11 +1569,7 @@ export function LessonDetails({
           )}
         </div>
       )}
-      {error ? (
-        <p className="teacher-inline-error" role="alert">
-          {error}
-        </p>
-      ) : null}
+      {asking ? null : problem}
     </>
   );
 

@@ -237,6 +237,8 @@ export function TimeAhead({
     }
   }
 
+  // Said right over the button that was pressed, while the form is open.
+  const problem = error ? <p className="teacher-inline-error" role="alert">{error}</p> : null;
   return (
     <div className="teacher-ahead">
       {clashes.length ? (
@@ -279,9 +281,7 @@ export function TimeAhead({
             {status}
           </p>
         ) : null}
-        {error ? (
-          <p className="teacher-inline-error" role="alert">{error}</p>
-        ) : null}
+        {formOpen ? null : problem}
 
         {formOpen ? (
           <form
@@ -365,6 +365,7 @@ export function TimeAhead({
                         value={cancelMessage}
                       />
                     </label>
+                    {problem}
                     <div className="teacher-dialog-actions">
                       <button
                         className="button button--blue button--compact"
@@ -385,7 +386,8 @@ export function TimeAhead({
                       <CancelEdit disabled={busy} label="Close" onCancel={resetForm} />
                     </div>
                   </div>
-                ) : (
+                ) : <>
+                  {problem}
                   <div className="teacher-dialog-actions">
                     <button className="button button--blue button--compact" disabled={busy || !fromDate} type="submit">
                       {busy ? "Checking…" : kind === "closed" ? "Add time off" : "Add online-only days"}
@@ -394,7 +396,7 @@ export function TimeAhead({
                       Cancel
                     </button>
                   </div>
-                )}
+                </>}
               </div>
             </div>
           </form>

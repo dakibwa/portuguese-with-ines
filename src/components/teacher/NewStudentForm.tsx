@@ -120,7 +120,8 @@ export function NewStudentForm({ token, onBusy, onAdded, onCancel, cancelLabel, 
             </div>
           </div>
         </details>
-        {/* Two choices side by side, coral and outline: the dialog's own
+        {error ? <p className="teacher-inline-error" id="teacher-student-price-error" role="alert">{error}</p> : null}
+        {/* Two choices side by side, blue and outline: the dialog's own
             close is the way out, so Add a student needs no Cancel beside them
             (27 October 2026, Dan: one calm footer). */}
         <div className="teacher-dialog-actions">
@@ -130,7 +131,6 @@ export function NewStudentForm({ token, onBusy, onAdded, onCancel, cancelLabel, 
             ? <button className="button button--outline button--compact" disabled={busy} type="submit" value="welcome">No lessons yet</button>
             : <button className="button button--outline button--compact" disabled={busy} onClick={onCancel} type="button">{cancelLabel}</button>}
         </div>
-        {error ? <p className="teacher-inline-error" id="teacher-student-price-error" role="alert">{error}</p> : null}
       </form>
     </>
   );

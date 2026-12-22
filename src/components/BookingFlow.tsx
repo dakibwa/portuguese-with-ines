@@ -76,7 +76,7 @@ export function BookingFlow({ initialView = "book" }: { initialView?: BookingVie
               <>
                 <noscript>
                   <p>Turn on JavaScript to use your lesson calendar.</p>
-                  <a className="button button--outline button--compact" href={CONTACT_WHATSAPP_URL}>Message {TUTOR_NAME} on WhatsApp</a>
+                  <a className="button button--outline button--compact" href={CONTACT_WHATSAPP_URL}>Message {TUTOR_NAME}</a>
                 </noscript>
                 <BookingCalendar initialManageToken={manageToken} initialLessonsView={initialView === "lessons"} />
               </>

@@ -5,7 +5,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Check, CheckCircle2, ChevronDown } from "lucide-react";
 import { WeeklyTimetable, type HoursMode } from "@/components/teacher/WeeklyTimetable";
 import { PutBackButton } from "@/components/teacher/PutBack";
-import type { StudentPickerStart } from "@/components/teacher/StudentPicker";
 import type { StudentOpenRequest } from "@/components/teacher/StudentList";
 import { NextLesson } from "@/components/teacher/NextLesson";
 import { NeedsYou } from "@/components/teacher/NeedsYou";
@@ -77,7 +76,7 @@ import {
 const { Component: AuthPanel } = deferred(() => import("@/components/AuthPanel").then((module) => module.AuthPanel), { waiting: "Loading…" });
 const { Component: LessonDetails, load: loadLessonDetails } = deferred(() => import("@/components/teacher/LessonDetails").then((module) => module.LessonDetails));
 const { Component: QuickAddLesson, load: loadQuickAddLesson } = deferred(() => import("@/components/teacher/QuickAddLesson").then((module) => module.QuickAddLesson));
-const { Component: StudentPicker, load: loadStudentPicker } = deferred(() => import("@/components/teacher/StudentPicker").then((module) => module.StudentPicker));
+const { Component: AddStudentDialog, load: loadAddStudentDialog } = deferred(() => import("@/components/teacher/AddStudentDialog").then((module) => module.AddStudentDialog));
 const { Component: TimeAhead, load: loadTimeAhead } = deferred(() => import("@/components/teacher/TimeAhead").then((module) => module.TimeAhead));
 const { Component: StudentList, load: loadStudentList } = deferred(() => import("@/components/teacher/StudentList").then((module) => module.StudentList), { waiting: "Loading…" });
 const { Component: TeacherSettings, load: loadTeacherSettings } = deferred(() => import("@/components/teacher/TeacherSettings").then((module) => module.TeacherSettings), { waiting: "Loading…" });
@@ -129,7 +128,7 @@ export function TeacherSchedule() {
   const warmDialogs = useCallback(() => {
     void loadLessonDetails().catch(() => {});
     void loadQuickAddLesson().catch(() => {});
-    void loadStudentPicker().catch(() => {});
+    void loadAddStudentDialog().catch(() => {});
   }, []);
   const [expressionEditing, setExpressionEditing] = useState(false);
   const revealExpressionDraft = useCallback(() => setActiveTab("expressions"), []);
@@ -199,13 +198,10 @@ export function TeacherSchedule() {
   const [selectedBooking, setSelectedBooking] = useState<AdminBooking | null>(
     null,
   );
-  // A new student or a free timetable slot starts with a chooser. Their
-  // details, lessons and history then stay in the Students row.
-  const [studentPicker, setStudentPicker] = useState<(StudentPickerStart & { key: number }) | null>(null);
+  const [addingStudent, setAddingStudent] = useState(false);
   const [studentRequest, setStudentRequest] = useState<StudentOpenRequest | null>(null);
-  const openStudentPicker = (start: StudentPickerStart) => setStudentPicker({ ...start, key: Date.now() });
-  const openStudent = (student: AdminStudent, panel: StudentOpenRequest["panel"], slot?: { date: string; time: string }, openDetails = false, lessonId?: string) => {
-    setStudentRequest({ studentId: student.id, panel, ...slot, lessonToOpen: lessonId ? { id: lessonId } : undefined, openDetails, key: Date.now() });
+  const openStudent = (student: AdminStudent, panel: StudentOpenRequest["panel"], lessonId?: string, openDetails = false) => {
+    setStudentRequest({ studentId: student.id, panel, lessonToOpen: lessonId ? { id: lessonId } : undefined, openDetails, key: Date.now() });
     setActiveTab("students");
   };
   // Her students, read once with the page and again after each lesson she
@@ -311,7 +307,7 @@ export function TeacherSchedule() {
     undoHoursBeforeBatch.current = null;
     setMeet(null);
     setSelectedBooking(null);
-    setStudentPicker(null);
+    setAddingStudent(false);
     setStudentRequest(null);
     setStudents(null);
     setStudentsError("");
@@ -1214,7 +1210,6 @@ export function TeacherSchedule() {
 
   function signOut() {
     if (savingDays || savingOnline || savingHours || accountBusy) return;
-    if (hoursDirty && !window.confirm("Sign out and lose the weekly hours you haven’t saved?")) return;
     clearSession();
     resetAccount();
   }
@@ -1355,9 +1350,15 @@ export function TeacherSchedule() {
           />
         ) : null}
       </div>
-      {editingWeekly && affectedLessons.length ? (
+      {editingWeekly && bookingsError ? (
+        <div className="teacher-inline-error" role="alert">
+          <p>Booked lessons couldn’t be checked against your hours.</p>
+          <button className="button button--outline button--small" onClick={() => void reloadBookings()} type="button">Try again</button>
+        </div>
+      ) : null}
+      {editingWeekly && !bookingsError && affectedLessons.length ? (
         <div className="teacher-hours-warning" aria-live="polite">
-          {bookingsLoading ? <p>Checking booked lessons…</p> : bookingsError ? <div role="alert"><p>Booked lessons couldn’t be checked.</p><button className="button button--outline button--small" onClick={() => void reloadBookings()} type="button">Try again</button></div> : <>
+          {bookingsLoading ? <p>Checking booked lessons…</p> : <>
             <p className="teacher-hours-warning__lead">
               <AlertCircle size={16} aria-hidden="true" />
               {affectedLessons.length === 1 ? "This lesson is" : `These ${affectedLessons.length} lessons are`} outside your new hours. {affectedLessons.length === 1 ? "It stays" : "They stay"} booked.
@@ -1554,7 +1555,7 @@ export function TeacherSchedule() {
                     document.getElementById("teacher-tab-settings")?.focus({ preventScroll: true });
                     setActiveTab("settings");
                   }}
-                  onStudent={(student, panel = "lessons", lessonId) => openStudent(student, panel, undefined, false, lessonId)}
+                  onStudent={(student, panel = "lessons", lessonId) => openStudent(student, panel, lessonId)}
                   onDismiss={key => void dismissNotice(key)}
                   onWaive={(bookingId, part) => void waiveDeclinedCharge(bookingId, part)}
                   waivingId={waivingId}
@@ -1588,7 +1589,7 @@ export function TeacherSchedule() {
         onRetry={() => { void reloadStudents(); void reloadBookings(); }}
         onWelcome={(student, again) => sendWelcome(student, again)}
         request={studentRequest}
-        onAddStudent={() => openStudentPicker({ step: "new" })}
+        onAddStudent={() => setAddingStudent(true)}
         onStudentDeleted={(studentId, studentName) => {
           setStudents((current) => current ? { ...current, list: current.list.filter((entry) => entry.id !== studentId) } : current);
           setStatus(`${studentName} deleted.`);
@@ -1609,7 +1610,7 @@ export function TeacherSchedule() {
             token={token}
             today={today}
             students={students?.list ?? []}
-            onOpenStudent={(student, target, lessonId) => openStudent(student, "history", undefined, target === "details", lessonId)}
+            onOpenStudent={(student, target, lessonId) => openStudent(student, "history", lessonId, target === "details")}
           />
         ) : null}
       </div>
@@ -1617,7 +1618,7 @@ export function TeacherSchedule() {
         {settingsMounted || activeTab === "settings" ? (
         <div className="teacher-settings-page">
           <div className="teacher-account-layout">
-            {me ? <TeacherAccountProfile token={token} student={me} disabled={savingDays || savingOnline || savingHours} onBusyChange={setAccountBusy} onStudentChange={setMe} onSignOut={signOut} /> : null}
+            {me ? <TeacherAccountProfile token={token} student={me} disabled={savingDays || savingOnline || savingHours} unsavedHours={hoursDirty} onBusyChange={setAccountBusy} onStudentChange={setMe} onSignOut={signOut} /> : null}
             <TeacherMeetConnection token={token} initialConnection={meet} onConnectionChange={setMeet} />
           </div>
           {activeTab === "settings" ? (
@@ -1666,21 +1667,17 @@ export function TeacherSchedule() {
           token={token}
         />
       ) : null}
-      {studentPicker ? <StudentPicker
-        key={studentPicker.key}
+      {addingStudent ? <AddStudentDialog
         token={token}
-        known={students?.list ?? []}
-        start={studentPicker}
-        onSelect={(student, slot, next) => {
-          if (readSession() !== token) return;
+        onAdded={(student, next) => {
           setStudents(current => current ? { ...current, list: [...current.list.filter(entry => entry.id !== student.id), student] } : { list: [student], cardsAccepted: false });
-          setStudentPicker(null);
+          setAddingStudent(false);
           // With no lessons yet she goes to their way in: their invite, on
           // WhatsApp or, with an address, by email (2 November 2026, Dan).
-          openStudent(student, next === "welcome" ? "invite" : "lessons", slot);
+          openStudent(student, next === "welcome" ? "invite" : "lessons");
           void reloadStudents();
         }}
-        onClose={() => setStudentPicker(null)}
+        onClose={() => setAddingStudent(false)}
       /> : null}
     </div>
   );

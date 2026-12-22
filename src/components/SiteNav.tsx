@@ -275,7 +275,7 @@ export function SiteNav({ currentPage, bar }: { currentPage: SitePage; bar?: { t
           </div>
           <div className="nav-mobile__cta">
             <div className="nav-mobile__cta-actions">
-              {signedIn && <a className="button button--blue button--compact" href={publicAssetPath("/book/?view=book")}>
+              {signedIn && <a className="button button--coral button--compact" href={publicAssetPath("/book/?view=book")}>
                 Book a lesson
               </a>}
               <a className="button button--outline button--compact" href={CONTACT_WHATSAPP_URL} rel="noreferrer" target="_blank">

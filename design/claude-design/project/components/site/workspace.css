@@ -499,12 +499,9 @@
   white-space: nowrap;
 }
 
-.booking-bar__group:disabled .segmented {
-  opacity: 0.65;
-}
-
-.booking-bar__group:disabled .segmented label {
+.booking-bar__group:disabled .segmented label:not(.is-active) {
   cursor: default;
+  color: var(--lavender-ink);
 }
 
 /* One name over every field and every choice, in booking, the account and the
@@ -516,7 +513,12 @@
 .student-details-form label > span,
 .my-lessons__fact-label,
 .my-lessons__rates-list li > span,
-.booking-waitlist__fields label {
+.booking-waitlist__fields label,
+.expression-translations__form label,
+.past-lessons__legend,
+.booking-success__reference dt,
+.booking-success__expression-label,
+.card-terms__label {
   color: var(--lavender-ink);
   font: 600 0.72rem/1.4 var(--ui);
   letter-spacing: 0.06em;
@@ -623,9 +625,8 @@
   }
 }
 
-/* Keep the date grid above the times while comparing days. */
+/* Under the calendar rather than beside it, the chosen day is said short. */
 @container booking (max-width: 699.98px) {
-  /* "Thu 24 Sept 2026" leaves room for Change on the same row. */
   .unified-calendar__panel-head .unified-calendar__date-long {
     position: absolute;
     width: 1px;
@@ -640,7 +641,7 @@
   }
 }
 
-/* The date, and on a phone the way back to the calendar beside it. */
+/* The chosen day, over its times. */
 .unified-calendar__panel-head {
   display: flex;
   align-items: center;
@@ -825,10 +826,6 @@
 
 .past-lessons__legend {
   margin: 0;
-  color: var(--lavender-ink);
-  font: 600 0.7rem / 1.5 var(--ui);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .past-lessons__list {
@@ -879,7 +876,7 @@
 .past-lesson__facts {
   justify-content: flex-start;
   color: var(--lavender-ink);
-  font: 500 0.74rem / 1.4 var(--ui);
+  font: 400 0.74rem / 1.4 var(--ui);
 }
 
 /* Book again sits at the row's end (10 November 2026). */
@@ -935,8 +932,8 @@
   min-height: 0;
   padding: 0;
   color: var(--coral-action);
-  font-size: 0.66rem;
-  letter-spacing: 0.08em;
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
@@ -997,7 +994,7 @@
 .past-lessons__note {
   margin: 0;
   color: var(--lavender-ink);
-  font: 500 0.78rem / 1.4 var(--ui);
+  font: 400 0.78rem / 1.4 var(--ui);
 }
 
 .unified-calendar__expand {
@@ -1217,7 +1214,8 @@
 
 .calendar-pager__step:disabled {
   cursor: default;
-  opacity: 0.3;
+  background: var(--hover-wash);
+  color: var(--lavender-ink);
 }
 
 /* How many booked lessons lie beyond the four weeks on show. */
@@ -1483,6 +1481,7 @@
   background: var(--lavender-soft);
   color: var(--ink);
   gap: 0.6rem;
+  flex-wrap: wrap;
 }
 
 .booking-card-return > svg {
@@ -1495,7 +1494,7 @@
 }
 
 .booking-card-return p {
-  flex: 1;
+  flex: 1 1 14rem;
   margin: 0;
 }
 
@@ -1689,6 +1688,12 @@
 .lesson-manage-dialog__content > :is(.booking-outcome, .booking-alert, .booking-state-note) {
   margin: 0;
 }
+/* First in the pop-up, where the title is only for screen readers, it keeps
+   clear of the cross. */
+.lesson-manage-dialog__content > :is(.booking-outcome, .booking-alert, .booking-state-note):first-child,
+.lesson-manage-dialog__content > h2.visually-hidden + :is(.booking-outcome, .booking-alert, .booking-state-note) {
+  margin-right: 2.8rem;
+}
 
 /* Every pop-up's title is set alike: the lesson's, Terms & privacy, a day's
    lessons and Inês's lesson details. */
@@ -1733,6 +1738,7 @@
   margin-right: 2.8rem;
   margin-bottom: 0.2rem;
   font-size: clamp(1.1rem, 3.2vw, 1.3rem);
+  text-wrap: balance;
 }
 
 /* A lesson's date, then its time on a line of its own (13 October 2026, Dan:
@@ -1885,7 +1891,7 @@ p.lesson-when > span {
 /* A closed choice (This lesson, where only the run can change) reads as such. */
 .lesson-week-choice label:has(input:disabled:not(:checked)) {
   cursor: default;
-  opacity: 0.4;
+  color: var(--lavender-ink);
 }
 
 /* What a change will do, as dabs above its button. */
@@ -1973,6 +1979,8 @@ p.lesson-when > span {
     grid-template-areas:
       "head head"
       "calendar panel";
+    /* Room for "60 mins · €25 | 90 mins · €35" and its two buttons, each on one line. */
+    grid-template-columns: minmax(0, 1fr) minmax(18.75rem, 0.62fr);
   }
 }
 
@@ -2265,7 +2273,7 @@ p.lesson-when > span {
 
 /* Stacked, the one filled button keeps the panel's width, as the sliders
    above it do; its quiet way back is as wide as its words (11 November 2026). */
-.unified-calendar__panel .manage-booking__actions > .button--quiet {
+.unified-calendar__panel .manage-booking__actions > .button--outline {
   width: auto;
   padding-inline: 1.4rem;
 }
@@ -2475,7 +2483,6 @@ p.lesson-when > span {
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  opacity: 0.75;
 }
 
 /* Today, the same on every calendar on the site (10 November 2026, Dan: no
@@ -2772,18 +2779,19 @@ p.lesson-when > span {
   margin: 0;
 }
 
-/* One line tall, like the fields beside it, until a note needs more: it
-   grows with what is typed where browsers can size a field to its content,
-   and can always be dragged taller (9 October 2026, at Dan's request). */
+/* One line tall, like the field beside it, until a note needs more (9 October
+   2026, at Dan's request): it grows with what is typed, or is dragged taller
+   in a browser that can't size a field to its content. */
 .booking-confirmation-columns > .booking-confirmation-notes textarea {
-  min-height: 2.95rem;
-  max-height: 12rem;
-  padding-top: 0.7rem;
-  padding-bottom: 0.7rem;
+  min-height: 48px;
+  max-height: 20rem;
+  padding: 0.68rem 1rem;
+  font-size: 1rem;
+  line-height: 1.5;
 }
 
 /* Where you live, above the note on an online lesson (28 November 2026): a
-   field the note's height, and one quiet line under it saying what for. */
+   field the note's height, what it is for said beside its name. */
 .booking-confirmation-columns > .booking-confirmation-residence {
   display: flex;
   flex-direction: column;
@@ -2846,10 +2854,12 @@ p.lesson-when > span {
   line-height: 1.55;
 }
 
-.student-details-form textarea:focus-visible {
-  border: 2px solid var(--blue-deep);
+/* One clear blue edge on the field being written in, never the rings drawn
+   around buttons and links. */
+:is(.student-details-form, .auth-panel, .my-lessons__details, .email-prompt__form, .booking-waitlist__fields, .expression-translations__form) :is(input, textarea):focus-visible {
+  border-color: var(--blue-deep);
   outline: 0;
-  box-shadow: none;
+  box-shadow: inset 0 0 0 1px var(--blue-deep);
 }
 
 .booking-confirm-button {
@@ -2932,13 +2942,14 @@ p.lesson-when > span {
 /* Arriving from a link: the intro, their email when there is none yet, and
    the one button. */
 .sign-in-link .auth-panel__intro {
+  min-height: 0;
   margin-bottom: 1.1rem;
 }
 
 /*
- * Google's button is Google's. What is ours is the frame around it — coral
- * outline, white fill, her corner shape — which is as far as this can go
- * without breaking the sign-in itself.
+ * Google's button is Google's. What is ours is the frame around it, white
+ * and cut to her corner shape, which is as far as this can go without
+ * breaking the sign-in itself.
  */
 .google-signin {
   margin-bottom: 0.5rem;
@@ -2984,24 +2995,18 @@ p.lesson-when > span {
   content: "";
 }
 
+/* A track is raised in cream like everything else to press, without an
+   outline, whether on the sheet or in the sign-in card; its thumb carries the
+   blue. */
 .auth-tabs,
 .segmented {
   position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
   margin-bottom: 1.2rem;
-  border: 1px solid var(--rule);
   border-radius: var(--squiggle-tabs);
   padding: 4px;
   gap: 4px;
-}
-
-/* A track is raised in cream like everything else to press, without an
-   outline, whether on the sheet or in the sign-in card; its thumb carries the
-   blue. */
-.segmented,
-.auth-tabs {
-  border-color: transparent;
   background: var(--raised);
 }
 
@@ -3014,13 +3019,12 @@ p.lesson-when > span {
   color: var(--ink);
   cursor: pointer;
   font: 700 0.88rem/1.2 var(--ui);
-  opacity: 0.72;
   /*
    * Matched to the thumb, easing included. At 140ms the text turned white a
    * long way before the thumb arrived under it, so the two halves of one
    * movement finished at different times and the whole thing felt loose.
    */
-  transition: color 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: color 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* "Create account" never wraps inside its half of the track. */
@@ -3029,9 +3033,8 @@ p.lesson-when > span {
   white-space: nowrap;
 }
 
-/* On a phone the labels close up, so "Create an account" and "Cedofeita,
-   Porto" stay on their line with air round them; the narrowest also give the
-   sign-in card's tabs a little more of its width. */
+/* On a phone the labels close up, so the longest stay on their line with air
+   round them; the narrowest also give the sign-in card a little more width. */
 @media (max-width: 430px) {
   .auth-tabs button,
   .segmented label {
@@ -3092,8 +3095,7 @@ p.lesson-when > span {
 
 .auth-tabs button.is-active,
 .segmented label.is-active {
-  color: var(--paper);
-  opacity: 1;
+  color: var(--paper-light);
 }
 
 /*
@@ -3211,14 +3213,6 @@ p.lesson-when > span {
   font: inherit;
 }
 
-/* One clear blue boundary, as on the booking notes, rather than the coral
-   and blue rings drawn around buttons and links. */
-.auth-panel input:focus-visible {
-  border: 2px solid var(--blue-deep);
-  outline: 0;
-  box-shadow: none;
-}
-
 /* The masking dots render small and faint at body size; more size and tracking
    makes them countable. */
 .auth-panel input[type="password"] {
@@ -3240,7 +3234,7 @@ p.lesson-when > span {
   margin-bottom: 0.5rem;
 }
 
-/* Another way in, or a forgotten password: small outline buttons side by
+/* Another way in, or a forgotten password: small lilac buttons side by
    side beneath the main action, wrapping together on the narrowest card. */
 .auth-panel__aside {
   display: flex;
@@ -3476,22 +3470,19 @@ p.lesson-when > span {
     background: transparent;
     color: var(--ink);
     gap: 0.45rem;
-    opacity: 0.72;
     white-space: nowrap;
-    transition: color 260ms var(--motion-ease), opacity 260ms var(--motion-ease);
+    transition: color 260ms var(--motion-ease);
   }
 
   .account-menu:not(.account-menu--folded) .account-menu__places button:hover,
   .account-menu:not(.account-menu--folded) .account-menu__places button:focus-visible {
     background: transparent;
     color: var(--ink);
-    opacity: 1;
   }
 
   .account-menu:not(.account-menu--folded) .account-menu__places button[aria-current="true"] {
     background: transparent;
-    color: var(--paper);
-    opacity: 1;
+    color: var(--paper-light);
   }
 
   .account-menu:not(.account-menu--folded) .account-menu__panel .account-menu__sign-out {
@@ -3540,13 +3531,6 @@ p.lesson-when > span {
   background: var(--raised);
   color: var(--ink);
   font: inherit;
-}
-
-/* The booking notes' single blue boundary, never a ring outside the border. */
-.my-lessons__details input:focus-visible {
-  border: 2px solid var(--blue-deep);
-  outline: 0;
-  box-shadow: none;
 }
 
 .my-lessons__details-note {
@@ -3647,7 +3631,7 @@ p.lesson-when > span {
 
 /* Open, a detail lies flat on the sheet and its field is what is raised:
    the splat's choices, a field with its tick and cross, the card's terms. */
-.my-lessons__fact:has(> :is(.my-lessons__edit, .my-lessons__marks, .card-row-open)) {
+.my-lessons__fact:has(> :is(.my-lessons__edit, .my-lessons__marks, .my-lessons__calendar, .card-row-open)) {
   padding-right: 1rem;
   background-color: transparent;
 }
@@ -3686,7 +3670,10 @@ p.lesson-when > span {
   .teacher-pencil:hover:not(:disabled), .teacher-edit:hover:not(:disabled) { background: var(--hover-wash); color: var(--blue-deep); }
 }
 .teacher-pencil[aria-expanded="true"] { background: var(--blue-deep); color: var(--paper-light); }
-.teacher-pencil:disabled, .teacher-edit:disabled { opacity: 0.55; }
+.teacher-pencil:disabled, .teacher-edit:disabled {
+  color: var(--lavender-ink);
+  cursor: default;
+}
 @media (prefers-reduced-motion: reduce) { .teacher-pencil, .teacher-edit { transition: none; } }
 /* Save and cancel, at the end of whatever is being edited: a coral tick and
    a quiet cross, the pencil's size. */
@@ -3812,7 +3799,7 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
   }
 
   .my-lessons__fact:has(> .my-lessons__edit) > .my-lessons__fact-label {
-    margin-top: 0;
+    margin: 0 0 0.3rem;
   }
 
   /* The cross that closes the splats, and Remove card, end their name's line. */
@@ -4113,8 +4100,7 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
 .weekly-dates__changes li,
 .weekly-dates__when,
 .weekly-dates__result,
-.booking-skipped,
-.booking-skipped ul {
+.booking-skipped {
   display: flex;
   align-items: center;
   gap: 0.2rem 0.55rem;
@@ -4131,8 +4117,7 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
   text-wrap: pretty;
 }
 
-.weekly-dates ol,
-.booking-skipped ul {
+.weekly-dates ol {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -4168,8 +4153,7 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
 
 .weekly-dates__when,
 .weekly-dates__result,
-.booking-skipped,
-.booking-skipped ul {
+.booking-skipped {
   flex-wrap: wrap;
 }
 
@@ -4389,6 +4373,14 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
   background: var(--blue);
   color: var(--paper);
 }
+.booking-agreement__control:not(.is-agreed):has(> :disabled) {
+  background: var(--hover-wash);
+  color: var(--lavender-ink);
+}
+
+.booking-agreement__button:disabled {
+  cursor: default;
+}
 
 .booking-agreement__button[aria-pressed="true"] svg {
   opacity: 1;
@@ -4511,40 +4503,6 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
   text-wrap: pretty;
 }
 
-/* Weeks or times that were already taken: a short line and coral chips, the
-   same chips as the clash card at the confirm step, with no box around them. */
-.booking-success__skipped {
-  margin-top: 0.9rem;
-}
-
-.booking-success__skipped p {
-  margin: 0;
-  color: var(--coral-action);
-  font-family: var(--ui);
-  font-size: 0.88rem;
-  font-weight: 600;
-}
-
-.booking-success__skipped ul {
-  display: flex;
-  flex-wrap: wrap;
-  margin: 0.45rem 0 0;
-  padding: 0;
-  list-style: none;
-  gap: 0.4rem;
-}
-
-.booking-success__skipped li {
-  border: 1px solid var(--coral);
-  border-radius: var(--squiggle-chip);
-  padding: 0.3rem 0.7rem;
-  background: var(--paper-light);
-  color: var(--coral-action);
-  font-family: var(--ui);
-  font-size: 0.85rem;
-  font-weight: 700;
-}
-
 .booking-success__sent {
   max-width: 36rem;
   margin: 0.7rem 0 0;
@@ -4556,7 +4514,8 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
 .booking-success .meeting-link {
   margin-top: 0.85rem;
 }
-/* One lesson's own splat fills the card's empty side where there is one. */
+/* With no weekly run's dates to lay out, the lesson's splat fills the card's
+   empty side. */
 @container booking (min-width: 700px) {
   .booking-success:not(:has(> .weekly-dates)) .booking-success__mark {
     top: -24px;
@@ -4576,8 +4535,8 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
   margin-top: 1rem;
 }
 
-/* The way back to the calendar in coral, and changing this lesson as the
-   outline beside it: two buttons, never a button and a stray underline. */
+/* The way back to the calendar in blue, and changing this lesson as the
+   lilac one beside it: two buttons, never a button and a stray underline. */
 .booking-success__actions {
   display: flex;
   flex-wrap: wrap;
@@ -4604,15 +4563,6 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
   gap: 0.1rem 0.6rem;
 }
 
-.booking-success__reference dt {
-  color: var(--lavender-ink);
-  font-family: var(--ui);
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
 .booking-success__reference dd {
   margin: 0;
   font-family: var(--ui);
@@ -4637,12 +4587,6 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
 
 .booking-success__expression-label {
   margin: 0;
-  color: var(--lavender-ink);
-  font-family: var(--ui);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 
 .booking-success__expression-phrase {
@@ -4659,7 +4603,7 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
   color: var(--ink);
   font-family: var(--ui);
   font-size: 0.94rem;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.5;
 }
 
@@ -4668,14 +4612,13 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
   color: var(--lavender-ink);
   font-family: var(--ui);
   font-size: 0.84rem;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.45;
 }
 
 .booking-success__note {
   max-width: 40rem;
   margin: 0;
-  font-size: 0.84rem;
   line-height: 1.5;
   text-wrap: pretty;
 }
@@ -4694,8 +4637,8 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
  * replaced, leaving the icon with no flex context — which is why it floated
  * above the words instead of sitting on the first line of them.
  */
-/* Something to read before trying again sits in the same coral panel as the
-   clash card, wherever it appears, rather than reading as a line of text.
+/* Something to read before trying again sits in the same coral panel
+   wherever it appears, rather than reading as a line of text.
    (`--error` remains as a name for the same panel.) */
 /* Every note panel (an alert, good news, a card's return, a length that
    can't change) shares one hand, inset and gap; only its colour and its text
@@ -4719,6 +4662,9 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
 
 .booking-alert p {
   margin: 0;
+}
+p.booking-alert,
+.booking-alert p {
   color: var(--ink);
   font-size: 0.9rem;
   font-weight: 600;
@@ -4735,7 +4681,7 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
   margin-bottom: 0;
 }
 
-/* Every alert's ways on are the same: after the message, small outline
+/* Every alert's ways on are the same: after the message, small lilac
    buttons side by side ("Try again", "Message Inês", "Sign in"). */
 .booking-alert__body {
   flex: 1 1 auto;
@@ -4782,12 +4728,12 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.6rem 1.25rem;
+    gap: 0.1rem 0.6rem;
   }
 
   :is(.booking-steps > .booking-alert, .my-lessons > .booking-alert, .booking-alert--account) > .booking-alert__body > .booking-alert__actions {
     margin-top: 0;
+    margin-left: auto;
   }
 }
 
@@ -4838,6 +4784,9 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
 .booking-outcome p {
   margin: 0.2rem 0 0;
   font-size: 0.9rem;
+}
+.booking-outcome p + .button {
+  margin-top: 0.75rem;
 }
 
 .calendar-booking-prompt {
@@ -4941,7 +4890,7 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
   .calendar-zone--switching strong > span,
   .account-menu__toggle,
   .account-menu__toggle svg,
-  .account-menu__thumb,
+  .account-menu:not(.account-menu--folded) .account-menu__thumb,
   .account-menu__panel button {
     transition: none;
   }
@@ -5592,7 +5541,7 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
   font: 600 1rem/1.4 var(--ui);
 }
 
-.card-prompt p {
+:where(.card-prompt) p {
   margin: 0;
   color: var(--lavender-ink);
   font-size: 0.88rem;
@@ -5676,15 +5625,15 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
   padding: 0 2.35rem 0 1rem;
   background: var(--raised);
   color: var(--ink);
-  font: 550 1rem/1.35 var(--body);
+  font: 600 1rem/1.35 var(--body);
   text-overflow: ellipsis;
   cursor: pointer;
 }
 .country-picker > input[role=combobox]::placeholder { font-weight: 400; }
 .country-picker > input[role=combobox]:focus {
-  border: 2px solid var(--blue-deep);
+  border-color: var(--blue-deep);
   outline: none;
-  box-shadow: none;
+  box-shadow: inset 0 0 0 1px var(--blue-deep);
   padding-left: calc(1rem - 1px);
   cursor: text;
 }
@@ -5768,7 +5717,7 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
 .choice > button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .choice > button > svg { flex: none; transition: rotate var(--motion-surface) var(--motion-ease); }
 .choice > button[aria-expanded="true"] > svg { rotate: 180deg; }
-.choice > button:disabled { cursor: default; opacity: 0.55; }
+.choice > button:disabled { cursor: default; background: var(--hover-wash); color: var(--lavender-ink); }
 
 /*
  * A number or a time she slides (21 December 2026, Dan: "sliders etc, rather
@@ -5788,12 +5737,13 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
 .slider__track.is-held > i { scale: 1.14; }
 @media (hover: hover) { .slider__track:hover > i { background: var(--blue-hover); } }
 .slider__bar:has(> input:focus-visible) i { outline: 2px solid var(--coral); outline-offset: 5px; box-shadow: 0 0 0 2px var(--paper-light), 0 0 0 5px var(--blue-deep); }
-.slider__bar:has(> input:disabled) .slider__track { cursor: default; opacity: 0.55; }
+.slider__bar:has(> input:disabled) .slider__track { cursor: default;  }
+.slider__bar:has(> input:disabled) .slider__track > i { background: var(--lavender-ink); }
 .time-slider { display: grid; min-width: 0; }
 .time-slider__times { display: flex; align-items: center; gap: 0.4rem; color: var(--lavender-ink); }
 .time-slider__times > span { display: inline-flex; align-items: center; gap: 0.4rem; }
 .time-slider .time-slider__times input { width: 4.6rem; min-width: 0; min-height: 44px; border: 1px solid var(--rule); border-radius: var(--squiggle-field); padding: 0.4rem; background: var(--raised); color: var(--ink); font: 600 0.95rem/1.3 var(--ui); letter-spacing: 0; text-align: center; }
-.time-slider .time-slider__times input:focus { border: 2px solid var(--blue-deep); outline: 0; box-shadow: none; }
+.time-slider .time-slider__times input:focus { border-color: var(--blue-deep); outline: 0; box-shadow: inset 0 0 0 1px var(--blue-deep); }
 .time-slider .time-slider__times input[aria-invalid] { border-color: var(--warning-ink); }
 @media (prefers-reduced-motion: reduce) {
   .choice > button > svg,
@@ -5855,7 +5805,10 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
 }
 .tick:disabled {
   cursor: default;
-  opacity: 0.6;
+}
+.tick:disabled:not(.is-checked) {
+  background: var(--hover-wash);
+  color: var(--lavender-ink);
 }
 @media (prefers-reduced-motion: reduce) {
   .tick { transition: none; }
@@ -5869,19 +5822,13 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
 
 .email-prompt__form input {
   width: 100%;
-  min-height: 44px;
+  min-height: 48px;
   border: 1px solid var(--rule);
   border-radius: var(--squiggle-field);
   padding: 0.55rem 0.85rem;
   background: var(--raised);
   color: var(--ink);
   font: inherit;
-}
-
-.email-prompt__form input:focus-visible {
-  border: 2px solid var(--blue-deep);
-  outline: 0;
-  box-shadow: none;
 }
 
 .email-prompt__form .button {
@@ -5978,7 +5925,7 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
   justify-self: end;
   max-width: 5.75rem;
   font-size: 0.76rem;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.3;
   text-align: right;
 }
@@ -6012,7 +5959,7 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
 }
 
 /* Open, the card's terms stand in the value's column with Card level with
-   their first line and Remove card after them. On a phone they drop below
+   their first line and Remove card at the row's end. On a phone they drop below
    Card with the row's whole width, and Card and Remove card share the line
    above them. The wrapper is the row's child, so it is the one placed, and
    the column decides, as for every other row: a viewport query left Card
@@ -6025,9 +5972,22 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
   grid-column: 2;
 }
 
+/* Remove card ends the row, where its pencil was. */
+@container booking (min-width: 520px) {
+  .my-lessons__fact[data-field="card"]:has(> .card-row-open) {
+    grid-template-columns: 9rem minmax(0, 1fr) auto;
+    justify-content: stretch;
+  }
+
+  .my-lessons__fact[data-field="card"]:has(> .card-row-open) > :not(.teacher-quiet) {
+    margin-top: 0.45rem;
+  }
+}
+
 @container booking (max-width: 519.98px) {
   .my-lessons__fact[data-field="card"]:has(> .card-row-open) {
     align-items: center;
+    row-gap: 0.5rem;
   }
 
   .my-lessons__fact[data-field="card"] > .card-row-open {
@@ -6047,7 +6007,7 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
    lavender and coral stand in. */
 .expression-card { min-width: 0; color: var(--ink); background: var(--raised); overflow-wrap: anywhere; }
 .expression-card .expression-card__title { margin: 0 0 1rem; font: 400 clamp(1.35rem, 1.8vw, 1.5rem)/1.8 var(--display); color: var(--blue-deep); }
-.expression-card__label { display: block; margin: 0; color: var(--paint-ink, var(--blue-deep)); font: 700 0.66rem/1.5 var(--ui); letter-spacing: 0.15em; text-transform: uppercase; }
+.expression-card__label { display: block; margin: 0; color: var(--paint-ink, var(--blue-deep)); font: 600 0.72rem/1.5 var(--ui); letter-spacing: 0.06em; text-transform: uppercase; }
 .expression-card__meanings { display: grid; gap: 0.95rem; margin: 0; }
 .expression-card__fact, .expression-card__examples, .expression-translations { position: relative; padding-left: 1.75rem; }
 .expression-card__fact::before, .expression-card__examples::before, .expression-translations::before {
@@ -6142,7 +6102,7 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
 .expression-reading[data-busy] .expression-card__phrase { background: none; }
 .expression-reading__text :is(.expression-card__image, .expression-translations__language, .expression-translations > :not(.expression-card__label, .expression-translations__list)) { transition: opacity 220ms var(--motion-ease); }
 .expression-reading[data-busy] .expression-reading__text :is(.expression-card__image, .expression-translations__language, .expression-translations > :not(.expression-card__label, .expression-translations__list)) { opacity: 0; }
-.expression-reading__text { padding: 0.15rem 1.25rem 1rem var(--paint-text-x); background: none; outline: none; }
+.expression-reading__text { padding: 0.15rem 1.25rem 1rem var(--paint-text-x); background: none; outline: none; box-shadow: none; }
 .expression-reading__text :is(.expression-card__fact, .expression-card__examples, .expression-translations) { padding-left: 0; }
 .expression-reading__text :is(.expression-card__fact, .expression-card__examples, .expression-translations)::before { left: -1.6rem; }
 .expression-reading__text .expression-card__fact dd { max-width: 72ch; }
@@ -6189,8 +6149,8 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
 .expression-translations__language::before { content: "· "; }
 .expression-translations__adding { justify-self: stretch; min-width: 0; }
 .expression-translations__form { display: grid; gap: 0.3rem; max-width: 32rem; min-width: 0; }
-.expression-translations__form label { margin-top: 0.3rem; font: 600 0.78rem/1.4 var(--ui); }
-.expression-translations__form :is(input, textarea) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; border: 1px solid var(--rule-soft); border-radius: var(--squiggle-field); padding: 0.55rem 0.75rem; background: var(--raised); color: inherit; font: inherit; }
+.expression-translations__form label { margin-top: 0.3rem;  }
+.expression-translations__form :is(input, textarea) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; border: 1px solid var(--rule); border-radius: var(--squiggle-field); padding: 0.55rem 0.75rem; background: var(--raised); color: inherit; font: inherit; }
 .expression-translations__left { color: var(--lavender-ink); font-size: 0.74rem; }
 .expression-translations__form .button { justify-self: start; width: auto; margin-top: 0.3rem; }
 .expression-translations__form .booking-alert { margin: 0; }
@@ -6385,15 +6345,11 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
   gap: 0.75rem;
   margin: 0;
   padding-inline: 0.15rem;
-  color: var(--ink);
-  font: 700 0.7rem/1.2 var(--ui);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 .card-terms__label small {
   color: var(--lavender-ink);
   font-size: 0.74rem;
-  font-weight: 500;
+  font-weight: 400;
   letter-spacing: 0;
   text-transform: none;
 }
@@ -6460,7 +6416,7 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
   margin: 0;
   padding-inline: var(--pad-card);
   color: var(--lavender-ink);
-  font: 500 0.78rem/1.4 var(--ui);
+  font: 400 0.78rem/1.4 var(--ui);
 }
 /* The fee as the confirm step's dabs over the agreement, lined up with the
    labels above. */
@@ -6513,14 +6469,9 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
   padding: 0 0.75rem;
   background: var(--paper-light);
   color: var(--ink);
-  font: 500 0.9rem / 1.4 var(--ui);
+  font: 400 0.9rem / 1.4 var(--ui);
   letter-spacing: 0;
   text-transform: none;
-}
-
-.booking-waitlist__fields input:focus-visible {
-  border: 2px solid var(--blue-deep);
-  outline: 0;
 }
 
 .booking-waitlist__controls {
@@ -6561,12 +6512,56 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
 
 /* Subscribable calendar feed row in Your details. */
 
-.my-lessons__calendar-actions {
+/* What she can do with the link, on one line, and the cross that closes it
+   (on a phone at the end of its name's line, as over the splats). */
+.my-lessons__calendar {
   display: flex;
+  min-width: 0;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.5rem;
+}
+
+.my-lessons__calendar > .button {
+  width: auto;
+}
+
+/* As wide for Copied as for Copy, so its neighbours stay put. */
+.my-lessons__calendar > .button--blue {
+  min-width: 5.4rem;
+}
+
+.my-lessons__calendar > :is(input, .my-lessons__details-note) {
   flex: 0 0 100%;
+  max-width: none;
+  margin: 0;
+}
+
+.my-lessons__fact:has(> .my-lessons__calendar) {
+  align-items: start;
+}
+
+.my-lessons__fact:has(> .my-lessons__calendar) > .my-lessons__fact-label {
+  margin-top: 0.75rem;
+}
+
+@container booking (max-width: 519.98px) {
+  .my-lessons__fact:has(> .my-lessons__calendar) > .my-lessons__fact-label {
+    margin: 0 0 0.45rem;
+  }
+
+  .my-lessons__calendar > .teacher-pencil {
+    position: absolute;
+    top: 0.2rem;
+    right: 1rem;
+  }
+
+  /* The three share one line. */
+  .my-lessons__calendar > .button {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-inline: 0.5rem;
+  }
 }
 
 /* Printable monthly receipt dialog (shared by Past lessons and Inês's student card). */
@@ -6613,7 +6608,7 @@ dialog.monthly-receipt-dialog[open] {
   background: var(--blue-hover);
 }
 .monthly-receipt-dialog .teacher-icon-button:disabled {
-  background: var(--lavender-soft);
+  background: var(--hover-wash);
   color: var(--lavender-ink);
   cursor: default;
 }

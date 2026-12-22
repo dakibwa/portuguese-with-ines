@@ -16,7 +16,8 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { CalendarCheck, CalendarMinus, CalendarPlus, ChevronDown, Plus, Trash2, Video, Globe, UserRound } from "lucide-react";
+import { CalendarCheck, CalendarMinus, CalendarPlus, ChevronDown, Plus, Trash2, Globe, UserRound } from "lucide-react";
+import { GoogleMeetLogo } from "@/components/GoogleMeetLogo";
 import { type AdminBooking, type AvailabilityException, type OnlineOnlyPeriod } from "@/lib/admin-api";
 import { meetingHref } from "@/components/MeetingLink";
 import { Segmented } from "@/components/Segmented";
@@ -1145,7 +1146,7 @@ export function WeeklyTimetable({
                           <button
                             type="button"
                             data-booking-id={booking.id}
-                            className={`teacher-calendar-lesson ${booking.location === "porto" ? "teacher-calendar-lesson--porto" : ""}${short ? " teacher-calendar-lesson--short" : ""}${booking.attendance_status === "no_show" ? " teacher-calendar-lesson--no-show" : ""}${shownAsAdded(booking) ? " teacher-calendar-lesson--added" : ""}${isSelected ? " is-selected" : ""}${isDragging ? " is-dragging" : ""}${canDrag ? " is-draggable" : ""}`}
+                            className={`teacher-calendar-lesson${short ? " teacher-calendar-lesson--short" : ""}${booking.attendance_status === "no_show" ? " teacher-calendar-lesson--no-show" : ""}${shownAsAdded(booking) ? " teacher-calendar-lesson--added" : ""}${isSelected ? " is-selected" : ""}${isDragging ? " is-dragging" : ""}${canDrag ? " is-draggable" : ""}`}
                             style={{
                               top,
                               height,
@@ -1209,7 +1210,7 @@ export function WeeklyTimetable({
                               aria-label={`Join Google Meet with ${booking.student_name}, ${formatSlotTime(booking.starts_at)}`}
                               style={{ top: short ? `calc(${top} + (${height} - 22px) / 2)` : `calc(${top} + ${height} - 26px)` }}
                             >
-                              <Video size={12} aria-hidden="true" />
+                              <GoogleMeetLogo />
                               Meet
                             </a>
                           ) : null}

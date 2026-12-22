@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
-import { CancelEdit, EditValue } from "@/components/teacher/EditControls";
+import { CheckCircle2 } from "lucide-react";
+import { AskFirst, CancelEdit, EditValue } from "@/components/teacher/EditControls";
 import { confirmEmailChange, readSession, requestEmailChange, requestPasswordReset, type Student } from "@/lib/auth-api";
 
 /** Her sign-in details use the same verified email and reset links as an account. */
-export function TeacherAccountProfile({ token, student, disabled, onBusyChange, onStudentChange, onSignOut }: {
+export function TeacherAccountProfile({ token, student, disabled, unsavedHours, onBusyChange, onStudentChange, onSignOut }: {
   token: string;
   student: Student;
   disabled: boolean;
+  /** Weekly hours she has changed and not saved, which signing out would lose. */
+  unsavedHours: boolean;
   onBusyChange: (busy: boolean) => void;
   onStudentChange: (student: Student) => void;
   onSignOut: () => void;
@@ -20,6 +22,7 @@ export function TeacherAccountProfile({ token, student, disabled, onBusyChange, 
   const [busy, setBusy] = useState<"email" | "password" | "confirm" | "">("");
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
+  const [leaving, setLeaving] = useState(false);
   const request = useRef(0);
   const confirmation = useRef<ReturnType<typeof confirmEmailChange> | null>(null);
   useEffect(() => () => {
@@ -120,6 +123,7 @@ export function TeacherAccountProfile({ token, student, disabled, onBusyChange, 
   }, [editingEmail]);
 
   const locked = disabled || Boolean(busy);
+  const asking = leaving && unsavedHours;
   const at = student.email.indexOf("@");
   return (
     <section className="teacher-account my-lessons__details" aria-labelledby="teacher-account-title" ref={card}>
@@ -129,8 +133,14 @@ export function TeacherAccountProfile({ token, student, disabled, onBusyChange, 
           <h2 id="teacher-account-title">Your profile</h2>
           <p>{student.name}</p>
         </div>
-        <button className="teacher-quiet" disabled={locked} onClick={onSignOut} type="button">Sign out</button>
+        <button className="teacher-quiet" disabled={locked} hidden={asking} onClick={() => unsavedHours ? setLeaving(true) : onSignOut()} type="button">Sign out</button>
       </div>
+      {asking ? (
+        <div className="teacher-ask">
+          <p id="teacher-sign-out">Sign out and lose the weekly hours you haven’t saved?</p>
+          <AskFirst id="teacher-sign-out" onNo={() => setLeaving(false)} onYes={onSignOut} yes="Yes, sign out" />
+        </div>
+      ) : null}
       <div className="my-lessons__facts">
         <div className="my-lessons__fact" data-field="email">
           <span className="my-lessons__fact-label">Sign-in email</span>
@@ -169,10 +179,7 @@ export function TeacherAccountProfile({ token, student, disabled, onBusyChange, 
         </div>
       ) : null}
       {error ? (
-        <div className="booking-alert booking-alert--account" role="alert">
-          <AlertCircle size={18} aria-hidden="true" />
-          <p>{error}</p>
-        </div>
+        <p className="teacher-inline-error" role="alert">{error}</p>
       ) : null}
     </section>
   );

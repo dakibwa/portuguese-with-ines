@@ -187,7 +187,7 @@ export function MonthlyReceiptModal({
             <p>{error}</p>
             <div className="booking-alert__actions">
               <button
-                className="button button--outline button--small"
+                className="button button--outline button--compact"
                 onClick={() => setAttempt((value) => value + 1)}
                 type="button"
               >

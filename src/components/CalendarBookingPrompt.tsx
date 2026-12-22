@@ -72,7 +72,7 @@ export function CalendarBookingPrompt({ date, lessons, onBook, onClose }: {
           <button className="button button--coral button--compact" onClick={onBook} type="button">
             Book another lesson
           </button>
-          <button className="button button--quiet button--compact" onClick={onClose} type="button">Not now</button>
+          <button className="button button--outline button--compact" onClick={onClose} type="button">Not now</button>
         </div>
       </div>
     </dialog>

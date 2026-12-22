@@ -167,8 +167,8 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
               <ExpressionCard expression={item} actions={<>
                 {/* Its place in the whole collection, so not while only some of it shows. */}
                 {filtered ? null : <span className="teacher-expression__order">
-                  <button className="teacher-icon-button" type="button" disabled={busy || index === 0} aria-label={`Move ${item.expression} up`} onClick={() => void change(() => move(index, -1))}><ArrowUp size={17} aria-hidden="true" /></button>
-                  <button className="teacher-icon-button" type="button" disabled={busy || index === rows.length - 1} aria-label={`Move ${item.expression} down`} onClick={() => void change(() => move(index, 1))}><ArrowDown size={17} aria-hidden="true" /></button>
+                  <button className="teacher-icon-button" type="button" disabled={busy} hidden={index === 0} aria-label={`Move ${item.expression} up`} onClick={() => void change(() => move(index, -1))}><ArrowUp size={17} aria-hidden="true" /></button>
+                  <button className="teacher-icon-button" type="button" disabled={busy} hidden={index === rows.length - 1} aria-label={`Move ${item.expression} down`} onClick={() => void change(() => move(index, 1))}><ArrowDown size={17} aria-hidden="true" /></button>
                 </span>}
                 <button className="teacher-quiet" type="button" disabled={busy} onClick={() => void change(() => publish(item))}>{item.published ? "Unpublish" : "Publish"}<span className="visually-hidden"> {item.expression}</span></button>
                 <button className="teacher-quiet" data-edit="expression" type="button" disabled={busy || editing !== null} onClick={() => open(item.id)}>Edit</button>

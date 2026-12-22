@@ -19,7 +19,6 @@ import {
   Clock3,
   Globe,
   CircleX,
-  Mail,
   Plus,
   Repeat,
   UserRound,
@@ -60,7 +59,7 @@ if (typeof window !== "undefined" && readSession()) {
 const { Component: StudentExpressions } = deferred(() => import("@/components/expressions/StudentExpressions").then((m) => m.StudentExpressions), { quiet: true });
 import { LessonMark, lessonSplat } from "@/components/LessonMarks";
 import { clearSession, confirmSignInLink, fetchMe, requestEmailChange, requestSignInLink, isReturningDevice, readSession, rememberedAccount, rememberReturningStudent, SessionStorageError, SIGN_IN_LINK_SENT, storeSession, subscribeToSession, type LessonSeries, type MyBooking, type Student } from "@/lib/auth-api";
-import { keepDialogFocus, restoreDialogFocus } from "@/lib/dialog-focus";
+import { holdFocus, keepDialogFocus, restoreDialogFocus } from "@/lib/dialog-focus";
 import { lockPageScroll } from "@/lib/scroll-lock";
 import { SITE_BASE_PATH } from "@/lib/paths";
 import { hasStudentSide, opensSchedule } from "@/lib/account-workspace";
@@ -419,7 +418,7 @@ function BookingSelectionSummary({
   title: string;
 }) {
   return (
-    <div className="booking-selection-summary" aria-label={ariaLabel}>
+    <div className="booking-selection-summary" aria-label={ariaLabel} role="group">
       <AssetMark asset={mark} className="booking-selection-summary__mark" />
       <span className="booking-choice-summary__copy">
         <strong>
@@ -784,35 +783,51 @@ function contentHeight(stage: HTMLElement) {
  */
 function orientTo(id: string, focus = false, forceOnMobile = false) {
   const previousFocus = document.activeElement;
-  const orient = () => {
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        const target = document.getElementById(id);
-        if (!target) return;
-        // A delayed handover must not take focus from a control the student
-        // has already reached, such as the account menu opened in the new bar.
-        const active = document.activeElement;
-        if (focus && active && active !== document.body && active !== previousFocus && active !== target) return;
-        if (focus) target.focus({ preventScroll: true });
-        const bounds = target.getBoundingClientRect();
-        const visibleHeight = Math.max(0, Math.min(bounds.bottom, window.innerHeight) - Math.max(bounds.top, 0));
-        const enoughVisible = bounds.top >= 12 && visibleHeight >= Math.min(bounds.height, 160);
-        const shouldGuideMobile = forceOnMobile && window.matchMedia("(max-width: 699px)").matches;
-        if (enoughVisible && !shouldGuideMobile) return;
-        target.scrollIntoView({
-          behavior: shouldGuideMobile || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-          block: "start"
-        });
-      });
+  onceDrawn(() => {
+    const target = document.getElementById(id);
+    if (!target || (focus && !giveFocus(target, previousFocus))) return;
+    const bounds = target.getBoundingClientRect();
+    const visibleHeight = Math.max(0, Math.min(bounds.bottom, window.innerHeight) - Math.max(bounds.top, 0));
+    const enoughVisible = bounds.top >= 12 && visibleHeight >= Math.min(bounds.height, 160);
+    const shouldGuideMobile = forceOnMobile && window.matchMedia("(max-width: 699px)").matches;
+    if (enoughVisible && !shouldGuideMobile) return;
+    target.scrollIntoView({
+      behavior: shouldGuideMobile || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      block: "start"
     });
-  };
+  });
+}
 
-  // The final DOM exists synchronously. Start guiding immediately rather than
-  // waiting for the decorative fade to finish, which previously created a
-  // noticeable pause followed by a second, separate movement. A handover's
-  // final DOM comes with its second beat, so the guiding waits for that.
-  if (handover) handover.after.push(orient);
-  else orient();
+/** Hands the keyboard to what took a pressed control's place, moving nothing. */
+function focusOn(id: string) {
+  const previousFocus = document.activeElement;
+  onceDrawn(() => {
+    const target = document.getElementById(id);
+    if (target) giveFocus(target, previousFocus);
+  });
+}
+
+/**
+ * A delayed handover must not take focus from a control the student has already
+ * reached, such as the account menu opened in the new bar.
+ */
+function giveFocus(target: HTMLElement, previousFocus: Element | null) {
+  const active = document.activeElement;
+  if (active && active !== document.body && active !== previousFocus && active !== target) return false;
+  target.focus({ preventScroll: true });
+  return true;
+}
+
+/**
+ * The final DOM exists synchronously. Start guiding immediately rather than
+ * waiting for the decorative fade to finish, which previously created a
+ * noticeable pause followed by a second, separate movement. A handover's
+ * final DOM comes with its second beat, so the guiding waits for that.
+ */
+function onceDrawn(then: () => void) {
+  const guide = () => requestAnimationFrame(() => requestAnimationFrame(then));
+  if (handover) handover.after.push(guide);
+  else guide();
 }
 
 export function BookingCalendar({ initialManageToken = "", initialLessonsView = false }: { initialManageToken?: string; initialLessonsView?: boolean } = {}) {
@@ -2015,7 +2030,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
   const visibleCalendarDates = new Set(displayedCalendarWeeks.flatMap((week) => week.cells.map((cell) => cell.key)));
   // Where a pointer can hover, the next lesson is read off the calendar: its
   // day stands out and hovering shows the details. The row above the calendar
-  // is for touch screens, narrow cards and a next lesson beyond the first four
+  // is for narrow cards, and for a next lesson beyond the first four
   // weeks, where the calendar can't show it.
   const nextLessonKey = nextLesson ? lessonDateKey(nextLesson) : "";
   const nextLessonOnFirstPage = Boolean(
@@ -2337,8 +2352,8 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
       ? `${starts.map((startAt) => `${formatLongDate(startAt, viewZone)}, ${lessonTime(startAt, viewZone)}`).join("; ")} ${starts.length === 1 ? "is" : "are"} ${reason}.`
       : "";
     setSlotNotice([
-      describe(taken, "not free at this length"),
-      describe(overlapping, "too close to another chosen lesson at this length"),
+      describe(taken, "not free for this lesson"),
+      describe(overlapping, "too close to another chosen lesson"),
       rejected.includes(selectedSlot) ? "Choose another time." : `${rejected.length === 1 ? "It came" : "They came"} off your selection.`
     ].filter(Boolean).join(" "));
     if (rejected.includes(selectedSlot)) {
@@ -2377,7 +2392,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
       // the viewport past the choices the student has just made.
       orientTo("booking-confirmation-stage");
     } else if (next === "time") {
-      orientTo("booking-next-step", false, true);
+      orientTo("booking-next-step", true, true);
     } else if (next === "day") {
       orientTo("lesson-calendar");
     }
@@ -2568,6 +2583,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
     event.preventDefault();
     if (!canSubmit || !chosen || !lessonType) return;
 
+    const giveFocusBack = holdFocus();
     setSubmitting(true);
     setSubmitError("");
     const request = ++bookingRequest.current;
@@ -2602,6 +2618,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
         if (STRIPE_PUBLISHABLE_READY) {
           setPaymentError("");
           setPayment({ clientSecret: result.checkoutClientSecret });
+          focusOn("booking-step-heading");
           return;
         }
         setSubmitError(`Payment isn’t available just now. Please try again in a few minutes, or message ${TUTOR_NAME}.`);
@@ -2649,6 +2666,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
       setSubmitError(message);
     } finally {
       if (request === bookingRequest.current) setSubmitting(false);
+      giveFocusBack();
     }
   }
 
@@ -3062,7 +3080,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
       // Your lessons needs no read of its own: booking read the account again.
     });
     orientTo("account-controls");
-    window.requestAnimationFrame(() => document.getElementById("upcoming-lessons-heading")?.focus({ preventScroll: true }));
+    focusOn("upcoming-lessons-heading");
   }
 
   // What shapes a booking changes in place, in the bar, without moving the
@@ -3090,6 +3108,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
 
   function chooseBookingLocation(option: "online" | "porto") {
     slotRecheck.current = [...savedChoices.map(choice => choice.startAt), ...(selectedSlot ? [selectedSlot] : [])];
+    setSlotNotice("");
     setLoadingSlots(true);
     setForm((current) => ({ ...current, location: option }));
     keepChosenDay(option);
@@ -3240,7 +3259,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
     return (
       <button
         aria-label="Back to your selection"
-        className="button button--quiet button--small"
+        className="button button--outline button--small"
         onClick={reviewSavedLessons}
         type="button"
       >
@@ -3333,7 +3352,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
     const canAddLesson = !payment && bookingKind !== "trial" && bookingChoices.length < (bookingKind === "recurring" ? 2 : 8);
 
     return (
-      <div className="booking-selection-stack" aria-label="Your booking choices">
+      <div className="booking-selection-stack" aria-label="Your booking choices" role="group">
         {bookingChoices.length <= 1 && chosen ? (
           <BookingSelectionSummary
             actionLabel={!payment ? "Change date or time" : undefined}
@@ -3353,7 +3372,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
         ) : null}
         {bookingChoices.length > 1 ? selectedLessonsList(bookingChoices, true) : null}
         {canAddLesson ? (
-          <button className="button button--quiet button--small booking-add-lesson" disabled={submitting} onClick={addAnotherLesson} type="button">
+          <button className="button button--outline button--small booking-add-lesson" disabled={submitting} onClick={addAnotherLesson} type="button">
             <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
             {bookingKind === "recurring" ? "Add a second weekly time" : "Add another lesson"}
           </button>
@@ -3426,7 +3445,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
         {changeable || (activeManagedSeries && preview.status === "confirmed") ? (
           <div className="lesson-manage-dialog__actions" inert>
             <button className="button button--coral button--compact" type="button">Change lesson</button>
-            <button className="button button--quiet button--compact" type="button">Cancel lesson</button>
+            <button className="button button--outline button--compact" type="button">Cancel lesson</button>
           </div>
         ) : null}
       </>
@@ -3687,7 +3706,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
             </h2>
           </div>
           {weekly ? (
-            <WeeklyDates starts={bookedStarts} zone={zone} booked ongoing={openEnded} />
+            <WeeklyDates starts={bookedStarts} skipped={skippedStarts} zone={zone} booked ongoing={openEnded} />
           ) : (
             <div className="booking-success__when">
               {several ? (
@@ -3711,21 +3730,6 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
             </div>
           )}
           {weekly && openEnded ? <p className="booking-success__count">Lessons repeat until you stop them.</p> : null}
-          {skippedStarts.length ? (
-            <div className="booking-success__skipped">
-              <p>
-                Not booked
-              </p>
-              <ul>
-                {skippedStarts.map((startAt) => (
-                  <li key={startAt}>
-                    {formatShortDay(startAt, zone)}
-                    {weekly ? "" : `, ${formatSlotTime(startAt, zone)}`}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
           {confirmation.email ? (
             <p className="booking-success__sent">
               {several ? "A confirmation with calendar invitations is on its" : "A confirmation and calendar invitation are on their"}{" "}
@@ -3804,11 +3808,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
     // Choosing the card already open keeps it open.
     if (!(intent === "lessons" && accountView === section)) transitionBooking(() => openAccountShortcut(section));
     orientTo("account-controls");
-    if (section !== "profile") {
-      window.requestAnimationFrame(() =>
-        document.getElementById(section === "homework" ? "account-homework" : "upcoming-lessons-heading")?.focus({ preventScroll: true })
-      );
-    }
+    focusOn(section === "homework" ? "account-homework" : section === "profile" ? "account-details-heading" : "upcoming-lessons-heading");
   }
 
   function signOut() {
@@ -3853,7 +3853,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
       {/* Every alert alike: what happened, then its ways on as small
           outline buttons side by side. */}
       <div className="booking-alert__body">
-        {availabilityError && !lessonTypesError && <strong>I couldn’t check the calendar.</strong>}
+        {availabilityError && !lessonTypesError && <strong>We couldn’t check the calendar.</strong>}
         <p>{loadError}</p>
         <div className="booking-alert__actions">
           <button
@@ -3996,7 +3996,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                     <p>{manageOutcome}</p>
                   </div>
                   {accountRefreshNotice}
-                  <button className="button button--quiet button--compact lesson-manage-dialog__done" onClick={dismissManagedDialog} type="button">
+                  <button className="button button--outline button--compact lesson-manage-dialog__done" onClick={dismissManagedDialog} type="button">
                     Done
                   </button>
                 </>
@@ -4075,7 +4075,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                         <button className="button button--coral button--compact" disabled={manageWorking} onClick={rebookManagedLesson} type="button">
                           {manageWorking ? "Booking…" : "Book again"}
                         </button>
-                        <button className="button button--quiet button--compact" disabled={manageWorking} onClick={dismissManagedDialog} type="button">
+                        <button className="button button--outline button--compact" disabled={manageWorking} onClick={dismissManagedDialog} type="button">
                           Done
                         </button>
                       </div>
@@ -4159,7 +4159,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                             Change lesson
                           </button>
                           <button
-                            className="button button--quiet button--compact"
+                            className="button button--outline button--compact"
                             onClick={() => transitionBooking(() => {
                               setManageError("");
                               setCancelEveryWeek(!lessonChangeable);
@@ -4207,7 +4207,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                               </button>
                             )}
                             <button
-                              className="button button--quiet button--compact"
+                              className="button button--outline button--compact"
                               disabled={manageWorking}
                               onClick={() => transitionBooking(() => setManageMode("view"))}
                               type="button"
@@ -4249,7 +4249,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                               {manageWorking ? "Cancelling…" : "Yes, cancel it"}
                             </button>
                             <button
-                              className="button button--quiet button--compact"
+                              className="button button--outline button--compact"
                               disabled={manageWorking}
                               onClick={() => transitionBooking(() => setManageMode("view"))}
                               type="button"
@@ -4303,7 +4303,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                           {manageWorking ? "Opening…" : "Agree & add card"}
                         </button>
                         <button
-                          className="button button--quiet button--compact"
+                          className="button button--outline button--compact"
                           disabled={manageWorking}
                           onClick={() => transitionBooking(() => { setManageError(""); setManageMode("view"); })}
                           type="button"
@@ -4315,7 +4315,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                   ) : null}
 
                   {(manageOutcome || ((managed.booking.status === "cancelled" || Date.parse(managed.booking.endAt) <= clock || managed.changeLocked) && !weeklyRun)) && !(rebookOffered && manageMode === "view") ? (
-                    <button className="button button--quiet button--compact lesson-manage-dialog__done" onClick={dismissManagedDialog} type="button">
+                    <button className="button button--outline button--compact lesson-manage-dialog__done" onClick={dismissManagedDialog} type="button">
                       Done
                     </button>
                   ) : null}
@@ -4380,7 +4380,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                       Sign in to see your lessons
                     </button>
                   ) : null}
-                  <button className="button button--quiet button--compact lesson-manage-dialog__done" onClick={dismissManagedDialog} type="button">
+                  <button className="button button--outline button--compact lesson-manage-dialog__done" onClick={dismissManagedDialog} type="button">
                     Close
                   </button>
                 </>
@@ -4503,7 +4503,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                 >
                   {signInAddEmail ? (
                     <label>
-                      <span><Mail size={16} aria-hidden="true" />Your email</span>
+                      <span>Your email</span>
                       <input
                         aria-describedby="sign-in-link-email-why"
                         autoCapitalize="none"
@@ -4611,7 +4611,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
           ) : null}
           {intent === "book" && !managed ? (savedChoices.length || activeChange ? bookingProgressBar() : bookingChoicesBar()) : null}
           <div
-            className={`calendar-panel unified-calendar__grid${bookingDateChosen ? " unified-calendar__grid--date-chosen" : ""}`}
+            className="calendar-panel unified-calendar__grid"
           >
             {isLessonsCalendarOverview ? <AccountSignature mark={student?.mark} /> : null}
             {isLessonsCalendarOverview ? (
@@ -4954,7 +4954,8 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                 </div>
               );
             })()}
-            {loadingSlots ? <p className="booking-state-note">Checking what&rsquo;s free…</p> : null}
+            {/* Once a day is chosen its times say so, in their own place. */}
+            {loadingSlots && !selectedDate ? <p className="booking-state-note">Checking what&rsquo;s free…</p> : null}
             {noFreeTimes ? (
               <div className="booking-waitlist">
                 <div className="booking-waitlist__row">
@@ -5180,7 +5181,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                 ) : null}
                 {accountRefreshNotice}
                 {loadingSlots ? (
-                  <p className="booking-state-note">Checking what&rsquo;s free…</p>
+                  selectedDate ? <p className="booking-state-note">Checking what&rsquo;s free…</p> : null
                 ) : availabilityError ? null : daySlots.length ? (
                   <>
                   <TimePicker
@@ -5264,7 +5265,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                         : "Choose a time"}
                   </button>
                   <button
-                    className="button button--quiet button--compact"
+                    className="button button--outline button--compact"
                     disabled={manageWorking}
                     onClick={() => transitionBooking(() => { setManageError(""); setManageMode("view"); })}
                     type="button"
@@ -5342,7 +5343,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
 
                 {lessonType ? (
                   <div className="unified-calendar__availability">
-                    {availabilityError ? null : loadingSlots && (selectedDate || initialBookingLoading) ? (
+                    {availabilityError ? null : loadingSlots && selectedDate ? (
                       <p className="booking-state-note">Checking what&rsquo;s free…</p>
                     ) : !selectedDate ? null : daySlots.length ? (
                       <>
@@ -5441,7 +5442,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                       </div>
                     ) : null}
                     <div className="booking-payment__mount" ref={paymentMountRef} />
-                    <button className="button button--quiet button--small booking-payment__back" onClick={() => setPayment(null)} type="button">
+                    <button className="button button--outline button--small booking-payment__back" onClick={() => { setPayment(null); focusOn("booking-step-heading"); }} type="button">
                       <ArrowLeft size={16} aria-hidden="true" /> Back to make a change
                     </button>
                   </div>
@@ -5540,7 +5541,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                           ) : postpay ? (
                             <>
                               <li>No payment is taken now</li>
-                              <li>Your card is charged at the end of each lesson</li>
+                              <li>Your card is charged {CHARGED_EACH}</li>
                               {/* The rules in Dan's words, the same on every page
                                   (2 November 2026); when a fee is charged, and that a
                                   no-show costs it instead of the lesson, are in the

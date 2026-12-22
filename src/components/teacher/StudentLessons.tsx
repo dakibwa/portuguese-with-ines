@@ -9,7 +9,7 @@ import { PutBackButton } from "@/components/teacher/PutBack";
 import { addedByTeacher, canPutBack, paidByHand, setLessonPaid, type AdminBooking, type AdminSeries, type NoteHomework, type StudentNoteLesson } from "@/lib/admin-api";
 import { formatBookedLessonLabel, formatMoneyCents, formatSlotTime } from "@/lib/booking-api";
 import { WEEKDAYS, dateKey, dateLabel, minuteLabel, shiftDate, shortDateLabel, shownAsAdded } from "@/lib/teacher-calendar";
-import { IN_PERSON } from "@/lib/tutor";
+import { HOMEWORK, IN_PERSON } from "@/lib/tutor";
 
 /** A pause slides up to twelve weeks; past them, it lasts until she resumes it. */
 const OPEN_PAUSE = 13;
@@ -257,7 +257,7 @@ export function StudentLessons({ bookings, series = [], notes, level, error, now
     const opened = Boolean(note) && openNotes === booking.id;
     const selected = selectedId === booking.id;
     const detailsId = `teacher-lesson-details-${booking.id}`;
-    const state = note ? homeworkState[note.homework] : "";
+    const state = HOMEWORK && note ? homeworkState[note.homework] : "";
     const refund = cancelled && paidByHand(booking) && booking.payment_status !== "refunded" && selectedId !== booking.id;
     // Her own cancellation of a lesson still to come goes back from the row's end too, as a refund is recorded there.
     const putBack = cancelled && canPutBack(booking, now) && selectedId !== booking.id;

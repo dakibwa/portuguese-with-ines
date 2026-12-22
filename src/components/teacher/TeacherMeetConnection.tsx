@@ -11,8 +11,7 @@ import {
 } from "@/lib/admin-api";
 import { GoogleMeetLogo } from "@/components/GoogleMeetLogo";
 
-
-/** Connection controls live beside sign-in details in Profile. */
+/** Connection controls live beside her sign-in details, under Settings. */
 export function TeacherMeetConnection({
   token,
   initialConnection,
@@ -113,7 +112,7 @@ export function TeacherMeetConnection({
       </div>
       {!connection && !error ? <p role="status">Checking Google Meet…</p> : null}
       {feedback ? <p role="status">{feedback}</p> : null}
-      {error ? <div className="teacher-meet-error" role="alert"><p>{error}</p><button className="button button--outline button--small" onClick={() => setAttempt(value => value + 1)} type="button">Try again</button></div> : null}
+      {error ? <div className="teacher-inline-error" role="alert"><p>{error}</p><button className="button button--outline button--small" onClick={() => setAttempt(value => value + 1)} type="button">Try again</button></div> : null}
       {connection?.configured ? (
         <>
           <ul className="booking-payment-facts">

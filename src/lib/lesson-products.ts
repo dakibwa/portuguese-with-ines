@@ -4,7 +4,8 @@ export type LessonProduct = {
   price: string;
   duration: string;
   description: string;
-  /** What the card's button says; it opens booking with this lesson chosen. */
+  /** The card's button in full, for screen readers; it opens booking with this
+   * lesson chosen. */
   bookingLabel: string;
   /** The same two numbers the Worker's lesson_types table holds. */
   durationMinutes: number;

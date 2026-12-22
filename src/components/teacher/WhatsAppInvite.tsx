@@ -100,7 +100,7 @@ function ApprovalTerms({ first, owed, future, showOwed, onRetry }: { first: stri
     : future.status === "loading" ? "Checking their upcoming lessons…"
     : future.status === "failed" ? <>
       Their upcoming lessons couldn’t be checked, so what goes on their card besides the lessons ticked isn’t shown. If {first} agrees, lessons you add go on their card, charged {CHARGED_EACH}.
-      {" "}<button className="teacher-quiet" onClick={onRetry} type="button">Check again</button>
+      {" "}<button className="teacher-quiet" onClick={onRetry} type="button">Try again</button>
     </>
     : <>None booked yet. If {first} agrees, lessons you add go on their card, charged {CHARGED_EACH}.</>;
   return <ul className="booking-payment-facts teacher-invite__terms">

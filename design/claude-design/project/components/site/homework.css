@@ -37,7 +37,7 @@
   transition: background var(--motion-surface) var(--motion-ease), color var(--motion-surface) var(--motion-ease);
 }
 :is(.homework-back, .homework-answers-toggle, .homework-link):hover:not(:disabled) { background: var(--lavender); }
-:is(.homework-back, .homework-link):disabled { opacity: 0.55; cursor: default; }
+:is(.homework-back, .homework-link):disabled { background: var(--hover-wash); color: var(--lavender-ink); cursor: default; }
 .homework-back { border-radius: var(--squiggle-button-alt); }
 .homework-back svg { transition: transform 160ms var(--motion-ease); }
 .homework-back:hover:not(:disabled) svg { transform: translateX(-3px); }
@@ -53,11 +53,11 @@
 .teacher-homework .homework-status--published { background: rgba(170, 164, 230, 0.26); color: var(--ink); }
 .homework-status--quiet { min-height: 0; padding-inline: 0; background: none; font-weight: 600; letter-spacing: 0.08em; }
 
-.homework-help { margin: 0.75rem 0; color: var(--lavender-ink); font: 500 0.84rem/1.6 var(--ui); }
+.homework-help { margin: 0.75rem 0; color: var(--lavender-ink); font: 400 0.84rem/1.6 var(--ui); }
 ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink); }
 .homework-help--state { margin-top: 1.25rem; }
 .homework-loading { color: var(--lavender-ink); font-size: 0.9rem; }
-.homework-notice { min-height: 1.5em; margin: 0.75rem 0 0; color: var(--lavender-ink); font: 500 0.82rem/1.5 var(--ui); }
+.homework-notice { min-height: 1.5em; margin: 0.75rem 0 0; color: var(--lavender-ink); font: 400 0.82rem/1.5 var(--ui); }
 .homework-notice:empty { display: none; }
 
 /* Anything to read before trying again: the site's one coral panel. */
@@ -75,10 +75,10 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
 .segmented.homework-toggle button {
   position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0.55rem 0.75rem;
   border: 0; border-radius: var(--squiggle-thumb); background: transparent; color: var(--ink); cursor: pointer;
-  font: 700 0.88rem/1.2 var(--ui); white-space: nowrap; opacity: 0.72;
-  transition: color 260ms var(--motion-ease), opacity 260ms var(--motion-ease);
+  font: 700 0.88rem/1.2 var(--ui); white-space: nowrap;
+  transition: color 260ms var(--motion-ease);
 }
-.segmented.homework-toggle button.is-active { color: var(--paper); opacity: 1; }
+.segmented.homework-toggle button.is-active { color: var(--paper-light); }
 .segmented.homework-format-toggle { margin-bottom: 1.5rem; }
 .homework-toolbar--format { margin-bottom: 1.5rem; }
 .homework-toolbar--format .segmented.homework-format-toggle { flex: 0 1 24rem; margin-bottom: 0; }
@@ -102,7 +102,7 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 0.5rem; font: 600 0.84rem/1.4 var(--ui);
 }
 .homework-editor label > :is(input, textarea), .homework-editor__marking > .segmented, .homework-review__feedback > textarea { flex: 1 0 100%; }
-.homework-editor small, .homework-review small { color: var(--lavender-ink); font-weight: 500; font-size: 0.76rem; }
+.homework-editor small, .homework-review small { color: var(--lavender-ink); font-weight: 400; font-size: 0.76rem; }
 
 /* Lesson notes: Inês's private material, folded once a sheet exists, as an
    FAQ row folds: between two rules, its arrow in coral. */
@@ -115,7 +115,7 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
 .homework-source summary > svg:first-child { flex-shrink: 0; transform: rotate(-90deg); transition: transform 190ms var(--motion-ease); color: var(--coral-action); }
 .homework-source[open] summary > svg:first-child { transform: none; }
 .homework-source summary strong { font: 600 1.05rem/1.4 var(--ui); }
-.homework-source summary span { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--lavender-ink); font: 500 0.8rem/1.4 var(--ui); }
+.homework-source summary span { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--lavender-ink); font: 400 0.8rem/1.4 var(--ui); }
 .homework-source summary:focus-visible { border-radius: var(--squiggle-field); }
 .homework-source fieldset { padding: 0.25rem 0 1.5rem; }
 .homework-source summary span:nth-of-type(1) { padding: 0.2rem 0.6rem; border-radius: var(--squiggle-chip); background: rgba(170, 164, 230, 0.26); font-weight: 700; }
@@ -156,7 +156,7 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
   font: 700 0.92rem/1.2 var(--ui); transition: background 140ms ease, color 140ms ease, border-radius var(--motion-surface) var(--motion-ease);
 }
 .homework-option:has(:focus-visible) { outline: 2px solid var(--coral); outline-offset: 5px; box-shadow: 0 0 0 2px var(--paper-light), 0 0 0 5px var(--blue-deep); }
-.homework-option:has(input:disabled) { opacity: 0.55; cursor: default; }
+.homework-option:has(input:disabled) { background: var(--hover-wash); color: var(--lavender-ink); cursor: default; }
 
 /* Choices: booking's time blobs. One tap picks and moves on. */
 .homework-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr)); gap: 0.55rem; width: min(100%, 36rem); justify-self: center; }
@@ -233,7 +233,7 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
 .homework-done__text small { color: var(--lavender-ink); font: 600 0.86rem/1.4 var(--ui); }
 .homework-done__mark { position: absolute; z-index: -1; top: 50%; right: -1.5rem; width: 7.5rem; height: 7.5rem; translate: 0 -50%; }
 
-.homework-uncertain { margin: 0; padding: 0.7rem 1rem 0.7rem 2rem; border: 1px solid var(--coral); border-radius: var(--squiggle-field); background: rgba(239, 93, 60, 0.1); color: #862c21; font: 500 0.86rem/1.5 var(--ui); }
+.homework-uncertain { margin: 0; padding: 0.7rem 1rem 0.7rem 2rem; border: 1px solid var(--coral); border-radius: var(--squiggle-field); background: rgba(239, 93, 60, 0.1); color: #862c21; font: 400 0.86rem/1.5 var(--ui); }
 .homework-remake.button { margin-top: 1rem; }
 .homework-source .homework-notes__field { margin-top: 0.25rem; }
 
@@ -378,7 +378,7 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
   cursor: pointer; font: 700 0.86rem/1.2 var(--ui); transition: background var(--motion-surface) var(--motion-ease);
 }
 .teacher-homework-return button:hover:not(:disabled) { background: #9a301f; }
-.teacher-homework-return button:disabled { opacity: 0.55; cursor: default; }
+.teacher-homework-return button:disabled { background: var(--hover-wash); color: var(--lavender-ink); cursor: default; }
 .teacher-homework-return__count {
   display: grid; place-items: center; min-width: 1.65rem; height: 1.5rem; padding: 0 0.3rem; border-radius: 42% 58% 49% 51% / 63% 43% 57% 37%;
   background: var(--paper-light); color: var(--coral-action); font: 700 0.75rem/1 var(--ui); letter-spacing: 0;
@@ -393,7 +393,7 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
 
 /* Saving and sending: the note on the left, the two actions together. */
 .homework-save { margin-top: 1.75rem; }
-.homework-save p { flex: 1 1 18rem; margin: 0; color: var(--lavender-ink); font: 500 0.84rem/1.55 var(--ui); }
+.homework-save p { flex: 1 1 18rem; margin: 0; color: var(--lavender-ink); font: 400 0.84rem/1.55 var(--ui); }
 .homework-save__actions { display: flex; gap: 0.6rem; flex: 0 1 auto; }
 
 /* The on-screen worksheet is one of the Lessons page's cards. Its head is the

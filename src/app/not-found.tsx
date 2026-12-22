@@ -5,7 +5,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 
 export const metadata: Metadata = {
-  title: "This page could not be found · Português com a Inês"
+  title: "Page not found · Português com a Inês"
 };
 
 /**
@@ -19,7 +19,7 @@ export default function NotFound() {
       <SiteHeader />
       <main className="not-found-page" id="main-content">
         <AssetMark asset="/visuals/v2-splats/faq-answers-splat-v2.svg" className="not-found-page__mark" lands />
-        <h1>This page could not be found.</h1>
+        <h1>We couldn’t find that page.</h1>
         <Link className="button button--blue" href="/" prefetch={false}>Home</Link>
       </main>
       <SiteFooter />

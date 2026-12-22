@@ -5,6 +5,7 @@ import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { AssetMark } from "@/components/BrandMarks";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 import { browserTimeZone } from "@/lib/booking-api";
+import { holdFocus } from "@/lib/dialog-focus";
 import { AuthApiError, SessionStorageError, SIGN_IN_LINK_SENT, login, readSession, register, requestPasswordReset, requestSignInLink, storeSession, type Student } from "@/lib/auth-api";
 
 /** `link` signs in by email, with no password (12 October 2026, Dan). */
@@ -33,7 +34,8 @@ export function AuthPanel({
   headingLang,
   headingLevel = 3,
   intro,
-  signInOnly = false
+  signInOnly = false,
+  emailLink = !signInOnly
 }: {
   initialMode?: Mode;
   /** Why the panel opened, such as a sign-in link that had already been used. */
@@ -55,6 +57,8 @@ export function AuthPanel({
   intro?: string;
   /** Only signing in, with no tabs: Inês's schedule has no accounts to make. */
   signInOnly?: boolean;
+  /** Offers a sign-in link by email: every student's way in, never Inês's. */
+  emailLink?: boolean;
 }) {
   const [mode, setMode] = useState<Mode>(initialMode);
   const tabsId = useId();
@@ -65,6 +69,7 @@ export function AuthPanel({
   // Sign-up refused because the address already has an account: the error then
   // offers to sign in, with the address carried over.
   const [accountExists, setAccountExists] = useState(false);
+  const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const authRequest = useRef(0);
   useLayoutEffect(() => () => { authRequest.current += 1; }, []);
@@ -80,6 +85,12 @@ export function AuthPanel({
     setAccountExists(false);
     if (next !== "signin") setNotice("");
     setMode(next);
+  }
+  /** From the small buttons beneath the form, which go as its email takes over. */
+  function turnTo(next: Mode) {
+    const giveFocusBack = holdFocus();
+    switchMode(next);
+    giveFocusBack(() => emailRef.current);
   }
   // Asking for a link is its own small task, like a forgotten password, so it
   // leaves the tabs and Google behind.
@@ -128,6 +139,7 @@ export function AuthPanel({
     event.preventDefault();
     const request = ++authRequest.current;
     const session = readSession();
+    const giveFocusBack = holdFocus();
     setBusy(true);
     setError("");
     setAccountExists(false);
@@ -172,7 +184,10 @@ export function AuthPanel({
         caught instanceof SessionStorageError || caught instanceof AuthApiError && caught.status === 409
       ));
     } finally {
-      if (request === authRequest.current) setBusy(false);
+      if (request === authRequest.current) {
+        setBusy(false);
+        giveFocusBack();
+      }
     }
   }
 
@@ -224,7 +239,7 @@ export function AuthPanel({
             tabIndex={mode === "register" ? 0 : -1}
             type="button"
           >
-            Create an account
+            Create account
           </button>
           <button
             aria-controls={`${tabsId}-panel`}
@@ -238,7 +253,7 @@ export function AuthPanel({
             tabIndex={mode === "signin" ? 0 : -1}
             type="button"
           >
-            I have an account
+            Sign in
           </button>
         </div>
       ) : null}
@@ -271,6 +286,7 @@ export function AuthPanel({
             autoCapitalize="none"
             autoComplete="email"
             onChange={(event) => update({ email: event.target.value })}
+            ref={emailRef}
             required
             spellCheck={false}
             type="email"
@@ -306,7 +322,7 @@ export function AuthPanel({
               inputMode="numeric"
               maxLength={20}
               onChange={(event) => update({ nif: event.target.value })}
-              placeholder="Optional, for your receipts"
+              placeholder="Optional, for receipts"
               value={form.nif}
             />
           </label>
@@ -353,9 +369,9 @@ export function AuthPanel({
       {/* Only someone signing in has a password to forget, so creating an
           account carries no recovery link. */}
       {mode !== "register" ? (
-        <p className="auth-panel__aside">
+        <p className="auth-panel__aside" key={`aside-${mode}`}>
           {byEmail ? (
-            <button className="teacher-quiet" onClick={() => switchMode("signin")} type="button">
+            <button className="teacher-quiet" onClick={() => turnTo("signin")} type="button">
               Back to signing in
             </button>
           ) : (
@@ -364,12 +380,12 @@ export function AuthPanel({
                   her own schedule signs in with one, or with Google. Two
                   short labels, so they share a row on a phone (27 October
                   2026, Dan). */}
-              {!signInOnly ? (
-                <button className="teacher-quiet" onClick={() => switchMode("link")} type="button">
+              {emailLink ? (
+                <button className="teacher-quiet" onClick={() => turnTo("link")} type="button">
                   Email a link
                 </button>
               ) : null}
-              <button className="teacher-quiet" onClick={() => switchMode("forgot")} type="button">
+              <button className="teacher-quiet" onClick={() => turnTo("forgot")} type="button">
                 Forgot password
               </button>
             </>

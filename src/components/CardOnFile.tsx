@@ -94,7 +94,8 @@ export function CardTerms({ change = false, setup = false, onCancel, onSkip, boo
     const high = Math.max(...amounts);
     const price = low === high ? formatMoneyCents(low) : `${formatMoneyCents(low)}–${formatMoneyCents(high)}`;
     return [{ ...entry, price }];
-  }).slice(0, 3);
+  });
+  const more = then.length - 3;
   // One card whether or not Inês ticked lessons (2 November 2026, Dan: "just
   // have it as one single thing"): only changing a saved card keeps the list.
   const approval = Boolean(bookingId) || setup;
@@ -144,7 +145,7 @@ export function CardTerms({ change = false, setup = false, onCancel, onSkip, boo
   const nothingAsked = noneIn && !needsCard;
   const actions = nothingAsked ? (
     <div className="my-lessons__edit-actions">
-      <button className="button button--quiet button--compact" onClick={() => onLeaveOut?.(bookingId.split(","), true)} type="button">See your lessons</button>
+      <button className="button button--outline button--compact" onClick={() => onLeaveOut?.(bookingId.split(","), true)} type="button">See your lessons</button>
     </div>
   ) : (
     <div className="my-lessons__edit-actions">
@@ -157,11 +158,11 @@ export function CardTerms({ change = false, setup = false, onCancel, onSkip, boo
       >
         {busy ? (savedCard ? "Authorising…" : "Opening…") : savedCard ? "Authorise payments" : paying ? "Agree & confirm payments" : change ? "Agree & change card" : "Agree & add card"}
       </button>
-      {bookingId && error ? <button className="button button--quiet button--compact" onClick={() => { setError(""); setReview(null); setBookingConsent(false); setAttempt(value => value + 1); }} type="button">Try again</button> : null}
+      {bookingId && error ? <button className="button button--outline button--compact" onClick={() => { setError(""); setReview(null); setBookingConsent(false); setAttempt(value => value + 1); }} type="button">Try again</button> : null}
       {onCancel ? (
-        <button className="button button--quiet button--compact" disabled={busy} onClick={onCancel} type="button">{approval ? "Not now" : "Cancel"}</button>
+        <button className="button button--outline button--compact" disabled={busy} onClick={onCancel} type="button">{approval ? "Not now" : "Cancel"}</button>
       ) : null}
-      {onSkip && error ? <button className="button button--quiet button--compact" disabled={busy} onClick={onSkip} type="button">See your lessons</button> : null}
+      {onSkip && error ? <button className="button button--outline button--compact" disabled={busy} onClick={onSkip} type="button">See your lessons</button> : null}
     </div>
   );
 
@@ -246,7 +247,7 @@ export function CardTerms({ change = false, setup = false, onCancel, onSkip, boo
                   Their clock is named once, here if nothing above names it. */}
               {lessons.length ? null : <p className="card-terms__label"><small>{HOME_CLOCK}</small></p>}
               <ul className="booking-chosen-lessons">
-                {then.map(lesson => (
+                {then.slice(0, 3).map(lesson => (
                   <li key={lesson.key}>
                     <div className="booking-selection-summary card-terms__lesson card-terms__lesson--then">
                       <span aria-hidden="true" className="card-terms__then-mark">{lesson.weekly ? <Repeat size={16} strokeWidth={2.4} /> : <CreditCard size={16} />}</span>
@@ -256,6 +257,7 @@ export function CardTerms({ change = false, setup = false, onCancel, onSkip, boo
                   </li>
                 ))}
               </ul>
+              {more > 0 ? <p className="card-terms__note">And {more} more</p> : null}
             </section>
           ) : null}
         </div>
@@ -293,7 +295,12 @@ export function CardTerms({ change = false, setup = false, onCancel, onSkip, boo
   );
 
   return (
-    <div className="card-terms">
+    <div className="card-terms" onKeyDown={event => {
+      if (event.key !== "Escape" || !onCancel || busy) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onCancel();
+    }}>
       <ul className="booking-payment-facts" id="card-terms-summary">
         <li>Future lessons are charged {CHARGED_EACH}</li>
         <li>Stripe keeps your card safe</li>
