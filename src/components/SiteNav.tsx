@@ -246,7 +246,9 @@ export function SiteNav({ currentPage, bar }: { currentPage: SitePage; bar?: { t
                 className="nav-mobile__link"
                 href={item.id === "book" ? publicAssetPath(item.href) : item.href}
                 key={item.id}
-                onClick={currentPage === item.id ? close : undefined}
+                // Also when something on the page stopped the link, such as
+                // homework that could not be saved: what it says is behind this.
+                onClick={(event) => { if (currentPage === item.id || event.defaultPrevented) close(); }}
                 {...(item.id === "book" ? {} : { prefetch: false })}
               >
                 <AssetMark asset={item.mark} className="nav-mobile__mark" lands />

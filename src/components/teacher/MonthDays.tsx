@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { flushSync } from "react-dom";
 import { MonthLabel, TeacherPager } from "@/components/teacher/TeacherPager";
 import { dateLabel, mondayOf, shiftDate, WEEKDAYS } from "@/lib/teacher-calendar";
 
@@ -80,14 +81,18 @@ export function MonthDays({ id, month, today, earliestMonth, min, from, until, d
     event.preventDefault();
     const candidate = shiftDate(date, step);
     const next = candidate < earliest ? earliest : candidate;
-    // Shift carries the run along, as it does over text.
-    if (onPaint && event.shiftKey && from) {
-      paint(date === from ? until : from, next);
-      setBegun("");
-    }
-    setFocused(next);
-    if (!dates.includes(next)) onMonth(monthStart(next));
-    requestAnimationFrame(() => grid.current?.querySelector<HTMLButtonElement>(`[data-day="${next}"]`)?.focus({ preventScroll: true }));
+    // The day is drawn and holds the keyboard before the next key lands, so an
+    // arrow held down walks on from where it is.
+    flushSync(() => {
+      // Shift carries the run along, as it does over text.
+      if (onPaint && event.shiftKey && from) {
+        paint(date === from ? until : from, next);
+        setBegun("");
+      }
+      setFocused(next);
+      if (!dates.includes(next)) onMonth(monthStart(next));
+    });
+    grid.current?.querySelector<HTMLButtonElement>(`[data-day="${next}"]`)?.focus({ preventScroll: true });
   }
 
   const dayUnder = (event: PointerEvent) =>

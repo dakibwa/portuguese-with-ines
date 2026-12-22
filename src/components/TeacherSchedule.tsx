@@ -1298,7 +1298,7 @@ export function TeacherSchedule() {
             </h2>
           </div>
         </div>
-        <button className="teacher-quiet teacher-week-mode" type="button" onClick={() => switchHoursMode(editingHours ? null : "week")}>
+        <button className="teacher-quiet teacher-week-mode" data-homework-exit type="button" onClick={() => switchHoursMode(editingHours ? null : "week")}>
           {editingHours ? "Done" : "Edit hours"}
         </button>
         {editingHours ? (
@@ -1539,7 +1539,9 @@ export function TeacherSchedule() {
           <div className="teacher-week-layout" onFocus={warmDialogs} onPointerEnter={warmDialogs}>
             <div className="teacher-week-main">{weekSection}</div>
             <aside className="teacher-week-rail" aria-label="Lesson details and overview">
-              {showDesktopRail ? lessonInspector : null}
+              {/* Drawn in one place at every width, so turning a tablet carries a
+                  half-written note from the panel to the pop-up and back. */}
+              {lessonInspector}
               {bookingsShown ? (
                 <NextLesson
                   bookings={bookings}
@@ -1569,7 +1571,6 @@ export function TeacherSchedule() {
                 </section>
               ) : null}
             </aside>
-            {!showDesktopRail ? lessonInspector : null}
           </div>
         )
       ) : null}

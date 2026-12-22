@@ -1152,6 +1152,7 @@ export function WeeklyTimetable({
                               height,
                             }}
                             aria-current={isSelected ? "true" : undefined}
+                            data-homework-exit={isSelected ? undefined : true}
                             aria-label={`${booking.student_name}, ${dateLabel(date)}, ${formatSlotTime(booking.starts_at)} to ${formatSlotTime(booking.ends_at)}, ${booking.location === "porto" ? "in Porto" : "online"}${booking.attendance_status === "no_show" ? ", marked as a no-show" : ""}${shownAsAdded(booking) ? ", added by you" : ""}. View lesson`}
                             onPointerDown={(event) => beginLessonDrag(event, booking, date, bookingStart)}
                             onClick={() => {

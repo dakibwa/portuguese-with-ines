@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, Camera, Sparkles, CheckCircle2, ChevronDown, Ima
 import { deleteTeacherHomework, HOMEWORK_PHOTO_LIMIT, prepareHomeworkPhoto, teacherHomeworkRequest, transcribeHomeworkPhotos, type HomeworkSheet, type TeacherHomeworkData, type HomeworkMark } from "@/lib/homework-api";
 import { readSession } from "@/lib/auth-api";
 import { Tick } from "@/components/Tick";
+import { AskFirst } from "@/components/teacher/EditControls";
 import { HomeworkSplat } from "./HomeworkArt";
 import { HomeworkToggle, HomeworkWorksheet } from "./HomeworkWorksheet";
 import "@/app/homework.css";
@@ -226,9 +227,11 @@ export function TeacherHomework({ bookingId, token, onBusy }: { bookingId: strin
   const order: Step[] = ["what", "level", "length", "ready"];
   const go = (next: Step) => { moved.current = true; setError(""); setNotice(""); setStep(next); };
   const back = (from: Step) => go(from === "check" ? "ready" : order[Math.max(0, order.indexOf(from) - 1)]);
-  const whatSummary = photos.length ? `${photos.length} ${photos.length === 1 ? "photo" : "photos"}` : draft?.notes.trim() ? "Typed notes" : "No notes";
+  // Photos stay what they are once their notes have been read.
+  const pages = photos.length ? photos : read;
+  const whatSummary = pages.length ? `${pages.length} ${pages.length === 1 ? "photo" : "photos"}` : draft?.notes.trim() ? "Typed notes" : "No notes";
   const summaries = draft ? ([
-    ["what", "Lesson", whatSummary, photos.length ? photos[0] : null],
+    ["what", "Lesson", whatSummary, pages[0] ?? null],
     ["level", "Level", draft.level, null],
     ["length", "Length", `${draft.minutes} mins`, null],
   ] as const).filter(([id]) => order.indexOf(id) < order.indexOf(step === "check" ? "ready" : step)) : [];
@@ -243,11 +246,12 @@ export function TeacherHomework({ bookingId, token, onBusy }: { bookingId: strin
         {returned ? <span className="homework-status homework-status--returned homework-status--done"><CheckCircle2 size={15} aria-hidden="true" />Done</span>
           : draft.publishedAt ? <span className="homework-status homework-status--published"><Send size={14} aria-hidden="true" />Published</span>
           : <span className="homework-private" title={privateNote}><Lock size={15} aria-hidden="true" /><span className="visually-hidden">{privateNote}</span></span>}
-        {(draft.sheet || draft.publishedAt || draft.updatedAt) && !confirmingDelete ? (
+        {draft.sheet || draft.publishedAt || draft.updatedAt ? (
           <button
             type="button"
             className="homework-link"
             disabled={Boolean(busy)}
+            hidden={confirmingDelete}
             onClick={() => { setError(""); setConfirmingDelete(true); }}
           >
             <Trash2 size={14} aria-hidden="true" />Delete
@@ -256,16 +260,9 @@ export function TeacherHomework({ bookingId, token, onBusy }: { bookingId: strin
       </div> : null}
     </div>
     {confirmingDelete ? (
-      <div className="homework-delete-confirm" role="region" aria-label="Delete homework">
-        <p>Delete this homework{draft?.publishedAt ? " and any student answers" : ""}?</p>
-        <div className="homework-toolbar">
-          <button type="button" className="button button--coral button--small" disabled={Boolean(busy)} onClick={() => void deleteSheet()}>
-            {busy === "delete" ? "Deleting…" : "Yes, delete"}
-          </button>
-          <button type="button" className="button button--outline button--small" disabled={Boolean(busy)} onClick={() => setConfirmingDelete(false)}>
-            Cancel
-          </button>
-        </div>
+      <div className="teacher-ask">
+        <p id={`${inputId}-delete`}>Delete this homework{draft?.publishedAt ? " and any student answers" : ""}?</p>
+        <AskFirst busy={busy === "delete" ? "Deleting…" : ""} id={`${inputId}-delete`} onNo={() => setConfirmingDelete(false)} onYes={() => void deleteSheet()} yes="Yes, delete" />
       </div>
     ) : null}
     {error && !draft ? <div className="homework-error" role="alert"><p>{error}</p><button type="button" className="button button--outline button--compact" onClick={() => { setError(""); setAttempt(value => value + 1); }}>Try again</button></div> : null}
@@ -399,12 +396,12 @@ function SheetEditor({ sheet, disabled, ai, onChange }: { sheet: HomeworkSheet; 
   return <fieldset className="homework-editor" disabled={disabled}>
     <div className="homework-editor__intro"><label>Title<input maxLength={160} value={sheet.title} onChange={e => onChange({ ...sheet, title: e.target.value })} /></label>
       <label>Learning goal<textarea maxLength={400} value={sheet.objective} onChange={e => onChange({ ...sheet, objective: e.target.value })} rows={2} /></label></div>
-    {sheet.sections.map((section, si) => <section key={si}>
+    {sheet.sections.map((section, si) => <section aria-label={`Section ${si + 1}`} key={si} role="group">
       <div className="homework-toolbar"><h4>Section {si + 1}</h4>{sheet.sections.length > 1 ? <button className="homework-link" type="button" onClick={() => onChange({ ...sheet, sections: sheet.sections.filter((_, i) => si !== i) })}>Remove section</button> : null}</div>
       <label>Heading<input maxLength={120} value={section.title} onChange={e => sectionChange(si, { title: e.target.value })} /></label>
       <div className="homework-editor__pair"><label>Instruction<textarea maxLength={600} rows={2} value={section.instruction} onChange={e => sectionChange(si, { instruction: e.target.value })} /></label>
         <label>Worked example <small>Optional</small><textarea maxLength={800} rows={2} value={section.example} onChange={e => sectionChange(si, { example: e.target.value })} /></label></div>
-      {section.questions.map((q, qi) => <div className="homework-editor__question" key={qi}>
+      {section.questions.map((q, qi) => <div aria-label={`Question ${qi + 1}`} className="homework-editor__question" key={qi} role="group">
         <div className="homework-editor__pair"><label>Question {qi + 1}<textarea rows={2} maxLength={800} value={q.prompt} onChange={e => sectionChange(si, { questions: section.questions.map((item, i) => i === qi ? { ...item, prompt: e.target.value } : item) })} /></label>
           <label>Answer or example answer<textarea rows={2} maxLength={1200} value={q.answer} onChange={e => sectionChange(si, { questions: section.questions.map((item, i) => i === qi ? { ...item, answer: e.target.value } : item) })} /></label></div>
         <label>Explanation <small>Optional</small><textarea rows={2} maxLength={800} value={q.explanation} onChange={e => sectionChange(si, { questions: section.questions.map((item, i) => i === qi ? { ...item, explanation: e.target.value } : item) })} /></label>
@@ -465,14 +462,16 @@ function HomeworkReview({ sheet, answers, marks, marking, note, busy, onChange, 
               <button type="button" className="homework-link" aria-label={`Change mark for ${section.title}, question ${qi + 1}`} onClick={() => setOpened(list => [...list, question.id])}>Change</button>
             </div>
           </div>;
-          return <div className={`homework-review__question${unresolved ? " is-open" : ""}`} key={question.id}>
+          // While the answers are being checked, none of them is waiting for her.
+          const needsHer = unresolved && !marking;
+          return <div className={`homework-review__question${needsHer ? " is-open" : ""}`} key={question.id}>
             <div className="homework-review__work">
               {prompt}{answer}
               <details className="homework-guide"><summary className="teacher-quiet"><ChevronDown size={15} aria-hidden="true" />Answer guide</summary><p lang={LANGUAGE_CODE}>{question.answer}</p>{question.explanation ? <p lang={LANGUAGE_CODE}>{question.explanation}</p> : null}</details>
             </div>
             <div className="homework-review__mark">
               <fieldset className="homework-review__choice">
-                <legend>Mark {unresolved ? <span className="homework-tag">Needs you</span> : null}</legend>
+                <legend>Mark {needsHer ? <span className="homework-tag">Needs you</span> : null}</legend>
                 <div className={`segmented homework-mark${mark.status === "retry" ? " segmented--second" : ""}${mark.status === "review" ? " homework-mark--unset" : ""}`}>
                   <span aria-hidden="true" className="segmented__thumb" />
                   {([["correct", "Correct"], ["retry", "Try again"]] as const).map(([value, label]) => <label key={value} className={mark.status === value ? "is-active" : ""}>

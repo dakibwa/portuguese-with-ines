@@ -568,9 +568,13 @@ export function LessonDetails({
         : null;
     const returnContainer = afterChangeFocusRef.current;
     if (panel) {
-      // Non-modal right-hand desktop inspector: never lock page scroll or jump
-      // the viewport; keep keyboard escape handling clean.
-      return;
+      // Beside the week it never locks the page or moves it. Closed from its own
+      // buttons, it hands the keyboard back to the lesson it was opened from.
+      return () => queueMicrotask(() => {
+        const active = document.activeElement;
+        if ((active && active !== document.body) || document.querySelector("dialog:modal")) return;
+        (!changed.current && previous?.isConnected && previous !== document.body ? previous : returnContainer)?.focus({ preventScroll: true });
+      });
     }
     if (inline) {
       // In place: focus moves to the named details, and back to the lesson
@@ -823,6 +827,7 @@ export function LessonDetails({
             <button
               aria-label={`Open ${booking.student_name}’s profile`}
               className="teacher-student-jump"
+              data-homework-exit
               onClick={() => onOpenStudent(student)}
               title={`Open ${booking.student_name} in Students`}
               type="button"

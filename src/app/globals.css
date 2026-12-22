@@ -2025,10 +2025,6 @@ p {
   .lesson-product__link {
     transition: none;
   }
-
-  .faq-index[data-ready] + .faq-groups .faq-group {
-    animation: none;
-  }
 }
 
 /* FAQ */
@@ -2129,11 +2125,12 @@ p {
   scroll-margin-top: calc(var(--header-height) + 20px);
 }
 
-.faq-index[data-ready] + .faq-groups .faq-group {
-  animation: faq-group-in 240ms var(--motion-ease);
-}
-
 /* Choosing a section in the index fades it in where the last one was. */
+@media (prefers-reduced-motion: no-preference) {
+  .faq-index[data-ready] + .faq-groups .faq-group {
+    animation: faq-group-in 240ms var(--motion-ease);
+  }
+}
 @keyframes faq-group-in {
   from {
     opacity: 0;
@@ -2454,7 +2451,6 @@ dialog::backdrop,
   height: 2px;
   border-radius: 2px;
   background: var(--blue-deep);
-  transition: transform 180ms ease, opacity 140ms ease;
 }
 
 .nav-toggle__line + .nav-toggle__line {

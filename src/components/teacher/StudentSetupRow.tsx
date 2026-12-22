@@ -495,10 +495,9 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
       </div> : null}
     </div>
     {attention && !profile ? <div className="teacher-setup__attention">{attention}</div> : null}
-    {HOMEWORK && student.homeworkToReview?.length ? <div className="teacher-homework-return">
-      <button type="button" data-homework-exit disabled={disabled} onClick={() => onHomework?.(student.homeworkToReview![0].bookingId)}>
-        Homework to review
-        <span className="teacher-homework-return__count" aria-label={`${student.homeworkToReview.length} waiting`}>{student.homeworkToReview.length}</span>
+    {HOMEWORK && student.homeworkToReview?.length ? <div className="teacher-setup__attention">
+      <button className="button button--blue button--small" type="button" data-homework-exit disabled={disabled} onClick={() => onHomework?.(student.homeworkToReview![0].bookingId)}>
+        Homework to review{student.homeworkToReview.length > 1 ? ` · ${student.homeworkToReview.length}` : ""}
       </button>
     </div> : null}
     {step ? <div className="teacher-setup__body" id={paneId} aria-label={`${student.name}’s profile`} role="region" ref={body} tabIndex={-1}>

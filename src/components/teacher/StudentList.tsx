@@ -294,6 +294,7 @@ export function StudentList({
               aria-describedby={`student-glance-${student.id}${weekly ? ` student-weekly-${student.id}` : ""}`}
               aria-current={isSelected ? "true" : undefined}
               className="teacher-master-row__button"
+              data-homework-exit
               disabled={Boolean(busyStudent)}
               onClick={() => {
                 explicitlyClosed.current = false;

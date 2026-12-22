@@ -2596,7 +2596,7 @@ p.lesson-when > span {
   font-family: var(--ui);
   font-size: 0.94rem;
   font-weight: 700;
-  transition: background 120ms ease, color 120ms ease, border-color 120ms ease, transform 120ms ease;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
 }
 
 .slot-grid button:hover,
@@ -3070,12 +3070,16 @@ p.lesson-when > span {
 
 /* The radio still holds the state and still takes focus — it is only unpainted,
    so a keyboard user keeps the arrow-key behaviour a radio group is meant to
-   have rather than being handed two look-alike buttons. */
+   have rather than being handed two look-alike buttons. It fills its label, so
+   a screen reader's cursor has the whole choice to find and draw round. */
 .segmented input {
   position: absolute;
-  width: 1px;
-  height: 1px;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
   opacity: 0;
+  cursor: inherit;
 }
 
 .segmented label:has(input:focus-visible) {
