@@ -406,8 +406,9 @@ overwrites her edits.
 
 ## Student expression picker
 
-**Closed to students until Dan opens it.** The Worker var
-`EXPRESSIONS_FOR_STUDENTS` is the one switch, and only exactly `"1"` opens it;
+**Closed to students until Inês opens it**, with `Expressions` in her Settings
+(`expressions_for_students`). Until that is first saved, the Worker var
+`EXPRESSIONS_FOR_STUDENTS` decides, and only exactly `"1"` opens it;
 `workers/booking/wrangler.jsonc` sets `"0"`. Sign-in and the student-role check
 come first, as below. Then, while closed, `GET /me/expressions` answers
 `{ expression: null, canPick: false, hasPublished: false, shuffleLabels: [] }`
@@ -415,11 +416,8 @@ without reading the database, so Your lessons shows no card, and
 `POST /me/expressions/pick` is refused with HTTP 404 (`Expressions are not open
 yet.`) before anything is written. `GET /admin/expressions` reports the same
 switch as `openToStudents`. Inês can still draft, publish and reorder, and paint
-any expression in her own tab. To open expressions to students, set
-`"EXPRESSIONS_FOR_STUDENTS": "1"` in `workers/booking/wrangler.jsonc` and
-release: the Worker deploys first (the release's `worker` job, or
-`npm run worker:deploy` by hand). Setting it back to `"0"` closes them again
-without touching anyone's history.
+any expression in her own tab. Turning the switch off closes them again without
+touching anyone's history.
 
 Once open, a signed-in student can pick a published expression below Your lessons
 or at `/idioms/`, reached from that card's `Open full page` link. The
@@ -497,8 +495,8 @@ rejected ones). `GET /admin/expressions` also returns `pendingTranslations`.
 Admin means the usual `handleAdmin` path: `ADMIN_TOKEN`, or any signed-in
 account with `role = 'teacher'`, rechecked at each write. Adding is refused for
 a teacher with 403 (`Only students can add translations.`), including a
-teacher who is also a student, and with 404 while `EXPRESSIONS_FOR_STUDENTS`
-is not `"1"`, as the picker is. The insert is one conditional write: the
+teacher who is also a student, and with 404 while expressions are closed, as
+the picker is. The insert is one conditional write: the
 expression is published, the student's session still stands and they have sent
 fewer than 10 in the last 24 hours (counted from the table, any status; 429
 otherwise). A student has at most one translation waiting per expression (409,
