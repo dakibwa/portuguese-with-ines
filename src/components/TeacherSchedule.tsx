@@ -2,7 +2,7 @@
 
 import { IN_PERSON, TUTOR_NAME } from "@/lib/tutor";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, Check, CheckCircle2, ChevronDown } from "lucide-react";
+import { AlertCircle, Check, CheckCircle2, ChevronDown, X } from "lucide-react";
 import { WeeklyTimetable, type HoursMode } from "@/components/teacher/WeeklyTimetable";
 import { PutBackButton } from "@/components/teacher/PutBack";
 import type { StudentOpenRequest } from "@/components/teacher/StudentList";
@@ -95,7 +95,7 @@ type DayChange = { dayOff?: boolean; blocks?: Span[]; extra?: Span[]; version: n
 type HoursUndo = { id: number; label: string; undo: () => void };
 
 /** Inline undo entry after dragging a lesson on Timetable to a new slot. */
-type MoveUndo = { bookingId: string; studentName: string; previousStartAt: string; useReschedule: boolean; status: string };
+type MoveUndo = { bookingId: string; studentName: string; previousStartAt: string; useReschedule: boolean; status: string; refused?: string };
 
 
 function settingsRequested() {
@@ -241,7 +241,7 @@ export function TeacherSchedule() {
   const [status, setStatus] = useState("");
   // The lesson she has just cancelled, offered back beside the line that says
   // so, and only while that line is the one shown.
-  const [putBack, setPutBack] = useState<{ id: string; firstName: string; status: string } | null>(null);
+  const [putBack, setPutBack] = useState<{ id: string; firstName: string; status: string; refused?: string } | null>(null);
   const bookingRequest = useRef(0);
   const studentRequestGeneration = useRef(0);
   const calendarTitleRef = useRef<HTMLHeadingElement>(null);
@@ -884,7 +884,7 @@ export function TeacherSchedule() {
       void reloadStudents();
     } catch (caught) {
       if (readSession() === token) {
-        setError(caught instanceof Error ? caught.message : "That move couldn’t be undone.");
+        setMoveUndo({ ...entry, refused: caught instanceof Error ? caught.message : "That move couldn’t be undone." });
       }
     } finally {
       if (readSession() === token) setMovingLesson(false);
@@ -1482,6 +1482,9 @@ export function TeacherSchedule() {
     </section>
   );
 
+  // Putting it back or undoing it was refused: said in the same line, the button still beside it.
+  const problem = error || [putBack, moveUndo].find((offer) => offer?.status === status)?.refused;
+
   return (
     <div className="teacher-workspace">
       <TeacherTabs alsoStudent={me?.alsoStudent} current={activeTab} hoursDirty={hoursDirty} more={moreTabs} needsCount={studentWork.attentionCount} onIntent={warmTab} onMoreChange={setMoreTabs} onSelect={tab => {
@@ -1491,30 +1494,25 @@ export function TeacherSchedule() {
         setActiveTab(tab);
         if (window.matchMedia("(max-width: 820px)").matches) window.scrollTo({ top: 0, behavior: "instant" });
       }} />
-      {error ? (
-        <div className="teacher-inline-error" role="alert">
-          {error}
-        </div>
-      ) : null}
-      {status ? (
-        <div className="teacher-inline-success" role="status">
-          <CheckCircle2 size={20} aria-hidden="true" />
-          <span className="teacher-inline-success__text">{status}</span>
-          {putBack?.status === status ? <PutBackButton
+      {error || status ? (
+        <div className={`teacher-said ${problem ? "teacher-inline-error" : "teacher-inline-success"}`}>
+          {problem ? null : <CheckCircle2 size={20} aria-hidden="true" />}
+          <span className="teacher-said__text" key={problem ? "problem" : "status"} role={problem ? "alert" : "status"}>
+            {problem || status}
+          </span>
+          {error ? null : putBack?.status === status ? <PutBackButton
             token={token}
             bookingId={putBack.id}
             firstName={putBack.firstName}
             onDone={(message) => {
               if (readSession() !== token) return;
               setPutBack(null);
-              setError("");
               setStatus(message);
               void reloadBookings();
               void reloadStudents();
             }}
-            onError={(message) => setError(message)}
-          /> : null}
-          {moveUndo?.status === status ? (
+            onError={(refused) => setPutBack({ ...putBack, refused })}
+          /> : moveUndo?.status === status ? (
             <button
               className="teacher-quiet teacher-put-back"
               disabled={movingLesson}
@@ -1524,6 +1522,9 @@ export function TeacherSchedule() {
               {movingLesson ? "Undoing…" : "Undo"}
             </button>
           ) : null}
+          <button aria-label="Dismiss" className="teacher-icon-button teacher-said__close" onClick={() => (error ? setError : setStatus)("")} title="Dismiss" type="button">
+            <X size={15} aria-hidden="true" />
+          </button>
         </div>
       ) : null}
 
