@@ -107,6 +107,8 @@ export function MonthDays({ id, month, today, earliestMonth, min, from, until, d
       brush.current = { anchor, start: date, at: date, before: [from, until] };
     },
     onPointerMove: (event: PointerEvent<HTMLDivElement>) => {
+      // Let go outside the month, before it reached another day: nothing here heard it.
+      if (!event.buttons) brush.current = null;
       const held = brush.current;
       const date = held ? dayUnder(event) : undefined;
       if (!held || !date || date < earliest || date === held.at) return;

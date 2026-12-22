@@ -12,21 +12,22 @@ const dateLabel = (value: string) => new Date(value).toLocaleDateString("en-GB",
 
 /**
  * Students' translations waiting for Inês. Nothing a student writes is shown
- * until she approves it; each action reloads the list rather than guessing.
+ * until she approves it. One she has answered leaves the list at once, and the
+ * rest keep their places while the list is read again.
  */
-export function TranslationsReview({ token, initialPending }: { token: string; initialPending: number }) {
+export function TranslationsReview({ token, initialPending, onNotice }: { token: string; initialPending: number; onNotice: (text: string) => void }) {
   const [status, setStatus] = useState<TranslationStatus>("pending");
   const [rows, setRows] = useState<AdminTranslation[] | null>(null);
   const [pendingCount, setPendingCount] = useState(initialPending);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  /** What was turned down, said in the translation it was pressed in. */
+  const [refused, setRefused] = useState<{ id: number; text: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
 
   useEffect(() => {
     let current = true;
-    setRows(null);
     fetchTranslationsToReview(token, status).then((data) => {
       if (!current || readSession() !== token) return;
       setRows(data.translations);
@@ -39,17 +40,22 @@ export function TranslationsReview({ token, initialPending }: { token: string; i
 
   async function act(row: AdminTranslation, action: "approve" | "reject" | "delete") {
     if (pending.current) return;
-    pending.current = true; setBusy(true); setError(""); setNotice("");
+    pending.current = true; setBusy(true); setRefused(null); onNotice("");
     try {
       await reviewTranslation(token, row.id, action);
       if (readSession() !== token) return;
       forgetTranslations(row.expressionId);
-      setNotice(action === "approve" ? "Approved. Everyone reading it can now see this translation." : action === "reject" ? "Rejected. It won’t be shown." : "Translation deleted.");
+      onNotice(action === "approve" ? "Approved. Everyone reading it can now see this translation." : action === "reject" ? "Rejected. It won’t be shown." : "Translation deleted.");
+      setRows((current) => current?.filter((other) => other.id !== row.id) ?? null);
       setAttempt((value) => value + 1);
     } catch (caught) {
-      if (readSession() === token) setError(caught instanceof Error ? caught.message : "That didn’t work. Please try again.");
+      if (readSession() === token) setRefused({ id: row.id, text: caught instanceof Error ? caught.message : "That didn’t work. Please try again." });
     } finally { pending.current = false; setBusy(false); }
   }
+
+  const problem = (text: string) => (
+    <div className="teacher-inline-error" role="alert"><p>{text}</p><button className="button button--outline button--small" disabled={busy} onClick={() => { setError(""); setRefused(null); setRows(null); setAttempt((value) => value + 1); }} type="button">Reload</button></div>
+  );
 
   return (
     <section className="teacher-translations" aria-labelledby="teacher-translations-title">
@@ -61,13 +67,12 @@ export function TranslationsReview({ token, initialPending }: { token: string; i
         {rows && !rows.length ? <p className="teacher-expressions__hint">{status === "pending" ? "None just now." : status === "approved" ? "No approved translations yet." : "No rejected translations."}</p> : null}
         <div className="teacher-translations__filter"><Choice
           label="Show"
-          onChange={(value) => { setError(""); setNotice(""); setStatus(value); }}
+          onChange={(value) => { setError(""); setRefused(null); onNotice(""); if (value !== status) setRows(null); setStatus(value); }}
           options={[["pending", "Waiting for you"], ["approved", "Approved"], ["rejected", "Rejected"]]}
           value={status}
         /></div>
       </div>
-      {notice ? <p className="teacher-inline-success" role="status">{notice}</p> : null}
-      {error ? <div className="teacher-inline-error" role="alert"><p>{error}</p><button className="button button--outline button--small" disabled={busy} onClick={() => { setError(""); setAttempt((value) => value + 1); }} type="button">Reload</button></div> : null}
+      {error ? problem(error) : null}
       {!rows && !error ? <p className="teacher-expressions__hint" role="status">Loading translations…</p> : null}
       {rows?.length ? <p className="teacher-expressions__hint">Only those you approve are shown, never with a name.</p> : null}
       {rows?.length ? (
@@ -82,6 +87,7 @@ export function TranslationsReview({ token, initialPending }: { token: string; i
                 {row.status === "pending" ? <button className="teacher-quiet" type="button" disabled={busy} onClick={() => void act(row, "reject")}>Reject<span className="visually-hidden"> {row.language} translation of {row.expression}</span></button> : null}
                 {row.status !== "pending" ? <button className="teacher-quiet" type="button" disabled={busy} onClick={() => void act(row, "delete")}>Delete<span className="visually-hidden"> {row.language} translation of {row.expression}</span></button> : null}
               </div>
+              {refused?.id === row.id ? problem(refused.text) : null}
             </li>
           ))}
         </ul>

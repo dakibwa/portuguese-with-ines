@@ -73,7 +73,7 @@ export function NextLesson({
             {!(onOpenStudent && next.student_id) ? <strong>{next.student_name}</strong> : null}
             {/* Happening now says when already; its times are enough. */}
             <span>
-              {live ? null : `${when}, `}{formatSlotTime(next.starts_at)}–{formatSlotTime(next.ends_at)}
+              {live ? null : `${when}, `}<span className="teacher-lesson-clock">{formatSlotTime(next.starts_at)}–{formatSlotTime(next.ends_at)}</span>
             </span>
             <span className="teacher-next__place">
               {porto ? (

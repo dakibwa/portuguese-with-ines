@@ -104,7 +104,7 @@ export function QuickAddLesson({
         <h2 id="teacher-quick-add-title">
           {step === "new" ? "Add a student" : "New lesson"}
         </h2>
-        <p className="teacher-quick-add__slot">{slotHeading}</p>
+        {step === "lesson" ? null : <p className="teacher-quick-add__slot">{slotHeading}</p>}
       </div>
 
       {step === "pick" ? (

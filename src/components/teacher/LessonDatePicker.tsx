@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { TimeSlider } from "@/components/Slider";
 import { MonthDays, monthStart, shiftMonth } from "@/components/teacher/MonthDays";
 import { fetchAvailability, forgetAvailability, formatSlotTime, portoDateKey, type AvailabilityResponse } from "@/lib/booking-api";
-import { dateLabel, minuteLabel, parseMinute, shiftDate, shortDateLabel } from "@/lib/teacher-calendar";
+import { dateLabel, parseMinute, shiftDate, shortDateLabel } from "@/lib/teacher-calendar";
 
 /** What she picked. A day alone leaves the form its own time. */
 type When = { date: string; time?: string; startAt?: string };
@@ -57,7 +57,7 @@ export function LessonDatePicker({ token, lessonType, location, date, time, star
   const isChosen = (slot: { startAt: string }) => startAt ? slot.startAt === startAt : time === formatSlotTime(slot.startAt);
   const gone = dayInView && date < today;
   const soFar = dayInView && date === today ? Math.floor(parseMinute(formatSlotTime(now.toISOString())) / 15) * 15 : 0;
-  const slider = dayInView && Boolean(time) && (gone || Boolean(current) && (sliding || !free.some(isChosen)));
+  const slider = dayInView && (gone || Boolean(current) && (sliding || Boolean(time) && !free.some(isChosen)));
 
   useEffect(() => {
     if (pastMonth) return;
@@ -88,7 +88,7 @@ export function LessonDatePicker({ token, lessonType, location, date, time, star
           onMonth={setMonth}
           onPick={day => {
             setSliding(false);
-            onChange(moving || day < today ? { date: day } : { date: day, time: "" });
+            onChange(moving ? { date: day } : { date: day, time: "" });
           }}
           today={today}
           until={date}
@@ -122,7 +122,7 @@ export function LessonDatePicker({ token, lessonType, location, date, time, star
         {slider ? <TimeSlider
           disabled={disabled}
           labels={[`Time in ${TUTOR_CITY}`]}
-          latest={!moving && parseMinute(time) <= soFar ? soFar : undefined}
+          latest={moving || parseMinute(time) > soFar ? undefined : soFar || undefined}
           onChange={([next]) => {
             setSliding(true);
             onChange({ date, time: next });
@@ -133,7 +133,7 @@ export function LessonDatePicker({ token, lessonType, location, date, time, star
           disabled={disabled}
           onClick={() => {
             setSliding(true);
-            onChange({ date, time: time || minuteLabel(soFar) });
+            onChange({ date, time: moving ? time : "" });
           }}
           type="button"
         >{moving ? "Another time" : "Earlier today"}</button> : null}

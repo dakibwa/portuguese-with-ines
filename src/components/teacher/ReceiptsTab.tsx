@@ -127,6 +127,7 @@ export function ReceiptsTab({ token, today, students = [], onOpenStudent }: {
   const total = ready.reduce((sum, line) => sum + (line.amountCents ?? 0), 0);
   const year = data?.month === month ? data.year : undefined;
   const toCheck = lines.filter((line) => line.vatCheck).length;
+  const monthName = dateLabel(`${month}-01`, { month: "long", year: "numeric" });
 
   function studentForLine(line: ReceiptLine) {
     // A receipt keeps the name and email from the lesson. Either can now
@@ -176,7 +177,7 @@ export function ReceiptsTab({ token, today, students = [], onOpenStudent }: {
           </div>
           <button className="teacher-quiet" aria-label="Download CSV · full month" title="Download CSV · full month" onClick={(event) => { if (event.detail <= 1) download(); }} type="button">
             <Download size={15} aria-hidden="true" />
-            <span className="teacher-receipts__csv">Download CSV</span>
+            <span className="teacher-receipts__csv">Download CSV{filter === "all" ? "" : " · full month"}</span>
           </button>
         </>}
       </div>
@@ -189,7 +190,7 @@ export function ReceiptsTab({ token, today, students = [], onOpenStudent }: {
       ) : !data ? (
         <p className="teacher-receipts__lead" role="status">Loading receipts…</p>
       ) : !lines.length ? (
-        <p className="teacher-receipts__lead">Nothing paid or due this month yet.</p>
+        <p className="teacher-receipts__lead">Nothing paid or due {month === thisMonth ? "this month yet" : `in ${monthName}`}.</p>
       ) : (
         <>
           {toCheck || year?.limitCents ? (
@@ -205,8 +206,8 @@ export function ReceiptsTab({ token, today, students = [], onOpenStudent }: {
           ) : null}
           {/* A plain table, one row per amount, so her automation can read
               it as well as she can; every row carries its id and figures. */}
-          <table className="teacher-receipts__table">
-            <caption className="visually-hidden">Receipts for {dateLabel(`${month}-01`, { month: "long", year: "numeric" })}</caption>
+          {shown.length ? <table className="teacher-receipts__table">
+            <caption className="visually-hidden">Receipts for {monthName}</caption>
             <thead>
               <tr>
                 <th scope="col">Lesson</th>
@@ -257,7 +258,7 @@ export function ReceiptsTab({ token, today, students = [], onOpenStudent }: {
                 );
               })}
             </tbody>
-          </table>
+          </table> : <p className="teacher-receipts__lead">{filter === "ready" ? "Nothing ready" : "Nothing to check"} in {monthName}.</p>}
         </>
       )}
     </section>

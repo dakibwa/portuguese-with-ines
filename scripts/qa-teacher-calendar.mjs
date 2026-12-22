@@ -1253,6 +1253,9 @@ try {
     page.getByRole("button", { name: /^Kai,.*added by you\. View lesson$/ }),
   ).toHaveClass(/teacher-calendar-lesson--added/);
 
+  // The two past lessons her list says Sam hasn't paid for.
+  state.bookings.push(...["2026-08-25T09:00:00Z", "2026-09-01T09:00:00Z"].map((start, week) =>
+    ({ ...lesson(`owed-${week}`, "Sam Known", start, "porto"), student_id: "sam", added_by_teacher: 1, payment_status: "not_required", amount_cents: 2500 })));
   // A weekly run added right from Timetable keeps her on Timetable and says which week was left out.
   await slot(page, 2, 1080).click();
   const weeklyDialog = page.getByRole("dialog", { name: "New lesson" });
@@ -1273,7 +1276,7 @@ try {
   const forSamForm = forSam.getByRole("region", { name: "Sam Known’s profile", exact: true });
   // What Sam owes is said once, on the card that lets her settle it.
   await expect(forSam.locator(".teacher-student__checks li")).toHaveText(["Not signed in", "No card yet"]);
-  await expect(forSam.getByRole("region", { name: "Outstanding payments", exact: true })).toContainText("to check");
+  await expect(forSam.getByRole("region", { name: "Outstanding payments", exact: true })).toContainText("€50 to check");
   await expect(forSam).toContainText("4 lessons · 4.5h taught");
   // 1-tap WhatsApp / Call / Email links sit right inside Details.
   await expect(forSamForm.getByRole("link", { name: "WhatsApp", exact: true })).toHaveAttribute("href", "https://wa.me/351912345678");
@@ -1989,11 +1992,11 @@ try {
     await run.getByRole("button", { name: "Hide weeks", exact: true }).click();
     // Inline Pause & Resume on the collapsed weekly run wire directly to Pass 1A series endpoints.
     await run.getByRole("button", { name: "Pause weekly lessons · Every Tuesday", exact: true }).click();
-    // Its stops are whole weeks, from the first lesson day: the fourth is Tue 6 Oct.
+    // Its stops are whole weeks, each to its Sunday: the fourth is Sun 11 Oct.
     await run.getByRole("slider", { name: "Pause until", exact: true }).fill("3");
     await run.getByRole("button", { name: "Pause weekly run", exact: true }).click();
-    await expect.poll(() => state.writes.filter((entry) => entry.path === "/admin/series/sam-weekly/pause").at(-1)?.data).toEqual({ until: "2026-10-06" });
-    await expect(run).toContainText("Paused until 6 Oct");
+    await expect.poll(() => state.writes.filter((entry) => entry.path === "/admin/series/sam-weekly/pause").at(-1)?.data).toEqual({ until: "2026-10-11" });
+    await expect(run).toContainText("Paused until 11 Oct");
     await run.getByRole("button", { name: "Resume weekly lessons · Every Tuesday", exact: true }).click();
     await expect(history.locator(".teacher-inline-success")).toHaveText("Weekly run resumed · 2 lessons added.");
     await expect.poll(() => state.writes.filter((entry) => entry.path === "/admin/series/sam-weekly/resume").at(-1)?.data).toEqual({ fill_now: true });

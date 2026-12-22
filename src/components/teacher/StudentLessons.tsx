@@ -387,7 +387,7 @@ export function StudentLessons({ bookings, series = [], notes, level, error, now
             <Repeat className="teacher-history-run__mark" size={14} strokeWidth={2.4} aria-hidden="true" />
             Every {weekday}
             {" "}<span className="teacher-history-lesson__time"><i aria-hidden="true">· </i><span className="visually-hidden">, </span>{timeText}</span>
-            <span className="teacher-history-status is-muted">{untilText}</span>
+            {" "}<span className="teacher-history-status is-muted">{untilText}</span>
           </strong>
           <div className="teacher-lesson-row__side">
             {onResumeRun ? (
@@ -443,16 +443,9 @@ export function StudentLessons({ bookings, series = [], notes, level, error, now
     const runLocked = first.payment_status === "processing" || first.same_day_fee_status === "processing";
     const pausingHere = pausingRunId === run.id;
     const isWorking = runBusyId === run.id;
-    /** The last lesson day a pause that long takes in, a moved one included; nothing while it is open. */
-    const pausedTo = (weeks: number) => {
-      if (weeks === OPEN_PAUSE) return "";
-      const days = run.lessons.map((lesson) => dateKey(new Date(lesson.starts_at)));
-      const usual = dateKey(new Date(pattern.starts_at));
-      const monday = shiftDate(mondayOf(days[0]), (weeks - 1) * 7);
-      const last = shiftDate(monday, (Date.parse(usual) - Date.parse(mondayOf(usual))) / 86_400_000);
-      const moved = days.filter((day) => day <= shiftDate(monday, 6)).at(-1)!;
-      return moved > last ? moved : last;
-    };
+    const problem = runError?.id === run.id ? <p className="teacher-inline-error" role="alert">{runError.message}</p> : null;
+    /** The Sunday that ends a pause that long, so every lesson of its weeks is in it, a moved one too; nothing while it is open. */
+    const pausedTo = (weeks: number) => weeks === OPEN_PAUSE ? "" : shiftDate(mondayOf(dateKey(new Date(first.starts_at))), weeks * 7 - 1);
     const pauseUntilLabel = seriesMeta?.pausedUntil
       ? `Paused until ${dateLabel(seriesMeta.pausedUntil, { day: "numeric", month: "short" })}`
       : "Paused";
@@ -463,7 +456,7 @@ export function StudentLessons({ bookings, series = [], notes, level, error, now
             <Repeat className="teacher-history-run__mark" size={14} strokeWidth={2.4} aria-hidden="true" />
             Every {weekday}
             {" "}<span className="teacher-history-lesson__time"><i aria-hidden="true">· </i><span className="visually-hidden">, </span>{formatSlotTime(pattern.starts_at)}–{formatSlotTime(pattern.ends_at)}</span>
-            {isPaused ? <span className="teacher-history-status is-muted">{pauseUntilLabel}</span> : null}
+            {isPaused ? <>{" "}<span className="teacher-history-status is-muted">{pauseUntilLabel}</span></> : null}
           </strong>
           <div className="teacher-lesson-row__side">
             {!runSelected && onChangeRun ? <button type="button" className="teacher-quiet" data-homework-exit disabled={busy || runLocked || Boolean(runBusyId)}
@@ -523,6 +516,12 @@ export function StudentLessons({ bookings, series = [], notes, level, error, now
         {pausingHere ? (
           <form
             className="teacher-form teacher-run-pause"
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && !isWorking) {
+                event.stopPropagation();
+                setPausingRunId(null);
+              }
+            }}
             onSubmit={(event) => {
               event.preventDefault();
               void confirmPauseRun(run.id, pausedTo(pauseWeeks));
@@ -555,6 +554,7 @@ export function StudentLessons({ bookings, series = [], notes, level, error, now
                 </label>
               ) : null}
             </div>
+            {problem}
             <div className="teacher-dialog-actions">
               <button className="button button--blue button--small" disabled={isWorking} type="submit">
                 {isWorking ? "Pausing…" : "Pause weekly run"}
@@ -564,8 +564,7 @@ export function StudentLessons({ bookings, series = [], notes, level, error, now
               </button>
             </div>
           </form>
-        ) : null}
-        {runError?.id === run.id ? <p className="teacher-inline-error" role="alert">{runError.message}</p> : null}
+        ) : problem}
         {open ? <ul className="teacher-history-list teacher-history-run__weeks" id={weeksId}>{run.lessons.map(lesson => <Fragment key={lesson.id}>{lessonRow(lesson, facts)}</Fragment>)}</ul> : null}
       </li>
     );

@@ -14,14 +14,15 @@ import { readSession } from "@/lib/auth-api";
 import { forgetTranslations } from "@/lib/expression-translations-api";
 import { searchExpression, type Expression, type ExpressionInput } from "@/lib/expressions";
 
-export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: { token: string; accountId: string; onEditingChange?: (editing: boolean) => void; onReveal?: () => void }) {
+export function ExpressionsTab({ token, accountId, onEditingChange, onNotice, onReveal }: { token: string; accountId: string; onEditingChange?: (editing: boolean) => void; onNotice: (text: string) => void; onReveal?: () => void }) {
   const [expressions, setExpressions] = useState<Expression[] | null>(null);
   /** Whether students can see expressions yet (the Worker's switch); unknown until the collection loads. */
   const [openToStudents, setOpenToStudents] = useState<boolean | null>(null);
   /** Students' translations waiting for her, from the collection's own reply. */
   const [pendingTranslations, setPendingTranslations] = useState<number | null>(null);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  /** What was turned down, said in the card it was pressed in. */
+  const [refused, setRefused] = useState<{ id: string; text: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
@@ -47,7 +48,7 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
   }, []);
   useEffect(() => {
     let current = true;
-    setExpressions(null); setError("");
+    setExpressions(null); setError(""); setRefused(null);
     fetchExpressions(token).then((collection) => {
       if (current && readSession() === token) { setExpressions(collection.expressions); setOpenToStudents(collection.openToStudents); setPendingTranslations(collection.pendingTranslations); }
     }).catch((caught) => {
@@ -64,7 +65,7 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
   }, [refocus, editing, expressions]);
 
   const canUpdate = () => active.current && readSession() === token;
-  const open = (id: string) => { setNotice(""); setError(""); setEditing(id); };
+  const open = (id: string) => { onNotice(""); setRefused(null); setEditing(id); };
   const close = (id: string) => { setEditing(null); setRefocus((saved) => saved ?? id); };
   const replace = (saved: Expression) => {
     if (!canUpdate()) return;
@@ -73,17 +74,17 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
   };
   async function save(input: ExpressionInput, previous: Expression | null) {
     const saved = await saveExpression(token, input, previous ?? undefined);
-    if (canUpdate()) { replace(saved); setRefocus(saved.id); setNotice(saved.published ? "Expression saved." : "Draft saved."); }
+    if (canUpdate()) { replace(saved); setRefocus(saved.id); onNotice(saved.published ? "Expression saved." : "Draft saved."); }
   }
   async function remove(expression: Expression) {
     await deleteExpression(token, expression);
-    if (canUpdate()) { setExpressions((rows) => rows?.filter((row) => row.id !== expression.id) ?? null); setNotice("Expression deleted."); }
+    if (canUpdate()) { setExpressions((rows) => rows?.filter((row) => row.id !== expression.id) ?? null); onNotice("Expression deleted."); }
   }
-  async function change(action: () => Promise<void>) {
+  async function change(id: string, action: () => Promise<void>) {
     if (pending.current) return;
-    pending.current = true; setBusy(true); setError(""); setNotice("");
+    pending.current = true; setBusy(true); setRefused(null); onNotice("");
     try { await action(); }
-    catch (caught) { if (canUpdate()) setError(caught instanceof Error ? caught.message : "The change couldn’t be saved. Please try again."); }
+    catch (caught) { if (canUpdate()) setRefused({ id, text: caught instanceof Error ? caught.message : "The change couldn’t be saved. Please try again." }); }
     finally { pending.current = false; if (canUpdate()) setBusy(false); }
   }
   async function publish(item: Expression) {
@@ -91,7 +92,7 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
     if (canUpdate()) {
       forgetTranslations(item.id);
       replace(saved);
-      setNotice(!saved.published ? "Moved back to draft." : openToStudents
+      onNotice(!saved.published ? "Moved back to draft." : openToStudents
         ? "Published. Your students can now pick this expression."
         : "Published. Your students will see it once expressions open to them.");
     }
@@ -102,7 +103,7 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
     const ids = [...expected];
     [ids[index], ids[index + direction]] = [ids[index + direction], ids[index]];
     const rows = await reorderExpressions(token, ids, expected);
-    if (canUpdate()) { setExpressions(rows); setNotice("Order saved."); }
+    if (canUpdate()) { setExpressions(rows); onNotice("Order saved."); }
   }
   const query = searchExpression(search.trim());
   const rows = expressions ?? [];
@@ -112,7 +113,10 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
     (!query || searchExpression([row.expression, row.meaningPt, row.meaningEn, row.literalEn, ...row.examples, row.notes, ...row.tags].join(" ")).includes(query))));
   const filtered = Boolean(query || theme);
   // Translations lead while any wait for her; with none, they follow her collection.
-  const review = pendingTranslations === null ? null : <TranslationsReview initialPending={pendingTranslations} token={token} />;
+  const review = pendingTranslations === null ? null : <TranslationsReview initialPending={pendingTranslations} onNotice={onNotice} token={token} />;
+  const problem = (text: string) => (
+    <div className="teacher-inline-error" role="alert"><p>{text}</p><button className="button button--outline button--small" disabled={busy} onClick={() => setAttempt((value) => value + 1)} type="button">Reload collection</button></div>
+  );
 
   return (
     <section className="teacher-expressions" aria-label="Expressions collection">
@@ -143,8 +147,7 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
         /></label>
         {filtered ? <button className="teacher-quiet" type="button" onClick={() => { setSearch(""); setTheme(""); }}>Clear filters</button> : null}
       </div>
-      {notice ? <p className="teacher-inline-success" role="status">{notice}</p> : null}
-      {error ? <div className="teacher-inline-error" role="alert"><p>{error}</p><button className="button button--outline button--small" disabled={busy} onClick={() => setAttempt((value) => value + 1)} type="button">Reload collection</button></div> : null}
+      {error ? problem(error) : null}
       {!expressions && !error ? <p className="teacher-expressions__hint" role="status">Loading expressions…</p> : null}
       {expressions && !rows.length ? <p className="teacher-expressions__hint">Your collection is empty. Add your first expression.</p> : null}
       {rows.length > 0 && !visible.length ? <p className="teacher-expressions__hint" role="status">No expressions match those filters.</p> : null}
@@ -167,12 +170,13 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
               <ExpressionCard expression={item} actions={<>
                 {/* Its place in the whole collection, so not while only some of it shows. */}
                 {filtered ? null : <span className="teacher-expression__order">
-                  <button className="teacher-icon-button" type="button" disabled={busy} hidden={index === 0} aria-label={`Move ${item.expression} up`} onClick={() => void change(() => move(index, -1))}><ArrowUp size={17} aria-hidden="true" /></button>
-                  <button className="teacher-icon-button" type="button" disabled={busy} hidden={index === rows.length - 1} aria-label={`Move ${item.expression} down`} onClick={() => void change(() => move(index, 1))}><ArrowDown size={17} aria-hidden="true" /></button>
+                  <button className="teacher-icon-button" type="button" disabled={busy} hidden={index === 0} aria-label={`Move ${item.expression} up`} onClick={() => void change(item.id, () => move(index, -1))}><ArrowUp size={17} aria-hidden="true" /></button>
+                  <button className="teacher-icon-button" type="button" disabled={busy} hidden={index === rows.length - 1} aria-label={`Move ${item.expression} down`} onClick={() => void change(item.id, () => move(index, 1))}><ArrowDown size={17} aria-hidden="true" /></button>
                 </span>}
-                <button className="teacher-quiet" type="button" disabled={busy} onClick={() => void change(() => publish(item))}>{item.published ? "Unpublish" : "Publish"}<span className="visually-hidden"> {item.expression}</span></button>
+                <button className="teacher-quiet" type="button" disabled={busy} onClick={() => void change(item.id, () => publish(item))}>{item.published ? "Unpublish" : "Publish"}<span className="visually-hidden"> {item.expression}</span></button>
                 <button className="teacher-quiet" data-edit="expression" type="button" disabled={busy || editing !== null} onClick={() => open(item.id)}>Edit</button>
               </>} />
+              {refused?.id === item.id ? problem(refused.text) : null}
             </div>
           );
         })}

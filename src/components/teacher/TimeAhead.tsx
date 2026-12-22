@@ -112,6 +112,8 @@ export function TimeAhead({
   const [removingId, setRemovingId] = useState("");
   const [removingWaitlistId, setRemovingWaitlistId] = useState("");
   const [error, setError] = useState("");
+  /** A row that couldn’t be taken away, and why. */
+  const [refused, setRefused] = useState<{ id: string; text: string } | null>(null);
   const [status, setStatus] = useState("");
 
   const clashes = useMemo(
@@ -211,14 +213,14 @@ export function TimeAhead({
   async function handleDeleteStretch(stretch: AdminStretch) {
     if (removingId) return;
     setRemovingId(stretch.id);
-    setError("");
+    setRefused(null);
     setStatus("");
     try {
       await deleteStretch(token, stretch.id);
       setStatus(`${stretchDates(stretch.from_date, stretch.until_date)} removed.`);
       onStretchesChanged(false);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Those dates couldn’t be removed.");
+      setRefused({ id: stretch.id, text: caught instanceof Error ? caught.message : "Those dates couldn’t be removed." });
     } finally {
       setRemovingId("");
     }
@@ -227,20 +229,21 @@ export function TimeAhead({
   async function handleRemoveWaitlist(entry: AdminWaitlistEntry) {
     if (removingWaitlistId) return;
     setRemovingWaitlistId(entry.id);
-    setError("");
+    setRefused(null);
     try {
       await deleteWaitlistEntry(token, entry.id);
       onWaitlistRemoved(entry.id);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "That waitlist request couldn’t be removed.");
+      setRefused({ id: entry.id, text: caught instanceof Error ? caught.message : "That waitlist request couldn’t be removed." });
     } finally {
       setRemovingWaitlistId("");
     }
   }
 
   const those = previewClashes?.length === 1 ? "it" : "them";
-  // Said right over the button that was pressed, while the form is open.
+  // Said right over the form's button, or in the row it is about.
   const problem = error ? <p className="teacher-inline-error" role="alert">{error}</p> : null;
+  const refusal = (id?: string) => refused && refused.id === id ? <p className="teacher-inline-error" role="alert">{refused.text}</p> : null;
   return (
     <div className="teacher-ahead">
       {clashes.length ? (
@@ -266,6 +269,7 @@ export function TimeAhead({
                 setUntilDate("");
                 setPreviewClashes(null);
                 setError("");
+                setRefused(null);
                 setStatus("");
                 setFormOpen(true);
               }}
@@ -283,8 +287,6 @@ export function TimeAhead({
             {status}
           </p>
         ) : null}
-        {formOpen ? null : problem}
-
         {formOpen ? (
           <form
             className="teacher-form teacher-stretch-form"
@@ -343,7 +345,7 @@ export function TimeAhead({
 
                 {previewClashes ? (
                   <div className="teacher-stretch-clashes" role="region" aria-label="Lessons during these dates">
-                    <p className="teacher-hours-warning__lead">
+                    <p className="teacher-hours-warning__lead" role="alert">
                       <AlertCircle size={16} aria-hidden="true" />
                       {previewClashes.length === 1
                         ? `1 ${kind === "online_only" ? "in-Porto " : ""}lesson is already booked during these dates.`
@@ -427,6 +429,7 @@ export function TimeAhead({
                     <Trash2 size={15} aria-hidden="true" />
                   </button>
                 ) : null}
+                {refusal(stretch?.id)}
               </li>
             ))}
           </ul>
@@ -454,6 +457,7 @@ export function TimeAhead({
                 >
                   <X size={15} aria-hidden="true" />
                 </button>
+                {refusal(entry.id)}
               </li>
             ))}
           </ul>

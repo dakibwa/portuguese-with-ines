@@ -1175,10 +1175,14 @@ export function TeacherSchedule() {
       return (
         <div className="booking-alert" role="status">
           <AlertCircle size={18} aria-hidden="true" />
-          <p>
-            This page is for {TUTOR_NAME}, and you&rsquo;re signed in as {me.name}.{" "}
-            <a href={`${SITE_BASE_PATH}/book/?view=lessons`}>Go to your lessons</a>, or sign out there to sign in as {TUTOR_NAME}.
-          </p>
+          <div className="booking-alert__body">
+            <p>
+              This page is for {TUTOR_NAME}, and you&rsquo;re signed in as {me.name}. Sign out from your lessons to switch.
+            </p>
+            <div className="booking-alert__actions">
+              <a className="button button--outline button--small" href={`${SITE_BASE_PATH}/book/?view=lessons`}>Your lessons</a>
+            </div>
+          </div>
         </div>
       );
     return (
@@ -1359,6 +1363,48 @@ export function TeacherSchedule() {
           <button className="button button--outline button--small" onClick={() => void reloadBookings()} type="button">Try again</button>
         </div>
       ) : null}
+      {!editingWeekly && bookingsError ? (
+        <div className="teacher-calendar-loading" role="alert">
+          <p>{bookingsError}</p>
+          <button
+            className="button button--outline button--small"
+            type="button"
+            onClick={() => {
+              calendarTitleRef.current?.focus({ preventScroll: true });
+              void reloadBookings();
+            }}
+          >
+            Try again
+          </button>
+        </div>
+      ) : (
+        <WeeklyTimetable
+          weekStart={weekStart}
+          hours={editingWeekly ? draftHours : savedHours}
+          bookings={bookings}
+          exceptions={shownExceptions}
+          onlineOnly={onlineOnlyPeriods}
+          hoursMode={activeHoursMode}
+          selectedBookingId={selectedBooking?.id ?? null}
+          now={now}
+          interval={interval}
+          disabled={movingLesson}
+          mobileDay={mobileDay}
+          dayControlHost={dayControlHost}
+          exactHost={exactHost}
+          problem={editingWeekly ? invalidHours : null}
+          status={saveNoteNode}
+          onSelectDay={setMobileDay}
+          onChange={handleDraftHoursChange}
+          onDayOff={takeDayOff}
+          onOnlineDay={makeDayOnline}
+          onChooseHours={chooseTimes}
+          onAddLesson={(date, minute) => setQuickAdd({ date, minute, key: Date.now() })}
+          onSelectBooking={setSelectedBooking}
+          onMoveBooking={(booking, targetDate, targetMinute) => void handleMoveBooking(booking, targetDate, targetMinute)}
+          onMoveBlocked={(reason) => setError(reason)}
+        />
+      )}
       {editingWeekly && !bookingsError && affectedLessons.length ? (
         <div className="teacher-hours-warning" aria-live="polite">
           {bookingsLoading ? <p>Checking booked lessons…</p> : <>
@@ -1396,52 +1442,7 @@ export function TeacherSchedule() {
           </>}
         </div>
       ) : null}
-      {!editingWeekly && bookingsError ? (
-        <div className="teacher-calendar-loading" role="alert">
-          <p>{bookingsError}</p>
-          <button
-            className="button button--outline button--small"
-            type="button"
-            onClick={() => {
-              calendarTitleRef.current?.focus({ preventScroll: true });
-              void reloadBookings();
-            }}
-          >
-            Try again
-          </button>
-        </div>
-      ) : (
-        <WeeklyTimetable
-          weekStart={weekStart}
-          hours={editingWeekly ? draftHours : savedHours}
-          bookings={bookings}
-          exceptions={shownExceptions}
-          onlineOnly={onlineOnlyPeriods}
-          hoursMode={activeHoursMode}
-          selectedBookingId={selectedBooking?.id ?? null}
-          now={now}
-          interval={interval}
-          disabled={movingLesson}
-          mobileDay={mobileDay}
-          dayControlHost={dayControlHost}
-          exactHost={exactHost}
-          status={saveNoteNode}
-          onSelectDay={setMobileDay}
-          onChange={handleDraftHoursChange}
-          onDayOff={takeDayOff}
-          onOnlineDay={makeDayOnline}
-          onChooseHours={chooseTimes}
-          onAddLesson={(date, minute) => setQuickAdd({ date, minute, key: Date.now() })}
-          onSelectBooking={setSelectedBooking}
-          onMoveBooking={(booking, targetDate, targetMinute) => void handleMoveBooking(booking, targetDate, targetMinute)}
-          onMoveBlocked={(reason) => setError(reason)}
-        />
-      )}
-      {editingWeekly && invalidHours ? (
-        <p className="teacher-inline-error teacher-hours-invalid" role="alert">
-          {invalidHours}
-        </p>
-      ) : !editingWeekly && !bookingsLoading && !bookingsError && !weekCount ? (
+      {!editingWeekly && !bookingsLoading && !bookingsError && !weekCount ? (
         <p className="teacher-empty-week">
           {weekEnd < today ? "No lessons that week." : "No lessons booked this week."}
         </p>
@@ -1640,7 +1641,7 @@ export function TeacherSchedule() {
         ) : null}
       </div>
       <div className="teacher-tab-view" hidden={activeTab !== "expressions"}>
-        {activeTab === "expressions" || expressionEditing ? <ExpressionsTab accountId={me?.id ?? "teacher"} key={token} onEditingChange={setExpressionEditing} onReveal={revealExpressionDraft} token={token} /> : null}
+        {activeTab === "expressions" || expressionEditing ? <ExpressionsTab accountId={me?.id ?? "teacher"} key={token} onEditingChange={setExpressionEditing} onNotice={setStatus} onReveal={revealExpressionDraft} token={token} /> : null}
       </div>
       </div>
       {quickAdd ? (

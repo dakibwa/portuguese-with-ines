@@ -290,6 +290,8 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
     : progress.next === "card" ? { panel: "invite", label: "Ask for card", tone: "coral" } : null;
   const profile = step === "history";
   const overview = profile && compact;
+  // Right under the buttons it answers: the card's top row, or on a phone the page's last lines.
+  const refusal = problem ? <p className="teacher-inline-error" role="alert">{problem}</p> : null;
   const declined = Boolean(student.cardDeclined?.length);
   const outstanding = Boolean(student.unpaidPast);
   // Beside a card asking her to review what they owe, the filled button is that card's.
@@ -505,7 +507,7 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
       {profile ? <>
         {/* Everything about them, each thing once (9 November 2026, Dan: "a
             simple dashboard for all things for that student"). */}
-        {problem ? <p className="teacher-inline-error" role="alert">{problem}</p> : null}
+        {overview ? null : refusal}
         {overview ? editing.details && contact : deleteQuestion}
         {attention ? <div className="teacher-setup__attention">{attention}</div> : null}
         <StudentDashboard
@@ -525,6 +527,7 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
           more={<>
             {!next ? line("Sign-in link", KeyRound, () => open("invite")) : null}
             {rare ? <div className="teacher-student__actions">{rare}</div> : null}
+            {refusal}
             {deleteQuestion}
           </>}
           onTaughtStats={setLoadedTaught}

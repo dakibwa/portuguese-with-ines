@@ -123,6 +123,7 @@ export function TeacherAccountProfile({ token, student, disabled, unsavedHours, 
   }, [editingEmail]);
 
   const locked = disabled || Boolean(busy);
+  const problem = error ? <p className="teacher-inline-error" role="alert">{error}</p> : null;
   const asking = leaving && unsavedHours;
   const at = student.email.indexOf("@");
   return (
@@ -152,6 +153,7 @@ export function TeacherAccountProfile({ token, student, disabled, unsavedHours, 
                 <button className="button button--blue button--small" disabled={locked || !email.trim() || email.trim().toLowerCase() === student.email.toLowerCase()} type="submit">{busy === "email" ? "Sending…" : "Send confirmation link"}</button>
                 <CancelEdit disabled={locked} onCancel={() => setEditingEmail(false)} />
               </span>
+              {problem}
               <p className="my-lessons__details-note">It changes once you open the link we send to the new address.</p>
             </form>
           ) : (
@@ -178,9 +180,7 @@ export function TeacherAccountProfile({ token, student, disabled, unsavedHours, 
           <p>{note}</p>
         </div>
       ) : null}
-      {error ? (
-        <p className="teacher-inline-error" role="alert">{error}</p>
-      ) : null}
+      {editingEmail ? null : problem}
     </section>
   );
 }

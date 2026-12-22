@@ -70,6 +70,8 @@ type Props = {
   disabled: boolean;
   mobileDay: number;
   dayControlHost?: HTMLElement | null;
+  /** A typed time that can't be, said by the exact hours. */
+  problem?: string | null;
   status?: ReactNode;
   /** Where Set exact hours waits, beside Done at the top of Every week mode. */
   exactHost?: HTMLElement | null;
@@ -140,6 +142,7 @@ export function WeeklyTimetable({
   disabled,
   mobileDay,
   dayControlHost,
+  problem,
   status,
   exactHost,
   onSelectDay,
@@ -867,6 +870,7 @@ export function WeeklyTimetable({
           </button>
         </div>
       ) : null}
+      {problem ? <p className="teacher-inline-error teacher-hours-invalid" role="alert">{problem}</p> : null}
       <div
         className={`teacher-timetable ${editing ? "teacher-timetable--editing" : editingWeek ? "teacher-timetable--week-edit" : ""}${lessonDrag?.active ? " is-moving-lesson" : ""}`}
         ref={gridRef}
@@ -940,6 +944,9 @@ export function WeeklyTimetable({
               const daySegments = segments.filter(
                 (segment) => segment.date === date,
               );
+              // The day's own note stands below any lessons at its top.
+              const noteAt = [...daySegments].sort((a, b) => a.start - b.start).reduce((at, lesson) => lesson.start < at + 60 && lesson.end > at ? lesson.end : at, start);
+              const noteStyle = { top: `calc(${(noteAt - start) / step} * var(--teacher-slot-height) + 10px)` };
               const labels = off
                 ? []
                 : [
@@ -989,12 +996,12 @@ export function WeeklyTimetable({
                     </button>
                   ) : null}
                   {off ? (
-                    <span className="teacher-off-label">
+                    <span className="teacher-off-label" style={noteStyle}>
                       Day off
                       {offDays.get(date) ? ` · ${offDays.get(date)}` : ""}
                     </span>
                   ) : onlineAllDay(date) ? (
-                    <span className="teacher-off-label">Online only</span>
+                    <span className="teacher-off-label" style={noteStyle}>Online only</span>
                   ) : null}
                   {minutes.map((minute) => {
                     const cellEnd = minute + step;

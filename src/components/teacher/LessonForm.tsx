@@ -4,7 +4,7 @@ import { IN_PERSON } from "@/lib/tutor";
 import { useState } from "react";
 import { Globe, UserRound } from "lucide-react";
 import { AdminApiError, createBookingFor, type AdminStudent } from "@/lib/admin-api";
-import { forgetAvailability, formatPriceCents, portoTimeToUtc } from "@/lib/booking-api";
+import { forgetAvailability, formatPriceCents, portoDateKey, portoTimeToUtc } from "@/lib/booking-api";
 import { useLiveSiteConfig } from "@/lib/live-config";
 import { priceFor, standardTrialPrice } from "@/components/teacher/StudentPrice";
 import { dateLabel } from "@/lib/teacher-calendar";
@@ -15,8 +15,6 @@ type Repeat = "once" | 4 | 6 | 8 | "open";
 
 const empty = {
   lessonType: "single",
-  date: "",
-  time: "17:00",
   startAt: "",
   location: "online" as "online" | "porto",
   repeat: "once" as Repeat,
@@ -67,7 +65,7 @@ export function LessonForm({
   token,
   student,
   date = "",
-  time = "17:00",
+  time = "",
   idPrefix,
   onCreated,
   onBusy,
@@ -93,7 +91,7 @@ export function LessonForm({
   const [openedAt] = useState(() => Date.now());
   const startAt = startOf(lesson.date, lesson.time, lesson.startAt);
   // Gone by the time the form opened; the Worker judges by its own clock.
-  const past = Boolean(startAt) && Date.parse(startAt) <= openedAt;
+  const past = startAt ? Date.parse(startAt) <= openedAt : Boolean(lesson.date) && lesson.date < portoDateKey(new Date(openedAt));
   // A trial is one first lesson, and choosing it puts How often back to once;
   // a lesson already had is one too.
   const weekly = lesson.repeat !== "once" && !past;
@@ -232,7 +230,7 @@ export function LessonForm({
         disabled={busy}
         idPrefix={`${idPrefix}-date`}
         lessonType={lesson.lessonType}
-        onChange={({ date: day, time: at, startAt: exact = "" }) => setLesson(current => ({ ...current, date: day, time: at ?? (current.time || empty.time), startAt: exact }))}
+        onChange={({ date: day, time: at = "", startAt: exact = "" }) => setLesson(current => ({ ...current, date: day, time: at, startAt: exact }))}
         refresh={availabilityRefresh}
         startAt={lesson.startAt}
         time={lesson.time}

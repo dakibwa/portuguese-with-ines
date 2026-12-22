@@ -115,7 +115,7 @@ try {
     const preview = page.locator(".student-expressions .expression-translations");
     await expect(preview).toContainText("None yet.");
     await item.getByRole("button", { name: /^Approve/ }).click();
-    await expect(review.getByRole("status").filter({ hasText: "Approved." })).toContainText("Approved.");
+    await expect(page.locator(".teacher-workspace > .teacher-inline-success")).toContainText("Approved.");
     await expect(review.locator(".teacher-translations__count")).toHaveCount(0);
     await expect(review).toContainText("None just now.");
     await expect(preview).toContainText("To laugh your head off");
