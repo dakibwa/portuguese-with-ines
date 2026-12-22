@@ -177,8 +177,16 @@ try {
     await expect(capture).toContainText("Take a photo");
     assert.equal(await capture.locator('input[type="file"]').getAttribute("capture"), "environment");
     await expect(editor.getByRole("button", { name: "Type it", exact: true })).toBeVisible();
-    await expect(editor.getByRole("button", { name: "O Principezinho", exact: true })).toBeVisible();
     await shot("01-what");
+    // Her own worksheets are listed by name. One opens as it is, and goes back untouched.
+    await editor.getByRole("button", { name: "Your worksheets", exact: true }).click();
+    await heading("Your worksheets");
+    await shot("01-worksheets");
+    await editor.getByRole("button", { name: "O Principezinho, A2–B1", exact: true }).click();
+    await expect(editor.locator(".homework-sheet__head h3")).toHaveText("O Principezinho");
+    await editor.getByRole("button", { name: "Your worksheets", exact: true }).click();
+    await editor.getByRole("button", { name: "Back", exact: true }).click();
+    await heading("What did you work on?");
     await capture.locator('input[type="file"]').setInputFiles(photos);
     // The photos answer the first step: on to the level, the student's last (A2), then the length (15).
     await heading("Level");

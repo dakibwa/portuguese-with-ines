@@ -178,6 +178,12 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
 .homework-choices--small { display: flex; flex-wrap: wrap; align-items: center; justify-self: start; width: auto; gap: 0.4rem; }
 .homework-choices--small button { min-height: 40px; min-width: 3.25rem; padding: 0.35rem 0.75rem; font-size: 0.84rem; }
 .homework-choices__label { min-width: 4rem; color: var(--lavender-ink); font: 700 0.72rem/1.2 var(--ui); letter-spacing: 0.1em; text-transform: uppercase; }
+/* Her own worksheets: a name to a line, its levels or its pages beside it, or beneath where they don't fit. */
+.homework-ready { display: grid; width: min(100%, 36rem); margin: 0; justify-self: center; }
+.homework-ready > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding-block: 0.7rem; }
+.homework-ready > div + div { border-top: 1px solid var(--rule); }
+.homework-ready dt { font: 700 1rem/1.3 var(--ui); }
+.homework-ready dd { margin: 0; }
 /* In the editor, how a question is answered is one more labelled field: two by two, or in a row where they fit. */
 .homework-editor__marking > .homework-choices { display: grid; grid-template-columns: repeat(2, max-content); }
 .homework-editor__marking .homework-choices__label { grid-column: 1 / -1; color: inherit; font: inherit; letter-spacing: 0; text-transform: none; }
