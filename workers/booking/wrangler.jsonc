@@ -3,6 +3,11 @@
   "name": "ines-booking",
   "main": "index.mjs",
   "compatibility_date": "2026-08-31",
+  // Off, because a preview link runs an old version of this Worker against the
+  // live database, payments and email. The live address stays on (`workers_dev`):
+  // the site calls it.
+  "workers_dev": true,
+  "preview_urls": false,
   // Every 5 minutes for end-of-lesson charges, reminders and retries; the 03:10 UTC
   // tick also performs the nightly open-ended-series extension and pruning sweep.
   "triggers": {
@@ -78,6 +83,8 @@
     // them. The public site never points here; local QA does so explicitly.
     "staging": {
       "name": "ines-booking-staging",
+      "workers_dev": true,
+      "preview_urls": false,
       // Staging is an isolated proving ground with no live users; pass an empty array
       // explicitly so Wrangler clears any deployed cron instead of inheriting top-level.
       "triggers": {
