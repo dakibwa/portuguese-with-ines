@@ -287,14 +287,14 @@ export function TeacherHomework({ bookingId, token, onBusy }: { bookingId: strin
               {photoInput(true)}
             </label> : null}
             <div className="homework-step__options">
-              {photos.length ? <button type="button" className="button button--blue button--compact homework-step__next" disabled={Boolean(busy)} onClick={() => go("level")}>Next<ArrowRight size={16} aria-hidden="true" /></button> : null}
+              {photos.length ? <button type="button" className="button button--blue button--compact" disabled={Boolean(busy)} onClick={() => go("level")}>Next<ArrowRight size={16} aria-hidden="true" /></button> : null}
               {photos.length < HOMEWORK_PHOTO_LIMIT ? <label className="homework-option"><ImageIcon size={17} aria-hidden="true" />Gallery{photoInput(false)}</label> : null}
               {photos.length ? null : <button type="button" className="homework-option" onClick={() => setWriting(true)}><PenLine size={17} aria-hidden="true" />Type it</button>}
             </div>
           </> : <>
             {notesField(`${inputId}-step`)}{thumbs(read, false)}{fullPhoto}
             <div className="homework-step__options">
-              <button type="button" className="button button--blue button--compact homework-step__next" disabled={draft.aiAvailable && draft.notes.trim().length < 10} onClick={() => go("level")}>Next<ArrowRight size={16} aria-hidden="true" /></button>
+              <button type="button" className="button button--blue button--compact" disabled={draft.aiAvailable && draft.notes.trim().length < 10} onClick={() => go("level")}>Next<ArrowRight size={16} aria-hidden="true" /></button>
               {draft.aiAvailable ? <button type="button" className="homework-option" onClick={() => setWriting(false)}><Camera size={17} aria-hidden="true" />Photo instead</button> : null}
             </div>
           </>}

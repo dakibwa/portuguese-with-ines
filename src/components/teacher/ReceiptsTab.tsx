@@ -227,7 +227,6 @@ export function ReceiptsTab({ token, today, students = [], onOpenStudent }: {
                 const when = `${dateLabel(dateKey(new Date(line.lessonStartsAt)), { weekday: "short", day: "numeric", month: "short" })}, ${formatSlotTime(line.lessonStartsAt)}`;
                 return (
                 <tr
-                  className={line.ready ? "is-ready" : ""}
                   data-amount-cents={line.amountCents ?? ""}
                   data-nif={line.nif}
                   data-ready={line.ready ? "true" : "false"}

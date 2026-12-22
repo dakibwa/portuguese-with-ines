@@ -2342,7 +2342,6 @@ p.lesson-when > span {
 /* Step 2 — day */
 
 .calendar-panel {
-  position: relative;
   overflow: hidden;
   /* Unlike hidden, clip cannot retain an internal horizontal scroll after a
      focused desktop control disappears and the viewport becomes narrow. */

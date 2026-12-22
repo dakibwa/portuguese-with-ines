@@ -285,7 +285,7 @@ export function StudentList({
         const weekly = student.weekly ? "Weekly" : student.pausedWeekly ? "Paused" : "";
         return (
           <li
-            className={`teacher-master-row${isSelected ? " is-selected" : ""}${student.dormant ? " is-dormant" : ""}`}
+            className={`teacher-master-row${isSelected ? " is-selected" : ""}`}
             data-student-id={student.id}
             key={student.id}
           >

@@ -1337,7 +1337,7 @@ export function TeacherSchedule() {
         ) : null}
         {editingWeekly ? (
           <div className="teacher-week-actions">
-            <div className="teacher-week-exact" ref={setExactHost} />
+            <div ref={setExactHost} />
           </div>
         ) : null}
         {activeHoursMode === "week" ? <div className="teacher-week-day-control" ref={setDayControlHost} /> : null}

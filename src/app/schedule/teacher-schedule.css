@@ -2331,66 +2331,8 @@
 .teacher-profile > h2 {
   margin-right: 2.5rem;
 }
-/* The dialog's gap spaces its parts; the free time stays close under its
-   title. */
-.teacher-profile__when {
-  margin: -0.5rem 0 0;
-  font: 700 0.95rem/1.35 var(--ui);
-}
 .teacher-profile__facts {
   margin: 0;
-}
-.teacher-profile__pick {
-  display: grid;
-  gap: 0.6rem;
-}
-.teacher-profile__pick .teacher-eyebrow {
-  margin: 0;
-}
-.teacher-profile__choices {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
-  gap: 0.5rem;
-  max-height: 18rem;
-  overflow: auto;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.teacher-profile__choices button {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  width: 100%;
-  min-height: 52px;
-  border: 1px solid var(--rule);
-  border-radius: var(--squiggle-field);
-  padding: 0.45rem 0.7rem;
-  background: var(--paper-light);
-  color: var(--ink);
-  font: 600 0.85rem/1.3 var(--ui);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color var(--motion-surface) var(--motion-ease), background var(--motion-surface) var(--motion-ease);
-}
-/* A touch never leaves a hover behind; the keyboard's focus always shows. */
-@media (hover: hover) {
-  .teacher-profile__choices button:hover {
-    border-color: var(--blue);
-    background: var(--lavender-soft);
-  }
-}
-.teacher-profile__choices button:focus-visible {
-  border-color: var(--blue);
-  background: var(--lavender-soft);
-}
-.teacher-profile__choices .account-avatar {
-  width: 34px;
-  height: 34px;
-  flex: none;
-}
-.teacher-profile__new {
-  justify-self: start;
 }
 /* Their details, whether adding a student or bringing them out with Edit
    details: labelled fields two to a row where the dialog is wide, one column

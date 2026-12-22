@@ -355,7 +355,7 @@ export function TimeAhead({
                         </li>
                       ))}
                     </ul>
-                    <label className="teacher-stretch-form__cancel-msg">
+                    <label>
                       <span>Cancellation message <span className="teacher-field-optional">(optional)</span></span>
                       <textarea
                         disabled={busy}
@@ -434,7 +434,7 @@ export function TimeAhead({
       </section>
 
       {waitlist.length ? (
-        <section className="teacher-ahead__waitlist" aria-labelledby="teacher-waitlist-title">
+        <section aria-labelledby="teacher-waitlist-title">
           <h3 className="teacher-eyebrow" id="teacher-waitlist-title">Waitlist · {waitlist.length}</h3>
           <ul className="teacher-stretch-list">
             {waitlist.map((entry) => (
