@@ -251,7 +251,7 @@ export function TimeAhead({
           <h3 className="teacher-eyebrow" id="teacher-clashes-title">Clashes</h3>
           <ul className="teacher-lesson-cards">
             {clashes.map(({ booking, reason }) => (
-              <BookedLessonCard booking={booking} disabled={false} key={booking.id} note={reason} onOpen={onOpenBooking} onOpenStudent={onOpenStudent} />
+              <BookedLessonCard booking={booking} key={booking.id} note={reason} onOpen={onOpenBooking} onOpenStudent={onOpenStudent} />
             ))}
           </ul>
         </section>

@@ -823,23 +823,16 @@ try {
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Space");
   await expect(slot(page, 1, 570)).toHaveAttribute("aria-pressed", "true");
-  // Every week mode auto-saves after a short pause and offers 5-second Undo.
+  // Every week mode auto-saves after a short pause and offers 5-second Undo. A
+  // slow machine saves more than once on the way, so the last one is waited for.
+  await expect.poll(() => state.rules
+    .filter((rule) => rule.weekday === 1)
+    .map((rule) => [rule.start_minute, rule.last_start_minute]),
+  ).toEqual([[480, 510], [540, 690]]);
   await page
     .locator(".teacher-week .teacher-save-state")
     .filter({ hasText: "Weekly hours saved." })
     .waitFor();
-  assert.deepEqual(
-    state.rules
-      .filter((rule) => rule.weekday === 1)
-      .map(({ start_minute, last_start_minute }) => [
-        start_minute,
-        last_start_minute,
-      ]),
-    [
-      [480, 510],
-      [540, 690],
-    ],
-  );
   assert.deepEqual(
     state.rules.find((rule) => rule.weekday === 3),
     { id: 2, weekday: 3, start_minute: 615, last_start_minute: 705 },
@@ -882,14 +875,15 @@ try {
   await page.getByLabel("Wednesday window 1, finish time").fill("11:45");
   await expect(page.locator(".teacher-hours-invalid")).toHaveCount(0);
   // Typed while the start is still saving, the finish is all there; and what she
-  // types replaces a time wherever the caret is, as Safari leaves it.
+  // types replaces a time wherever the caret is, as Safari leaves it, and however
+  // soon after the press it comes.
   {
     const wednesday = () => state.rules.find((rule) => rule.weekday === 3);
-    const type = async (which, digits) => {
+    const type = async (which, digits, atOnce) => {
       const field = page.getByLabel(`Wednesday window 1, ${which} time`);
       await field.click();
-      await field.evaluate((input) => input.setSelectionRange(3, 3));
-      await page.keyboard.type(digits);
+      if (!atOnce) await field.evaluate((input) => input.setSelectionRange(3, 3));
+      await page.keyboard.type(digits, { delay: atOnce ? 25 : 0 });
     };
     let letGo;
     state.hoursHeld = new Promise((resolve) => { letGo = resolve; });
@@ -900,8 +894,8 @@ try {
     state.hoursHeld = null;
     letGo();
     await expect.poll(() => [wednesday().start_minute, wednesday().last_start_minute]).toEqual([645, 750]);
-    await type("start", "1015");
-    await type("finish", "1145");
+    await type("start", "1015", true);
+    await type("finish", "1145", true);
     await expect.poll(() => [wednesday().start_minute, wednesday().last_start_minute]).toEqual([615, 705]);
   }
 
