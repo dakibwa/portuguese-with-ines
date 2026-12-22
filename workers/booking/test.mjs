@@ -2428,7 +2428,8 @@ await test("expression of the week is Monday-anchored in Porto time and is paint
     ...base,
     expression: { expression: "Ficar a ver navios <script>", meaningEn: "To be left empty-handed", literalEn: "" }
   }).content);
-  assert.match(withSignOff.html, /lang="pt-PT">Ficar a ver navios&nbsp;&lt;script&gt;/);
+  // Large in the hand, its words break only between them: two held together would not fit a small phone.
+  assert.match(withSignOff.html, /lang="pt-PT">Ficar a ver navios &lt;script&gt;/);
   assert.match(withSignOff.html, /<td class="pwi-idiom" bgcolor="#203e82"[^>]*idiom\.gif[\s\S]*color:#fbf4e5[^>]*>To be left/);
   assert.ok(!withSignOff.html.includes("<script>"));
   assert.ok(!/<p class="[^"]*" style="(?![^"]*color:)/.test(withSignOff.html), "every paragraph has an explicit colour");

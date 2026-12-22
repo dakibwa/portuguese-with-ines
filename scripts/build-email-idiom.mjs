@@ -5,8 +5,9 @@
  *
  * The site's own paint (paint-art.ts) draws it. The idiom itself is live text
  * in the paper's cream laid over it, so it shows only as the paint arrives.
- * Every frame is opaque paper, over a cell that is blue without it: where
- * images are blocked, the words are cream on blue and nothing is lost.
+ * Every frame but the first is opaque paper, over a cell that is blue without
+ * it: where images are blocked, the words are cream on blue and nothing is
+ * lost. The first is see-through, for a reader whose pictures are held still.
  *
  * Re-run with `npm run build:email-idiom` after a change to the paint.
  */
@@ -68,11 +69,12 @@ await page.evaluate(({ WIDTH, HEIGHT, SCALE, FRAMES }) => {
 const frames = [];
 for (let frame = 0; frame < FRAMES; frame++) {
   await page.evaluate((n) => window.paint(n), frame);
-  frames.push(await sharp(await page.screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true }));
+  frames.push(await sharp(await page.screenshot()).ensureAlpha().raw().toBuffer({ resolveWithObject: true }));
 }
 await browser.close();
 const { width, height, channels } = frames[0].info;
-const delay = frames.map((_, index) => (index === 0 ? 500 : index === FRAMES - 1 ? 1000 : 60));
-const gif = await sharp(Buffer.concat(frames.map((frame) => frame.data)), { raw: { width, height: height * FRAMES, channels, pageHeight: height } }).gif({ colours: 24, dither: 0, effort: 10, loop: 1, delay }).toBuffer();
+const sheets = [Buffer.alloc(width * height * channels), ...frames.map((frame) => frame.data)];
+const delay = [20, 500, ...Array(FRAMES - 2).fill(60), 1000];
+const gif = await sharp(Buffer.concat(sheets), { raw: { width, height: height * sheets.length, channels, pageHeight: height } }).gif({ colours: 24, dither: 0, effort: 10, loop: 1, delay }).toBuffer();
 writeFileSync("public/email/idiom.gif", gif);
 console.log(`public/email/idiom.gif ${width}x${height}, ${FRAMES} frames, ${Math.round(gif.length / 1024)} KB`);

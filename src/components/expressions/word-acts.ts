@@ -75,6 +75,9 @@ const plain = (word: string) => word.normalize("NFKD").replace(/\p{M}/gu, "").to
 
 export type Part = { word: number; move: string; with?: number };
 
+/** Whether a move takes the word letter by letter; any other lifts it whole. */
+export const byLetter = (move: string) => move in EACH;
+
 /** Which words of the phrase act, in the order they are read; none if it has nothing to act out. */
 export function partsFor(words: string[]): Part[] {
   const said = words.map(plain);

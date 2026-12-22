@@ -1,7 +1,7 @@
 import { LANGUAGE_CODE } from "@/lib/tutor";
 import { PAINTS, hash, type PaintKey } from "@/lib/expression-paint";
 import { HandBrush } from "./hand-brush";
-import { partsFor, perform, type Part, type Player, type Stage } from "./word-acts";
+import { byLetter, partsFor, perform, type Part, type Player, type Stage } from "./word-acts";
 import { PAPER, blob, layoutPhrase, makeCanvas, paintBead, paintLetters, paintStroke, rng, type PhraseLine, type Rand, type Solid } from "./paint-art";
 
 const EASE_OUT = "cubic-bezier(0.16, 1, 0.3, 1)";
@@ -233,15 +233,15 @@ export class Painter {
   private resizeTimer = 0;
   private hand: Hand | null = null;
   private idle = 0;
-  /** The painted lines, so their words can act; and when the last act is over. */
+  /** The painted lines, so their words can act; and whether they are at it. */
   private lines: { s: Spec; holder: HTMLElement; canvas: HTMLCanvasElement; offset: number }[] = [];
-  private acting = 0;
+  private acting = false;
   private fs = 0;
   /** A finger that may yet be scrolling the page, before it has begun to paint. */
   private maybe: { id: number; x: number; y: number; t: number } | null = null;
   /** Told when the student starts to paint, so the phrase can be picked. Without it the sheet is not theirs to paint. */
   onHand: ((paint: PaintKey) => void) | null = null;
-  /** Told when their paint has found enough of the phrase, as the brush takes over. */
+  /** Told when the brush takes over: their paint has found enough of the phrase, or they asked for the rest. */
   onFound: (() => void) | null = null;
 
   constructor(root: HTMLElement, private readonly size: PaintSize = "phrase") {
@@ -354,10 +354,19 @@ export class Painter {
   private resized() {
     window.clearTimeout(this.resizeTimer);
     this.resizeTimer = window.setTimeout(() => {
-      if (this.dead || this.busy || this.unsettled) return;
-      const narrower = Math.abs(this.root.clientWidth - this.m.w) >= 2;
+      if (this.dead) return;
+      const by = Math.abs(this.root.clientWidth - this.m.w);
+      // A turned phone, not a scrollbar that came or went.
+      const turned = by > 40;
+      if (this.busy) {
+        // Their sheet is another shape now: the brush takes over, and the phrase is laid out again once it is down.
+        if (turned) this.finishHand();
+        return;
+      }
+      if (this.unsettled && !turned) return;
+      this.unsettled = null;
       const deeper = this.shown.kind === "rest" && Math.abs(this.root.getBoundingClientRect().height - this.h) >= 2;
-      if (narrower || deeper) this.render(false);
+      if (by >= 2 || deeper) this.render(false);
     }, 140);
   }
 
@@ -568,6 +577,8 @@ export class Painter {
   }
 
   private readonly touch = (event: PointerEvent) => {
+    // A second finger is zooming the page: the first was never going to paint.
+    if (!event.isPrimary) this.maybe = null;
     if (this.dead || !event.isPrimary || event.button !== 0) return;
     const [x, y, t] = this.place(event);
     // A painted phrase acts again when it is touched.
@@ -586,7 +597,8 @@ export class Painter {
     const { maybe, hand } = this;
     if (maybe && event.pointerId === maybe.id) {
       const [x, y] = this.place(event);
-      if (Math.hypot(x - maybe.x, y - maybe.y) < 5) return;
+      const across = Math.abs(x - maybe.x);
+      if (across < 6 || across < Math.abs(y - maybe.y)) return;
       this.start(event, maybe.x, maybe.y, maybe.t);
     } else if (!hand || hand.pointer !== event.pointerId) return;
     const events = event.getCoalescedEvents?.() ?? [];
@@ -598,7 +610,10 @@ export class Painter {
   private readonly lift = (event: PointerEvent) => {
     const { maybe } = this;
     this.maybe = null;
-    if (maybe && event.pointerId === maybe.id && event.type === "pointerup") this.start(event, maybe.x, maybe.y, maybe.t);
+    if (maybe && event.pointerId === maybe.id && event.type === "pointerup") {
+      const [x, y] = this.place(event);
+      if (Math.hypot(x - maybe.x, y - maybe.y) < 10) this.start(event, maybe.x, maybe.y, maybe.t);
+    }
     const { hand } = this;
     if (!hand || hand.pointer !== event.pointerId) return;
     hand.pointer = null;
@@ -674,9 +689,11 @@ export class Painter {
     this.maybe = null;
   }
 
-  /** The brush takes over from the student's hand. */
+  /** The brush takes over from the student's hand, as soon as the phrase is known. */
   finishHand() {
-    this.hand?.finish();
+    if (!this.hand) return;
+    this.hand.finish();
+    this.onFound?.();
   }
 
   /**
@@ -1087,7 +1104,8 @@ export class Painter {
       this.show(phrase, id, this.paint);
       return;
     }
-    const m = this.m;
+    // The phone may have been turned while the reply was on its way.
+    const m = this.measure();
     const R = rng(hash(id));
     const decoy = this.decoy;
     // A near-miss is left crossed out for a beat, then dries away as the brush
@@ -1109,7 +1127,6 @@ export class Painter {
       if (this.dead || this.art !== art) return;
       // From here the brush paints it whole, over what they have found.
       this.dropHand();
-      this.onFound?.();
       await this.wait(this.paintPlan(art, plan, y, R, this.paint, { delay: 60, tempo: 0.8 }) + FLICK);
       if (this.dead) return;
       this.landed(phrase, id, plan, y);
@@ -1133,6 +1150,7 @@ export class Painter {
     this.shown = { kind: "show", phrase, id, paint: this.paint };
     this.unsettled = { hug: plan.hug, up: y - this.m.marginV };
     this.act();
+    this.resized();
   }
 
   /**
@@ -1141,14 +1159,13 @@ export class Painter {
    * it was. Asked again while they are at it, they carry on.
    */
   act() {
-    const now = performance.now();
-    if (this.dead || this.busy || !this.lines.length || now < this.acting) return;
+    if (this.dead || this.busy || this.acting || !this.lines.length) return;
     try {
       const probe = document.createElement("canvas").getContext("2d");
       if (!probe) return;
       probe.font = `${this.fs}px ${this.family}`;
       const { letters: ink } = PAINTS[this.paint];
-      const R = rng(Math.round(now));
+      const R = rng(Math.round(performance.now()));
       const words = this.lines.flatMap((line, at) => {
         let from = 0;
         return line.s.text.split(" ").map((text) => {
@@ -1160,16 +1177,27 @@ export class Painter {
       const parts = partsFor(words.map((word) => word.text));
       const cast: Part[] = parts.length ? parts : words.map((_, word) => ({ word, move: "ripple" }));
       const undo: (() => void)[] = [];
-      const lift = (index: number): Player => {
+      /** In pieces that can move alone: letters the hand joins, or tucks together, stay together. */
+      const pieces = (text: string) => [...text].reduce<string[]>((all, letter) => {
+        const last = all[all.length - 1] ?? "";
+        const apart = probe.measureText(last).width + probe.measureText(letter).width;
+        const joined = last.endsWith(letter) || Math.abs(probe.measureText(last + letter).width - apart) > this.fs * 0.02;
+        if (last && joined) all[all.length - 1] += letter;
+        else all.push(letter);
+        return all;
+      }, []);
+      const lift = (index: number, whole: boolean): Player => {
         const { line, text, x } = words[index];
         const { s, canvas, offset } = line;
         const word = div("paint-sheet__word");
         const w = probe.measureText(text).width;
         Object.assign(word.style, { left: `${s.textX + x}px`, width: `${w}px`, height: `${canvas.style.height}` });
-        const letters = [...text].map((letter, i) => {
-          const drawn = paintLetters(letter, this.family, this.fs, parseFloat(canvas.style.height), ink, R, this.dpr, ink, s.base);
-          drawn.canvas.style.left = `${probe.measureText(text.slice(0, i)).width + drawn.offset}px`;
+        let before = "";
+        const letters = (whole ? [text] : pieces(text)).map((piece) => {
+          const drawn = paintLetters(piece, this.family, this.fs, parseFloat(canvas.style.height), ink, R, this.dpr, ink, s.base);
+          drawn.canvas.style.left = `${probe.measureText(before).width + drawn.offset}px`;
           drawn.canvas.style.transformOrigin = `50% ${s.base}px`;
+          before += piece;
           word.append(drawn.canvas);
           return drawn.canvas;
         });
@@ -1210,10 +1238,12 @@ export class Painter {
         },
       };
       const { art } = this;
-      const played = cast.map((part) => ({ ...part, player: lift(part.word), other: part.with === undefined ? undefined : lift(part.with) }));
+      const played = cast.map((part) => ({ ...part, player: lift(part.word, !byLetter(part.move)), other: part.with === undefined ? undefined : lift(part.with, true) }));
       const over = Math.max(...played.map(({ move, player, other }, k) => perform(stage, move, player, k * (parts.length ? 380 : 90), other)));
-      this.acting = now + over;
+      // Not again until they are laid back: a word lifted from a line already missing one would lose it for good.
+      this.acting = true;
       void this.wait(over + 40).then(() => {
+        this.acting = false;
         if (!this.dead && this.art === art) for (const back of undo.reverse()) back();
       });
     } catch {
@@ -1229,6 +1259,7 @@ export class Painter {
       return;
     }
     this.halt();
+    this.busy = true;
     this.shown = { kind: "show", phrase, id, paint };
     this.paint = paint;
     this.measure();
@@ -1236,8 +1267,14 @@ export class Painter {
     const plan = this.build(phrase, R);
     this.setHeight(plan.hug);
     this.art?.el.remove();
-    this.art = this.newArt();
-    this.paintPlan(this.art, plan, this.m.marginV, R, paint, { delay });
+    const art = this.newArt();
+    this.art = art;
+    // A scrollbar that comes or goes as the card opens never shows them before their turn.
+    void this.wait(this.paintPlan(art, plan, this.m.marginV, R, paint, { delay }) + FLICK).then(() => {
+      if (this.dead || this.art !== art) return;
+      this.busy = false;
+      this.resized();
+    });
   }
 
   /**

@@ -43,19 +43,20 @@ export function findPhrase(example: string, phrase: string): [number, number] | 
   return [run[0].start, run[run.length - 1].end];
 }
 
-/** A line of the reading in words of its own, so it can be written out rather than appear (22 December 2026, Dan: "the way the text comes out too"). */
-export function Words({ text, from = 0 }: { text: string; from?: number }) {
-  return text.split(/(\s+)/).map((part, index) => part.trim() ? <span className="expression-card__word" key={index} style={{ "--word": Math.min(26, from + index / 2) } as CSSProperties}>{part}</span> : part);
+/**
+ * One line of the reading, which a student's card writes out at the same pace
+ * however long it is (22 December 2026, Dan: "the way the text comes out too").
+ * It is always one piece of text, to be read out, searched and copied.
+ */
+export function Value({ text, lang, children = text }: { text: string; lang?: string; children?: ReactNode }) {
+  return <span className="expression-card__value" lang={lang} style={{ "--letters": Math.min(120, text.length) } as CSSProperties}>{children}</span>;
 }
-
-const count = (text: string) => text.trim() ? text.trim().split(/\s+/).length : 0;
 
 function Example({ text, phrase }: { text: string; phrase: string }) {
   const found = findPhrase(text, phrase);
-  if (!found) return <>{text}</>;
+  if (!found) return text;
   const [start, end] = found;
-  const before = text.slice(0, start);
-  return <><Words text={before} /><mark className="expression-card__phrase"><Words from={count(before)} text={text.slice(start, end)} /></mark><Words from={count(text.slice(0, end))} text={text.slice(end)} /></>;
+  return <>{text.slice(0, start)}<mark className="expression-card__phrase">{text.slice(start, end)}</mark>{text.slice(end)}</>;
 }
 
 /**
@@ -76,7 +77,7 @@ export function ExpressionMeanings({ item, painted = false }: { item: Expression
       {facts.map((fact) => (
         <div className="expression-card__fact" data-fact={fact.key} key={fact.key}>
           <dt className="expression-card__label">{fact.label}</dt>
-          <dd lang={"lang" in fact ? fact.lang : undefined}><span className="expression-card__value"><Words text={fact.text} /></span></dd>
+          <dd><Value lang={"lang" in fact ? fact.lang : undefined} text={fact.text} /></dd>
         </div>
       ))}
     </dl>
@@ -89,7 +90,7 @@ export function ExpressionExamples({ item }: { item: ExpressionInput }) {
   return (
     <div className="expression-card__examples">
       <h4 className="expression-card__label">{item.examples.length === 1 ? "Exemplo" : "Exemplos"}</h4>
-      <ul>{item.examples.map((example, index) => <li key={index}><span className="expression-card__value"><Example phrase={item.expression} text={example} /></span></li>)}</ul>
+      <ul>{item.examples.map((example, index) => <li key={index}><Value text={example}><Example phrase={item.expression} text={example} /></Value></li>)}</ul>
     </div>
   );
 }

@@ -1,16 +1,18 @@
 "use client";
 
 import { LANGUAGE_CODE, TUTOR_NAME } from "@/lib/tutor";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type Ref } from "react";
 import Link from "next/link";
 import { ExpressionImage, ExpressionMeanings, ExpressionUsage } from "@/components/expressions/ExpressionCard";
 import { ExpressionPainting, type ExpressionPaintingHandle, type PaintingStart } from "@/components/expressions/ExpressionPainting";
+import type { TranslationsViewer } from "@/components/expressions/ExpressionTranslations";
 import { ExpressionTurn, turnedAt } from "@/components/expressions/ExpressionTurn";
 import { OPEN_EASE, openDuration } from "@/components/expressions/painter";
 import { AuthApiError, readSession } from "@/lib/auth-api";
 import { chooseDecoy, nextPaint, paintFor, rememberPaint, type PaintKey } from "@/lib/expression-paint";
 import { workerExpressions, type ExpressionSource, type StudentExpressions as Collection } from "@/lib/student-expressions-api";
 import { prefetchTranslations } from "@/lib/expression-translations-api";
+import type { Expression } from "@/lib/expressions";
 
 /** The colour the shown expression was painted in, and the one waiting for the next. */
 type Paints = { shown: PaintKey | null; next: PaintKey };
@@ -28,6 +30,30 @@ function reveal(element: HTMLElement, height: number, still: boolean) {
   const top = element.getBoundingClientRect().top;
   const by = Math.min(top + height + 16 - window.innerHeight, top - 16);
   if (by > 0) window.scrollBy({ top: by, behavior: still ? "instant" : "smooth" });
+}
+
+/**
+ * The opened reading, which takes the focus and writes itself out once. Then,
+ * or as soon as the keyboard is in it, nothing in it waits for its turn.
+ */
+function Reading({ item, paint, viewer, ref }: { item: Expression; paint: PaintKey; viewer: TranslationsViewer; ref: Ref<HTMLElement> }) {
+  const [settled, setSettled] = useState(false);
+  const factsAt = turnedAt(item);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(true), factsAt + 2500);
+    return () => window.clearTimeout(timer);
+  }, [factsAt]);
+  return (
+    <article className="expression-card expression-reading__text" data-settled={settled ? "" : undefined} lang={LANGUAGE_CODE} onFocus={(event) => { if (event.target !== event.currentTarget) setSettled(true); }} ref={ref} style={{ "--facts-at": `${factsAt}ms` } as CSSProperties} tabIndex={-1}>
+      <h3 className="expression-reading__title">{item.expression}</h3>
+      <ExpressionTurn item={item} paint={paint} />
+      <div className="expression-reading__facts">
+        <ExpressionMeanings item={item} painted />
+        {item.imageUrl ? <ExpressionImage item={item} /> : null}
+      </div>
+      <ExpressionUsage item={item} translations={viewer} />
+    </article>
+  );
 }
 
 /**
@@ -77,7 +103,7 @@ export function StudentExpressions({ studentId, token, source, fullPage = false 
   const before = useRef<number | null>(null);
   /** A new painting has landed: the sheet closes round it as its reading opens. */
   const settling = useRef(false);
-  /** A failed press: the button takes the focus back once it can be pressed again. */
+  /** The button had the focus as it went to rest: it takes it back once it can be pressed again. */
   const refocus = useRef(false);
   const canUpdate = () => active.current && readSession() === token;
 
@@ -134,9 +160,8 @@ export function StudentExpressions({ studentId, token, source, fullPage = false 
     if (open) result.current?.focus({ preventScroll: true });
   }, [open]);
 
-  // Once painted, the button waits for its second press; after a failed press
-  // the reading comes back from under the paint. Either way, if the focus was
-  // lost with it, it returns to the button.
+  // Once painted, the button waits for its second press; after a failed press,
+  // for another try. If it lost the focus while it rested, it takes it back.
   useEffect(() => {
     if (busy || !refocus.current) return;
     refocus.current = false;
@@ -155,6 +180,7 @@ export function StudentExpressions({ studentId, token, source, fullPage = false 
     if (hand) request.current.paint = hand;
     const { id: requestId, paint } = request.current;
     const still = reducedMotion();
+    refocus.current = !hand && document.activeElement === button.current;
     setBusy({ paint, still });
     setByHand(Boolean(hand));
     setError("");
@@ -187,7 +213,6 @@ export function StudentExpressions({ studentId, token, source, fullPage = false 
         request.current = null;
         // Only the painting shows, the button beneath it; the sheet settles once its reading opens.
         measure();
-        refocus.current = true;
         setResized((count) => count + 1);
         setPaints({ shown: paint, next: nextPaint([paint]) });
         setCollection(next);
@@ -199,7 +224,6 @@ export function StudentExpressions({ studentId, token, source, fullPage = false 
         await painting.current?.stop();
         if (!canUpdate()) return;
         request.current = null;
-        refocus.current = true;
         putBack();
         setCollection({ ...next, expression: null });
         setAnnouncement("");
@@ -208,7 +232,6 @@ export function StudentExpressions({ studentId, token, source, fullPage = false 
     } catch (caught) {
       await painting.current?.stop();
       if (!canUpdate()) return;
-      refocus.current = true;
       putBack();
       // Only a refusal ends the draw; a lost or failed reply is retried as the same draw.
       if (caught instanceof AuthApiError && caught.status < 500 && caught.status !== 429) request.current = null;
@@ -223,6 +246,12 @@ export function StudentExpressions({ studentId, token, source, fullPage = false 
     }
   }
 
+  /** The brush has taken over from their hand. */
+  function brushTakesOver() {
+    refocus.current = document.activeElement === button.current;
+    setByHand(false);
+  }
+
   /** A clean sheet in the next colour, for their hand or the brush. */
   function another() {
     if (pending.current || busy || !paints) return;
@@ -231,7 +260,7 @@ export function StudentExpressions({ studentId, token, source, fullPage = false 
     setResized((count) => count + 1);
     setBlank(true);
     setOpen(false);
-    setAnnouncement("");
+    setAnnouncement("Ready to paint another.");
   }
 
   // The second press: the painted sheet closes round its phrase as the reading opens.
@@ -292,19 +321,11 @@ export function StudentExpressions({ studentId, token, source, fullPage = false 
           data-unpainted={unpainted ? "" : undefined}
           ref={card}
         >
-          <ExpressionPainting ref={painting} start={start} onFound={() => setByHand(false)} onHand={(paint) => void pick(paint)} onUnavailable={() => setUnpainted(true)} />
+          <ExpressionPainting ref={painting} start={start} onFound={brushTakesOver} onHand={(paint) => void pick(paint)} onUnavailable={() => setUnpainted(true)} />
           {/* Painted, the phrase is named in words for assistive technology, or in the hand where the sheet cannot be painted. */}
           {painted && expression ? <h3 className="expression-reading__title" lang={LANGUAGE_CODE}>{expression.expression}</h3> : null}
           {reading ? (
-            <article className="expression-card expression-reading__text" key={reading.id} lang={LANGUAGE_CODE} ref={result} style={{ "--facts-at": `${turnedAt(reading)}ms` } as CSSProperties} tabIndex={-1}>
-              <h3 className="expression-reading__title">{reading.expression}</h3>
-              <ExpressionTurn item={reading} paint={paints.shown ?? paints.next} />
-              <div className="expression-reading__facts">
-                <ExpressionMeanings item={reading} painted />
-                {reading.imageUrl ? <ExpressionImage item={reading} /> : null}
-              </div>
-              <ExpressionUsage item={reading} translations={{ token, viewer: source ? "teacher" : "student" }} />
-            </article>
+            <Reading item={reading} key={reading.id} paint={paints.shown ?? paints.next} ref={result} viewer={{ token, viewer: source ? "teacher" : "student" }} />
           ) : null}
           {actions}
         </div>

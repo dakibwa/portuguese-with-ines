@@ -207,14 +207,20 @@ ${darkRules.split("\n").filter((rule) => !rule.startsWith(".pwi-dab")).map((rule
  * cream, so they come through as the paint arrives. Its cell is blue, so where
  * images are blocked it is simply cream words on blue. The hand is the site's
  * where an email app loads fonts (Apple's do), and the device's own elsewhere;
- * `@media screen` keeps Outlook for Windows from tripping over it.
+ * `@media screen` keeps Outlook for Windows from tripping over it. Gmail's dark
+ * mode on an iPhone darkens the words but not the picture under them: only
+ * Gmail matches `u + .pwi-page`, and the two blends turn them light again. In
+ * a style of their own, as Gmail drops a whole block over one rule it dislikes.
  */
 const IDIOM_BLUE = "#203e82";
-const idiomFont = () => `<style>@media screen{@font-face{font-family:'Beth Ellen';src:url(https://${currentTutor().site.domain}/email/beth-ellen.woff2) format('woff2')}}</style>`;
+const idiomStyles = () => `<style>@media screen{@font-face{font-family:'Beth Ellen';src:url(https://${currentTutor().site.domain}/email/beth-ellen.woff2) format('woff2')}}</style>
+<style>u + .pwi-page .pwi-screen{background:#000;mix-blend-mode:screen}u + .pwi-page .pwi-difference{background:#000;mix-blend-mode:difference}</style>`;
 const paintedIdiom = ({ phrase, gloss }, top) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;margin-top:${top}px"><tr>
               <td class="pwi-idiom" bgcolor="${IDIOM_BLUE}" background="https://${currentTutor().site.domain}/email/idiom.gif" valign="middle" height="96" style="background-color:${IDIOM_BLUE};background-image:url(https://${currentTutor().site.domain}/email/idiom.gif);background-position:center;background-repeat:no-repeat;background-size:100% 100%;border-radius:14px;padding:24px 112px 26px 38px">
-                <p style="margin:0;font:400 25px/1.5 'Beth Ellen','Bradley Hand','Segoe Print',cursive;color:${BRAND.paperLight};overflow-wrap:anywhere" lang="pt-PT">${richTogether(phrase)}</p>
+                <div class="pwi-screen"><div class="pwi-difference">
+                <p style="margin:0;font:400 25px/1.5 'Beth Ellen','Bradley Hand','Segoe Print',cursive;color:${BRAND.paperLight};text-wrap:balance;overflow-wrap:anywhere" lang="pt-PT">${escapeRich(phrase)}</p>
                 <p style="margin:2px 0 0;font:600 14px/1.5 ${SANS};color:${BRAND.paperLight};overflow-wrap:anywhere">${richTogether(gloss)}</p>
+                </div></div>
               </td>
             </tr></table>`;
 
@@ -380,7 +386,7 @@ function layout({ heading, preheader, intro, hero, heroNote, rows = [], callout,
 <meta name="color-scheme" content="light dark">
 <meta name="supported-color-schemes" content="light dark">
 <title>${escapeHtml(heading)}</title>
-${STYLE}${signOff?.phrase && signOff?.gloss ? idiomFont() : ""}
+${STYLE}${signOff?.phrase && signOff?.gloss ? idiomStyles() : ""}
 </head>
 <body class="pwi-page" style="margin:0;padding:0;background:${BRAND.paper};-webkit-text-size-adjust:100%;text-size-adjust:100%">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;font-size:1px;line-height:1px;mso-hide:all">${escapeHtml(

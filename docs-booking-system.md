@@ -464,7 +464,9 @@ sign in first. It adds no anonymous collection access or main-menu item.
 Students' own translations are below. The idiom at a reminder's foot is
 `paintedIdiom()` in `email.mjs`: live words over `public/email/idiom.gif`, a
 stroke that paints itself once, made by `npm run build:email-idiom`. With
-images off the words stay readable on the same blue.
+images off, or held still on their first frame, the words stay readable on the
+same blue. Gmail's dark mode on an iPhone darkens words but not pictures, so
+two blends only Gmail reads turn them light again.
 
 ## Students' translations of an expression
 

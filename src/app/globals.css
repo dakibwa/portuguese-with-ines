@@ -3566,6 +3566,8 @@ input[type="search"]::-webkit-search-cancel-button {
 
   .home-hero__copy h1,
   .home-hero__copy h1 *,
+  .expression-turn .expression-turn__says dd,
+  .expression-turn__says dd *,
   .lesson-product__price,
   .booking-step-heading { forced-color-adjust: none; color: CanvasText; }
 
