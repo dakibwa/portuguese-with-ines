@@ -12,7 +12,7 @@ const SMALL_KNOB = 22;
  * nearer blob along; a finger that turns out to be scrolling moves nothing.
  */
 function Track({ at, knob = KNOB, disabled, onHold, onMove }: {
-  /** Where each blob stands, from 0 to 1. */
+  /** Where each blob stands, from 0 to 1; not a number while nothing is chosen, when it waits, faint, halfway. */
   at: number[];
   knob?: number;
   disabled?: boolean;
@@ -20,7 +20,7 @@ function Track({ at, knob = KNOB, disabled, onHold, onMove }: {
   onHold: () => () => void;
   onMove: (blob: number, to: number) => void;
 }) {
-  const held = useRef<{ blob: number; grip: number; x: number; moved: boolean; undo: () => void } | null>(null);
+  const held = useRef<{ blob: number; grip: number; both: boolean; x: number; moved: boolean; undo: () => void } | null>(null);
   const [holding, setHolding] = useState(false);
   const place = (event: PointerEvent<HTMLElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -34,7 +34,7 @@ function Track({ at, knob = KNOB, disabled, onHold, onMove }: {
   return (
     <span
       aria-hidden="true"
-      className={`slider__track${holding ? " is-held" : ""}`}
+      className={`slider__track${holding ? " is-held" : ""}${at.some(Number.isNaN) ? " is-unset" : ""}`}
       onPointerCancel={() => {
         if (held.current?.moved) held.current.undo();
         letGo();
@@ -44,14 +44,22 @@ function Track({ at, knob = KNOB, disabled, onHold, onMove }: {
         const to = place(event);
         const blob = at.length > 1 && Math.abs(to - at[0]) < Math.abs(to - at[1]) ? 0 : at.length - 1;
         // Taken by its edge, the blob stays where it is under the finger.
-        const near = Math.abs(to - at[blob]) * (event.currentTarget.clientWidth - knob) <= knob * 0.75;
-        held.current = { blob, grip: near ? to - at[blob] : 0, x: event.clientX, moved: false, undo: onHold() };
+        const near = at.map((value) => Math.abs(to - value) * (event.currentTarget.clientWidth - knob) <= knob * 0.75);
+        held.current = { blob, grip: near[blob] ? to - at[blob] : 0, both: at.length > 1 && near.every(Boolean), x: event.clientX, moved: false, undo: onHold() };
         event.currentTarget.setPointerCapture(event.pointerId);
       }}
       onPointerMove={(event) => {
         const hold = held.current;
         if (!hold || (!hold.moved && Math.abs(event.clientX - hold.x) < 3)) return;
-        if (!hold.moved) setHolding(true);
+        if (!hold.moved) {
+          setHolding(true);
+          // With both under the finger, a pull to the left takes the start and one to the right the end.
+          if (hold.both) {
+            const pulled = event.clientX < hold.x ? 0 : 1;
+            hold.grip += at[hold.blob] - at[pulled];
+            hold.blob = pulled;
+          }
+        }
         hold.moved = true;
         onMove(hold.blob, clamp(place(event) - hold.grip));
       }}
@@ -60,9 +68,9 @@ function Track({ at, knob = KNOB, disabled, onHold, onMove }: {
         if (hold && !hold.moved && !hold.grip) onMove(hold.blob, clamp(place(event)));
         letGo();
       }}
-      style={{ "--knob": `${knob}px`, "--from": at.length > 1 ? at[0] : 0, "--to": at[at.length - 1] } as CSSProperties}
+      style={{ "--knob": `${knob}px`, "--from": at.length > 1 ? at[0] : 0, "--to": at[at.length - 1] || 0 } as CSSProperties}
     >
-      {at.map((value, index) => <i key={index} style={{ "--at": value } as CSSProperties} />)}
+      {at.map((value, index) => <i key={index} style={{ "--at": Number.isNaN(value) ? 0.5 : value } as CSSProperties} />)}
     </span>
   );
 }
@@ -174,6 +182,7 @@ function TimeField({ label, time, alone, disabled, invalid, onChange, onStep }: 
         if (read && read !== time) onChange(read);
       }}
       onFocus={(event) => event.target.select()}
+      placeholder="--:--"
       onKeyDown={(event) => {
         if (event.key === "ArrowUp" || event.key === "ArrowDown") {
           event.preventDefault();
@@ -219,9 +228,10 @@ export function TimeSlider({ labels, times, latest, nearby = false, disabled, in
   const furthest = Math.max(track[1], ...known);
   if (earliest < track[0] || furthest > track[1]) setTrack([earliest, furthest]);
   const end = latest ?? furthest;
-  // Midnight ends a day; it never ends one before it began.
-  const change = (index: number, time: string) =>
-    onChange(times.map((current, at) => at !== index ? current : index && time === "00:00" ? "24:00" : time));
+  // Midnight ends a day. It never begins one, nor ends one before it began.
+  const change = (index: number, time: string) => {
+    if (index || time !== "24:00") onChange(times.map((current, at) => at !== index ? current : index && time === "00:00" ? "24:00" : time));
+  };
   const set = (index: number, minute: number) => {
     const other = minutes[1 - index];
     const least = index && Number.isFinite(other) ? other + QUARTER : 0;
@@ -241,7 +251,7 @@ export function TimeSlider({ labels, times, latest, nearby = false, disabled, in
               invalid={invalid}
               label={labels[index]}
               onChange={(next) => change(index, next)}
-              onStep={(by) => set(index, minutes[index] + by)}
+              onStep={(by) => set(index, Number.isFinite(minutes[index]) ? minutes[index] + by : Math.round((earliest + end) / 2 / QUARTER) * QUARTER)}
               time={time}
             />
           </span>

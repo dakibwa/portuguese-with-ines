@@ -806,7 +806,7 @@ p {
   padding: 0 1.25rem;
   background: var(--paper-light);
   color: var(--blue-deep);
-  font: 700 0.9rem/1 var(--ui);
+  font: 700 0.92rem/1 var(--ui);
   white-space: nowrap;
   transition: background-color var(--motion-surface) var(--motion-ease);
 }
@@ -928,7 +928,8 @@ p {
 @media (min-width: 821px) {
   .is-bar.nav-mobile {
     display: block;
-    background: rgba(18, 33, 72, 0.4);
+    background: rgba(26, 49, 105, 0.24);
+    backdrop-filter: blur(3px);
   }
 
   .is-bar > .nav-mobile__inner {
@@ -955,9 +956,11 @@ p {
     flex-basis: calc(42px * 760 / 236);
   }
 
+  /* Larger text grows it only as far as the bar has room, so the menu button
+     never leaves the screen. */
   .is-bar .site-header__title {
     padding-left: var(--gap-block);
-    font-size: 1.35rem;
+    font-size: min(1.35rem, max(21.6px, 5.54vw));
   }
 
   .is-bar .site-header__mark {
@@ -1034,6 +1037,7 @@ p {
     border-color 200ms ease,
     color 200ms ease,
     border-radius 520ms var(--motion-spring);
+  cursor: pointer;
 }
 
 .button--blue {
@@ -1564,15 +1568,6 @@ p {
   }
 }
 
-/* There is room for the long labels on one line from here upwards. Between
-   the stacked mobile layout and this width, wrapping keeps the two-column
-   composition intact without letting text disappear under overflow:hidden. */
-@media (min-width: 1000px) {
-  .approach-item h2 {
-    white-space: nowrap;
-  }
-}
-
 /* No larger than its heading, so each point reads heading first. */
 .approach-item p {
   text-wrap: balance;
@@ -1613,6 +1608,7 @@ p {
   font-size: clamp(1.1rem, 1.5vw, 1.35rem);
   line-height: 1.35;
   list-style: none;
+  text-wrap: balance;
   gap: 0.45rem 2rem;
 }
 
@@ -1731,7 +1727,7 @@ p {
   min-width: 0;
   flex-direction: column;
   border: 1.5px solid var(--rule-soft);
-  border-radius: 58px 24px 52px 30px / 27px 56px 25px 50px;
+  border-radius: var(--squiggle-card);
   padding: clamp(1.4rem, 2.2vw, 1.9rem) clamp(1.4rem, 2.3vw, 2.1rem) clamp(1.5rem, 2.3vw, 2rem);
   background-color: var(--paper-light);
   transition:
@@ -1757,7 +1753,7 @@ p {
 .lesson-product--trial:hover,
 .lesson-product--trial:focus-within {
   border-color: var(--lavender-ink);
-  background-color: #cfc9f1;
+  background-color: var(--lilac-pressed);
 }
 
 /* The name keeps clear of the corner splat. */
@@ -1975,10 +1971,6 @@ p {
     height: 112%;
     aspect-ratio: 1;
     transform: translate(-50%, -50%);
-  }
-
-  .lesson-product__price {
-    font-size: 3rem;
   }
 
   .lessons-closing {
@@ -2257,6 +2249,7 @@ p {
 .faq-row__answer p {
   margin: 0;
   font-size: 1rem;
+  text-wrap: pretty;
 }
 
 .faq-row__answer p + p {
@@ -2290,7 +2283,7 @@ p {
 
 @media (max-width: 720px) {
   .faq-contact__actions { width: 100%; }
-  .faq-contact__actions .button { flex: 1; padding-inline: .75rem; }
+  .faq-contact__actions .button { flex: 1; padding-inline: .4rem; }
 }
 
 /* Missing page: one mark, one handwritten line and the way home, in the middle
@@ -2891,7 +2884,7 @@ dialog[open]::backdrop {
   color: var(--blue-deep);
   cursor: pointer;
   gap: 0.4rem;
-  font: 700 0.9rem/1 var(--ui);
+  font: 700 0.92rem/1 var(--ui);
   transition: background var(--motion-surface) var(--motion-ease), border-radius var(--motion-surface) var(--motion-ease);
 }
 
@@ -3056,7 +3049,7 @@ dialog[open]::backdrop {
      rule separates it from the section, so the section's drawn rule is the
      only other line before the questions. */
   .faq-reference {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     border-bottom: 0;
   }
 
@@ -3451,6 +3444,11 @@ dialog[open]::backdrop {
   .lesson-product .lesson-product__action .button { min-width: 5rem; padding-inline: .65rem; }
   .lesson-product__pricing { column-gap: .5rem; }
 }
+/* With much larger text, Book takes the card's foot rather than cover the price. */
+@media (max-width: 19.9rem) {
+  .lesson-product { grid-template-columns: 2.8rem minmax(0, 1fr); grid-template-areas: "mark name" "mark price" "copy copy" "action action"; }
+  .lesson-product .lesson-product__action .button { width: 100%; }
+}
 /* The closing card keeps the cards' edges and columns, so its words start
    where theirs do. */
 @media (max-width: 900px) {
@@ -3527,7 +3525,7 @@ input[type="search"]::-webkit-search-cancel-button {
     text-align: left;
   }
   .faq-picker svg { flex: none; }
-  .faq-picker[aria-expanded=true] { background: var(--blue-deep); color: var(--paper-light); }
+  :is(.faq-index[data-ready], :root[data-faq-ready] .faq-index) .faq-picker[aria-expanded=true] { background: var(--blue-deep); color: var(--paper-light); }
   .faq-picker[aria-expanded=true] svg { transform: rotate(180deg); }
   :is(.faq-index[data-ready], :root[data-faq-ready] .faq-index) .faq-picker[aria-expanded=false] ~ ol, .faq-hero h1 span { display: none; }
   :is(.faq-index[data-ready], :root[data-faq-ready] .faq-index) ol {

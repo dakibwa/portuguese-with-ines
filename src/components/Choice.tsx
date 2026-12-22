@@ -22,6 +22,8 @@ export function Choice<T extends string>({ label, options, value, onChange, disa
   const field = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLSpanElement>(null);
   const [active, setActive] = useState<number | null>(null);
+  /** The letters typed so far, while they come quickly. */
+  const typed = useRef({ letters: "", at: 0 });
   const open = active !== null && !disabled;
   const chosen = Math.max(0, options.findIndex(([option]) => option === value));
   usePinnedList(open, field, list);
@@ -35,6 +37,16 @@ export function Choice<T extends string>({ label, options, value, onChange, disa
     if (options[index][0] !== value) onChange(options[index][0]);
   }
 
+  /** The next choice that begins with what is typed; one letter again and again goes through all of its own. */
+  function spelt(key: string, at: number) {
+    const letters = (at - typed.current.at < 700 ? typed.current.letters : "") + key.toLocaleLowerCase();
+    typed.current = { letters, at };
+    const same = letters === letters[0].repeat(letters.length);
+    const from = (active ?? chosen) + (same ? 1 : 0);
+    return [...options.keys()].map((step) => (from + step) % options.length)
+      .find((index) => options[index][1].toLocaleLowerCase().startsWith(same ? letters[0] : letters)) ?? null;
+  }
+
   function onKeyDown(event: KeyboardEvent) {
     const { key } = event;
     const last = options.length - 1;
@@ -42,11 +54,8 @@ export function Choice<T extends string>({ label, options, value, onChange, disa
       : key === "ArrowUp" ? Math.max(0, (active ?? chosen + 1) - 1)
       : open && key === "Home" ? 0
       : open && key === "End" ? last
-      // A letter goes to the next choice that begins with it.
-      : /^\S$/.test(key) && !event.metaKey && !event.ctrlKey && !event.altKey
-        ? [...options.keys()].map((step) => ((active ?? chosen) + 1 + step) % options.length)
-          .find((index) => options[index][1].toLocaleLowerCase().startsWith(key.toLocaleLowerCase())) ?? null
-        : null;
+      : /^\S$/.test(key) && !event.metaKey && !event.ctrlKey && !event.altKey ? spelt(key, event.timeStamp)
+      : null;
     if (to !== null) {
       event.preventDefault();
       setActive(to);
@@ -77,6 +86,8 @@ export function Choice<T extends string>({ label, options, value, onChange, disa
           setActive(open ? null : chosen);
         }}
         onKeyDown={onKeyDown}
+        // Pressed again in Safari it would lose focus, close, and be opened once more by the click.
+        onMouseDown={(event) => event.preventDefault()}
         ref={field}
         role="combobox"
         type="button"
@@ -85,7 +96,7 @@ export function Choice<T extends string>({ label, options, value, onChange, disa
         <ChevronDown aria-hidden="true" size={17} />
       </button>
       {open ? (
-        <span aria-label={label} className="option-list" id={id} onMouseDown={(event) => event.preventDefault()} popover="manual" ref={list} role="listbox">
+        <span aria-label={label} className="option-list" id={id} onMouseDown={(event) => event.preventDefault()} popover="manual" ref={list} role="listbox" tabIndex={-1}>
           {options.map(([option, text], index) => (
             <span
               aria-selected={index === chosen}

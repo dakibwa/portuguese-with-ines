@@ -36,7 +36,8 @@ export function ResetPassword() {
   useEffect(() => {
     const found = new URLSearchParams(window.location.search).get("token") || resetToken.current;
     resetToken.current = found;
-    if (!found) setAskForLink(true);
+    // The form waits for the other panel's code, so nothing stands in between.
+    if (!found) void loadAuthPanel().catch(() => {}).then(() => setAskForLink(true));
     setToken(found);
     // Retain it across an effect restart after clearing the address, including
     // Strict Mode's replay. It stays out of history and screenshots.

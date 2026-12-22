@@ -396,7 +396,7 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
 .homework-sheet:not(.homework-sheet--paper) {
   --pad: clamp(1.25rem, 4.5cqi, 3.25rem);
   overflow: hidden; padding: 0 var(--pad) clamp(1.5rem, 4cqi, 2.75rem);
-  border: 1.5px solid var(--rule-soft); border-radius: 58px 24px 52px 30px / 27px 56px 25px 50px; background: var(--paper-light);
+  border: 1.5px solid var(--rule-soft); border-radius: var(--squiggle-card); background: var(--paper-light);
 }
 .homework-sheet:not(.homework-sheet--paper) .homework-sheet__head {
   position: relative; margin: 0 calc(-1 * var(--pad)); padding: clamp(1.75rem, 5cqi, 3.25rem) clamp(6.5rem, 24cqi, 15rem) clamp(1.6rem, 4.5cqi, 2.75rem) var(--pad);

@@ -7,7 +7,7 @@ import { MeetingLink } from "@/components/MeetingLink";
 import { LessonsLoading } from "@/components/LessonsLoading";
 
 import { FormEvent, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import {
   AlertCircle,
   ArrowLeft,
@@ -524,6 +524,15 @@ const MOTION_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 const RESIZE_EASE = "cubic-bezier(0.45, 0, 0.2, 1)";
 const HANDOVER_MS = 80;
 
+/**
+ * A lesson's pop-ups stand at the end of the page, in a column of their own.
+ * Safari before 18.4 holds a fixed layer inside a size container, which the
+ * booking column is, so on a phone their last buttons stood below the screen.
+ */
+function OverPage({ children, when = true }: { children: ReactNode; when?: boolean }) {
+  return when ? createPortal(<div className="booking-provider booking-layer">{children}</div>, document.body) : children;
+}
+
 /** On screen now: laid out and not hidden. A surface that only groups its children counts. */
 function showing(element: Element) {
   const style = getComputedStyle(element);
@@ -555,7 +564,7 @@ function transitionBooking(update: () => void, leaving?: string) {
 
   handover?.land();
   const stage = document.querySelector<HTMLElement>(".booking-steps");
-  const going = leaving && stage ? [...stage.querySelectorAll<HTMLElement>(leaving)].filter(showing) : [];
+  const going = leaving && stage ? [...document.querySelectorAll<HTMLElement>(leaving)].filter(showing) : [];
   if (!going.length) {
     moveBooking(update, false);
     return;
@@ -598,7 +607,7 @@ function moveBooking(update: () => void, fromBlank: boolean) {
   const stage = document.querySelector<HTMLElement>(".booking-steps");
   // What shows now stays still; what was hidden, like a phone's calendar
   // behind its times, arrives like anything new when it shows again.
-  const present = new Set(stage ? [...stage.querySelectorAll(BOOKING_SURFACES)].filter(showing) : []);
+  const present = new Set(stage ? [...document.querySelectorAll(BOOKING_SURFACES)].filter(showing) : []);
   // Mid-resize this is the height on screen, so a quick second decision
   // carries on from where the first one had got to.
   const fromHeight = stage?.getBoundingClientRect().height ?? 0;
@@ -615,7 +624,7 @@ function moveBooking(update: () => void, fromBlank: boolean) {
     flushSync(update);
   } finally {
     if (stage?.isConnected) {
-      gliding = Math.max(slideWeeks(stage, turn, present), glideBarGroups(stage, groups));
+      gliding = Math.max(slideWeeks(turn, present), glideBarGroups(stage, groups));
       settleStage(stage, fromHeight, floor, present, fromBlank);
     } else if (stage) stage.style.minHeight = "";
     bookingMotionTimer = window.setTimeout(finishBookingMotion, Math.max(fromBlank ? 175 : 155, gliding));
@@ -636,8 +645,8 @@ function seenAt(x: number): Keyframe {
  * month's name follows (11 October 2026, at Dan's request). Returns how long
  * it runs.
  */
-function slideWeeks(stage: HTMLElement, turn: number, present: Set<Element>) {
-  const arriving = stage.querySelector<HTMLElement>("#booking-calendar-weeks");
+function slideWeeks(turn: number, present: Set<Element>) {
+  const arriving = document.querySelector<HTMLElement>("#booking-calendar-weeks");
   if (!turn || !arriving || present.has(arriving) || !showing(arriving)) return 0;
   const distance = WEEKS_SLIDE * Math.sign(turn);
   present.add(arriving);
@@ -645,7 +654,7 @@ function slideWeeks(stage: HTMLElement, turn: number, present: Set<Element>) {
     duration: 185,
     easing: MOTION_EASE
   });
-  stage.querySelector(".unified-calendar__month")?.animate(
+  document.querySelector(".unified-calendar__month")?.animate(
     [{ opacity: 0, translate: `${distance / 3}px 0` }, { opacity: 1, translate: "0 0" }],
     { duration: 175, easing: MOTION_EASE }
   );
@@ -729,7 +738,7 @@ function settleStage(stage: HTMLElement, fromHeight: number, floor: number, pres
   // after a handover, whose first beat already cleared the way, from nothing.
   // The rise is a `translate`, which leaves a surface's own transform alone.
   const arrived: Element[] = [];
-  for (const surface of stage.querySelectorAll(BOOKING_SURFACES)) {
+  for (const surface of document.querySelectorAll(BOOKING_SURFACES)) {
     if (present.has(surface) || arrived.some((outer) => outer.contains(surface)) || !showing(surface)) continue;
     arrived.push(surface);
     // An overlay, like Change's, arrives with the dialogs' own fade.
@@ -4003,6 +4012,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
         ) : null}
 
         {manageDialogOpen ? (
+          <OverPage>
           <div
             className={`lesson-manage-overlay${isManagedReschedule ? " lesson-manage-overlay--reschedule" : ""}`}
             onMouseDown={(event) => {
@@ -4453,6 +4463,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
             </div>
             ) : null}
           </div>
+          </OverPage>
         ) : null}
 
         {cardReturn ? (
@@ -4626,6 +4637,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
               ? { height: `${managedCalendarPlaceholderHeight}px` }
               : undefined}
           >
+          <OverPage when={Boolean(managed && isManagedReschedule)}>
           <div
             aria-labelledby={managed && isManagedReschedule ? "managed-reschedule-heading" : undefined}
             aria-modal={managed && isManagedReschedule ? true : undefined}
@@ -4824,7 +4836,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                 {returnCalendarWeekCount && !restrictedWeeks ? (
                   <button
                     aria-controls="booking-calendar-weeks"
-                    className="teacher-quiet unified-calendar__expand"
+                    className="teacher-quiet"
                     disabled={manageWorking}
                     onClick={() => transitionBooking(() => setCalendarWeekCount(returnCalendarWeekCount))}
                     type="button"
@@ -5458,6 +5470,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
           </aside>
           ) : null}
           </div>
+          </OverPage>
           </div>
         ) : null}
 

@@ -27,13 +27,19 @@ export function usePinnedList(
       const below = bottom - rect.bottom - 14;
       const flip = below < 215 && above > below;
       const width = Math.min(innerWidth - 24, Math.max(least, rect.width));
+      const left = Math.max(12, Math.min(rect.left, innerWidth - width - 12));
       Object.assign(panel.style, {
         width: `${width}px`,
-        left: `${Math.max(12, Math.min(rect.left, innerWidth - width - 12))}px`,
+        left: `${left}px`,
         top: flip ? "auto" : `${rect.bottom + 6}px`,
         bottom: flip ? `${innerHeight - rect.top + 6}px` : "auto",
-        maxHeight: `${Math.max(56, Math.min(292, flip ? above : below))}px`
+        maxHeight: `${Math.max(56, Math.min(292, flip ? above : below))}px`,
+        translate: "none"
       });
+      if ("popover" in HTMLElement.prototype) return;
+      // iOS 16 has no popovers, and there the container round the field is what holds the list.
+      const at = panel.getBoundingClientRect();
+      Object.assign(panel.style, { translate: `${left - at.left}px ${flip ? rect.top - 6 - at.bottom : rect.bottom + 6 - at.top}px` });
     };
     position();
     window.addEventListener("scroll", position, true);

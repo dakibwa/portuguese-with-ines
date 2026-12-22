@@ -454,7 +454,7 @@ try {
       try {
         await state.page.goto(`${base}/reset-password/`, { waitUntil: "domcontentloaded" });
         await expect(state.page.locator(".auth-panel [type=submit]")).toHaveText("Email me a reset link");
-        await expect(state.page.locator(".booking-alert")).toContainText("link from your reset email");
+        await expect(state.page.locator(".booking-alert")).toHaveCount(0);
         // Complete this document's prefetches before another full navigation;
         // WebKit reports their cancellation as errors on the next document.
         await settleNavigation(state.page);

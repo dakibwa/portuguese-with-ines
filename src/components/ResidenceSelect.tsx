@@ -5,16 +5,16 @@ import { Check, ChevronDown, Search } from "lucide-react";
 import { countryChoices, countryName } from "@/lib/countries";
 import { usePinnedList } from "@/lib/pinned-list";
 
-const aliases: Record<string, string> = {
-  GB: "uk great britain england wales scotland northern ireland",
-  US: "usa america",
+const aliases: Record<string, string[]> = {
+  GB: ["uk", "great britain", "england", "wales", "scotland", "northern ireland"],
+  US: ["usa", "america"],
 };
 const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\./g, "").trim();
 const foldedWordsCache = new Map<string, string>();
 const foldedWordsFor = (code: string, name: string) => {
   let words = foldedWordsCache.get(code);
   if (words === undefined) {
-    words = fold(`${name} ${aliases[code] ?? ""}`);
+    words = fold([name, ...aliases[code] ?? []].join(" "));
     foldedWordsCache.set(code, words);
   }
   return words;
@@ -64,7 +64,7 @@ export function ResidenceSelect({
   // A country's own name in full first (Ireland, not the United Kingdom with Northern Ireland in it), then a code or short name (UK, USA),
   // then the names that begin with what is typed, then those with a later word that does.
   const rank = ({ code, words }: { code: string; words: string }) =>
-    words === query ? -1 : code.toLowerCase() === query || aliases[code]?.split(" ").includes(query) ? 0 : words.startsWith(query) ? 1 : words.includes(` ${query}`) ? 2 : 3;
+    words === query ? -1 : code.toLowerCase() === query || aliases[code]?.includes(query) ? 0 : words.startsWith(query) ? 1 : words.includes(` ${query}`) ? 2 : 3;
   const results = query ? choices.filter((choice) => rank(choice) < 3).sort((a, b) => rank(a) - rank(b)) : choices;
   const current = results[active];
 
@@ -106,7 +106,11 @@ export function ResidenceSelect({
         placeholder={open ? "Search countries" : "Choose a country"}
         onClick={() => { if (!open) start(); }}
         onFocus={(event) => event.currentTarget.select()}
-        onBlur={() => setSearch(null)}
+        onBlur={() => {
+          // A country typed in full is chosen, whether or not it was also pressed.
+          if (current && (fold(current.name) === query || aliases[current.code]?.includes(query))) choose(current.code);
+          else setSearch(null);
+        }}
         onChange={(event) => {
           setSearch(event.target.value);
           setActive(event.target.value ? 0 : -1);
@@ -134,7 +138,7 @@ export function ResidenceSelect({
       <input type="hidden" name={name} disabled={disabled} value={value} />
       {open ? <Search aria-hidden size={18} /> : <ChevronDown aria-hidden size={18} />}
       {open && <span id={listId} role="listbox" aria-label="Countries" className="option-list country-options"
-        ref={list} popover="manual" onMouseDown={(event) => event.preventDefault()}>
+        ref={list} popover="manual" tabIndex={-1} onMouseDown={(event) => event.preventDefault()}>
         {results.map(({ code, name: label }, index) => (
           <span key={code} id={`${listId}-${code}`} role="option" aria-label={label} aria-selected={code === value}
             data-suggested={!query && index < suggestions} data-active={index === active}

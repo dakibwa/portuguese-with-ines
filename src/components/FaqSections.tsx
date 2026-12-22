@@ -139,7 +139,7 @@ export function FaqSections() {
             </span>
             <ChevronDown aria-hidden size={21} />
           </button>
-          <span className="visually-hidden" role="status">{ready && searching ? `${matches.length} answers` : ""}</span>
+          <span className="visually-hidden" role="status">{ready && searching ? `${matches.length} ${matches.length === 1 ? "answer" : "answers"}` : ""}</span>
           <ol id="faq-topics">
             {sections.map((section) => (
               <li key={section.id}>
