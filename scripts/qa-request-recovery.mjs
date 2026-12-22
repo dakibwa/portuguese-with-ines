@@ -9,7 +9,7 @@ async function openLessonsFromBooking(page) {
   const head = page.locator(".booking-bar__head--account");
   await head.waitFor({ state: "visible" });
   await head.locator("#account-menu-button").click();
-  await head.getByRole("button", { name: /^Your lessons/ }).click();
+  await head.getByRole("button", { name: "Your lessons", exact: true }).click();
 }
 const base = (process.env.QA_BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 // Chromium in a release; another browser by hand, when a fault is that browser's.
@@ -138,9 +138,9 @@ async function currentSession(page) {
 }
 
 try {
-  // History and the useful upcoming count advance with the lesson's end,
-  // even when the account snapshot was read before it finished. Its live
-  // Meet action and changes remain reachable throughout the running lesson.
+  // History and the next lesson advance with the lesson's end, even when the
+  // account snapshot was read before it finished. Its live Meet action and
+  // changes remain reachable throughout the running lesson.
   for (const width of [1280, 390]) {
     const running = { ...nextLesson, startAt: "2026-09-14T09:30:00Z", endAt: "2026-09-14T10:30:00Z", isPast: true, meetingUrl: "https://meet.google.com/abc-defg-hij", sameDayFeeApplies: true, sameDayFeeAutomatic: true, paymentStatus: "scheduled" };
     const state = await fixture(width, async path => path === "/me"
@@ -155,7 +155,7 @@ try {
       await nextLessonOpener(page).click();
       const dialog = page.locator(".lesson-manage-dialog");
       await expect(dialog.locator(".meeting-link")).toBeVisible();
-      await expect(dialog.getByRole("button", { name: "Move lesson", exact: true })).toBeVisible();
+      await expect(dialog.getByRole("button", { name: "Change lesson", exact: true })).toBeVisible();
       await expect(dialog.getByRole("button", { name: "Cancel lesson", exact: true })).toBeVisible();
       await expect(dialog).toContainText("Changing or cancelling now costs €5, as the lesson has already started.");
       await dialog.getByRole("button", { name: "Cancel lesson", exact: true }).click();
@@ -163,13 +163,12 @@ try {
       await dialog.getByRole("button", { name: "Keep lesson", exact: true }).click();
       // Beneath the calendar, a lesson joins Past lessons once it has ended.
       await expect(page.locator("#account-past-lessons .past-lesson")).toHaveCount(0);
-      await expect(page.locator(".account-menu__places button").first()).toHaveText(/Your lessons\s*1/);
       await page.clock.fastForward(31 * 60_000);
-      await expect(dialog.getByRole("button", { name: "Move lesson", exact: true })).toHaveCount(0);
+      await expect(dialog.getByRole("button", { name: "Change lesson", exact: true })).toHaveCount(0);
       await expect(dialog.getByRole("button", { name: "Cancel lesson", exact: true })).toHaveCount(0);
       await page.getByRole("button", { name: "Close lesson management", exact: true }).click();
       await expect(page.locator("#account-past-lessons .past-lesson")).toHaveCount(1);
-      await expect(page.locator(".account-menu__places button").first()).toHaveText("Your lessons");
+      await expect(page.locator("#lesson-calendar .calendar-week button.is-next")).toHaveCount(0);
       assert.deepEqual(state.errors, []);
     } finally { await state.context.close(); }
   }
@@ -258,8 +257,7 @@ try {
         const dialog = state.page.getByRole("dialog");
         await expect(dialog.getByText("Not confirmed", { exact: true })).toBeVisible();
         await expect(dialog).toContainText("This lesson isn’t booked yet, as your card wasn’t saved.");
-        await expect(dialog.getByText("Booked", { exact: true })).toHaveCount(0);
-        await expect(dialog.getByRole("button", { name: /^(Change|Cancel)$/ })).toHaveCount(0);
+        await expect(dialog.getByRole("button", { name: /^(Change|Cancel) lesson$/ })).toHaveCount(0);
         await expect(state.page.locator(".calendar-week button.has-booking")).toHaveCount(0);
         await dialog.getByRole("button", { name: "Book a lesson", exact: true }).click();
         await expect(dialog).toHaveCount(0);

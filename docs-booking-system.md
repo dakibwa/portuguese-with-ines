@@ -205,7 +205,7 @@ approval link, below), and one the student booked themselves never is. A card
 saved at one booking's checkout agreed to that booking only and
 does not count, and only a proven address (see *Accounts*) can save one: a card
 someone registered first never pays for the owner's lessons, and taking an
-unproven account back clears its agreement. `Your lessons` asks once, above
+unproven account back clears its agreement. `Your lessons` asks first, before
 the calendar, while a lesson she added is still unpaid; `Your details` has a
 `Card` row with `Remove card` (`POST /me/card/remove`), which puts her lessons
 still to come back to being paid by hand and stops her weekly slots charging
@@ -223,11 +223,11 @@ processing retain their original idempotent retry, since money may have moved.
 
 A lesson the student already paid her for by hand is ticked `Already paid`
 (below) before it is charged, and no later card takes it back. A newly saved
-card is not a Needs you notice: the student's row says `Card saved`.
+card is not a Needs you notice: the student's profile says `Card saved`.
 
 **Already paid.** Any lesson, past or to come, can be
 ticked as paid to her by hand: as she adds it (`paid: true` on `POST
-/admin/bookings`) or later from its dialog (`POST /admin/bookings/:id/paid`,
+/admin/bookings`) or later from its details (`POST /admin/bookings/:id/paid`,
 `{ paid: true | false, expectedPriceCents? }`, teacher only). The timetable
 and student history send the price they read. A changed amount refuses the
 tick or untick. Nothing is emailed. It reuses the paid-by-hand mark, `payment_consent_version =
@@ -265,16 +265,16 @@ status:
   nothing to pay (409, and no tick); `paid`, `payment_due` and `processing`
   are refused (409) and show their card state instead.
 - Per lesson: a weekly run can't be added ticked (400); each lesson of it is
-  ticked from its own dialog, and new weeks are born unticked.
+  ticked from its own details, and new weeks are born unticked.
 - The tick covers the lesson price only, not an already-charged card late change
   fee. For a lesson already ticked paid by hand, `changePolicy` sets
   `feeApplies = false`: moving or cancelling it inside 14 hours never sets
   `same_day_change` or shows €5 fee wording, and both late changes and
   cancellations (early or late) tell the student and Inês that she handles any
   refund or adjustment directly.
-- Her student list's count of lessons to come still paid by hand
-  (`unpaidUpcoming`) and the student's `Pay by card` prompt leave ticked
-  lessons out; emails show their price as `paid`.
+- The count of lessons to come still paid by hand (`unpaidUpcoming`) and the
+  student's `Pay by card` prompt leave ticked lessons out; emails show their
+  price as `paid`.
 
 Cancelling a lesson never records a refund of money paid by hand. In Student
 history, `Record refund` opens an explicit confirmation that Inês already
@@ -293,11 +293,11 @@ ask for (the same rule `GET …/card-link` lists them by: confirmed, expected,
 nothing charged, not ticked paid, a price above €0; a lesson she recorded
 after it happened is one of them), and `invitedAt`, when the
 newest of their sign-in links still unspent and unexpired was made (`null`
-once each is used or expired), so her list can say `Link sent 5 Sept`.
-`Students` on `/schedule` groups them by whose move it is:
-`To do` (her link to send), `Waiting on them` (a link out, not yet used) and
-`All set`, after `Needs you`. All set is a student fully set up and paying for
-their own lessons: signed in, nothing open from the
+once each is used or expired), so their profile can say `Link sent 5 Sept`.
+`Students` on `/schedule` lists them by whose move it is: what needs her, then a
+step for her (a link to send, a card or a payment to ask for), then a link out
+and not yet used (`Link sent`), then `All set`. All set is a student fully set
+up and paying for their own lessons: signed in, nothing open from the
 past, and a card saved with no lesson she added to come still paid by hand.
 The standing agreement does not stand in for that last part: while
 `unpaidUpcoming` is above zero they are not all set, whatever they have agreed
@@ -321,9 +321,8 @@ existing teacher permission path: only that student's lessons, by account ID
 reads them again whenever her schedule reads her lessons afresh.
 It shows confirmed and cancelled lessons, including old dates, with upcoming
 lessons first and past/cancelled lessons newest first. Unfinished checkout holds
-are excluded. Payment and cancellation status are read-only; viewing history
-does not send emails or alter lessons. Failed reads offer a retry, and closing
-or changing accounts discards late responses.
+are excluded. Viewing history does not send emails or alter lessons. Failed
+reads offer a retry, and closing or changing accounts discards late responses.
 
 Registering proves nothing about an address, so an existing account may belong
 to whoever registered the address first rather than to the student Inês means.
@@ -392,10 +391,10 @@ Stale requests receive HTTP 409. Reordering is one conditional SQLite statement
 using JSON IDs, so it cannot leave a partially reordered collection and rejects
 a changed order or membership. The browser retains failed drafts; a load failure
 is distinct from an empty collection. Nothing of the collection is cached in
-browser storage; her try-out (the students' paint reveal just under her Add an expression button,
+browser storage; her try-out (the students' paint reveal at the foot of the tab,
 painting her whole collection, drafts included) keeps only the IDs she has
 painted this round on her device, and it never calls the student endpoints or
-writes to the Worker. `Open full page` opens the same painting and reading at
+writes to the Worker. `View page` opens the same painting and reading at
 `/idioms/`, under the shared site header. It checks the signed-in account before
 loading her collection and links back to the Expressions tab.
 
@@ -472,9 +471,8 @@ how they say it; its `language` is their device's language setting, named in
 English (`Other` when the browser can't name it). It waits for Inês and is
 shown only once she approves it.
 The painting page needs an account, so a visitor who is signed out sees its
-sign-in panel, which says they can add translations once signed in. If a
-student's session has lapsed when they send one, the 401 forgets it and the
-page returns to that panel.
+sign-in panel. If a student's session has lapsed when they send one, the 401
+forgets it and the page returns to that panel.
 Inês, trying an expression out, sees the approved list and a link to review
 them in her collection. Her `Expressions` tab has a `Translations to check`
 panel with the waiting count, each translation's expression, language, text,
@@ -520,7 +518,7 @@ with `QA_BASE_URL` pointing at a served build; its Worker replies are fixtures.
 ## Teacher calendar
 
 `/schedule` opens on the current Monday-to-Sunday week in Porto time. Booked
-lessons sit at their actual times and open a details dialog for moving,
+lessons sit at their actual times and open their details for moving,
 cancelling or recording attendance. Week navigation requests the corresponding
 booking range, including lessons that cross midnight. A failed range load is
 shown as an error, never as an empty calendar. Mobile shows one selected day
@@ -577,10 +575,11 @@ field. The message does not change her no-fee cancellation or automatic refund
 rules.
 
 The week itself is where Inês takes time off, labels online-only time and
-adds extra hours; there is no separate Time off tab.
-Pressing a free time, or dragging over several on one date, opens a small
-choice at them: `Add a lesson here` (for a single time), `From` and `Until`
-to the minute, then `Time off`, `Online only` or `Extra hours`. Nothing is
+adds extra hours; there is no separate Time off tab. Pressing a time opens
+`New lesson` there. Under `Edit hours`, on `One week`, pressing a free time, or
+dragging over several on one date, opens a small choice at them:
+`Add a lesson here` (for a single time), `From` and `Until` on a slider or
+typed to the minute, then `Time off`, `Online only` or `Extra hours`. Nothing is
 written until she chooses. Extra hours are lesson starts for that one date,
 read exactly as weekly hours are: every booking interval from `From` while
 before `Until` (16:00–18:00 at 30 minutes starts 16:00 to 17:30). They are
@@ -596,31 +595,33 @@ Online only labels bookable time, so extra hours can be online only too; a
 block that is both, at the same times, opens on `Extra hours`, keeps its
 label as its times change and loses it with `Not working` (`chooseHours` in
 `src/lib/teacher-calendar.ts`). In the time fields `00:00` as Until means the
-end of that day (stored as minute 1440). Each date has a `Day off` switch,
-which blocks the whole day and takes away its online-only hours, and an
-`Online only` switch, which labels the whole day and reopens a day off,
-keeping its hours off. Hours off and extra hours save through
+end of that day (stored as minute 1440). Each date from today on has a
+`Day off` switch, which blocks the whole day and takes away its online-only
+hours, and an `Online only` switch, which labels the whole day and reopens a
+day off, keeping its hours off. Hours off and extra hours save through
 `/admin/exceptions/day`, in one request when both change; weekly blocks and
 weekly extra rows stay. Under the week, `Clashes` lists
 each lesson to come that time off or online-only hours left standing: booked
 on a day off, inside hours off, or in person inside online-only hours
 (`timeOffClashes`, proved in `scripts/test-teacher-calendar.mjs`). It is a
-read of what the page already holds; no lesson is moved or cancelled by
-taking time off: it stays on the calendar and needs its own move or cancel.
-Each is a card whose `Change` opens that lesson's own
-move/cancel dialog. `Coming up` beside it lists what is set beyond the week
-in view (`timeAhead`; extra hours as `Extra 16:00–18:00`, not on a day off),
-and pressing one turns to that week. Reopening a day
+read of what the page already holds; a lesson there stays booked until she
+moves or cancels it. Each is a card whose `Change` opens that lesson's own
+details. `Coming up` beside it lists the stretches she has added and the single
+dates set outside the week in view (`timeAhead`; extra hours as
+`Extra 16:00–18:00`, not on a day off), and pressing one turns to that week.
+`Add time off` opens a month where she marks a stretch of days off or online
+only, which has a button of its own to remove it. When lessons are booked then,
+she chooses `Keep them` or `Cancel them`, with an optional message. Reopening a day
 removes only its whole-day block, retaining partial time off and weekly
 hours. Each date's change saves one request at a time, so quick clicks
 coalesce into the date's latest choice. A failed older save keeps a newer
 choice queued; failure of the latest choice puts that date back as saved and
 says so.
 
-Weekly-hours drafts warn when removing working time overlaps an existing
-confirmed lesson in Porto time, including ongoing and future lessons. Saving
-waits for booked lessons to load; the warning and save confirmation both state
-that existing lessons stay booked. Each clash is the same lesson card, its
+Weekly-hours changes warn when removing working time overlaps an existing
+confirmed lesson in Porto time, including ongoing and future lessons. The
+warning and save confirmation both state that existing lessons stay booked.
+Each clash is the same lesson card, its
 `Change` button opening the existing move/cancel dialog. Opening or
 changing a lesson preserves the weekly-hours draft; a completed change refreshes
 the clash cards. More than four affected lessons expand from `more lessons`.
@@ -653,20 +654,22 @@ what it last read and is refused (409) once that is no longer so: a save made
 over a change from another device would undo it. `POST /admin/availability`
 takes `expected`, the week's ranges as the page last read or saved them, and
 `POST /admin/exceptions/day` takes `expectedIds`, the ids of that date's
-one-off rows; a refused hours save says to reload, and after a refused date
-her page reads her days again and shows them as they are. Both fields are
+one-off rows; after a refused save her page reads her hours or days again and
+shows them as they are. Both fields are
 optional; a save without one is not checked.
 Removing part of a date’s extra hours preserves the exact stretches on either side.
 
-The Timetable's `Edit weekly hours` control edits the usual weekly pattern in
-the same calendar with click/drag, touch or keyboard input. `View lessons`
-returns to the chosen week and day. Neither switching mode nor leaving the
-tab saves or discards a draft; Timetable and its edit control mark unsaved hours.
-`Save weekly hours` writes the existing first-start and
+The Timetable's `Edit hours`, on `Every week`, edits the usual weekly pattern in
+the same calendar with click/drag, touch or keyboard input. `Done` returns to
+the chosen week and day. Changes save by themselves a moment after the last one,
+and as she switches mode or leaves the tab, with `Undo` for five seconds; the
+Timetable tab marks hours not saved yet, and a failed save keeps them and offers
+`Try again`. Saving writes the existing first-start and
 last-start field names for compatibility. Their values are the opening and finishing times.
 Precise existing windows remain available through `Set exact hours` and
-are not rounded by the grid. Drafts survive week/view changes and booking
-actions, and validation prevents the API from silently dropping invalid rows.
+are not rounded by the grid. Unsaved changes survive week/view changes and
+booking actions, and validation prevents the API from silently dropping invalid
+rows.
 
 On a phone, Today shows the next lesson and today’s agenda above the timetable.
 Students and Receipts sit beside Today. More opens Expressions and Settings.
@@ -678,8 +681,8 @@ Settings directly.
 
 In Receipts, the name opens the student, the date opens the lesson and the
 NIF opens the editor. The CSV always includes the full month. Review payments
-lists direct payments to check. A declined charge shows its amount, lesson,
-reference and payment-link status once. View lesson opens that appointment.
+lists direct payments to check. A declined charge shows its amount, lesson and
+payment-link status once. View lesson opens that appointment.
 Waive asks for confirmation before any balance changes.
 
 Lessons only belong to students: there are no loose lessons.
@@ -691,11 +694,12 @@ from their first invite to regular use.
 Their name opens an overview with the next lesson, teaching plan, receipts,
 contact details, prices and lesson history. Edit details opens the contact form.
 On a phone, Students returns to the list. On desktop the list stays alongside
-the profile. Add lesson opens that student’s calendar. A past lesson she
+the profile. Add a lesson opens that student’s calendar. A past lesson she
 added and nothing charged can be ticked paid there (`POST
-/admin/bookings/:id/paid`), which takes it out of `unpaidPast`. A new student or a
-free timetable time can start in the creation/student-choice dialog, then opens
-the chosen row's lesson calendar with the selected date and time preserved.
+/admin/bookings/:id/paid`), which takes it out of `unpaidPast`. A new student
+starts in the creation dialog, then opens in their own profile. A free timetable
+time opens `New lesson` on the timetable, which asks for the student, then shows
+the lesson form with that date and time chosen.
 Default teacher-list splats derive from the
 student ID without replacing a chosen mark or writing account data.
 All teacher actions still use the authenticated admin endpoints and their
@@ -826,8 +830,8 @@ to an account that has never signed in.
 ### Students and attention
 
 `Students` combines setup and ongoing care. Each student
-appears once, with inline setup while incomplete and a regular student row
-when ready. The Timetable keeps up to three operational notices under her next
+appears once, in one list, with what is left of their setup in their profile.
+The Timetable keeps up to three operational notices under her next
 lesson, with `See all in Students` when there are more. It does not repeat
 onboarding tasks. The strip stays absent when empty.
 It is built in the browser by the pure `needsYou()` in
@@ -846,12 +850,9 @@ It is built in the browser by the pure `needsYou()` in
   reconnected.
 
 Meet first, then payments in the Worker's order, then
-student changes newest first, then undated tasks by next lesson and name:
+student changes newest first, then first lessons by date and name:
 Google Meet; a payment or refund Stripe never confirmed, or a refund it
-accepted and then failed; a student
-she set up and has not emailed, at any time once they have an email; a
-student with no confirmed lessons, whose Add a lesson opens the inline lesson
-form; a lesson a
+accepted and then failed; a lesson a
 student changed in the last 72 hours (one card per weekly run and stamp); a
 lesson a student cancelled in the last 72 hours (one card per weekly run;
 the time is already open to students); and a new
@@ -866,17 +867,18 @@ once. The internal `no-email:` placeholder never appears; a student with no
 email is not a task, and their email reads as empty. One notice that is not
 emailed to her comes from `GET /admin/students`:
 `cardDeclined` (each saved-card lesson payment, no-show fee or late change fee
-still `payment_due`, listed with the payments until it is paid, `Open` going to
-the student). Declined cards also stay in Receipts. A card a student saves is
+still `payment_due`, listed with the payments until it is paid: `View lesson`
+opens it in the student's profile, and `Waive` lets it go once she confirms).
+Declined cards also stay in Receipts. A card a student saves is
 not a notice (12 November 2026, Dan: "doesn't feel like it's needed as a
 notification unless Ines needs to act"; until then `cardAdded` listed the
-lessons it paid for, for a week): their row's `Card saved` says it. Items clear
+lessons it paid for, for a week): their profile's `Card saved` says it. Items clear
 when done, after 72 hours, or once the lesson begins; the windows are
 `NEEDS_YOU_RECENT_HOURS` and `NEEDS_YOU_AHEAD_DAYS`. The three that only tell
 Inês something (a student changed or cancelled a lesson, a student's first
 lesson) can also be dismissed with a small cross;
 work still to do (Google Meet, a payment to check, a declined
-card, no lessons, a welcome not sent) cannot. `POST /admin/needs-you/dismiss`
+card) cannot. `POST /admin/needs-you/dismiss`
 with `{ key }` (teacher only, the authorisation checked inside the write)
 keeps the key in one `settings` row, `needs_you_dismissed`, a JSON object of
 key to time, added and pruned in a single statement so two quick presses
@@ -890,7 +892,8 @@ on the Students badge. `studentWorkspace()` groups operational notices by
 student ID, or an unambiguous real email for legacy bookings. Payments match
 through their booking ID; unmatched notices and Meet remain above the list. It
 ranks payments, then recent changes, then homework to review, then other
-notices, above `To do`, `Waiting on them` and `All set`. The Students badge
+notices, above students with a step for her, those with a link out and those
+all set. The Students badge
 counts each student with something that needs her once, plus general notices;
 a link still to send, or waiting on a student's sign-in or card, adds nothing. Returning after five minutes away reloads lessons and
 students, quietly: if the read fails, the lessons on screen stay and no error
@@ -918,15 +921,15 @@ where the site takes cards and the student pays something.
 so returning students do not appear to need a first lesson. `hasCard` is returned
 from the saved Stripe customer and payment method, consistent with `/me`.
 
-Her steps expand in the row, reusing the details, prices and lesson forms.
-Lesson creation includes a calendar and available start times from the existing
-availability read, refreshed for the chosen lesson length. Choosing a slot
-fills the date and Porto time. The calendar pages back twelve months: a past
-day (or today's earlier times) offers every quarter hour from 07:00 to 21:45;
-for a past time, How often steps aside and only the length, Where, the
-`Already paid` tick and a coral `Add past lesson` follow. A past time in the
-timetable offers only `Add a lesson here`. There is no manual date or time
-entry in this form. The existing creation
+Her steps open in the student's profile, reusing the details, prices and lesson
+forms. Lesson creation includes a calendar and available start times from the
+existing availability read, refreshed for the chosen lesson length. Choosing a
+slot fills the date and Porto time. The calendar pages back twelve months: a
+past day, or `Earlier today`, takes its time from a slider, in quarter hours
+from 06:00 or typed to the minute; for a past time, How often steps aside and
+only the `Already paid` tick and a coral `Add past lesson` follow. Under
+`Edit hours`, a past time in the timetable offers only `Add a lesson here`. The
+existing creation
 endpoint still checks clashes and validates a weekly run. A saved change
 refreshes the student list and timetable.
 Each row says what is needed; help uses short bullets. Sign-in and card belong
@@ -950,8 +953,9 @@ matches them by booking id. `GET /admin/students/:id/notes` returns her plan and
 lesson of theirs that has started (no-shows left out), newest first, with the
 private notes from `lesson_homework`, its level and one homework state:
 `none`, `draft`, `published` (with them), `review` (submitted, not yet
-returned) or `done` (returned). Notes are still written through the lesson's
-homework editor; the dashboard only reads them.
+returned) or `done` (returned). Notes are written through the lesson's homework
+editor; each lesson's details also have a `Private note` of their own
+(`bookings.teacher_note`).
 
 Migration `0038-student-plans.sql` adds `students.lesson_plan` and
 `students.lesson_plan_updated_at`. `POST /admin/students/:id/plan` with
@@ -968,8 +972,8 @@ them a come-back email. It is hers alone. Migration `0036-dormant-students.sql`
 adds `students.dormant_at` and `students.dormant_emailed_at`; nothing a student
 sees, books or is charged reads either.
 
-- **Marking.** A student's profile (their name, then the lesson history panel)
-  offers a `Mark as dormant` button while they have no lesson to come,
+- **Marking.** A student's profile offers a `Mark as dormant` button while they
+  have no lesson to come,
   and `Mark as active` once dormant. `POST /admin/students/:id/dormant` with
   `{ dormant: true | false }` sets or clears `dormant_at`, teacher only; a
   lesson to come answers 409. Nothing is emailed.
@@ -982,20 +986,20 @@ sees, books or is charged reads either.
   after the mark (`last_login_at` later than `dormant_at`, by any way in): a
   student who comes back to the site is no longer dormant, though nothing is
   written, so marking them again later holds until they next sign in.
-- **Her list.** Dormant students leave the main list for a `Dormant · n`
-  section beneath it, by name, labelled `Dormant`, with no setup steps and no
-  setup count on the Students badge. One with something new for her (a
+- **Her list.** Dormant students come last in the list, by name, labelled
+  `Dormant`, with no setup steps and no setup count on the Students badge; the
+  `Dormant` filter shows them alone. One with something new for her (a
   payment, a change, homework) stays up top until it clears.
 - **Each student's email.** A dormant student with an email has
-  `Come-back email` in place of `Sign-in link` among their row's controls,
+  `Come-back email` in place of `Sign-in link` among their profile's controls,
   since it carries one. Its panel
   is written for them: the subject, and `Olá <first name>,` above the default
   message, both hers to change for that student (150 and 3,000 characters),
-  with `Start again` once she has, then coral `Send to Marta`.
+  with `Start again` once she has, then a blue `Send to` with their first name.
 - **The default** is what each panel starts from: the standard words in
   `dormantEmail()` until she saves her own (`settings.dormant_email_subject`
-  and `dormant_email_message`) from `Default come-back email` above the
-  dormant rows. Changing one student's email never changes the default; an
+  and `dormant_email_message`) from `Default come-back email`, shown while the
+  `Dormant` filter is on. Changing one student's email never changes the default; an
   email open and untouched when she saves a new default takes it up.
 - **Sending** is `POST /admin/students/:id/dormant-email` with the subject and
   message exactly as she left them, greeting included. The Worker refuses
@@ -1071,7 +1075,7 @@ removes its unopened card-setup hold while retaining confirmed lessons.
   First email matching requires Gmail/Workspace authority or a matching,
   already mail-verified site session, as described below.
   Google renders that button itself and will not be styled, so a student sees
-  Google's own button, visible and untouched, inside a coral frame of ours.
+  Google's own button, visible and untouched, inside a plain white frame of ours.
   Nothing of ours is drawn over or under it: Google replaces its first button
   with a cross-origin iframe of a different size, so anything pinned to the
   first is wrong once the second arrives. The ID token and the Worker's
@@ -1083,10 +1087,11 @@ removes its unopened card-setup hold while retaining confirmed lessons.
   client.
 - **Which tab leads follows who is likely to be there.** At the end of a booking
   the panel opens on *Create an account*, because almost nobody reaching that
-  step has booked before; `/my-lessons` and `/schedule` open on *I have an
+  step has booked before; `/my-lessons` opens on *I have an
   account*, because nothing but a returning student arrives there. The two tabs
   sit in the same order everywhere — creating first — so only the selection
-  moves, never the layout.
+  moves, never the layout. `/schedule` and `/idioms/` only sign in, so they have
+  no tabs.
 - Sign-in answers identically for a wrong password and an unknown address, so
   the endpoint cannot be used to discover who has an account. Each attempt is
   reserved atomically before the password is checked, so eight tries per address
@@ -1148,7 +1153,7 @@ removes its unopened card-setup hold while retaining confirmed lessons.
   session fails, then permits sign-in with the new address. Opening the lessons
   destination with an expired/revoked session asks for sign-in after the account
   read refuses that session; network failures retain the existing read retry.
-  The profile editor focuses its initial field when it opens, before the student
+  The profile editor focuses each field as it opens, before the student
   can choose another; delayed frame callbacks cannot steal later typing.
 - **Booking, the learner's calendar, and lesson changes share one workspace.**
   Anyone signed out lands on the booking calendar at `/book`, ready to book,
@@ -1172,8 +1177,8 @@ removes its unopened card-setup hold while retaining confirmed lessons.
   online lesson, including weeks when the clocks change on different days.
   In-person lessons use Porto time. The success screen uses the dates the
   booking returned. One-off lessons keep their short summary.
-  Viewing lessons is one calendar card that carries the account too: `Your
-  lessons` with a `?` tooltip, the student's name beneath it as the account's
+  Viewing lessons is one calendar card that carries the account too:
+  `Your lessons`, the student's name beneath it as the account's
   menu, and `Book a lesson`; then the next lesson with its Meet link, then the
   calendar four weeks at a time, without free-time choices. There is no
   separate list to keep in step with it. If the account read stalls for 15 seconds,
@@ -1183,7 +1188,7 @@ removes its unopened card-setup hold while retaining confirmed lessons.
   already booked is the site header's `Sign in`, beside the bar's menu button
   where there is room and as the last row of every menu. It opens
   `/book/?view=lessons`, which asks at once because the data is private and
-  shows the `Your account` card on its own; the header's `Booking` is the way
+  shows the `Your account` card on its own; the menu's `Booking` is the way
   back to booking. A browser where a student with a booked lesson has signed in
   keeps a local flag that outlives the session and grants nothing (Inês or an
   unused account does not set it); it decides only whether the trial is
@@ -1193,36 +1198,35 @@ removes its unopened card-setup hold while retaining confirmed lessons.
   with several lists them in a dialog titled by that date; a free future date opens booking
   on that day with its times. It never creates a second selected-day panel.
   While booking, a chosen free day's times sit beside the calendar on wide
-  screens and take its place on a phone, headed by a short date with `Change`
-  beside it on one row. The times come in two fixed
+  screens and beneath it on a phone, headed by the day. A day with more than
+  twelve times shows them in two fixed
   halves, from Inês's earliest start across the loaded weeks to 14:00 and from
   14:00 to her latest, so the toggle's labels are the same every day. On
   another clock they divide where 14:00 in Porto falls on the student's, or at
   noon when her day crosses the student's midnight. Before a day is chosen the
   times panel stays out of sight and the calendar takes the whole row; a
   window with nothing free says so beneath the calendar.
-  Available times use one compact grid without headings, one half of the day
-  at a time, and fit accessible time buttons across a phone. The confirmation keeps the
-  choices bar beside the chosen lessons, so kind, place, length and repeat still
+  Available times use one compact grid without headings and fit accessible time
+  buttons across a phone. The confirmation folds the choices bar into one row above
+  the chosen lessons, and a press opens it, so kind, place, length and repeat still
   change there; a chosen time is kept when it is still free for the new lesson
   and otherwise the times return with a note. Clashing weeks of a weekly run
   are listed beneath the chosen lessons, where the repeat and length change,
   so a signed-out student sees them before making an account. `Add another lesson` or `Add a
-  second weekly time` is a dashed card beneath the lessons, and while one is
+  second weekly time` is a quiet button beneath the lessons, and while one is
   added the bar gives way to the lessons chosen so far and `Back`. Both calendars page four weeks at a time; `Later weeks`
   counts the booked lessons beyond the page, and the lessons view pages as far
   as the last booked lesson. A calendar's header names the months its weeks
-  start in beside the arrows, each week starts with its own month, a month that
-  begins part-way through a week marks its 1st, and the key sits beneath the
-  weeks. Choosing an
+  start in beside the arrows, the 1st of each month carries its name, and the key
+  sits beneath the weeks. Choosing an
   individual booking opens move and cancel in place. The emailed token still
   opens that same interface without requiring sign-in, so a forgotten password
   never blocks a change. The old `/my-lessons` and `/booking` paths remain valid
   for links already in the world, then normalise to `/book`.
 - **The signed-in account lives in the lessons card.** The account has one
-  menu: `Your lessons` with the upcoming count, `Edit details` and `Sign out`.
+  menu: `Your lessons`, `Edit details` and `Sign out`.
   Your lessons is one schedule: the calendar of lessons to
-  come, then `Past lessons` beneath it on the same card, each a two-line row
+  come, then `Past lessons` beneath it on the same card, each one line, or two
   with its homework (`/me/homework`, matched by the lesson's start) at the
   row's end. On a wide card the places sit open in the header as one sliding
   control; on a narrower one the student's name, under the heading of
@@ -1230,11 +1234,11 @@ removes its unopened card-setup hold while retaining confirmed lessons.
   in the menu. Choosing Your lessons switches away from any active booking or
   lesson-management detail, and clicking the current destination keeps it
   open. Your details and a lesson's homework sheet take the calendar card's
-  place, headed the same way; `Done editing`, the sheet's `Your lessons` and
+  place, headed the same way; the sheet's `Your lessons` and
   the places return to Your lessons, a sheet saving its answers first. A
   homework list that cannot be read leaves the past lessons showing with a
-  quiet `Try again`. While booking the menu waits, and the booking bar's
-  `Your lessons` is the way back.
+  quiet `Try again`. While booking, the menu folds under their name at the top
+  of the booking bar, and its `Your lessons` is the way back.
   There is only one `Booking`
   destination in the site navigation — no separate `My lessons` tab — because
   booking and managing lessons are the same workspace.
@@ -1246,15 +1250,13 @@ removes its unopened card-setup hold while retaining confirmed lessons.
   little person (in Porto), the next lesson's day is filled in, and hovering or
   focusing a day shows its lessons in full; on phones and narrow cards, or when
   the next lesson is beyond the first four weeks, the next lesson also leads
-  the card as a row with its Meet link. A weekly lesson's `Change` and
-  `Cancel` each choose `This lesson` or `Every week`, and `Your lessons` counts
-  an active repeat once.
-  The `?` beside the calendar's month explains that booked lessons open and
-  other days start a booking. Once booked, ordinary lessons use the compact duration label (`60
+  the card as a row with its Meet link. A weekly lesson's `Change lesson` and
+  `Cancel lesson` each choose `This lesson` or `Every week`.
+  Once booked, ordinary lessons use the compact duration label (`60
   mins` or `90 mins`) instead of repeating the product name; trial lessons keep
   their name. There is no other context strip or selected-day detail card.
-  Opening a lesson leaves the calendar where it is and shows a compact
-  `Change` or `Cancel` overlay. `Change` reuses the existing calendar date and
+  Opening a lesson leaves the calendar where it is and shows a compact overlay
+  with `Change lesson` and `Cancel lesson`. `Change lesson` reuses the existing calendar date and
   time picker and, when payment state permits, offers the ordinary `60 mins`
   and `90 mins` lengths plus Online/In Porto in matching sliding controls.
   Each cancellation or recurring decision keeps focus inside the changed dialog.
@@ -1266,12 +1268,11 @@ removes its unopened card-setup hold while retaining confirmed lessons.
   dialog preserves its draft.
   Payment recovery replies are ignored after its account changes or the page
   closes, so an abandoned request cannot redirect to Stripe or reopen an error.
-- **Past and cancelled lessons keep the same readable card hierarchy.** Their
-  status, mark, date, compact duration, location and booking reference sit on
-  one readable card, without an action treatment that suggests they can still
-  be managed.
-  The current date and time are selected when it opens, and the calendar and
-  choices sit on one modal surface without nested framed panels. `Cancel` stays in the overlay for
+- **Past and cancelled lessons share one plain row.** The date and time come
+  first, then the compact duration and place, or `Cancelled` in their place,
+  without an action treatment that suggests they can still be managed.
+  The current date and time are selected when `Change lesson` opens, and the calendar and
+  choices sit on one modal surface without nested framed panels. `Cancel lesson` stays in the overlay for
   explicit confirmation. Recurring
   occurrences are identified there as part of a sequence: with `This lesson`
   chosen, as it is at first, either action affects only that lesson.
@@ -1380,7 +1381,7 @@ while validation runs. Inês's own future bookings and changes also check the sa
   `cancelRemaining` cancels them too. It applies the same payment policy as an
   individual cancellation: a future paid lesson is refunded, an uncharged one
   is never charged, and a lesson inside the 14-hour window remains booked. A selected
-  weekly lesson's `Cancel`, set to `Every week`, shows the dates to cancel
+  weekly lesson's `Cancel lesson`, set to `Every week`, shows the dates to cancel
   and those expected to stay, including payments still processing.
   The main action counts the lessons to cancel (`cancelRemaining: true`).
   `Stop repeating` keeps all booked dates (`false`) and is the only action
@@ -1388,7 +1389,7 @@ while validation runs. Inês's own future bookings and changes also check the sa
   calls out pending refunds. The account refresh supplies individual statuses.
 - **Moving a recurrence moves every future confirmed occurrence together.**
   The student chooses the new weekly anchor, length, and location through the
-  same compact change-booking controls, under `Change` set to `Every week`. It
+  same compact change-booking controls, under `Change lesson` set to `Every week`. It
   starts on the run's first lesson outside the notice window, the anchor the
   Worker lays the run out from. Opening a later lesson does not shift the
   earlier ones. The browser shows a proposal from the confirmed upcoming
@@ -1572,8 +1573,8 @@ while validation runs. Inês's own future bookings and changes also check the sa
   Change controls stay disabled while the save is pending.
   Delayed Meet polling cannot overwrite a completed move or cancellation.
   Name and splat saves update the calendar's account identity immediately.
-- Background account refreshes update both the calendar and the account menu's
-  lesson count/history. Incoming lesson data preserves the student's profile
+- Background account refreshes update both the calendar and the past lessons
+  beneath it. Incoming lesson data preserves the student's profile
   drafts and independently saved fields; a successful refresh clears an older
   account-read warning without clearing profile-save errors.
 - Availability replies belong to their original length, location and session.
@@ -1618,7 +1619,7 @@ while validation runs. Inês's own future bookings and changes also check the sa
   automatically repeating the mutation. Email-change acknowledgments must
   contain a usable address; an invalid renewed session is never stored.
 - Booking choices, notes and consent stay disabled while submitting. During
-  embedded checkout, length, location, kind and repeat stay disabled, and
+  embedded checkout, length, location, kind and repeat cannot be opened, and
   changing/adding dates is unavailable. The summary continues to describe the
   held booking whose card form is open.
 - A payment library that downloads without exposing Stripe is a recoverable
@@ -1675,7 +1676,8 @@ while validation runs. Inês's own future bookings and changes also check the sa
   (bookings, weekly runs, moves, cancellations and payments)
   carries a `NIF` row beside the student, with the number or
   `Not given (consumidor final)`, read when the email is sent. Her Receipts
-  tab and her student profiles state it the same way; her lesson details are
+  tab shows the number or `Consumidor final`, and a student's profile the number
+  once one is given; her lesson details are
   about the lesson and do not carry it. The student's own payment email shows it,
   when given, so they can check it before the receipt is issued; their other
   booking emails do not. It is never sent to Stripe or written to logs, and it
@@ -1771,9 +1773,9 @@ than as one long scroll.
   student already signed in, or on a browser where a student with a booked
   lesson has signed in before; that is decided as booking opens, so an account created at the
   confirmation keeps the trial being booked. The Worker does not apply this.
-- The confirmation carries the same choices bar as the calendar, so location,
-  length, kind and repeat change in place there; there is no separate
-  `Change details` route or setup screen to return to.
+- The confirmation opens the same choices bar as the calendar from its one row
+  of facts, so location, length, kind and repeat change in place there; there is
+  no separate `Change details` route or setup screen to return to.
 - **When she moves a lesson, the emails say so**, never in the student's own
   voice, and her copy does not say the student moved it.
 
@@ -1920,8 +1922,8 @@ and [Resend's delivered-message guidance](https://resend.com/docs/knowledge-base
   email sends it once it exists. A reminder that carried the link marks it
   delivered, so no second link email follows.
 - Weekly lessons get one each week, including automatic top-ups. A lesson on a
-  day Inês has taken off is still reminded, because time off never cancels a
-  lesson.
+  day Inês has taken off is still reminded, because time off leaves a lesson
+  booked unless she cancels it.
 
 ### When email fails
 
@@ -1957,7 +1959,7 @@ than presenting the first lesson's price as the price of every lesson.
 
 ### The no-show policy
 
-For a confirmed saved-card lesson, the teacher schedule's lesson dialog offers
+For a confirmed saved-card lesson, the teacher schedule's lesson details offer
 a `No-show` tick beside `Already paid` (its accessible name `Mark no-show`)
 from the scheduled start until **the scheduled end** (`NO_SHOW_WINDOW_HOURS = 0`
 in `policy.mjs`). So Inês marks a no-show while the lesson is on, typically a few
@@ -2130,8 +2132,8 @@ the public `/availability` keeps student rules even for a teacher's own booking.
 `settings.slot_interval_minutes` is **15**: within her hours a lesson can start
 on any quarter hour, so the next lesson can begin as soon as the free 15 minutes
 end. Inês's schedule keeps half-hour rows; a lesson at :15 or :45 sits at its
-exact time there, and the exact-time editor sets quarter-hour first and last
-starts.
+exact time there, and `Set exact hours` sets each window's start and finish on
+a quarter hour, or typed to the minute.
 
 Blocked exceptions are real spans of time, so a lesson is withheld when it would
 **overlap** one rather than only when it starts inside it — which correctly
@@ -2509,7 +2511,7 @@ token.
   (`You put a lesson back — …`) goes only without Google Calendar. A lesson
   put back inside the reminder window counts that email as its reminder.
 - **Where she finds it.** `Put it back` sits beside `Lesson cancelled…` on her
-  schedule right after a single cancel, in the lesson's dialog while it is
+  schedule right after a single cancel, in the lesson's details while it is
   cancelled, and at the end of its row in the student's `Past & cancelled`
   (beside `Record refund` when that is offered too). `canPutBack` in
   `src/lib/admin-api.ts` mirrors the Worker's rule; the Worker decides. The
@@ -2637,7 +2639,7 @@ card lesson.
   lesson off the card; unticked, it is paid to her directly again. Cancelled
   with notice and booked again, the new lesson is paid to her directly until
   it is put on a card again.
-- **Who is told.** Inês sees `Card saved` on the student's row; it is not a
+- **Who is told.** Inês sees `Card saved` in the student's profile; it is not a
   Needs you notice, since it asks nothing of her (12 November 2026, Dan). One
   already paid by hand is ticked `Already paid`. The student gets no separate
   email (there is none for a saved card); the page says the card is saved, and
@@ -2762,8 +2764,8 @@ single confirmation; the response explains that the remaining run was not added.
 
 **Where a student adds a code.** Only under *Edit details*, as the last row of
 the list: `Code from Inês`, reading `Add a code`, with a pencil like every other
-detail (10 December 2026; until then a `Have a code from Inês?` disclosure
-under the list). Booking and lesson-length changes use the
+detail (10 December 2026), until both lengths have a price. Booking and
+lesson-length changes use the
 account's prices automatically and offer no code field; each length choice
 carries its price (`60 mins · €20`). The profile lists the student's prices
 only once there is one, so a student without a code sees
@@ -3109,7 +3111,7 @@ permission. The Google sign-in client is separate.
 4. Set `GOOGLE_CALENDAR_ENABLED` to `1` only after setup, and release Worker
    before frontend. Use the isolated staging Worker/database for live proof,
    with its own callback/client grant and dry-run emails.
-5. Inês signs into `/schedule/`, selects **Profile → Google Meet → Connect Google Meet**,
+5. Inês signs into `/schedule/`, selects **Settings → Google Meet → Connect Google Meet**,
    chooses her matching Google account and grants permission. The callback
    checks signed identity, teacher role, session version/revocation, expiring
    single-use state and PKCE. The shared admin token cannot start OAuth.
@@ -3128,8 +3130,8 @@ link still pending logs `meeting_pending` with what Google reports (`none`,
 arrive, that log line names the cause. Google itself emails no one: events
 carry no attendees and are written with `sendUpdates=none`.
 
-Expired or revoked Google permission shows **Needs reconnecting** on her Google
-Profile tab and `Google Meet needs reconnecting` in Needs you; **Profile → Google Meet →
+Expired or revoked Google permission shows **Needs reconnecting** in her
+Settings and `Google Meet needs reconnecting` in Needs you; **Settings → Google Meet →
 Reconnect Google Meet** restores it.
 Reconnection reuses the stored calendar and event identities. If the first
 calendar-create response is lost, the persisted creation-attempt flag prevents
@@ -3179,8 +3181,8 @@ account before a card is saved.
 
 While she ticks, the invite panel on Students says what is owed now apart from
 what agreeing would also do, so she does not send a link whose reach she cannot
-see: `Owed now` is the ticked total, charged once they
-agree; `Future lessons` are not owed yet, and are the lessons she added, still
+see: the ticked total, charged once they
+agree, then what is not owed yet: the lessons she added, still
 to come, with nothing settled on them (confirmed, `not_required`, not paid by
 hand, not already charging), which agreeing puts on their card, charged at the
 end of each lesson (each weekly run once, as its usual day and time, its price
@@ -3267,11 +3269,12 @@ sending. From the invite on Students it adds `If you agree, your future
 lessons are then charged to your card at the end of each lesson.` Confirm any direct payment with Inês first and record it as
 **Already paid** instead of requesting another payment.
 
-The student signs in (`Sign in to pay for your lessons. No password
-needed.`), reviews the lessons (one time tile each, then their total) and
-three short lines (when they are charged, future payments, and fees), ticks
+The student signs in (`Sign in to pay for your lessons.`), reviews the lessons
+(one time tile each, then their total) and three short lines (when future
+lessons are charged, what is free to change, and fees), ticks
 **I authorise card payments for these and future lessons**, then presses
-**Authorise payments**. **Terms & privacy** sits inside that agreement area
+**Authorise payments**, or **Agree & confirm payments** without a saved card.
+**Terms & privacy** sits inside that agreement area
 and opens without ticking it. A saved card needs permission only; a missing
 card opens Stripe setup. Approval includes only the lessons named, never an
 unseen backlog; future teacher-added lessons and recurring lessons then use

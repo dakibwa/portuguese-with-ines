@@ -167,7 +167,7 @@ try {
           await panel.getByRole("button", { name: "Continue with Google", exact: true }).click();
         } else {
           if (action === "register") {
-            await panel.getByRole("tab", { name: "Create an account", exact: true }).click();
+            await panel.getByRole("tab", { name: "Create account", exact: true }).click();
             // Only someone signing in has a password to forget.
             await expect(panel.getByRole("button", { name: "Forgot password", exact: true })).toHaveCount(0);
             await panel.getByLabel("Your name", { exact: true }).fill(student.name);
@@ -291,7 +291,7 @@ try {
         await panel.getByRole("button", { name: "Sign in", exact: true }).click();
         await started.promise;
         if (action === "register") {
-          await panel.getByRole("tab", { name: "Create an account", exact: true }).click();
+          await panel.getByRole("tab", { name: "Create account", exact: true }).click();
           await expect(panel.getByRole("button", { name: "Create my account", exact: true })).toBeEnabled();
         } else if (action === "replacement") {
           await replaceSession(state.page);
@@ -304,7 +304,7 @@ try {
         waiting.resolve(); await response;
         await state.settle();
         if (action === "register") {
-          await expect(panel.getByRole("tab", { name: "Create an account", exact: true })).toHaveAttribute("aria-selected", "true");
+          await expect(panel.getByRole("tab", { name: "Create account", exact: true })).toHaveAttribute("aria-selected", "true");
           await expect(panel.getByRole("alert")).toHaveCount(0);
         } else if (action === "replacement") await expect(state.page.locator(".account-menu__name").first()).toHaveText(replacementStudent.name);
         assert.equal(await state.page.evaluate(() => localStorage.getItem("ines-student-session")), action === "replacement" ? replacementSession : null);
@@ -372,7 +372,7 @@ try {
           await expect.poll(() => scripts).toBe(1);
           await state.settle();
           await expect(panel.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
-          await panel.getByRole("tab", { name: "Create an account", exact: true }).click();
+          await panel.getByRole("tab", { name: "Create account", exact: true }).click();
           await panel.getByRole("button", { name: "Continue with Google", exact: true }).click();
           await expect(state.page.locator(".account-menu__name").first()).toHaveText(student.name);
           assert.equal(scripts, 2);
@@ -444,8 +444,8 @@ try {
       } finally { waiting.resolve(); await state.context.close(); }
     }
 
-    // Reset links discard their token from the address bar, validate matching
-    // passwords locally, and preserve a usable retry after a server refusal.
+    // With no link the page offers to email one. A link's token leaves the address
+    // bar, the two passwords must match, and a server refusal can be retried.
     {
       let reject = true;
       const state = await fixture(width, async path => path === "/auth/reset"
@@ -453,7 +453,7 @@ try {
           : { json: { student, session: "isolated-reset-session" } } : null);
       try {
         await state.page.goto(`${base}/reset-password/`, { waitUntil: "domcontentloaded" });
-        await expect(state.page.getByRole("button", { name: "Save my new password", exact: true })).toBeDisabled();
+        await expect(state.page.locator(".auth-panel [type=submit]")).toHaveText("Email me a reset link");
         await expect(state.page.locator(".booking-alert")).toContainText("link from your reset email");
         // Complete this document's prefetches before another full navigation;
         // WebKit reports their cancellation as errors on the next document.

@@ -43,7 +43,7 @@ for (const width of [390, 1440]) {
   await signedOut.route("**/lesson-types", (route) => route.fulfill({ json: { lessonTypes: [{ id: "single", name: "Single lesson", duration_minutes: 60, price_cents: 2500 }], postpay: true } }));
   await signedOut.route("**/availability?**", (route) => route.fulfill({ json: { slotsByDate: {}, horizonDays: 56 } }));
   await signedOut.goto(`${base}/book/?manage=manage-upcoming`, { waitUntil: "domcontentloaded" });
-  await signedOut.getByRole("button", { name: "Move lesson", exact: true }).first().click();
+  await signedOut.getByRole("button", { name: "Change lesson", exact: true }).first().click();
   await signedOut.getByRole("heading", { name: "Change your lesson" }).waitFor();
   assert.equal(await signedOut.locator("#booking-lessons-sign-in").count(), 0, "A manage link must not ask for an account to change its lesson");
   await signedOut.close();

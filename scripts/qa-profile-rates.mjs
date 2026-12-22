@@ -98,7 +98,7 @@ try {
     // Sign-up is not the place for a code: only some students have one, and a
     // field there would suggest most people should.
     const signedOut = await open(width, { session: false });
-    await signedOut.page.getByRole("tab", { name: "Create an account", exact: true }).click();
+    await signedOut.page.getByRole("tab", { name: "Create account", exact: true }).click();
     const signUp = signedOut.page.locator(".auth-panel__form");
     await signUp.getByLabel("Your name").waitFor();
     assert.equal(await signUp.getByLabel(/code/i).count(), 0, `Sign-up has no code field at ${width}px`);
@@ -180,21 +180,21 @@ try {
 
     // What was saved here prices the next weekly booking, without a reload and
     // without the code being typed again at the confirmation.
-    await chooseFromMenu(page, "Done editing");
+    await chooseFromMenu(page, "Your lessons");
     await page.getByRole("button", { name: /^Book a (new )?lesson$/ }).first().click();
     await page.getByRole("radio", { name: "Weekly", exact: true }).check();
     await page.locator('button[data-date-key="2026-09-14"]').click();
     const part = page.locator('.time-picker__parts input[value="early"]');
     if (await part.count()) await part.check();
     await page.getByRole("button", { name: "10:00", exact: true }).click();
-    await page.locator("#booking-confirmation-stage").waitFor();
-    // The saved rate is the price in the length choice itself, said once.
-    const confirmStage = page.locator("#booking-confirmation-stage");
-    await expect(confirmStage.getByRole("radio", { name: "60-minute lesson · €15", exact: true })).toBeChecked();
+    // The saved rate is the price on the lesson's row, and in the length choice it opens.
+    await expect(page.getByLabel("Your lesson", { exact: true })).toContainText("60 mins · Online · €15 each");
+    await page.getByRole("button", { name: "Change lesson, place or length", exact: true }).click();
+    await expect(page.getByRole("radio", { name: "60-minute lesson · €15", exact: true })).toBeChecked();
     await expect(page.getByLabel(/your code/i)).toHaveCount(0);
     await expect(page.getByText(/Have a code|Add a code|Apply and save rate/)).toHaveCount(0);
     await page.getByRole("radio", { name: /^90-minute lesson/ }).check();
-    await expect(confirmStage.getByRole("radio", { name: "90-minute lesson · €27", exact: true })).toBeChecked();
+    await expect(page.getByRole("radio", { name: "90-minute lesson · €27", exact: true })).toBeChecked();
     await expect(page.getByLabel(/your code/i)).toHaveCount(0);
     assert.ok(await noOverflow(page), `Confirmation fits at ${width}px`);
 
@@ -215,7 +215,7 @@ try {
       }, headers: cors
     }));
     await page.goto(`${base}/book/?manage=profile-rate-lesson`, { waitUntil: "domcontentloaded" });
-    await page.getByRole("dialog", { name: "Manage this lesson", exact: true }).getByRole("button", { name: "Move lesson", exact: true }).click();
+    await page.getByRole("dialog", { name: "Manage this lesson", exact: true }).getByRole("button", { name: "Change lesson", exact: true }).click();
     const change = page.getByRole("dialog", { name: "Change your lesson", exact: true });
     // Each length carries its price: the lesson's own, then their price for 90.
     await expect(change.getByRole("radio", { name: "60-minute lesson · €18", exact: true })).toBeChecked();

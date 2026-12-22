@@ -144,15 +144,15 @@ try {
         await expect(join).toHaveAttribute("target", "_blank");
       }
       if (booking.reference === "PORTO") {
-        // Cancelled with notice to spare, its time still free: Book again puts
-        // it back in the same dialog, and the page then holds the new lesson's link.
+        // Cancelled with notice to spare, its time still free: Book again puts it back in the same dialog, under the new lesson's link.
         await dialog.getByRole("button", { name: "Cancel lesson", exact: true }).click();
         await dialog.getByRole("button", { name: "Yes, cancel it", exact: true }).click();
         await expect(dialog.locator(".booking-outcome")).toContainText("cancelled");
+        await expect(dialog.locator(".lesson-calendar__status")).toHaveText("Cancelled");
         await expect(dialog.locator(".booking-payment-facts")).toHaveText(["Same time, €25Paid to Inês directly"]);
         await dialog.getByRole("button", { name: "Book again", exact: true }).click();
         await expect(dialog.locator(".booking-outcome")).toHaveText("Your lesson is booked again. We’ve emailed you and updated your calendar.");
-        await expect(dialog.locator(".lesson-calendar__status")).toHaveText("Booked");
+        await expect(dialog.locator(".lesson-calendar__status")).toHaveCount(0);
         assert.equal(new URL(page.url()).searchParams.get("manage"), "REBOOKED");
       }
       if (booking.reference === "CARD") {
@@ -189,7 +189,7 @@ try {
         // booking snapshot must not put the lesson back on the original date.
         await page.clock.runFor(3500);
         await oldPollStarted.promise;
-        await dialog.getByRole("button", { name: "Move lesson", exact: true }).click();
+        await dialog.getByRole("button", { name: "Change lesson", exact: true }).click();
         const change = page.getByRole("dialog", { name: "Change your lesson", exact: true });
         await change.locator('button[data-date-key="2026-09-18"]').click();
         await change.getByRole("button", { name: "15:00", exact: true }).click();

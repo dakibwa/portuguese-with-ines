@@ -397,7 +397,7 @@ try {
     await markRow.getByRole("button", { name: "Change splat", exact: true }).click();
     await markRow.getByRole("button", { name: "Bloom", exact: true }).click();
     await expect(markRow.locator(".my-lessons__fact-value img")).toHaveAttribute("src", "/visuals/v2-splats/built-around-you-splat-v2.svg");
-    await chooseFromMenu(saved.page, "Done editing");
+    await chooseFromMenu(saved.page, "Your lessons");
     await expect(saved.page.locator(".card-added")).toHaveCount(0);
     await expect(saved.page.locator(".card-prompt")).toBeVisible();
     // Card first (2 November 2026, Dan): it is a page of its own, the lessons

@@ -757,6 +757,7 @@ await accountPage.route("**/me/recurring-rates", (route) => route.fulfill({
 }));
 await accountPage.route("**/me/expressions", route => route.fulfill({ json: { expression: null, canPick: false, hasPublished: false, shuffleLabels: [] } }));
 await accountPage.route("**/me/homework", route => route.fulfill({ json: { homework: [] } }));
+await accountPage.route("**/auth/logout", route => route.fulfill({ json: { ok: true } }));
 await accountPage.route("**/me", async (route) => {
   accountRequestMethods.push(route.request().method());
   if (route.request().method() === "OPTIONS") {
@@ -1106,16 +1107,12 @@ const initialAccountActionLabels = (await initialAccountMenu.getByRole("button")
 );
 // Past lessons and their homework live on Your lessons, beneath the calendar,
 // so there are two places (9 November 2026, Dan: one simple schedule).
-if (
-  initialAccountActionLabels.length !== 2 ||
-  !initialAccountActionLabels[0]?.startsWith("Your lessons") ||
-  initialAccountActionLabels[1] !== "Edit details"
-) {
+if (initialAccountActionLabels.join() !== "Your lessons,Edit details") {
   throw new Error(`A wide card's places should be Your lessons and Edit details, Sign out being in Your details: ${JSON.stringify(initialAccountActionLabels)}.`);
 }
 // One schedule: the lessons that have happened sit beneath the calendar of
-// those to come, on the same card, each a row of two lines with its state at
-// the end of the first.
+// those to come, on the same card. One with nothing to press is a single line,
+// its state at the end, with how long and where kept for screen readers.
 const pastLessons = accountPage.locator("#lesson-calendar #account-past-lessons");
 await pastLessons.waitFor({ state: "visible" });
 const cancelledPastLesson = pastLessons.locator(".past-lesson.is-cancelled");
@@ -1124,7 +1121,7 @@ const cancelledPastRow = await cancelledPastLesson.evaluate((row) => {
   const when = first?.querySelector(".past-lesson__when")?.getBoundingClientRect();
   const status = first?.querySelector(".past-lesson__status")?.getBoundingClientRect();
   return {
-    lines: row.querySelectorAll(".past-lesson__line").length,
+    height: row.getBoundingClientRect().height,
     status: first?.querySelector(".past-lesson__status")?.textContent?.trim() ?? "",
     facts: second?.textContent?.trim() ?? "",
     beside: Boolean(when && status && status.left > when.right && Math.abs((when.top + when.bottom) / 2 - (status.top + status.bottom) / 2) < 8),
@@ -1134,16 +1131,16 @@ const cancelledPastRow = await cancelledPastLesson.evaluate((row) => {
 if (
   (await pastLessons.getByRole("heading", { name: "Past lessons", exact: true }).count()) !== 1 ||
   (await cancelledPastLesson.count()) !== 1 ||
-  cancelledPastRow.lines !== 2 ||
+  cancelledPastRow.height > 48 ||
   cancelledPastRow.status !== "Cancelled" ||
   cancelledPastRow.facts !== "60 mins · Online" ||
   !cancelledPastRow.beside ||
   cancelledPastRow.buttons
 ) {
-  throw new Error(`Past lessons should sit beneath the calendar on Your lessons, a cancelled one in two lines with Cancelled beside its date and no action: ${JSON.stringify(cancelledPastRow)}.`);
+  throw new Error(`Past lessons should sit beneath the calendar on Your lessons, a cancelled one in one line with Cancelled beside its date and no action: ${JSON.stringify(cancelledPastRow)}.`);
 }
 // Choosing the card already open keeps it open.
-await chooseAccountAction(/^Your lessons/);
+await chooseAccountAction("Your lessons");
 await accountPage.locator("#upcoming-lessons-heading").waitFor({ state: "visible" });
 await chooseAccountAction("Edit details");
 await accountPanel.locator(".my-lessons__details").waitFor({ state: "visible" });
@@ -1163,7 +1160,7 @@ if (
 ) {
   throw new Error(`Your details should list the splat, name, email, NIF and code, each with its action, and Sign out: ${JSON.stringify(desktopDetailRows)}.`);
 }
-await chooseAccountAction("Done editing");
+await chooseAccountAction("Your lessons");
 await accountPanel.locator(".my-lessons__details").waitFor({ state: "detached" });
 
 await accountPage.locator("#upcoming-lessons-heading").waitFor({ state: "visible" });
@@ -1190,10 +1187,6 @@ if ((await lessonsAccountMenu.getByRole("button").count()) !== (accountMenuFolde
 }
 if (accountMenuFolded) await accountMenuButton.click();
 
-const laterLessonsToggle = accountActions.getByRole("button", { name: /^Your lessons/ });
-if (!/3\s*upcoming$/i.test((await laterLessonsToggle.innerText()).trim())) {
-  throw new Error("The Your lessons badge should count each repeating schedule once, plus each one-off lesson.");
-}
 await accountPage.locator("#upcoming-lessons-heading").waitFor({ state: "visible" });
 await waitForOrientation(accountPage);
 // Every booked lesson lives on this calendar: a day shows its times, weekly
@@ -1279,10 +1272,9 @@ try {
   const dialogText = (await accountPage.locator(".lesson-manage-dialog").innerText().catch(() => "missing dialog")).replace(/\s+/g, " ").trim();
   throw new Error(`A booked calendar day did not open its lesson. Dialog: ${dialogText}`);
 }
-await upcomingManageDialog.getByText("Weekly lesson", { exact: true }).waitFor();
 await upcomingManageDialog.getByText("60 mins · Online · €25", { exact: true }).waitFor();
-await upcomingManageDialog.locator(".lesson-manage-dialog__series").waitFor();
-await upcomingManageDialog.getByRole("button", { name: "Move lesson", exact: true }).waitFor();
+await upcomingManageDialog.locator(".lesson-manage-dialog__series").getByText("Mondays at 18:00 Porto time", { exact: true }).waitFor();
+await upcomingManageDialog.getByRole("button", { name: "Change lesson", exact: true }).waitFor();
 await upcomingManageDialog.getByRole("button", { name: "Cancel lesson", exact: true }).waitFor();
 if (await accountPage.locator("#lesson-calendar.unified-calendar--managed-overlay").count()) {
   throw new Error("Opening a lesson should not rearrange the calendar into its change layout.");
@@ -1328,19 +1320,6 @@ if ((await calendarRangeLabel.textContent()) !== firstCalendarRange) {
   throw new Error("Earlier weeks should return to the first four weeks.");
 }
 
-const calendarHint = accountPage.getByRole("button", { name: "How your lesson calendar works", exact: true });
-const calendarTip = accountPage.locator("#upcoming-lessons-tip");
-if (
-  ((await calendarTip.textContent()) ?? "").trim() !==
-  "Choose a booked lesson to see its details, change it or cancel it. Choose any other day to book a lesson then."
-) {
-  throw new Error("The question mark should explain how the lessons calendar works.");
-}
-await calendarHint.focus();
-await calendarTip.waitFor({ state: "visible" });
-await accountPage.locator(".lesson-overview__book").focus();
-await accountPage.mouse.move(1, 1);
-await calendarTip.waitFor({ state: "hidden" });
 if ((await accountPage.locator("#lesson-calendar .calendar-week").count()) !== 4) {
   throw new Error("The lessons calendar should show four weeks at a time.");
 }
@@ -1362,7 +1341,7 @@ const promptLessons = dayLessonsPrompt.locator(".calendar-booking-prompt__lesson
 const promptLessonDetails = await promptLessons.evaluateAll((buttons) =>
   buttons.map((button) => ({
     title: button.querySelector("strong")?.textContent?.trim() ?? "",
-    detail: button.querySelector("small")?.textContent?.trim() ?? ""
+    detail: button.querySelector("small")?.textContent?.replace(/\s+/g, " ").trim() ?? ""
   }))
 );
 // Titles lead with the lesson's time.
@@ -1382,7 +1361,6 @@ await dayLessonsPrompt.waitFor({ state: "detached" });
 const desktopManagePanel = accountPage.locator("#lesson-calendar .unified-calendar__panel");
 const desktopManageDialog = accountPage.getByRole("dialog", { name: "Manage this lesson", exact: true });
 await desktopManageDialog.waitFor({ state: "visible" });
-await desktopManageDialog.locator(".lesson-calendar__status").waitFor();
 await desktopManageDialog.locator(".lesson-manage-dialog__series").waitFor();
 await waitForOrientation(accountPage);
 const desktopManageControls = await desktopManageDialog.evaluate((dialog) => {
@@ -1413,12 +1391,12 @@ await desktopManageDialog.getByRole("button", { name: "Cancel lesson", exact: tr
 await accountPage.getByRole("dialog", { name: "Cancel this lesson?", exact: true }).waitFor();
 await accountPage.getByRole("button", { name: "Keep lesson", exact: true }).click();
 await desktopManageDialog.waitFor({ state: "visible" });
-await desktopManageDialog.getByRole("button", { name: "Move lesson", exact: true }).evaluate((button) => {
+await desktopManageDialog.getByRole("button", { name: "Change lesson", exact: true }).evaluate((button) => {
   button.addEventListener("click", () => {
     document.documentElement.dataset.qaDesktopChangeScrollBefore = String(window.scrollY);
   }, { capture: true, once: true });
 });
-await desktopManageDialog.getByRole("button", { name: "Move lesson", exact: true }).click();
+await desktopManageDialog.getByRole("button", { name: "Change lesson", exact: true }).click();
 const desktopChangeDialog = accountPage.getByRole("dialog", { name: "Change your lesson", exact: true });
 await desktopChangeDialog.waitFor({ state: "visible" });
 await desktopChangeDialog.getByRole("heading", { name: "Change your lesson", exact: true }).waitFor();
@@ -1450,9 +1428,9 @@ if (
 ) {
   throw new Error(`Changing a lesson should open over the page, in view, without moving it: ${JSON.stringify(desktopChangeLayout)}.`);
 }
-await desktopManagePanel.getByRole("button", { name: "Keep current time", exact: true }).click();
+await desktopManagePanel.getByRole("button", { name: "Back", exact: true }).click();
 await desktopManageDialog.waitFor({ state: "visible" });
-await desktopManageDialog.getByRole("button", { name: "Move lesson", exact: true }).click();
+await desktopManageDialog.getByRole("button", { name: "Change lesson", exact: true }).click();
 await desktopChangeDialog.waitFor({ state: "visible" });
 await ninetyMinuteChoice.check();
 await desktopManagePanel.getByRole("radio", { name: "In Porto", exact: true }).check();
@@ -1527,7 +1505,7 @@ if (
 await accountMenuButton.click();
 await accountPanel.locator("#account-menu").waitFor({ state: "hidden" });
 // On a phone the past lessons follow the calendar on the same card, a
-// cancelled one still two lines with Cancelled beside its date.
+// cancelled one still one line with Cancelled beside its date.
 const mobilePastLessons = accountPage.locator("#lesson-calendar #account-past-lessons");
 await mobilePastLessons.scrollIntoViewIfNeeded();
 const mobilePastLessonsLayout = await accountPage.evaluate(() => {
@@ -1555,15 +1533,9 @@ if (mobileDetailsLayout.scrollWidth > mobileDetailsLayout.clientWidth + 1) {
   throw new Error(`The embedded account editor overflows on a phone: ${JSON.stringify(mobileDetailsLayout)}.`);
 }
 await accountMenuButton.click();
-await accountPanel.getByRole("button", { name: "Done editing", exact: true }).click();
+await accountPanel.getByRole("button", { name: "Your lessons", exact: true }).click();
 await accountPanel.locator(".my-lessons__details").waitFor({ state: "detached" });
 await accountPage.locator("#upcoming-lessons-heading").waitFor({ state: "visible" });
-await waitForOrientation(accountPage);
-await calendarHint.focus();
-await calendarTip.waitFor({ state: "visible" });
-await accountMenuButton.focus();
-await accountPage.mouse.move(1, 1);
-await calendarTip.waitFor({ state: "hidden" });
 await waitForOrientation(accountPage);
 const mobileLaterLessonsLayout = await accountPage.evaluate(() => ({
   clientWidth: document.documentElement.clientWidth,
@@ -1573,7 +1545,7 @@ if (mobileLaterLessonsLayout.scrollWidth > mobileLaterLessonsLayout.clientWidth 
   throw new Error(`The lessons calendar overflows on a phone: ${JSON.stringify(mobileLaterLessonsLayout)}.`);
 }
 await accountMenuButton.click();
-await accountPanel.getByRole("button", { name: /^Your lessons/ }).first().click();
+await accountPanel.getByRole("button", { name: "Your lessons", exact: true }).click();
 await accountPage.locator("#upcoming-lessons-heading").waitFor({ state: "visible" });
 const mobileAccountLayout = await accountPage.evaluate(() => {
   const calendar = document.querySelector("#lesson-calendar .unified-calendar__grid");
@@ -1672,7 +1644,7 @@ await accountPage.emulateMedia({ reducedMotion: "reduce" });
 const mobileManagePanel = accountPage.locator("#lesson-calendar .unified-calendar__panel");
 const mobileManageDialog = accountPage.getByRole("dialog", { name: "Manage this lesson", exact: true });
 await mobileManageDialog.waitFor({ state: "visible" });
-await mobileManageDialog.locator(".lesson-calendar__status").waitFor();
+await mobileManageDialog.locator(".lesson-manage-dialog__series").waitFor();
 await waitForOrientation(accountPage);
 const mobileManagedPlacement = await accountPage.evaluate(() => {
   const dialog = document.querySelector(".lesson-manage-dialog")?.getBoundingClientRect();
@@ -1715,12 +1687,12 @@ if (
 await mobileManageDialog.getByRole("button", { name: "Cancel lesson", exact: true }).click();
 await accountPage.getByRole("dialog", { name: "Cancel this lesson?", exact: true }).waitFor();
 await accountPage.getByRole("button", { name: "Keep lesson", exact: true }).click();
-await mobileManageDialog.getByRole("button", { name: "Move lesson", exact: true }).evaluate((button) => {
+await mobileManageDialog.getByRole("button", { name: "Change lesson", exact: true }).evaluate((button) => {
   button.addEventListener("click", () => {
     document.documentElement.dataset.qaMobileChangeScrollBefore = String(window.scrollY);
   }, { capture: true, once: true });
 });
-await mobileManageDialog.getByRole("button", { name: "Move lesson", exact: true }).click();
+await mobileManageDialog.getByRole("button", { name: "Change lesson", exact: true }).click();
 const mobileChangeDialog = accountPage.getByRole("dialog", { name: "Change your lesson", exact: true });
 await mobileChangeDialog.waitFor({ state: "visible" });
 await mobileChangeDialog.getByRole("heading", { name: "Change your lesson", exact: true }).waitFor();
@@ -1753,7 +1725,7 @@ if (
 ) {
   throw new Error(`Mobile lesson changing should remain above the dimmed page: ${JSON.stringify(mobileChangeLayout)}.`);
 }
-await mobileManagePanel.getByRole("button", { name: "Keep current time", exact: true }).click();
+await mobileManagePanel.getByRole("button", { name: "Back", exact: true }).click();
 await mobileManageDialog.waitFor({ state: "visible" });
 await mobileManageDialog.getByRole("button", { name: "Close lesson management", exact: true }).click();
 await accountPage.locator("#upcoming-lessons-heading").waitFor({ state: "visible" });
@@ -1807,13 +1779,16 @@ if ((await accountPage.locator(".booking-confirmation-stage li.booking-skipped")
   throw new Error("Recurring confirmation should list the exact clashing week before booking.");
 }
 previewHasClash = false;
-// The confirmation keeps the same choices above the lesson, changed in place.
+// The confirmation folds the same choices into one row above the lesson, which
+// opens them in its place.
 const reviewBar = accountPage.locator("#booking-confirmation-stage .booking-bar");
+const openLessonChoices = accountPage.getByRole("button", { name: "Change lesson, place or length", exact: true });
+await openLessonChoices.click();
 if (
   (await reviewBar.locator(".segmented").count()) !== 4 ||
-  (await accountPage.locator(".booking-confirmation-stage .booking-selection-summary").count()) !== 1
+  (await accountPage.locator('.booking-confirmation-stage [aria-label="Selected lesson"]').count()) !== 1
 ) {
-  throw new Error("Weekly confirmation should keep its choices in the bar above one lesson row.");
+  throw new Error("Weekly confirmation should open its choices in the bar above one lesson row.");
 }
 const sixWeekPreview = accountPage.waitForRequest(
   (request) => request.url().includes("/bookings/series/preview") && request.method() === "POST" && request.postDataJSON()?.weeks === 6
@@ -1848,35 +1823,27 @@ if (
 }
 const changeLessonTime = accountPage.getByRole("button", { name: "Change date or time", exact: true });
 await changeLessonTime.click();
-// On a phone a chosen day's times take the calendar's place; its date and the
-// way back to the calendar head the times.
-const changeDate = accountPage.getByRole("button", { name: "Change date", exact: true });
-await changeDate.waitFor({ state: "visible" });
-await changeDate.click();
-await accountPage.locator("#lesson-calendar .calendar-week").first().waitFor({ state: "visible" });
-const freeDay = accountPage.getByRole("button", { name: /5 times free/ }).first();
-await freeDay.waitFor({ state: "visible" });
-await freeDay.click();
-await changeDate.waitFor({ state: "visible" });
+// The four weeks stay with the chosen day's times, above them on a phone, so
+// another day is one press.
+const dayTimes = accountPage.locator("#lesson-calendar .slot-grid");
+await dayTimes.waitFor({ state: "visible" });
+await accountPage.getByRole("button", { name: /5 times free/ }).first().click();
+await dayTimes.waitFor({ state: "visible" });
 const selectedDateHeadLayout = await accountPage.locator("#booking-next-step .unified-calendar__panel-head").evaluate((head) => {
   const rectangle = head.getBoundingClientRect();
-  const action = head.querySelector(".unified-calendar__change-date")?.getBoundingClientRect();
   const date = head.querySelector("h3")?.getBoundingClientRect();
   return {
-    actionRight: action?.right ?? 0,
     dateHeight: date?.height ?? 0,
     eyebrows: head.parentElement?.querySelectorAll(":scope > .eyebrow").length ?? -1,
-    headRight: rectangle.right,
     height: rectangle.height
   };
 });
 if (
   selectedDateHeadLayout.height > 60 ||
   selectedDateHeadLayout.dateHeight > 32 ||
-  selectedDateHeadLayout.eyebrows !== 0 ||
-  selectedDateHeadLayout.headRight - selectedDateHeadLayout.actionRight > 18
+  selectedDateHeadLayout.eyebrows !== 0
 ) {
-  throw new Error(`The chosen date should share one row with Change, with no eyebrow above: ${JSON.stringify(selectedDateHeadLayout)}.`);
+  throw new Error(`The chosen date should head its times on one row, with no eyebrow above: ${JSON.stringify(selectedDateHeadLayout)}.`);
 }
 await waitForOrientation(accountPage);
 await accountPage.waitForFunction(
@@ -1962,17 +1929,12 @@ if (
 }
 await waitForOrientation(accountPage);
 
-await changeDate.click();
-await accountPage.locator("#lesson-calendar .calendar-week").first().waitFor({ state: "visible" });
 if (
   (await accountPage.locator("#lesson-calendar .calendar-week").count()) !== 4 ||
-  !(await accountPage.locator(`#lesson-calendar [data-date-key="${qaFreeDate}"]`).count())
+  !(await accountPage.locator(`#lesson-calendar [data-date-key="${qaFreeDate}"][aria-pressed="true"]`).isVisible())
 ) {
-  throw new Error("Change date should restore the four weeks that held the chosen date.");
+  throw new Error("Choosing a day should keep the four weeks that hold it, the day marked.");
 }
-await accountPage.getByRole("button", { name: /5 times free/ }).first().click();
-await changeDate.waitFor({ state: "visible" });
-await waitForOrientation(accountPage);
 
 await accountPage
   .locator("#lesson-calendar .unified-calendar__availability .slot-grid button")
@@ -1999,8 +1961,8 @@ if (await accountMenuButton.count()) {
 if (await accountPage.locator("#lesson-calendar").count()) {
   throw new Error("Choosing a time should collapse the calendar before the confirmation step.");
 }
-if ((await accountPage.locator(".booking-bar").count()) !== 1) {
-  throw new Error("The confirmation should carry the one choices bar, not a second copy.");
+if (await accountPage.locator(".booking-bar").count()) {
+  throw new Error("The confirmation should start with its choices folded into one row.");
 }
 if (confirmOrientation.top >= confirmOrientation.viewportHeight || confirmOrientation.bottom <= 0) {
   throw new Error("Choosing a time did not bring the unified booking review into the mobile viewport.");
@@ -2010,23 +1972,26 @@ await accountPage.setViewportSize({ width: 1440, height: 1000 });
 const desktopConfirmationLayout = await accountPage.locator("#booking-confirmation-stage").evaluate((stage) => {
   const summary = stage.querySelector(".booking-confirmation-summary")?.getBoundingClientRect();
   const main = stage.querySelector(".booking-confirmation-main")?.getBoundingClientRect();
-  const cards = [...stage.querySelectorAll(".booking-selection-summary")].map((card) => card.getBoundingClientRect());
+  const rows = [...stage.querySelectorAll('[aria-label="Your lesson"], [aria-label="Selected lesson"]')];
   return {
-    cardWidths: cards.map((card) => card.width),
     clientWidth: document.documentElement.clientWidth,
+    // A column too narrow for the full date shows its short form instead.
+    dateInFull: getComputedStyle(stage.querySelector('[aria-label="Selected lesson"] .when-short')).display === "none",
+    rowsFit: rows.length === 2 && rows.every((row) => row.scrollWidth <= row.clientWidth),
     scrollWidth: document.documentElement.scrollWidth,
     sideBySide: Boolean(summary && main && main.left >= summary.right && Math.abs(main.top - summary.top) < 2)
   };
 });
 if (
   desktopConfirmationLayout.scrollWidth !== desktopConfirmationLayout.clientWidth ||
-  desktopConfirmationLayout.cardWidths.some((width) => width < 600) ||
+  !desktopConfirmationLayout.dateInFull ||
+  !desktopConfirmationLayout.rowsFit ||
   !desktopConfirmationLayout.sideBySide
 ) {
   throw new Error(`The desktop confirmation should set the lesson beside the details without overflow: ${JSON.stringify(desktopConfirmationLayout)}.`);
 }
 await accountPage.setViewportSize({ width: 390, height: 844 });
-const confirmationChoices = accountPage.locator(".booking-confirmation-stage .booking-selection-summary");
+const confirmationChoices = accountPage.locator('.booking-confirmation-stage [aria-label="Selected lesson"]');
 if ((await confirmationChoices.count()) !== 1) {
   throw new Error(`One-off confirmation should show one editable lesson row; found ${await confirmationChoices.count()}.`);
 }
@@ -2036,13 +2001,14 @@ if (await accountPage.locator(".booking-recap").count()) {
 const selectedLessonTitle = await accountPage
   .locator('.booking-confirmation-stage [aria-label="Selected lesson"] strong')
   .innerText();
-if (!selectedLessonTitle.includes("2026")) {
+if (!selectedLessonTitle.includes(String(qaFreeStart.getUTCFullYear()))) {
   throw new Error(`The selected date should remain visible in the unified review: ${selectedLessonTitle}.`);
 }
 
 if (await accountPage.locator(".booking-location-choice").count()) {
   throw new Error("Confirmation should not repeat the location selector beneath the recap.");
 }
+await openLessonChoices.click();
 await reviewBar.getByRole("radio", { name: "In Porto", exact: true }).check();
 await confirmHeading.waitFor();
 if (!(await reviewBar.getByRole("radio", { name: "In Porto", exact: true }).isChecked())) {
@@ -2062,7 +2028,6 @@ if ((await accountPage.locator('.booking-confirmation-stage [aria-label="Selecte
   throw new Error("Changing the length should keep the chosen date and time.");
 }
 await changeLessonTime.click();
-await changeDate.waitFor({ state: "visible" });
 await accountPage.locator("#lesson-calendar .unified-calendar__availability .slot-grid button").first().click();
 await confirmHeading.waitFor();
 await changeLessonTime.click();
@@ -2077,9 +2042,8 @@ await accountPage.locator(".booking-bar__head--account").waitFor({ state: "visib
   const bar = accountPage.locator(".site-header");
   const barTitles = bar.locator(".site-header__title:visible");
   if ((await barTitles.count()) !== 1 || (await barTitles.innerText()).trim() !== "Your Lessons" ||
-      !await bar.getByRole("button", { name: "Open menu", exact: true }).isVisible() ||
-      await accountPage.locator(".booking-intro .asset-mark").isVisible()) {
-    throw new Error("Signed in, the header should be the one Your Lessons bar with its menu button, and no band beneath it.");
+      !await bar.getByRole("button", { name: "Open menu", exact: true }).isVisible()) {
+    throw new Error("Signed in, the header should be the one Your Lessons bar with its menu button.");
   }
 }
 const bookingBarMenu = accountPage.locator(".booking-bar__head #account-menu-button");
@@ -2088,7 +2052,7 @@ if (await accountPage.locator(".booking-bar__head .account-menu__places button")
   throw new Error("While booking, the account's places should stay folded into the name's menu.");
 }
 await bookingBarMenu.click();
-await accountPage.locator(".booking-bar__head").getByRole("button", { name: /^Your lessons/ }).click();
+await accountPage.locator(".booking-bar__head").getByRole("button", { name: "Your lessons", exact: true }).click();
 await accountPage.locator("#upcoming-lessons-heading").waitFor({ state: "visible" });
 // Booking a one-off and a weekly run, and seeing them land on the calendar,
 // is qa-booking-selection's.
@@ -2110,8 +2074,8 @@ const openWeeklyLesson = async (wide) => {
     await nextLessonOpen.click();
   }
   // Its weekly choices wait for the account's read of the run.
-  await seriesLessonDialog.getByText("Weekly lesson", { exact: true }).waitFor();
-  await seriesLessonDialog.getByRole("button", { name: "Move lesson", exact: true }).waitFor();
+  await seriesLessonDialog.getByText("Mondays at 18:00 Porto time", { exact: true }).waitFor();
+  await seriesLessonDialog.getByRole("button", { name: "Change lesson", exact: true }).waitFor();
   if (await seriesLessonDialog.getByRole("button", { name: /Manage weekly lessons|Stop repeating|Cancel \d+ lessons?/ }).count()) {
     throw new Error("A weekly lesson's own dialog should hold only its Change and Cancel.");
   }
@@ -2127,7 +2091,7 @@ for (const width of [1440, 390]) {
     // Every week, 90 minutes, same day and time: the price before the press
     // and the run's request after it.
     await openWeeklyLesson(width > 500);
-    await seriesLessonDialog.getByRole("button", { name: "Move lesson", exact: true }).click();
+    await seriesLessonDialog.getByRole("button", { name: "Change lesson", exact: true }).click();
     const weeklyChange = accountPage.getByRole("dialog", { name: "Change your lesson", exact: true });
     await weeklyChange.waitFor({ state: "visible" });
     if (!(await weeklyChange.getByRole("radio", { name: "This lesson", exact: true }).isChecked())) {
@@ -2190,18 +2154,10 @@ for (const width of [1440, 390]) {
     }
     if (
       !(await qaStartDay.evaluate((day) => day.classList.contains("has-booking"))) ||
+      (await laterWeeks.getAttribute("aria-label")) !== "Later weeks, 10 more lessons" ||
       ((await accountPage.locator(".lesson-overview__next").textContent()) ?? "").includes("Weekly")
     ) {
       throw new Error("Every retained date from a stopped sequence should stay on the calendar as its own lesson.");
-    }
-    try {
-      await accountPage.waitForFunction(
-        () => /12\s*upcoming$/i.test(document.querySelector("#account-menu button")?.textContent?.trim() ?? ""),
-        null,
-        { timeout: 10_000 }
-      );
-    } catch {
-      throw new Error("Your lessons should count each retained date of a stopped weekly run on its own.");
     }
 
     // Restore the synthetic active series for Cancel 10 lessons.
@@ -2316,8 +2272,6 @@ for (const width of [1440, 390]) {
   const emptyDateButton = accountPage.locator(`#lesson-calendar .can-start-booking:not(.has-booking)[data-date-key="${emptyDateKey}"]`);
   await emptyDateButton.click();
   await accountPage.getByText("No free times on this day.", { exact: true }).waitFor();
-  // Beside the times on a wide screen; behind Change date on a phone.
-  if (width < 700) await accountPage.getByRole("button", { name: "Change date", exact: true }).click();
   const unavailableDate = accountPage.locator(`#lesson-calendar [data-date-key="${emptyDateKey}"]`);
   await unavailableDate.waitFor({ state: "visible" });
   if (await unavailableDate.isEnabled()) throw new Error("The actual availability check must keep a full day unavailable.");
@@ -2327,7 +2281,7 @@ await accountPage.setViewportSize({ width: 390, height: 844 });
 // Sign out is in the account's menu, back on Your lessons. While booking,
 // that menu heads the booking bar and holds the way back.
 await accountPage.locator(".booking-bar__head #account-menu-button").click();
-await accountPage.locator(".booking-bar__head #account-menu").getByRole("button", { name: /^Your lessons/ }).click();
+await accountPage.locator(".booking-bar__head #account-menu").getByRole("button", { name: "Your lessons", exact: true }).click();
 await accountPage.locator("#upcoming-lessons-heading").waitFor();
 // One student-picker journey. Server tests own randomness, history and access.
 const expression = {

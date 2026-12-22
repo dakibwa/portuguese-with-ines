@@ -58,11 +58,11 @@ const errors = [];
 page.on("pageerror", error => errors.push(error.message));
 await page.clock.setFixedTime(new Date("2026-09-05T12:00:00Z"));
 
-// Settled means every finite animation has finished. The wordmark's hats tip
-// for as long as a page is open, on the wall clock's beat, so an endless
-// animation never counts.
+// Settled means every finite animation has finished, a page turn's included.
+// The wordmark's hats tip for as long as a page is open, on the wall clock's
+// beat, so an endless animation never counts.
 async function settle() {
-  await page.waitForFunction(() => document.getAnimations().every(animation =>
+  await page.waitForFunction(() => !document.documentElement.matches(":active-view-transition") && document.getAnimations().every(animation =>
     animation.playState !== "running" || animation.effect?.getTiming().iterations === Infinity));
 }
 
@@ -171,7 +171,6 @@ try {
   await page.getByRole("button", { name: "Change name", exact: true }).waitFor();
   assert.equal(await page.locator("#lesson-calendar, #account-past-lessons").count(), 0);
   await settle();
-  await accountAction("Done editing");
   await accountAction("Your lessons");
   await accountAction("Your lessons");
   await page.locator("#upcoming-lessons-heading").waitFor();
@@ -179,7 +178,7 @@ try {
   await page.locator("#lesson-calendar .booking-bar").waitFor();
   // While booking the account is its name's menu, at every width.
   await page.locator(".booking-bar__head #account-menu-button").click();
-  await page.locator(".booking-bar__head").getByRole("button", { name: /^Your lessons/ }).click();
+  await page.locator(".booking-bar__head").getByRole("button", { name: "Your lessons", exact: true }).click();
   await page.locator("#upcoming-lessons-heading").waitFor();
   assert.equal(await page.locator(".booking-bar").count(), 0);
 
@@ -286,13 +285,13 @@ try {
   await openMenuWithStationaryHeader("FAQ header");
   await menu.getByRole("link", { name: "Booking", exact: true }).click();
   await page.locator("#booking-title").waitFor();
+  await settle(); // Turning motion off during a page turn would abort it.
   await page.emulateMedia({ reducedMotion: "reduce" });
   const bookingUrl = page.url();
   await page.locator('#terms-privacy[data-ready="true"]').waitFor({ state: "attached" });
   await page.locator(".site-footer__legal").getByRole("link", { name: "Terms & privacy", exact: true }).click();
   await page.locator("#terms-privacy[open]").waitFor();
   assert.equal(await page.locator(".site-footer__legal a").count(), 1);
-  assert.equal(await page.locator(".booking-information details").count(), 0);
   assert.equal(await page.getByRole("dialog", { name: "Terms & privacy", exact: true }).count(), 1);
   // The section headings are lilac eyebrows, capitalised by CSS; read the words.
   assert.equal(await page.locator(".policy-information h2").first().textContent(), "Booking");
