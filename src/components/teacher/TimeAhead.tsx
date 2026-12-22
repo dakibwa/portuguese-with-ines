@@ -318,7 +318,7 @@ export function TimeAhead({
                   {fromDate ? <>
                     <strong>{stretchDates(fromDate, untilDate)}</strong>
                     <span>{[days > 1 ? `${days} days` : "", booked && !previewClashes ? `${booked} ${kind === "closed" ? "" : "in-Porto "}${booked === 1 ? "lesson" : "lessons"} booked` : ""].filter(Boolean).join(" · ")}</span>
-                  </> : "Tap or drag across the days"}
+                  </> : "Press or drag across the days"}
                 </p>
                 <Segmented
                   disabled={busy}
