@@ -11,7 +11,7 @@ You’re booked in: when the lesson is, where the confirmation went, Join Google
 - `Join Google Meet` is the raised cream pill with Meet’s mark, never an underlined line.
 - `Back to your lessons` is blue: the booking is done. One lesson adds `Change or cancel this one` beside it, as the second button.
 - The fee facts repeat the confirm step’s words exactly.
-- While expressions are open to students and one is published, `<aside class="booking-success__expression">` follows as its own flat card, never nested inside this one (rule `no-box-in-a-box`): `Expression of the week`, the phrase in Beth Ellen (`lang="pt-PT"`), its English and `Literally: …`.
+- While expressions are open to students and one is published, `<aside class="booking-success__expression">` follows as its own flat card, never nested inside this one (rule `no-box-in-a-box`): `Expression of the week`, then the phrase painted (`lang="pt-PT"`) and turned as on the student’s own card: its literal words brushed through and its English painted. It sits on the card itself, with no sheet of its own.
 
 ## Write
 
@@ -21,3 +21,4 @@ Drawn once, by `BookingCalendar` in `src/components/BookingCalendar.tsx`: change
 
 - `src/components/BookingCalendar.tsx`, find `booking-success`
 - `src/components/WeeklyDates.tsx#WeeklyDates`
+- `src/components/expressions/WeekExpression.tsx#WeekExpression`

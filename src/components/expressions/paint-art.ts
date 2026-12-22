@@ -88,6 +88,9 @@ export function blob(g: CanvasRenderingContext2D, cx: number, cy: number, r: num
  */
 export type Solid = { from: number; to: number; top: number; bottom: number };
 
+/** How much of a stroke's width its dry bristles span, where they leave the solid paint. */
+const ENVELOPE = 0.95;
+
 type StrokeOptions = { flick?: number; dry?: boolean; shade?: string; streaks?: number; solid?: Solid };
 
 /** `limit` pushed out of the way of `value` softly, so an edge kept clear still wobbles. */
@@ -111,6 +114,8 @@ export function paintStroke(L: number, T: number, B: number, Lb: number, colour:
   const phase = Array.from({ length: 8 }, () => R() * Math.PI * 2);
   const arc = (R() * 2 - 1) * B * 0.035;
   const mid = (x: number) => cy + arc * Math.sin(Math.PI * x / L) + 0.8 * Math.sin(x / 57 + phase[6]);
+  // A big stroke wavers in longer, less regular waves, not more of the same ones.
+  const big = Math.max(1, B / 80);
   const notches = Array.from({ length: 6 }, () => [R() * Lb, 6 + R() * 18, (R() * 0.03 + 0.015) * B, R() < 0.5 ? 0 : 1] as const);
   // How much of the solid stretch applies at x: all of it under the words, easing off either side.
   const ramp = Math.max(8, B * 0.12);
@@ -122,7 +127,8 @@ export function paintStroke(L: number, T: number, B: number, Lb: number, colour:
     return 1 - u * u * (3 - 2 * u);
   };
   const edge = (x: number, side: number) => {
-    let e = B * (0.045 * Math.sin(x / 43 + phase[side]) + 0.025 * Math.sin(x / 13 + phase[side + 2]) + 0.014 * Math.sin(x / 4.3 + phase[side + 4]));
+    const s = x / big;
+    let e = (B / big ** 0.4) * (0.045 * Math.sin(s / 43 + phase[side]) + 0.025 * Math.sin(s / 13 + 1.7 * Math.sin(s / 71 + phase[side]) + phase[side + 2]) + 0.014 * Math.sin(s / 4.3 + 2 * Math.sin(s / 29) + phase[side + 4]));
     for (const [nx, nw, nd, s] of notches) if (s === side && Math.abs(x - nx) < nw) e += (side ? -1 : 1) * nd * (1 + Math.cos(Math.PI * (x - nx) / nw)) / 2;
     return e;
   };
@@ -139,7 +145,7 @@ export function paintStroke(L: number, T: number, B: number, Lb: number, colour:
   };
 
   // The tail first: separate bristles dragging out as the brush lifts.
-  const bristles = Math.round(B / 1.45);
+  const bristles = Math.round(B / (1.45 * big ** 0.35));
   g.lineCap = "round";
   g.strokeStyle = colour;
   for (let j = 0; j < bristles; j++) {
@@ -147,13 +153,13 @@ export function paintStroke(L: number, T: number, B: number, Lb: number, colour:
     const reach = tl * (0.28 + 0.72 * Math.pow(R(), 0.6)) * (1 - 0.4 * v * v);
     const width = (B / bristles) * (1.1 + R() * 0.7);
     const wobble = R() * Math.PI * 2;
-    let x = Lb - 12;
+    let x = Lb - B * 0.34;
     while (x < Lb + reach) {
       const segment = 2 + R() * 4;
       const progress = (x - Lb) / reach;
       const yAt = (xx: number) => {
         const p = Math.max(0, (xx - Lb) / tl);
-        return mid(xx) + v * hw(Math.min(xx, Lb)) * (1 - 0.22 * p) + 0.5 * Math.sin(xx / 7 + wobble) + flick * p * p * B * 0.35;
+        return mid(xx) + v * ENVELOPE * hw(Math.min(xx, Lb)) * (1 - 0.22 * p) + 0.5 * Math.sin(xx / 7 + wobble) + flick * p * p * B * 0.35;
       };
       const skip = progress > 0.3 && R() < (progress - 0.3) * 1.25;
       if (!skip) {
@@ -173,10 +179,10 @@ export function paintStroke(L: number, T: number, B: number, Lb: number, colour:
   const step = 3;
   const top: [number, number][] = [];
   const bottom: [number, number][] = [];
-  // Over its last stretch the body's edges ease in to the dry brush's, so where
-  // the body ends the bristles carry on from it: no step at either edge.
-  const run = clamp(B * 0.5, 8, Lb * 0.3);
-  const envelope = 0.95;
+  // Before the dry brush starts (a third of the width before the body ends) the
+  // body's edges have met its bristles', so they carry on from it: no step at
+  // either edge, whatever the size.
+  const run = clamp(B * 0.6, 8, Lb * 0.3);
   for (let x = startDepth; x <= Lb + 0.01; x += step) {
     const xx = Math.min(x, Lb);
     let y0 = mid(xx) - hw(xx) + edge(xx, 0);
@@ -186,13 +192,11 @@ export function paintStroke(L: number, T: number, B: number, Lb: number, colour:
       y0 += (soft(y0, solid.top) - y0) * weight;
       y1 += (-soft(-y1, -solid.bottom) - y1) * weight;
     }
-    const u = clamp((xx - (Lb - run)) / run, 0, 1);
+    const u = clamp((xx - (Lb - B * 0.34 - run)) / run, 0, 1);
     const k = u * u * (3 - 2 * u);
     if (k) {
-      const inner0 = mid(xx) - hw(xx) * envelope;
-      const inner1 = mid(xx) + hw(xx) * envelope;
-      if (y0 < inner0) y0 += (inner0 - y0) * k;
-      if (y1 > inner1) y1 += (inner1 - y1) * k;
+      y0 += (mid(xx) - hw(xx) * ENVELOPE - y0) * k;
+      y1 += (mid(xx) + hw(xx) * ENVELOPE - y1) * k;
     }
     top.push([xx, y0]);
     bottom.push([xx, y1]);
@@ -249,18 +253,17 @@ export function paintStroke(L: number, T: number, B: number, Lb: number, colour:
       x += run + R() * 6;
     }
   }
-  // Paper peeking through where the brush began to run dry; all along it if dry.
+  // Paper peeking through all along a dry brush. A loaded one is whole until its bristles drag out.
   g.globalCompositeOperation = "destination-out";
   // A dry brush keeps its middle, where the wax letters are, mostly whole.
-  const skips = dry ? Math.round(B * 0.5) : 3 + Math.round(R() * 4);
+  const skips = dry ? Math.round(B * 0.5) : 0;
   for (let i = 0; i < skips; i++) {
-    // Never where the words are: only past the end of the longest line.
-    const x0 = dry ? R() * Lb * 0.8 : Math.max(solid ? solid.to + ramp : 0, Lb - 6 - R() * Math.min(70, Lb * 0.3));
-    const u = (R() < 0.5 ? -1 : 1) * (dry ? 0.5 + R() * 0.5 : 0.55 + R() * 0.4);
-    const length = dry ? 18 + R() * Lb * 0.5 : 10 + R() * 40;
+    const x0 = R() * Lb * 0.8;
+    const u = (R() < 0.5 ? -1 : 1) * (0.5 + R() * 0.5);
+    const length = 18 + R() * Lb * 0.5;
     if (x0 >= Lb - 2) continue;
-    g.strokeStyle = `rgba(0,0,0,${dry ? 0.55 + R() * 0.45 : 0.45 + R() * 0.45})`;
-    g.lineWidth = dry ? 0.6 + R() * 1.6 : 0.5 + R() * 1.1;
+    g.strokeStyle = `rgba(0,0,0,${0.55 + R() * 0.45})`;
+    g.lineWidth = 0.6 + R() * 1.6;
     g.beginPath();
     g.moveTo(x0, mid(x0) + u * hw(x0));
     g.lineTo(Math.min(Lb + 2, x0 + length), mid(x0 + length) + u * hw(x0 + length));
@@ -279,7 +282,8 @@ export function paintStroke(L: number, T: number, B: number, Lb: number, colour:
   }
   g.strokeStyle = mix(colour, shade, 0.05, 0.75);
   for (let i = 0; i < (dry ? 0 : 5); i++) {
-    const x0 = cap + R() * (Lb - cap) * 0.9;
+    // Along its own edge, never past where that eases in to the bristles.
+    const x0 = cap + R() * Math.max(0, Lb - B - cap) * 0.9;
     const side = R() < 0.5 ? -1 : 1;
     const length = 8 + R() * 22;
     g.lineWidth = 0.5 + R() * 0.5;

@@ -1,10 +1,11 @@
 "use client";
 
 import { LANGUAGE_CODE, TUTOR_NAME } from "@/lib/tutor";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { ExpressionImage, ExpressionMeanings, ExpressionUsage } from "@/components/expressions/ExpressionCard";
 import { ExpressionPainting, type ExpressionPaintingHandle, type PaintingStart } from "@/components/expressions/ExpressionPainting";
+import { ExpressionTurn, turnedAt } from "@/components/expressions/ExpressionTurn";
 import { OPEN_EASE, openDuration } from "@/components/expressions/painter";
 import { AuthApiError, readSession } from "@/lib/auth-api";
 import { chooseDecoy, nextPaint, paintFor, rememberPaint, type PaintKey } from "@/lib/expression-paint";
@@ -50,11 +51,15 @@ export function StudentExpressions({ studentId, token, source, fullPage = false 
    * the reading is replaced at once.
    */
   const [busy, setBusy] = useState<{ paint: PaintKey; still: boolean } | null>(null);
+  /** They are painting it themselves: the button offers to finish it. */
+  const [byHand, setByHand] = useState(false);
   const [error, setError] = useState("");
   const [announcement, setAnnouncement] = useState("");
   const [revealed, setRevealed] = useState(0);
   /** The painted expression's reading is open: its second press. */
   const [open, setOpen] = useState(false);
+  /** The sheet is blank, waiting to be painted: on arrival, and again on Paint another. */
+  const [blank, setBlank] = useState(true);
   /** Counts the changes the card's height follows smoothly. */
   const [resized, setResized] = useState(0);
   /** The sheet could not be painted: the reading shows the expression as its title. */
@@ -83,6 +88,7 @@ export function StudentExpressions({ studentId, token, source, fullPage = false 
     setPaints(null);
     setRevealed(0);
     setOpen(false);
+    setBlank(true);
     setLoadError("");
     // Expressions are a gift beside the lessons, never in their way: if they
     // cannot be read, the section stays away rather than raising an alarm.
@@ -138,37 +144,33 @@ export function StudentExpressions({ studentId, token, source, fullPage = false 
     if (!focused || focused === document.body || focused === section.current) button.current?.focus({ preventScroll: true });
   }, [busy]);
 
-  async function pick() {
+  /** `hand` is the colour they have started to paint in themselves; without it the brush paints it for them. */
+  async function pick(hand?: PaintKey) {
     if (pending.current || !collection || !paints) return;
     pending.current = true;
-    const previous = revealed && open ? collection.expression : null;
     // A return visit starts blank too. Its first press repaints the saved
     // expression without asking the Worker to spend another pick.
     const saved = !revealed ? collection.expression : null;
     request.current ??= { id: crypto.randomUUID(), paint: saved ? paints.shown ?? paintFor(studentId, saved.id) : paints.next };
+    if (hand) request.current.paint = hand;
     const { id: requestId, paint } = request.current;
     const still = reducedMotion();
-    // "Paint another" sits in the reading, which is out of reach while it
-    // paints: the focus waits on the section, never dropped to the page.
-    if (result.current?.contains(document.activeElement)) section.current?.focus({ preventScroll: true });
     setBusy({ paint, still });
+    setByHand(Boolean(hand));
     setError("");
     setAnnouncement("Painting your expression…");
     const measure = () => { before.current = card.current?.getBoundingClientRect().height ?? null; };
-    if (!still) {
+    if (!still && !hand) {
       // It starts from the press; the pick is saved while the paint pools.
-      // The last reading waits in wax where it is, so nothing below moves until the new one opens.
-      painting.current?.begin(paint, chooseDecoy(collection.shuffleLabels, previous?.expression));
+      painting.current?.begin(paint, chooseDecoy(collection.shuffleLabels));
       card.current?.querySelector(".paint-sheet")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     }
-    // A failed reply puts back what was there: the last painting, or the
-    // blank waiting sheet.
+    // A failed reply puts back the blank waiting sheet.
     const putBack = () => {
       if (still) return;
       measure();
       setResized((count) => count + 1);
-      if (previous) painting.current?.show(previous.expression, previous.id, paints.shown ?? paintFor(studentId, previous.id), true);
-      else painting.current?.rest(paints.next, true);
+      painting.current?.rest(paints.next, true);
     };
     try {
       const next = saved ? collection : await (source ?? workerExpressions(token)).pick(requestId);
@@ -183,14 +185,14 @@ export function StudentExpressions({ studentId, token, source, fullPage = false 
         else await painting.current?.land(picked.expression, picked.id);
         if (!canUpdate()) return;
         request.current = null;
-        // Only the painting shows, the button beneath it: the last reading
-        // closes round it, and the sheet settles once the new one opens.
+        // Only the painting shows, the button beneath it; the sheet settles once its reading opens.
         measure();
         refocus.current = true;
         setResized((count) => count + 1);
         setPaints({ shown: paint, next: nextPaint([paint]) });
         setCollection(next);
         setRevealed((count) => count + 1);
+        setBlank(false);
         setOpen(false);
         setAnnouncement(`Your expression: ${picked.expression}`);
       } else {
@@ -199,7 +201,7 @@ export function StudentExpressions({ studentId, token, source, fullPage = false 
         request.current = null;
         refocus.current = true;
         putBack();
-        setCollection({ ...next, expression: previous });
+        setCollection({ ...next, expression: null });
         setAnnouncement("");
         if (next.canPick) setError("That expression is no longer available. Please try again.");
       }
@@ -214,8 +216,22 @@ export function StudentExpressions({ studentId, token, source, fullPage = false 
       setAnnouncement("");
     } finally {
       pending.current = false;
-      if (canUpdate()) setBusy(null);
+      if (canUpdate()) {
+        setBusy(null);
+        setByHand(false);
+      }
     }
+  }
+
+  /** A clean sheet in the next colour, for their hand or the brush. */
+  function another() {
+    if (pending.current || busy || !paints) return;
+    before.current = card.current?.getBoundingClientRect().height ?? null;
+    painting.current?.rest(paints.next, true);
+    setResized((count) => count + 1);
+    setBlank(true);
+    setOpen(false);
+    setAnnouncement("");
   }
 
   // The second press: the painted sheet closes round its phrase as the reading opens.
@@ -236,7 +252,7 @@ export function StudentExpressions({ studentId, token, source, fullPage = false 
     </div>
   ) : <p className="idioms-state" role="status">Loading expressions…</p> : null;
   if (!collection.hasPublished) return fullPage ? <p className="idioms-state" role="status">Expressions aren’t available yet.</p> : null;
-  const expression = revealed ? collection.expression : null;
+  const expression = blank ? null : collection.expression;
   const reading = expression && open ? expression : null;
   const canPaint = collection.canPick || (!revealed && Boolean(collection.expression));
   const start: PaintingStart = expression
@@ -250,11 +266,12 @@ export function StudentExpressions({ studentId, token, source, fullPage = false 
           way to the same page is said once (9 November 2026). */}
       {!fullPage && !source ? <Link className="teacher-quiet expression-reading__page" href="/idioms/">Open full page</Link> : null}
       {canPaint || painted ? (
-        <button className="button button--blue button--compact expression-reading__go" disabled={Boolean(busy)} ref={button} type="button" onClick={painted ? showMeaning : () => void pick()}>
-          <span>{busy ? "Painting…" : error ? "Try again" : painted ? "Show meaning" : reading ? "Paint another" : "Paint it"}</span>
+        <button className="button button--blue button--compact expression-reading__go" disabled={Boolean(busy) && !byHand} ref={button} type="button" onClick={byHand ? () => painting.current?.finishHand() : painted ? showMeaning : reading ? another : () => void pick()}>
+          <span>{byHand ? "Paint the rest" : busy ? "Painting…" : error ? "Try again" : painted ? "Show meaning" : reading ? "Paint another" : "Paint it"}</span>
           {/* The button keeps the width of its longest labels, so nothing reflows as it changes. */}
           <span aria-hidden="true" className="expression-reading__go-sizer">Show meaning</span>
           <span aria-hidden="true" className="expression-reading__go-sizer">Paint another</span>
+          <span aria-hidden="true" className="expression-reading__go-sizer">Paint the rest</span>
         </button>
       ) : <p className="expression-reading__note">{EXHAUSTED}</p>}
       {error ? <p className="booking-alert" role="alert">{error}</p> : null}
@@ -269,20 +286,21 @@ export function StudentExpressions({ studentId, token, source, fullPage = false 
           className="expression-reading"
           data-busy={busy && !busy.still ? "" : undefined}
           /* The card takes the new paint as it lands: its labels and dabs while it paints, then the reading. With reduced motion it keeps the paint it shows until the new reading replaces it. */
+          data-hand={byHand ? "" : undefined}
           data-paint={busy && !busy.still ? busy.paint : expression ? (paints.shown ?? paints.next) : paints.next}
           data-state={reading ? "read" : expression ? "painted" : "waiting"}
           data-unpainted={unpainted ? "" : undefined}
           ref={card}
         >
-          <ExpressionPainting ref={painting} start={start} onUnavailable={() => setUnpainted(true)} />
+          <ExpressionPainting ref={painting} start={start} onFound={() => setByHand(false)} onHand={(paint) => void pick(paint)} onUnavailable={() => setUnpainted(true)} />
           {/* Painted, the phrase is named in words for assistive technology, or in the hand where the sheet cannot be painted. */}
           {painted && expression ? <h3 className="expression-reading__title" lang={LANGUAGE_CODE}>{expression.expression}</h3> : null}
           {reading ? (
-            // While another is painted, the last reading waits in wax where it stands, out of reach.
-            <article className="expression-card expression-reading__text" inert={Boolean(busy)} key={reading.id} lang={LANGUAGE_CODE} ref={result} tabIndex={-1}>
+            <article className="expression-card expression-reading__text" key={reading.id} lang={LANGUAGE_CODE} ref={result} style={{ "--facts-at": `${turnedAt(reading)}ms` } as CSSProperties} tabIndex={-1}>
               <h3 className="expression-reading__title">{reading.expression}</h3>
+              <ExpressionTurn item={reading} paint={paints.shown ?? paints.next} />
               <div className="expression-reading__facts">
-                <ExpressionMeanings item={reading} />
+                <ExpressionMeanings item={reading} painted />
                 {reading.imageUrl ? <ExpressionImage item={reading} /> : null}
               </div>
               <ExpressionUsage item={reading} translations={{ token, viewer: source ? "teacher" : "student" }} />

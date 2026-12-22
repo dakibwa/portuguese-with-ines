@@ -443,8 +443,10 @@ consuming another. History belongs to the account, across browsers and devices;
 unpublishing and republishing an expression does not reset it.
 
 The UI restores the last available result on return. The painting only
-presents the server's already-saved result. Reduced motion skips it, and
-navigation cancels it without undoing the pick. No published entries means no
+presents the server's already-saved result: painting by hand asks for the pick
+at the first stroke, as `Paint it` does, and shows what comes back under the
+brush. Reduced motion skips it, and navigation cancels it without undoing the
+pick. No published entries means no
 student card. An exhausted pool waits for newly published entries; there is no
 student reset or repeat action. Failed or lost replies retain the request UUID
 for retry. All replies use the existing no-cache and origin rules; POST bodies
@@ -459,7 +461,10 @@ page, an optional home-page expression and a weekly selection policy are plan
 only. `/idioms/` is an authenticated painting page: teachers use their local
 try-out, students use the same feature-gated endpoints, and signed-out visitors
 sign in first. It adds no anonymous collection access or main-menu item.
-Students' own translations are below.
+Students' own translations are below. The idiom at a reminder's foot is
+`paintedIdiom()` in `email.mjs`: live words over `public/email/idiom.gif`, a
+stroke that paints itself once, made by `npm run build:email-idiom`. With
+images off the words stay readable on the same blue.
 
 ## Students' translations of an expression
 

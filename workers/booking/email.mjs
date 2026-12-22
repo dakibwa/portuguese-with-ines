@@ -187,6 +187,7 @@ ${darkRules.split("\n").filter((rule) => !rule.startsWith(".pwi-dab")).map((rule
 .pwi-pad{padding-left:18px!important;padding-right:18px!important}
 .pwi-h1{font-size:22px!important}
 .pwi-panel-pad{padding:16px 18px!important}
+.pwi-idiom{padding:22px 74px 24px 28px!important}
 .pwi-steps-head{padding:16px 18px 0!important}
 .pwi-steps-item{padding-left:18px!important;padding-right:18px!important}
 .pwi-btn-wrap{width:100%!important}
@@ -198,6 +199,24 @@ ${darkRules.split("\n").filter((rule) => !rule.startsWith(".pwi-dab")).map((rule
 .pwi-join{padding:12px 10px!important}
 }
 </style>`;
+
+/*
+ * The idiom at a reminder's foot, painted (22 December 2026, Dan: "more
+ * beautiful and dynamic"). The brushstroke behind it paints itself once and
+ * rests (`npm run build:email-idiom`); the words are live text in the paper's
+ * cream, so they come through as the paint arrives. Its cell is blue, so where
+ * images are blocked it is simply cream words on blue. The hand is the site's
+ * where an email app loads fonts (Apple's do), and the device's own elsewhere;
+ * `@media screen` keeps Outlook for Windows from tripping over it.
+ */
+const IDIOM_BLUE = "#203e82";
+const idiomFont = () => `<style>@media screen{@font-face{font-family:'Beth Ellen';src:url(https://${currentTutor().site.domain}/email/beth-ellen.woff2) format('woff2')}}</style>`;
+const paintedIdiom = ({ phrase, gloss }, top) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;margin-top:${top}px"><tr>
+              <td class="pwi-idiom" bgcolor="${IDIOM_BLUE}" background="https://${currentTutor().site.domain}/email/idiom.gif" valign="middle" height="96" style="background-color:${IDIOM_BLUE};background-image:url(https://${currentTutor().site.domain}/email/idiom.gif);background-position:center;background-repeat:no-repeat;background-size:100% 100%;border-radius:14px;padding:24px 112px 26px 38px">
+                <p style="margin:0;font:400 25px/1.5 'Beth Ellen','Bradley Hand','Segoe Print',cursive;color:${BRAND.paperLight};overflow-wrap:anywhere" lang="pt-PT">${richTogether(phrase)}</p>
+                <p style="margin:2px 0 0;font:600 14px/1.5 ${SANS};color:${BRAND.paperLight};overflow-wrap:anywhere">${richTogether(gloss)}</p>
+              </td>
+            </tr></table>`;
 
 const dab = (index) => `<img class="pwi-dab" src="${emailAsset(DABS[index % DABS.length])}" width="14" height="14" alt="" style="display:block;border:0">`;
 
@@ -361,7 +380,7 @@ function layout({ heading, preheader, intro, hero, heroNote, rows = [], callout,
 <meta name="color-scheme" content="light dark">
 <meta name="supported-color-schemes" content="light dark">
 <title>${escapeHtml(heading)}</title>
-${STYLE}
+${STYLE}${signOff?.phrase && signOff?.gloss ? idiomFont() : ""}
 </head>
 <body class="pwi-page" style="margin:0;padding:0;background:${BRAND.paper};-webkit-text-size-adjust:100%;text-size-adjust:100%">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;font-size:1px;line-height:1px;mso-hide:all">${escapeHtml(
@@ -458,8 +477,7 @@ ${STYLE}
             }
             ${
               signOff?.phrase && signOff?.gloss
-                ? `<p class="pwi-text" style="margin:${footer && footer.length ? 16 : 0}px 0 0;font:600 13px/1.5 ${SANS};color:${BRAND.ink};overflow-wrap:anywhere" lang="pt-PT">${richTogether(signOff.phrase)}</p>
-            <p class="pwi-quiet" style="margin:2px 0 0;font:${footerFont};overflow-wrap:anywhere">${richTogether(signOff.gloss)}</p>`
+                ? paintedIdiom(signOff, footer && footer.length ? 18 : 0)
                 : ""
             }
             <p class="pwi-quiet" style="margin:${(footer && footer.length) || (signOff?.phrase && signOff?.gloss) ? 12 : 0}px 0 0;font:${footerFont}">

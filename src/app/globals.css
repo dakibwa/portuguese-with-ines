@@ -3238,16 +3238,6 @@ dialog[open]::backdrop {
   }
 }
 
-/* The painting, with its examples and other languages beneath it, sits
-   beside the facts; the button ends the facts' column at the
-   card's foot, with no rule or footer band (7 November 2026, Dan). */
-@property --paint-sheet-h {
-  syntax: "<length>";
-  inherits: true;
-  initial-value: 0px;
-}
-
-
 .try-speaking {
   display: flex;
   align-items: center;

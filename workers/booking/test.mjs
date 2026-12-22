@@ -2400,7 +2400,7 @@ await test("new Pass 1A email templates render safely without unescaped HTML", (
   }
 });
 
-await test("expression of the week is Monday-anchored in Porto time and renders a quiet 2-line reminder sign-off", () => {
+await test("expression of the week is Monday-anchored in Porto time and is painted at a reminder's foot", () => {
   const items = [
     { id: "e1", expression: "Partir o coco a rir", meaningEn: "To laugh your head off", literalEn: "To crack the coconut laughing" },
     { id: "e2", expression: "Ficar a ver navios", meaningEn: "To be left empty-handed", literalEn: "To stay watching ships" },
@@ -2418,7 +2418,7 @@ await test("expression of the week is Monday-anchored in Porto time and renders 
   assert.equal(pickExpressionOfTheWeek(items, monStart, "Europe/Lisbon").id, pickExpressionOfTheWeek(items, friMid, "Europe/Lisbon").id);
   assert.notEqual(pickExpressionOfTheWeek(items, sunNight, "Europe/Lisbon").id, pickExpressionOfTheWeek(items, monStart, "Europe/Lisbon").id);
 
-  // Reminder with expression includes the 2-line sign-off in both HTML (explicit colours, dark-mode classes) and plain text.
+  // A reminder with an expression paints it in the HTML, readable on its blue where images are blocked, and says it in the plain text.
   const base = {
     first: "Ana", lessonName: "60-minute lesson", lesson: "60-minute lesson", place: "Online",
     reference: "PT-ONE", when: "Tuesday, 13 October 2026 at 17:00, Porto time", shortWhen: "Tue 13 Oct, 17:00",
@@ -2429,7 +2429,7 @@ await test("expression of the week is Monday-anchored in Porto time and renders 
     expression: { expression: "Ficar a ver navios <script>", meaningEn: "To be left empty-handed", literalEn: "" }
   }).content);
   assert.match(withSignOff.html, /lang="pt-PT">Ficar a ver navios&nbsp;&lt;script&gt;/);
-  assert.match(withSignOff.html, /To be left/);
+  assert.match(withSignOff.html, /<td class="pwi-idiom" bgcolor="#203e82"[^>]*idiom\.gif[\s\S]*color:#fbf4e5[^>]*>To be left/);
   assert.ok(!withSignOff.html.includes("<script>"));
   assert.ok(!/<p class="[^"]*" style="(?![^"]*color:)/.test(withSignOff.html), "every paragraph has an explicit colour");
   assert.match(withSignOff.text, /\n\nFicar a ver navios <script>\nTo be left empty-handed\nportuguesewithines\.com$/);

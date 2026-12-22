@@ -51,6 +51,14 @@ blunt start should be a rounded cap.
 | `dry-{lavender,coral,deep}.webp` | 1200 × 120 | `paintStroke(…, { dry: true })` | The near-miss: a thin, half-empty wash, its middle mostly whole (wax letters show through it), with a long, broken bristle tail. Lavender `#908ACC` behind the blues and coral, coral `#E2735A` behind lavender ink, deep blue `#203E82` behind lavender, so the strike in the real paint always stands out. |
 | `strike-{paint}.webp` | 900 × 64 | the strike in `nearMiss` | A quick, thin crossing-out stroke, rising slightly to the right, ending in a small flick. Lavender's is broader than the others (about a quarter of the near-miss's band, against a sixth), so the light stroke reads as boldly across the deep blue wash. |
 
+## Painted live
+
+These follow a hand or a word, so they stay in code whatever is commissioned:
+the brush under a finger or mouse (`hand-brush.ts`), the words that act once
+painted (`word-acts.ts`, which lifts the letters off the stroke and moves
+them), and the coral line through the literal words. They take their colours
+from the same five paints.
+
 ## Not to commission
 
 - The resting phrases: live text in the font, in dark blue on cream paper,
