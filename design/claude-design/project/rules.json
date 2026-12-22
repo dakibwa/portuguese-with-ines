@@ -15,7 +15,7 @@
     },
     {
       "id": "coral-is-booking",
-      "text": "Coral is booking and money: booking actions, booked lessons, anything that charges, and the last press before something is lost (`Delete`, `Discard`, `Cancel them`). Signing in, saving, sending, connecting and adding are `blue-deep`, as is what is chosen; what is quiet is lilac."
+      "text": "Coral is booking and money: booking actions, booked lessons, anything that charges, and the last press before something is lost (`Delete`, `Discard`, `Cancel them`). Signing in, saving, sending, connecting and adding are `blue-deep` (adding a lesson books it, so it is coral), as is what is chosen; what is quiet is lilac."
     },
     {
       "id": "one-coral-fill",
@@ -39,7 +39,7 @@
     },
     {
       "id": "one-decision-at-a-time",
-      "text": "In booking, what is decided folds into a summary row with `Change`; account tools, choices, the calendar and the confirmation are never shown at equal weight (the \"booking pile-up\"). In Inês's schedule each card has one next button."
+      "text": "In booking, what is decided folds into a row that opens where it stands when pressed; account tools, choices, the calendar and the confirmation are never shown at equal weight (the \"booking pile-up\"). In Inês's schedule each card has one next button."
     },
     {
       "id": "no-box-in-a-box",
@@ -102,7 +102,7 @@
     },
     {
       "id": "the-words",
-      "text": "Use the words in the table below, every time: `Book a lesson` for every booking action, `Try again` for every retry, `Terms & privacy` for the policy, a time named once as `Porto time`."
+      "text": "Use the words in the table below, every time: `Book a lesson` wherever booking starts (`Book` on a lesson's own card, `Book again` on a lesson had), `Try again` for every retry, `Terms & privacy` for the policy, a time named once as `Porto time`."
     },
     {
       "id": "squiggle-edges",

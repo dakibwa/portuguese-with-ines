@@ -8,7 +8,7 @@ Her lettering, blue in the paper header and cream on the blue footer. One artwor
 
 ## SiteHeader
 
-The header on every public page: the wordmark home, three links and the one Booking pill. It is `paper` under the grain, 108px tall with a hairline of ink at 10% under it (84px on a phone, where the links fold into a menu button). Links are `nav-label` in `blue-deep` and turn `coral-action` under the pointer; Booking is the only pill, `blue-deep` with `paper-light` text on `squiggle-pill`, 44px tall.
+The header on every public page: the wordmark home, three links and the one Booking pill. It is `paper` under the grain, 108px tall with a hairline of ink at 10% under it (84px on a phone, where the links fold into a menu button). Links are `nav-label` in `blue-deep`, `lavender-ink` under the pointer and `coral-action` on their own page; Booking is the only pill, `blue-deep` with `paper-light` text on `squiggle-pill`, 44px tall.
 
 ## AccountBar
 
@@ -20,7 +20,7 @@ The footer under every page: `blue-deep` with a 2px `lavender` rule along its to
 
 ## PhoneMenu
 
-The menu on a phone, open over the page. Each place is a row 89px tall on a tall phone (72px at least) with its own splat beside it and a line in `lavender-ink` that says what is there. Sign in closes the list for anyone not signed in, and Message on WhatsApp stands under it as the one lilac button. The close button is 46px of `lavender-soft`, exactly where the menu button was.
+The menu on a phone, open over the page. Each place is a row 89px tall on a tall phone (72px at least) with its own splat beside it and a line in `lavender-ink` that says what is there. Sign in closes the list for anyone not signed in, and Message on WhatsApp stands under it as the one lilac button. For someone signed in a coral Book a lesson stands over it. The close button is 46px of `lavender-soft`, exactly where the menu button was.
 
 ## HomeHero
 

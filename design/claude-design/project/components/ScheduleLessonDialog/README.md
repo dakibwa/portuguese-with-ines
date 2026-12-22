@@ -1,12 +1,14 @@
 # ScheduleLessonDialog
 
-A lesson opened from Inês's timetable: who (clicking their name jumps straight to their card in Students), when, Join Google Meet, 1-tap contact chips (WhatsApp, Call, Email), how it is paid, the marks she can set, private note + snippets, and her actions.
+A lesson opened from Inês’s timetable: who, when, its call, how to reach them, how it is paid, the marks she can set, her notes and her actions.
 
-**Markup:** On desktop (`>= 1040px`) in normal Timetable view, renders as a non-modal sticky right-hand inspector panel `<aside class="teacher-lesson-dialog teacher-lesson-dialog--lesson teacher-lesson-dialog--panel">`; on phone or while editing hours, renders as `<dialog class="teacher-lesson-dialog teacher-lesson-dialog--lesson" open>`. Contains the close button, `.teacher-dialog-top` (the student's splat, clickable `.teacher-student-jump` name and status pill), `.teacher-lesson-when` (date, time, blue Meet button), `.teacher-contact-links`, facts as dabs, `Already paid` and `No-show` toggles, private note row, then quiet action chips (`Homework`, `Change`, `Cancel`).
+**Markup:** from 1040px, in the normal Timetable view, a non-modal right-hand inspector panel `<aside class="teacher-lesson-dialog teacher-lesson-dialog--lesson teacher-lesson-dialog--panel">`; narrower, or while editing hours, `<dialog class="teacher-lesson-dialog teacher-lesson-dialog--lesson" open>`. In it: the close button, `.teacher-dialog-top` (the student’s splat, their name in `button.teacher-student-jump`, the `.lesson-calendar__status` tag), `.teacher-lesson-when` (date, time and, online, the blue `Join Google Meet`), `.teacher-contact-links` (`WhatsApp`, `Call`, `Email`), facts as dabs, `.teacher-lesson-record` (`Already paid` and `No-show`), `.teacher-prep` (`Teaching plan`, `Last note`), their note, the `.teacher-private-note` row, then quiet action chips (`Change`, `Cancel`).
 
-- Desktop panel sits flat in `.teacher-week-rail` on `sheet` with `1px solid var(--rule)` and `squiggle-panel`, zero shadow and no scroll lock.
-- Phone dialog is `min(460px, 100vw − 2rem)`, `squiggle-panel`, `--dialog-surface`, `shadow-dialog`.
+- Clicking their name jumps straight to their card in Students.
+- The panel sits flat in the sticky `.teacher-week-rail` on `sheet`, with a 1px `rule` edge, `squiggle-panel`, zero shadow and no scroll lock.
+- The dialog is 460px at most, 20px from each edge on a phone, `squiggle-panel`, `--dialog-surface`, `shadow-dialog`.
 - The facts give the place, length, price and payment terms. For an upcoming unsettled lesson, pressing the amount opens **This lesson only** in the same row. The tick waits for a new price. Enter saves and Escape cancels.
+- `No-show` is open only while the lesson runs; before it, the hint says when (`Available 09:30–10:30`). The private note opens in its own row, with her snippets as chips.
 
 ## Write
 

@@ -39,7 +39,8 @@ What makes a screen hers, in the order a person notices it:
 - **Beth Ellen 400** for titles, prices and the account bar; never for body text, labels or capitals. Display tracking is always negative, from -0.02em to -0.045em; big titles sit at line height 1–1.15 (How I teach 1.32, the missing page 1.55), section titles at 1.42.
 - **Montserrat**, one variable file declared at 400, 600 and 700, for everything else. Body is 18px at line height 1.42 in `ink`, 17px on a phone.
 - **Controls** are Montserrat 700 in sentence case with no tracking: 15.68px on the main button, 14.72px on a compact one, 13.76px on a small one, 14.08px in a toggle or a tab. A place may set a button's width, never its type.
-- **Labels** are Montserrat 600–700 in full capitals, 9.6–13.12px, a few words at most: the menu and an eyebrow tracked 0.14em, the footer 0.11em, the name of a field, a choice or a fact 0.06em, a tag 0.04em. They are capitals, not small capitals; only the footer's Terms & privacy stays in sentence case.
+- **What someone types** is Montserrat 400–600, and on a touch screen never under 16px, or an iPhone zooms the page as the field is tapped. A box for more than a line starts small and grows with the words; it has no resize corner.
+- **Labels** are Montserrat 600–700 in full capitals, 9.6–13.12px, a few words at most: the menu and an eyebrow tracked 0.14em, the footer 0.11em, the name of a field, a choice or a fact 0.06em, and so is a tag. They are capitals, not small capitals; only the footer's Terms & privacy stays in sentence case.
 - Titles scale with the window or their column: How I teach is 69.12px at 1280 and 46.8px at 390; the home title 102.86px and 57.75px. The type styles list each measured size and where it was read.
 - The home title's second line, “a Inês.”, is the same face in lavender, italic, at -0.04em.
 
@@ -69,8 +70,10 @@ Three shadows: a dialog, what floats over the page (an open list, a menu, a less
 
 ## States
 
-- Under the pointer coral turns `coral-pressed`, blue `blue-hover` and lilac `lilac-pressed`, and the button takes its `-shift` cut.
+- Under the pointer coral turns `coral-pressed`, blue `blue-hover`, and lilac and cream `lilac-pressed`, and the button takes its `-shift` cut.
 - What cannot be pressed yet is a `hover-wash` with its words in `lavender-ink`: still readable, never a faded copy of itself.
+- A loss is asked about where it was pressed: the question, what goes with it and its two buttons take the button's place, and `Escape` or the second button puts it back.
+- What went wrong is said over the button that was pressed, never at the top of the page.
 - The active menu item changes colour. Keep the baseline clear.
 - **Keyboard:** a 2px `coral` outline 5px out, around a ring of `paper-light` (2px) and `blue-deep` (5px), so it shows cleanly on paper, lilac and blue alike across public pages, booking and Inês's schedule. Text fields show one clear blue boundary instead.
 

@@ -4,7 +4,7 @@ One month to press, or to paint across from the first day to the last: time off,
 
 **Markup:** `<div class="teacher-month"><div class="teacher-month-heading">…</div><div class="teacher-month-grid teacher-month-grid--run" role="group"><button class="teacher-month-day is-from" data-day="2026-12-21"><span class="teacher-month-date">21</span></button>…</div></div>`; `is-from`, `is-until` and `aria-pressed` paint the run.
 
-- Each day is a `raised` tile, 44px or taller, on the card’s `sheet`; the next month’s days lie flat, and the ones that can’t be chosen rest at 60%. Today keeps its small `blue-deep` blob.
+- Each day is a `raised` tile, 44px or taller, on the card’s `sheet`; the days of the months either side lie flat, and the ones that can’t be chosen rest at 60%. Today keeps its small blob, `blue-deep`, or cream on a chosen day.
 - Where a run is painted its first and last day fill with `blue-deep`, and the days between take the timetable’s own mark: `lavender-soft` with the drawn hatch for time off, `online-only` for online only.
 - One press takes one day and a second press the last. Dragging paints as it goes, and either end already painted can be dragged on its own. With the keyboard, arrows walk the days and Shift carries the run along.
 - The pager is the one every page of Inês’s uses, at the heading’s right edge.

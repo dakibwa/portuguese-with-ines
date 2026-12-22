@@ -2,17 +2,19 @@
 
 Almost there: the chosen lesson stays on the left while the card on the right creates an account or signs in.
 
-**Markup:** `.auth-panel` beside the booking bar and the chosen lessons, inside `.booking-stage`: a splat, `Almost there` in Beth Ellen, `.auth-tabs` (Create an account, I have an account), then `.auth-panel__form` labels with a Lucide icon and an input.
+**Markup:** `<div class="auth-panel"><h3>Almost there</h3><div class="auth-tabs auth-tabs--register" role="tablist">…Create account, Sign in…</div><form class="auth-panel__form"><label><span>Your name</span><input></label>…<button class="button button--coral booking-confirm-button" type="submit">Create my account</button></form></div>` in `.booking-confirmation-main`, beside the lesson’s rows.
 
-- The panel is a `sheet` card cut `squiggle-card`, at most 460px wide, its content centred.
-- Fields: 44px, 1px `rule`, `squiggle-field`, `raised`; a label is `legend-label` with its 16px icon. Focus shows one clear blue boundary in place of the border, never the button's rings.
-- One label per field (`Your name`, `Email`, `Password`); the password hint sits small under its field (`At least 8 characters.`). NIF is optional and says what it is for.
-- The final action is coral and full width: `Create my account`. Other ways in (`Email a link`, `Forgot password`) are small outline buttons side by side, never underlined words.
+- A `sheet` card cut `squiggle-card`, its Beth Ellen heading centred. Here it fills its side; standing alone (Your lessons, Inês’s schedule) it is at most 460px wide and opens on a small splat.
+- Fields: at least 44px, 1px `rule`, `squiggle-field`, `raised`, two to a row where the card has 500px. Focus shows one clear blue boundary in place of the border, never the button’s rings.
+- One `legend-label` name per field in `lavender-ink`, with no icon (`Your name`, `Email`, `Password`); the password hint sits small under its field (`At least 8 characters.`). NIF is optional and its placeholder says what it is for.
+- The final action is full width, and coral only as a booking’s last step (`keepCopy`). Everywhere else it is blue.
+- Under `Sign in`, the other ways in (`Email a link`, `Forgot password`) are lavender chips side by side (`.teacher-quiet`), never underlined words.
+- Google’s own button stands above the toggle in a white frame, with `or` beneath it, wherever `GOOGLE_CLIENT_ID` is set and it loads. The preview is without it.
 
 ## Write
 
 ```tsx
-<AuthPanel heading="Your account" headingLevel={2} initialError={signInLinkError} initialMode={signInLinkError ? "link" : "signin"} onSignedIn={enterLessons} />
+<AuthPanel heading="Almost there" initialMode="register" keepCopy onSignedIn={setStudent} />
 ```
 
 Account creation and sign-in, as `BookingCalendar` places it beside the chosen lesson.
@@ -20,4 +22,5 @@ Account creation and sign-in, as `BookingCalendar` places it beside the chosen l
 ## Source
 
 - `src/components/AuthPanel.tsx#AuthPanel`
+- `src/components/GoogleSignInButton.tsx#GoogleSignInButton`
 - `src/components/BookingCalendar.tsx`, find `<AuthPanel`

@@ -60,11 +60,15 @@ html:has(> body > .ds-preview) > body {
   max-height: none !important;
   margin-inline: auto !important;
 }
+.ds-dialog-host .lesson-manage-overlay {
+  min-height: 584px;
+}
 .ds-dialog-host .policy-dialog {
   max-height: 720px !important;
 }
+/* As tall as the phone, so its own splat stays in the bottom corner. */
 .ds-preview .nav-mobile {
-  min-height: 844px;
+  height: 844px;
 }
 /* An open list hangs in the page's top layer, pinned to its field; here it stands under it. */
 .ds-preview .option-list {
