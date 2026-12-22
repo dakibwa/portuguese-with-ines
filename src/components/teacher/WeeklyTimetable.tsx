@@ -1132,7 +1132,7 @@ export function WeeklyTimetable({
                           const short = bookingEnd - bookingStart < 60;
                           const height = `max(var(--teacher-lesson-min-height, 38px), calc(${(bookingEnd - bookingStart) / step} * var(--teacher-slot-height) - 4px))`;
                           // A call that is over, or that nobody came to, needs no button.
-                          const meet = past || booking.attendance_status === "no_show" ? null : meetingHref({
+                          const meet = Date.parse(booking.ends_at) <= currentNow.getTime() || booking.attendance_status === "no_show" ? null : meetingHref({
                             meetingUrl: booking.meeting_url,
                             location: booking.location,
                             status: booking.status,

@@ -2666,7 +2666,8 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
       setSubmitError(message);
     } finally {
       if (request === bookingRequest.current) setSubmitting(false);
-      giveFocusBack();
+      // A refusal that asks for the terms again leaves the button greyed.
+      giveFocusBack(() => document.querySelector<HTMLElement>(".booking-agreement__button:enabled") ?? document.getElementById("booking-step-heading"));
     }
   }
 
@@ -5499,20 +5500,6 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
 
                       <div className="booking-confirmation-payment">
                         {showLoadAlertInForm ? loadAlert : null}
-                        {submitError ? (
-                          <div className="booking-alert" role="alert">
-                            <AlertCircle size={18} aria-hidden="true" />
-                            <div className="booking-alert__body">
-                              <p>{submitError}</p>
-                              <div className="booking-alert__actions">
-                                <a className="button button--outline button--compact" href={CONTACT_WHATSAPP_URL} target="_blank" rel="noreferrer">
-                                  Message {TUTOR_NAME}<span className="visually-hidden"> (opens in a new tab)</span>
-                                </a>
-                              </div>
-                            </div>
-                          </div>
-                        ) : null}
-
                         {paymentConfigurationError && !freeLesson ? (
                           <div className="booking-alert" role="alert">
                             <AlertCircle size={18} aria-hidden="true" />
@@ -5581,6 +5568,20 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                                 Agree to
                               </button>
                               <a aria-haspopup="dialog" data-terms-privacy href="#terms-privacy">terms &amp; privacy</a>
+                            </div>
+                          </div>
+                        ) : null}
+
+                        {submitError ? (
+                          <div className="booking-alert" role="alert">
+                            <AlertCircle size={18} aria-hidden="true" />
+                            <div className="booking-alert__body">
+                              <p>{submitError}</p>
+                              <div className="booking-alert__actions">
+                                <a className="button button--outline button--compact" href={CONTACT_WHATSAPP_URL} target="_blank" rel="noreferrer">
+                                  Message {TUTOR_NAME}<span className="visually-hidden"> (opens in a new tab)</span>
+                                </a>
+                              </div>
                             </div>
                           </div>
                         ) : null}

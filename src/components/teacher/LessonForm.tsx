@@ -5,7 +5,6 @@ import { useState } from "react";
 import { Globe, UserRound } from "lucide-react";
 import { AdminApiError, createBookingFor, type AdminStudent } from "@/lib/admin-api";
 import { forgetAvailability, formatPriceCents, portoTimeToUtc } from "@/lib/booking-api";
-import { holdFocus } from "@/lib/dialog-focus";
 import { useLiveSiteConfig } from "@/lib/live-config";
 import { priceFor, standardTrialPrice } from "@/components/teacher/StudentPrice";
 import { dateLabel } from "@/lib/teacher-calendar";
@@ -136,7 +135,6 @@ export function LessonForm({
       onSubmit={async (event) => {
         event.preventDefault();
         if (busy || !startAt) return;
-        const giveFocusBack = holdFocus();
         setBusy(true);
         setError("");
         try {
@@ -167,7 +165,6 @@ export function LessonForm({
           );
         } finally {
           setBusy(false);
-          giveFocusBack();
         }
       }}
     >

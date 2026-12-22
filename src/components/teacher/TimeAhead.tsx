@@ -63,7 +63,7 @@ function formatWaitlistPreference(entry: AdminWaitlistEntry) {
  *   she added here (holidays, online-only dates) also carries the bin that
  *   takes it away; `Add time off` opens a month in place, where she paints
  *   the days (21 December 2026, Dan: something cleverer than two date boxes),
- *   and any lessons already booked then ask `Keep them` / `Cancel them`.
+ *   and any lessons already booked then ask `Keep them` or `Cancel them`.
  * - `Waitlist`, while anyone is waiting for an opening.
  */
 export function TimeAhead({
@@ -237,6 +237,7 @@ export function TimeAhead({
     }
   }
 
+  const those = previewClashes?.length === 1 ? "it" : "them";
   // Said right over the button that was pressed, while the form is open.
   const problem = error ? <p className="teacher-inline-error" role="alert">{error}</p> : null;
   return (
@@ -355,7 +356,7 @@ export function TimeAhead({
                       ))}
                     </ul>
                     <label className="teacher-stretch-form__cancel-msg">
-                      <span>Cancellation message <span className="teacher-field-optional">(if cancelling, optional)</span></span>
+                      <span>Cancellation message <span className="teacher-field-optional">(optional)</span></span>
                       <textarea
                         disabled={busy}
                         maxLength={1000}
@@ -373,7 +374,7 @@ export function TimeAhead({
                         onClick={() => void commitStretch("keep")}
                         type="button"
                       >
-                        {busy ? "Saving…" : "Keep them"}
+                        {busy ? "Saving…" : `Keep ${those}`}
                       </button>
                       <button
                         className="button button--coral button--compact"
@@ -381,9 +382,12 @@ export function TimeAhead({
                         onClick={() => void commitStretch("cancel")}
                         type="button"
                       >
-                        {busy ? "Cancelling…" : "Cancel them"}
+                        {busy ? "Cancelling…" : `Cancel ${those}`}
                       </button>
-                      <CancelEdit disabled={busy} label="Close" onCancel={resetForm} />
+                      <CancelEdit disabled={busy} label="Close" onCancel={() => {
+                        setPreviewClashes(null);
+                        setError("");
+                      }} />
                     </div>
                   </div>
                 ) : <>

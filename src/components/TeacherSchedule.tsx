@@ -42,6 +42,7 @@ import {
 import { clearSession, fetchMe, readSession, subscribeToSession, type Student } from "@/lib/auth-api";
 import { forgetAvailability, formatSlotTime, portoTimeToUtc } from "@/lib/booking-api";
 import { BOOKING_CONFIGURED } from "@/lib/config";
+import { useKeptPlace } from "@/lib/keep-place";
 import { SITE_BASE_PATH } from "@/lib/paths";
 import {
   ALL_DAY,
@@ -104,6 +105,7 @@ function settingsRequested() {
 }
 
 export function TeacherSchedule() {
+  useKeptPlace();
   const [token, setToken] = useState("");
   const [me, setMe] = useState<Student | null>(null);
   const [checking, setChecking] = useState(true);

@@ -2945,21 +2945,17 @@ p.lesson-when > span {
   margin-bottom: 1.1rem;
 }
 
-/*
- * Google's button is Google's. What is ours is the frame around it, white
- * and cut to her corner shape, which is as far as this can go without
- * breaking the sign-in itself.
- */
-.google-signin {
-  margin-bottom: 0.5rem;
-}
-
 /* Not display:none: Google measures the frame before it will render into it,
    and keeping the height reserved stops the card jumping when it arrives. */
 .google-signin.is-loading {
   visibility: hidden;
 }
 
+/*
+ * Google's button is Google's. What is ours is the frame around it, white
+ * and cut to her corner shape, which is as far as this can go without
+ * breaking the sign-in itself.
+ */
 .google-signin__frame {
   display: flex;
   overflow: hidden;
@@ -2979,7 +2975,7 @@ p.lesson-when > span {
 .google-signin__divider {
   display: flex;
   align-items: center;
-  margin: 1rem 0 0.25rem;
+  margin: 1rem 0;
   gap: 0.7rem;
   color: var(--lavender-ink);
   font: 600 0.72rem/1.4 var(--ui);

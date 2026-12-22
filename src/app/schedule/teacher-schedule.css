@@ -950,22 +950,22 @@
     content: none;
   }
 }
-/* At 320 px Until stopped keeps inside its pill, and the long submit label
-   wraps rather than running off both edges. */
+/* At 320 px Until stopped keeps inside its pill. */
 @media (max-width: 360px) {
   .teacher-manual-choice .segmented--four label {
     padding-inline: 0.25rem;
     font-size: 0.7rem;
     letter-spacing: 0.02em;
   }
-  .teacher-lesson-dialog .teacher-manual-submit .button {
-    white-space: normal;
-    line-height: 1.35;
-  }
 }
 .teacher-manual-submit {
   grid-column: 1/-1;
   margin-top: 0.25rem;
+}
+/* Its longest words fold in two before they run off both edges. */
+.teacher-lesson-dialog .teacher-manual-submit .button {
+  white-space: normal;
+  line-height: 1.35;
 }
 .teacher-inline-error,
 .teacher-inline-notice,
@@ -2046,6 +2046,11 @@
   .teacher-month-heading { flex-wrap: nowrap; }
   .teacher-month-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .teacher-month-label--short { display: inline; white-space: nowrap; }
+  .teacher-month-heading .teacher-pager-current.is-idle { display: none; }
+}
+@media (max-width: 360px) {
+  .teacher-month-heading .teacher-pager { gap: 0.15rem; }
+  .teacher-month-heading .teacher-pager-current { margin: 0; padding-inline: 0.45rem; }
 }
 .teacher-month-heading h3:focus:not(:focus-visible) {
   outline: none;
@@ -2054,7 +2059,7 @@
 .teacher-month-heading h3:focus-visible {
   border-radius: var(--squiggle-chip);
 }
-.teacher-month .teacher-month-heading { gap: 0.35rem 0.75rem; margin-bottom: 0.7rem; }
+.teacher-month .teacher-month-heading { gap: 0.35rem; margin-bottom: 0.7rem; }
 .teacher-month .teacher-month-heading h3 { font-size: 0.9rem; }
 .teacher-month-grid {
   display: grid;
@@ -2823,7 +2828,7 @@
 
 /* Add a lesson: choose its day and a free time in the same form. */
 .teacher-lesson-picker { grid-column: 1 / -1; container-type: inline-size; }
-.teacher-lesson-picker__layout { display: grid; gap: 1rem; align-items: start; }
+.teacher-lesson-picker__layout { display: grid; gap: 1rem; align-items: start; grid-template-columns: minmax(0, 1fr); }
 /* A cream day has times free in her hours, as on a student's calendar; the
    rest lie flat and can still be pressed, since she can add a lesson at any
    time (10 November 2026, Dan: no dot). Until the times are known every day
@@ -3279,6 +3284,11 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
 .teacher-stretch-clashes strong { color: var(--ink); font-weight: 600; }
 .teacher-stretch-clashes .teacher-dialog-actions { flex-wrap: nowrap; align-items: center; }
 .teacher-stretch-clashes .teacher-dialog-actions > .button { padding-inline: 0.75rem; }
+.teacher-stretch-clashes .teacher-dialog-actions > :not(.button) { flex: none; }
+@media (max-width: 360px) {
+  .teacher-stretch-clashes .teacher-dialog-actions { gap: 0.35rem; }
+  .teacher-stretch-clashes .teacher-dialog-actions > .button { padding-inline: 0.3rem; }
+}
 .teacher-stretch-status {
   margin: 0;
 }
@@ -3496,31 +3506,16 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
 }
 /* Its name over its words, wherever the lesson is open, so a note has the width. */
 .teacher-lesson-dialog .teacher-private-note .my-lessons__fact {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.25rem 0.5rem;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
   border: 0;
   border-radius: var(--squiggle-field);
   margin: 0 -0.6rem;
   padding: 0.3rem 0.6rem;
   background: transparent;
 }
-.teacher-lesson-dialog .teacher-private-note .my-lessons__fact-label {
-  grid-column: 1;
-}
-.teacher-lesson-dialog .teacher-private-note .my-lessons__fact-value,
-.teacher-lesson-dialog .teacher-private-note .teacher-private-note__preview {
-  grid-column: 1;
-}
-.teacher-lesson-dialog .teacher-private-note .teacher-pencil {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  align-self: center;
-}
-.teacher-lesson-dialog .teacher-private-note .teacher-private-note__form {
-  grid-column: 1 / -1;
-}
+/* Room for the pencil at its end. */
+.teacher-private-note .teacher-edit { padding-right: 1.6rem; }
 .teacher-private-note .my-lessons__fact-label {
   display: inline-flex;
   align-items: center;

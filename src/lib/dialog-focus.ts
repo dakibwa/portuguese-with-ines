@@ -17,7 +17,7 @@ export function restoreDialogFocus(previous: HTMLElement | null) {
  * A press that greys its own button while it waits, or takes it away, drops the
  * keyboard at the top of the page. Call this before the change, and what it
  * returns after it: focus goes back to where it was, or to `instead` where that
- * has gone, unless the reader has already moved on.
+ * has gone or can't be pressed, unless the reader has already moved on.
  */
 export function holdFocus() {
   const held = document.activeElement;
@@ -25,7 +25,7 @@ export function holdFocus() {
     if (!(held instanceof HTMLElement) || held === document.body) return;
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (document.activeElement && document.activeElement !== document.body) return;
-      (held.isConnected ? held : instead?.())?.focus({ preventScroll: true });
+      (held.isConnected && !held.matches(":disabled") ? held : instead?.())?.focus({ preventScroll: true });
     }));
   };
 }

@@ -302,7 +302,7 @@ export function StudentLessons({ bookings, series = [], notes, level, error, now
       cancelSaid,
       booking.notes ? <p className="teacher-history-lesson__note" key="them"><span>{booking.student_name.split(" ")[0]}:</span> “{booking.notes}”</p> : null,
     ].filter(Boolean);
-    const money = settle ? <Tick plain checked={paidByHand(booking)} disabled={Boolean(paying) || busy} onChange={paid => void markPaid(booking, paid)}>Already paid</Tick>
+    const money = settle ? <Tick plain checked={paidByHand(booking)} disabled={Boolean(paying) || busy} onChange={paid => void markPaid(booking, paid)}>Already paid<span className="visually-hidden"> · {label}</span></Tick>
       : null;
     const refundButton = refund ? <button className="teacher-quiet" data-homework-exit disabled={busy} onClick={() => onRecordRefund(booking)} type="button">Record refund</button> : null;
     const putBackButton = putBack ? <PutBackButton token={token} bookingId={booking.id} firstName={booking.student_name.split(" ")[0]} disabled={busy}
@@ -392,6 +392,7 @@ export function StudentLessons({ bookings, series = [], notes, level, error, now
           <div className="teacher-lesson-row__side">
             {onResumeRun ? (
               <button
+                aria-label={`Resume weekly lessons · Every ${weekday}`}
                 className="teacher-quiet"
                 disabled={busy || Boolean(runBusyId)}
                 onClick={() => void triggerResumeRun(item.id)}

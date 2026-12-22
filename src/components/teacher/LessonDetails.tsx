@@ -42,7 +42,7 @@ import { dateKey, dateLabel, shownAsAdded, studentEmailHref, studentTelHref, stu
 import { AssetMark } from "@/components/BrandMarks";
 import { defaultStudentMark, studentMark } from "@/lib/student-marks";
 import { MeetingLink } from "@/components/MeetingLink";
-import { holdFocus, restoreDialogFocus } from "@/lib/dialog-focus";
+import { restoreDialogFocus } from "@/lib/dialog-focus";
 import { lockPageScroll } from "@/lib/scroll-lock";
 import { useDialogBackdrop } from "@/lib/dialog-backdrop";
 import { TeacherHomework } from "@/components/homework/lazy";
@@ -678,7 +678,6 @@ export function LessonDetails({
 
   async function perform() {
     if (busy) return;
-    const giveFocusBack = holdFocus();
     setBusy(true);
     setError("");
     try {
@@ -778,7 +777,6 @@ export function LessonDetails({
       );
     } finally {
       setBusy(false);
-      giveFocusBack();
     }
   }
 
