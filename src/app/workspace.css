@@ -4081,9 +4081,10 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
   color: var(--lavender-ink);
 }
 
-/* Dates sit directly on the sheet. Two short rows on a phone, four
-   across when the confirmation column has room. */
+/* Dates sit directly on the sheet, two across or four, never three, so none
+   of the first four is left on a row alone. */
 .weekly-dates {
+  container-type: inline-size;
   min-width: 0;
   color: var(--ink);
   font: 400 0.82rem/1.45 var(--ui);
@@ -4111,8 +4112,13 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
 }
 
 .weekly-dates__head {
+  flex-wrap: nowrap;
   color: var(--lavender-ink);
   text-wrap: pretty;
+}
+
+.weekly-dates__head > .teacher-quiet {
+  flex: none;
 }
 
 .weekly-dates ol {
@@ -4127,8 +4133,14 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
 
 .weekly-dates__times {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.6rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.6rem, 34%)), 1fr));
   gap: 0 1rem;
+}
+
+@container (min-width: 38rem) {
+  .weekly-dates__times {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .weekly-dates li {
@@ -4178,14 +4190,13 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
   white-space: nowrap;
 }
 
-.weekly-dates__cancel,
-.booking-skipped {
+.weekly-dates__cancel {
   color: var(--coral-action);
 }
 
 .booking-skipped {
-  margin-top: 0.35rem;
-  font: 600 0.82rem/1.45 var(--ui);
+  color: var(--coral-pressed);
+  font-weight: 600;
 }
 
 .student-details-form label em,
@@ -6737,6 +6748,5 @@ dialog.monthly-receipt-dialog[open] {
   color: var(--blue-deep);
   margin-top: .25rem;
 }
-.weekly-dates .booking-skipped { display: grid; padding: .38rem 0; margin: 0; color: var(--coral-pressed); }
 
 .booking-confirmation-main .auth-panel .asset-mark { display: none; }

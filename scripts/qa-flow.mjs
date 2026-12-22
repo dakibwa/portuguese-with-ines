@@ -1774,7 +1774,7 @@ previewHasClash = true;
 await accountPage.getByRole("button", { name: /times free/ }).first().click();
 await accountPage.locator("#lesson-calendar .unified-calendar__availability .slot-grid button").first().click();
 await accountPage.getByRole("heading", { name: "Confirm your lessons", exact: true }).waitFor();
-await accountPage.getByText("Not included", { exact: false }).waitFor();
+await accountPage.getByText("Not free", { exact: true }).waitFor();
 if ((await accountPage.locator(".booking-confirmation-stage li.booking-skipped").count()) !== 1) {
   throw new Error("Recurring confirmation should list the exact clashing week before booking.");
 }

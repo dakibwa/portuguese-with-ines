@@ -59,7 +59,7 @@ export const WeeklyDates = memo(function WeeklyDates({ starts, zone, skipped = [
 }) {
   const count = `${starts.length} ${starts.length === 1 ? "lesson" : "lessons"}`;
   // A week that can't be had may be past the first four dates, so it is said here.
-  const missed = skipped.length ? `, ${skipped.length} ${skipped.length === 1 ? "date" : "dates"} not free` : "";
+  const missed = skipped.length ? `, ${skipped.length} not free` : "";
   return (
     <DateList
       compact
@@ -68,7 +68,7 @@ export const WeeklyDates = memo(function WeeklyDates({ starts, zone, skipped = [
       label={`Lesson dates, ${timeZoneName(zone)}`}
     >
       {[...starts, ...skipped].sort().map((start) => skipped.includes(start)
-        ? <li className="booking-skipped" key={start}><span>{formatShortDay(start, zone)}</span><b>Not included</b></li>
+        ? <li className="booking-skipped" key={start}><span>{formatShortDay(start, zone)}</span><b>Not free</b></li>
         : <li key={start}><When start={start} zone={zone} /></li>)}
     </DateList>
   );

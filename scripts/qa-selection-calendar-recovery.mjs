@@ -271,7 +271,7 @@ try {
         await startChoices(page, [startAt]);
         await changeChoice(page, "Weekly");
         const warning = page.getByRole("region", { name: "Weekly lesson availability", exact: true });
-        await expect(warning).toContainText("Not included");
+        await expect(warning).toContainText("Not free");
         await expect(warning.locator(".booking-skipped > span")).toHaveText(skipped.label);
         await expect(warning.locator(".booking-skipped")).not.toContainText(/01:30|02:30/);
         await check(state); cases += 1;
