@@ -191,6 +191,12 @@ a {
   text-decoration: none;
 }
 
+/* A text box grows with what is written in it, so it needs no corner to drag. */
+textarea { field-sizing: content; resize: none; }
+@supports not (field-sizing: content) {
+  textarea { resize: vertical; }
+}
+
 button,
 input,
 textarea {
@@ -3548,7 +3554,7 @@ input[type="search"]::-webkit-search-cancel-button {
     display: flex;
     justify-content: space-between;
     background: var(--lavender-soft);
-    font-weight: 650;
+    font-weight: 600;
     border-color: transparent;
     cursor: pointer;
     text-align: left;

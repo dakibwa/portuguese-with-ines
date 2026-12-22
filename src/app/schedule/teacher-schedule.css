@@ -4,7 +4,7 @@
 .teacher-history-lesson:has(.teacher-pencil[aria-expanded="true"]) { grid-column: 1 / -1; }
 /* Her plan for a student, and homework's own notes: the site's cream field
    with one blue boundary on focus. */
-.homework-notes__field { display: block; box-sizing: border-box; width: 100%; min-height: 7.5rem; padding: 0.8rem 1rem; border: 1px solid var(--rule); border-radius: var(--squiggle-field); background: var(--raised); color: var(--ink); font: 400 1rem/1.55 var(--body); resize: vertical; field-sizing: content; }
+.homework-notes__field { display: block; box-sizing: border-box; width: 100%; min-height: 7.5rem; padding: 0.8rem 1rem; border: 1px solid var(--rule); border-radius: var(--squiggle-field); background: var(--raised); color: var(--ink); font: 400 1rem/1.55 var(--body); }
 .homework-notes__field:focus-visible { border-color: var(--blue-deep); outline: 0; box-shadow: inset 0 0 0 1px var(--blue-deep); }
 
 /* Her page is a column the window's height, as the booking page is, so a
@@ -1204,8 +1204,6 @@
 .teacher-cancel-message textarea {
   min-height: 96px;
   max-height: 240px;
-  field-sizing: content;
-  resize: vertical;
   line-height: 1.65;
 }
 .teacher-cancel-message__hint {
@@ -1900,6 +1898,8 @@
    each its own width. */
 .teacher-slot-menu__hours {
   display: grid;
+  /* Its first two kinds side by side; a third goes beneath, so sliding never widens it. */
+  width: 14.7rem;
   gap: 0.5rem;
   padding: 0.25rem 0.4rem 0.2rem;
 }
@@ -2543,14 +2543,13 @@
 /* Open, the card is its own editor: each line its field where it stood. */
 .teacher-expression__editor { display: grid; gap: 0; background: none; }
 .teacher-expression__editor input.teacher-expression__title-field { min-height: 0; margin: 0 0 0.9rem; padding: 0.15rem 0.7rem; color: var(--blue-deep); font: 400 clamp(1.35rem, 1.8vw, 1.5rem)/1.8 var(--display); }
-.teacher-expression__editor textarea { display: block; min-height: 44px; padding-block: 0.5rem; resize: vertical; field-sizing: content; line-height: 1.55; font-size: 0.9rem; }
+.teacher-expression__editor textarea { display: block; min-height: 44px; padding-block: 0.5rem; line-height: 1.55; font-size: 0.9rem; }
 .teacher-expression__editor .expression-card__fact dd { margin-top: 0.3rem; }
 .teacher-expression__editor .expression-card__examples ul { gap: 0.45rem; margin-top: 0.3rem; }
 .teacher-expression__editor .expression-card__examples li + li { padding-top: 0; border-top: 0; }
-.teacher-expression__editor .expression-card__extras { margin-top: 0.75rem; }
-.teacher-expression__editor .expression-card__extras > input { width: 100%; }
+.teacher-expression > .teacher-expression__editor > .expression-card__extras { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: stretch; align-items: start; gap: 0.3rem 1rem; margin-top: 0.95rem; padding-left: 1.75rem; }
 .teacher-expression__editor label > :is(input, textarea) { margin: 0; }
-.expression-form__more { margin-top: 0.4rem; font-size: 0.85rem; }
+.expression-form__more { margin-top: 0.4rem; padding-left: 1.75rem; font-size: 0.85rem; }
 .expression-form__more > div { display: grid; gap: 0.8rem; padding-block: 0.8rem 0.4rem; }
 .teacher-expression__editor > .teacher-inline-error { margin: 0.5rem 0 0; }
 .teacher-expression__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; margin-top: 0.6rem; }
@@ -2569,7 +2568,7 @@
   .teacher-expression .expression-card__label::before { top: calc(0.02rem + var(--lead)); }
   .teacher-expression dd, .teacher-expression .expression-card__examples ul { margin: 0; }
   .teacher-expression .expression-card__extras { margin-top: 0.4rem; padding-left: 13rem; }
-  .teacher-expression__editor .expression-card__extras { margin-top: 0.6rem; }
+  .teacher-expression > .teacher-expression__editor > .expression-card__extras { grid-template-columns: 10.25rem minmax(0, 1fr); margin-top: 0.55rem; }
   .teacher-expression__editor .expression-card__label { padding-top: 0.7rem; }
   .teacher-expression__editor :is(.expression-card__fact, .expression-card__examples)::before { top: 0.72rem; }
   .teacher-expression__editor .expression-form__more { padding-left: 13rem; }
@@ -2986,12 +2985,11 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
 .teacher-come-back-default h3 { margin: 0.7rem 3.2rem 0 0; font-size: 0.9rem; }
 .teacher-come-back-default > .teacher-setup__help { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin: 0; font-size: 0.78rem; }
 :is(.teacher-come-back-default, .teacher-setup__body) .teacher-form:has(textarea) { display: grid; gap: 0.85rem; min-width: 0; }
-/* Her whole email shows where the browser can grow a field to its words. */
-:is(.teacher-come-back-default, .teacher-come-back) textarea { resize: vertical; line-height: 1.6; field-sizing: content; min-height: 12rem; max-height: 70vh; }
+:is(.teacher-come-back-default, .teacher-come-back) textarea { line-height: 1.6; min-height: 12rem; max-height: 70vh; }
 :is(.teacher-come-back-default, .teacher-come-back) .teacher-dialog-actions { justify-self: end; }
 /* A WhatsApp invite reads as a come-back email does: its message, then its
    two buttons at the right (2 November 2026). */
-.teacher-invite textarea { resize: vertical; line-height: 1.6; field-sizing: content; min-height: 6rem; max-height: 50vh; }
+.teacher-invite textarea { line-height: 1.6; min-height: 6rem; max-height: 50vh; }
 .teacher-invite .teacher-dialog-actions { justify-self: end; }
 .teacher-invite__making { margin: 0; font-size: 0.78rem; color: var(--lavender-ink); }
 .teacher-invite__owes { display: flex; align-items: flex-start; gap: 0.4rem; margin: 0; font-size: 0.78rem; }
@@ -3185,6 +3183,14 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
 .teacher-history-run__weeks { margin-top: 0.35rem; }
 .teacher-history-run__toggle svg { transition: rotate var(--motion-surface, 200ms) var(--motion-ease, ease); }
 .teacher-history-run__toggle[aria-expanded="true"] svg { rotate: 180deg; }
+/* On a phone the weeks open from a chevron at the end of the run's own line,
+   as the page's other rows do, so its actions keep one line beneath. */
+@container lessons (max-width: 24rem) {
+  .teacher-history-run .teacher-lesson-row__side { position: static; }
+  .teacher-history-run .teacher-history-run__toggle { position: absolute; top: 0; right: 0; justify-content: flex-end; min-width: 44px; min-height: 44px; padding: 0; background: none; }
+  .teacher-history-run__toggle > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .teacher-history-run .teacher-lesson-row__what { padding-right: 44px; }
+}
 
 /* Collapsed clickable weekend rails (Sat/Sun) on desktop Timetable: narrow
    quiet strips that expand into full columns on click so Inês can add one-off
@@ -3432,7 +3438,7 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
 }
 .teacher-settings__lesson-fields {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(2, 5.5rem);
+  grid-template-columns: minmax(0, 1fr) repeat(2, 4.6rem);
   gap: 0.55rem;
 }
 /* A description and a snippet's words need the line to themselves. */
@@ -3442,7 +3448,7 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
   gap: 0.35rem;
   min-width: 0;
 }
-.teacher-settings__mini-field > input {
+:is(.teacher-settings__mini-field, .teacher-settings__lesson-fields) > input {
   color: var(--ink);
   font: 500 0.9rem/1.4 var(--ui);
   letter-spacing: 0;
@@ -3456,9 +3462,7 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
   padding: 0.55rem 0.85rem;
   background: var(--raised);
   color: var(--ink);
-  font: 400 0.88rem/1.5 var(--ui);
-  resize: vertical;
-  field-sizing: content;
+  font: 500 0.9rem/1.5 var(--ui);
 }
 .teacher-settings__textarea:focus-visible {
   border: 2px solid var(--blue-deep);
@@ -4062,7 +4066,7 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
     color: var(--paper-light);
     border: 0;
     border-radius: var(--squiggle-button);
-    font: 650 .82rem/1.25 var(--ui);
+    font: 600 .82rem/1.25 var(--ui);
     text-align: left;
     cursor: pointer;
   }
@@ -4193,8 +4197,6 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
   background: transparent;
   color: var(--ink);
   font: 400 0.86rem/1.55 var(--ui);
-  resize: none;
-  field-sizing: content;
   transition: border-color var(--motion-surface) var(--motion-ease), background-color var(--motion-surface) var(--motion-ease);
 }
 @media (hover: hover) {
@@ -4466,7 +4468,7 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
     background: var(--raised);
     border: 1px solid var(--rule-soft);
     border-radius: 0 0 1.35rem .85rem;
-    font: 650 .88rem/1.25 var(--body);
+    font: 600 .88rem/1.25 var(--body);
     text-transform: none;
     letter-spacing: 0;
     color: var(--blue-deep);
@@ -4479,6 +4481,11 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
   .is-more #teacher-tab-settings, .is-more #teacher-tab-expressions, .is-more #teacher-my-lessons { display: flex; }
   .teacher-tools-header.is-more :is(#teacher-tab-settings, #teacher-tab-expressions, #teacher-my-lessons):is(:hover, :focus-visible, [aria-selected=true]) { background: var(--lavender-soft); }
   .teacher-page :is(button, input, a, summary) { scroll-margin-bottom: 85px; }
+}
+
+/* An iPhone zooms the page in on any field set smaller than this, and leaves it there. */
+@media (pointer: coarse) {
+  :is(.teacher-workspace, .teacher-lesson-dialog, .teacher-slot-menu) :is(input, textarea):not(.teacher-expression__title-field) { font-size: 1rem; }
 }
 
 .profile-balance details[open] > summary { margin-bottom: .65rem; }

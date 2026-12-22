@@ -487,7 +487,8 @@ export function WeeklyTimetable({
     const height = menu.offsetHeight;
     const left = Math.min(Math.max(8, rect.left + rect.width / 2 - width / 2), window.innerWidth - width - 8);
     const below = rect.bottom + 6;
-    const top = below + height > window.innerHeight - 8 ? Math.max(8, rect.top - height - 6) : below;
+    // Sliding its times can add a row beneath (Extra hours), so it opens with room for one.
+    const top = below + height + 52 > window.innerHeight - 8 ? Math.max(8, rect.top - height - 6) : below;
     menu.style.left = `${left}px`;
     menu.style.top = `${top}px`;
   }

@@ -61,9 +61,10 @@ export function ResidenceSelect({
     const list = [...near, ...rest].map(({ code, name }) => ({ code, name, words: foldedWordsFor(code, name) }));
     return { choices: list, suggestions: near.length };
   }, [open, suggested]);
-  const results = query ? choices.filter(({ code, words }) =>
-    code.toLowerCase() === query || words.startsWith(query) || words.includes(` ${query}`)
-  ).sort((a, b) => Number(b.code.toLowerCase() === query) - Number(a.code.toLowerCase() === query)) : choices;
+  // Their code or short name first (UK, USA), then the names that begin with what is typed, then those with a later word that does.
+  const rank = ({ code, words }: { code: string; words: string }) =>
+    code.toLowerCase() === query || aliases[code]?.split(" ").includes(query) ? 0 : words.startsWith(query) ? 1 : words.includes(` ${query}`) ? 2 : 3;
+  const results = query ? choices.filter((choice) => rank(choice) < 3).sort((a, b) => rank(a) - rank(b)) : choices;
   const current = results[active];
 
   usePinnedList(open, field, list, 260);

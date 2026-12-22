@@ -80,7 +80,7 @@ export function NewStudentForm({ token, onBusy, onAdded, onCancel, cancelLabel, 
         <label>
           {/* Its aside is its placeholder, as a NIF's is (10 November 2026). */}
           <span>Email</span>
-          <input autoComplete="off" disabled={busy} onChange={set("email")} placeholder="Optional, their welcome needs one" type="email" value={details.email} />
+          <input autoComplete="off" disabled={busy} onChange={set("email")} placeholder="Optional, for their welcome" type="email" value={details.email} />
         </label>
         {/* Name and email are all most students need on day one, so the rest
             waits, folded, a press away (27 October 2026, Dan: onboarding

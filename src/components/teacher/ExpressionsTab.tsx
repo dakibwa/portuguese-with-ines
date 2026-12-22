@@ -134,7 +134,7 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
       </div>
       {pendingTranslations ? review : null}
       <div className="teacher-form teacher-expressions__filters">
-        <label><span>Search</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="A word or phrase" /></label>
+        <label><span>Search</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="A phrase" /></label>
         <label><span>Theme</span><Choice
           label="Theme"
           onChange={setTheme}

@@ -133,8 +133,9 @@ export function ExpressionEditor({ expression, onSave, onDelete, onClose, onReve
             placeholder={index ? "Outro exemplo (opcional)" : undefined} onChange={(event) => example(index, event.target.value)} /></li>)}
         </ul>
       </div>
-      <div className="expression-card__extras">
-        <label lang="en"><span>Themes</span><input value={themes} maxLength={334} disabled={busy} placeholder="Separated by commas" onChange={(event) => setThemes(event.target.value)} /></label>
+      <div className="expression-card__extras" lang="en">
+        <label className="expression-card__label" htmlFor={`${id}-themes`}>Themes</label>
+        <input id={`${id}-themes`} value={themes} maxLength={334} disabled={busy} placeholder="Separated by commas" onChange={(event) => setThemes(event.target.value)} />
       </div>
       <details className="expression-form__more" lang="en" open={Boolean(expression?.imageUrl || expression?.sourceUrl) || undefined}>
         <summary className="teacher-quiet"><ChevronDown size={15} aria-hidden="true" />Image and link</summary>

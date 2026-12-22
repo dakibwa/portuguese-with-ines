@@ -2780,7 +2780,6 @@ p.lesson-when > span {
   max-height: 12rem;
   padding-top: 0.7rem;
   padding-bottom: 0.7rem;
-  field-sizing: content;
 }
 
 /* Where you live, above the note on an online lesson (28 November 2026): a
@@ -2845,7 +2844,6 @@ p.lesson-when > span {
      into it. */
   padding: 0.95rem 0.9rem 0.85rem;
   line-height: 1.55;
-  resize: vertical;
 }
 
 .student-details-form textarea:focus-visible {
@@ -6193,7 +6191,6 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
 .expression-translations__form { display: grid; gap: 0.3rem; max-width: 32rem; min-width: 0; }
 .expression-translations__form label { margin-top: 0.3rem; font: 600 0.78rem/1.4 var(--ui); }
 .expression-translations__form :is(input, textarea) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; border: 1px solid var(--rule-soft); border-radius: var(--squiggle-field); padding: 0.55rem 0.75rem; background: var(--raised); color: inherit; font: inherit; }
-.expression-translations__form textarea { resize: vertical; }
 .expression-translations__left { color: var(--lavender-ink); font-size: 0.74rem; }
 .expression-translations__form .button { justify-self: start; width: auto; margin-top: 0.3rem; }
 .expression-translations__form .booking-alert { margin: 0; }
@@ -6743,7 +6740,7 @@ dialog.monthly-receipt-dialog[open] {
   display: inline-flex;
   align-items: center;
   gap: .3rem;
-  font: 680 .88rem/1.5 var(--body);
+  font: 700 .88rem/1.5 var(--body);
   color: var(--blue-deep);
   margin-top: .25rem;
 }

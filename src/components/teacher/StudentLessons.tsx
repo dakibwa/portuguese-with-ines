@@ -503,7 +503,7 @@ export function StudentLessons({ bookings, series = [], notes, level, error, now
                 if (open && runSelected) onCloseLesson();
                 setOpenRuns(current => open ? current.filter(id => id !== run.id) : [...current, run.id]);
               }}>
-              <ChevronDown size={15} aria-hidden="true" />{open ? "Hide weeks" : "Show weeks"}
+              <ChevronDown size={15} aria-hidden="true" /><span>{open ? "Hide weeks" : "Show weeks"}</span>
             </button>
           </div>
         </div>
