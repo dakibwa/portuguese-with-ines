@@ -22,7 +22,8 @@
       "illegible": "[ilegível]"
     },
     "aiStyle": "Use Portuguese as spoken and written in Portugal, current orthography, natural local vocabulary and grammar; use tu consistently for learner instructions.",
-    "aiMarkingStyle": "Preserve meaningful accents and Portugal vocabulary/grammar."
+    "aiMarkingStyle": "Preserve meaningful accents and Portugal vocabulary/grammar.",
+    "speechWords": "ser, estar, pretérito perfeito, imperfeito, conjuntivo, infinitivo pessoal"
   },
   "site": {
     "url": "https://portuguesewithines.com",
@@ -38,7 +39,7 @@
     "inPersonKey": "porto"
   },
   "features": {
-    "$comment": "Expressions is an add-on for Inês's site only, not part of the platform (9 November 2026, Dan). Homework and lesson notes are hidden on her pages and students' while homework is false (11 November 2026, Dan: hide homework for now); nothing is deleted, and true brings them back.",
+    "$comment": "Expressions is an add-on for Inês's site only, not part of the platform (9 November 2026, Dan). Homework, and her notes on each student, start hidden while homework is false (11 November 2026, Dan: hide homework for now). Homework in her Settings turns both on and off from then on; nothing is deleted.",
     "expressions": true,
     "homework": false
   },

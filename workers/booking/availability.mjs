@@ -293,6 +293,10 @@ export function parseSettingsRows(env, results) {
     expressionsForStudents: settings.expressions_for_students !== undefined
       ? settings.expressions_for_students === "1"
       : env.EXPRESSIONS_FOR_STUDENTS === "1",
+    // Homework, and her notes on each student: off until she turns them on.
+    homeworkOn: settings.homework_on !== undefined
+      ? settings.homework_on === "1"
+      : Boolean(tutorOf(env).features?.homework),
     teacherNotificationsEnabled: settings.teacher_notifications_enabled !== undefined
       ? settings.teacher_notifications_enabled === "1"
       : env.TEACHER_NOTIFICATIONS_ENABLED !== "0",

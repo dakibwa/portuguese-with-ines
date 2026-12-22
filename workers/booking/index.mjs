@@ -97,6 +97,7 @@ import { buildMonthlyStatement, renderMonthlyStatementHtml } from "./statement.m
 import { ExpressionProblem, expressionsRequest } from "./expressions.mjs";
 import { approvedTranslations, pendingTranslationCount, submitTranslation, translationsMissing, translationsReview } from "./expression-translations.mjs";
 import { HomeworkProblem, HOMEWORK_PHOTO_BODY_LIMIT, deleteHomework, teacherHomework, studentHomework, homeworkReturns, notifyHomeworkSubmissions, studentNotes, saveStudentPlan } from "./homework.mjs";
+import { NOTE_BODY_LIMIT, addStudentNote, deleteStudentNote, editStudentNote, organiseStudent, studentNotePhoto, studentRecord, undoOrganise } from "./student-notes.mjs";
 import { PUBLISHED_EXPRESSIONS_SQL, closedExpressions, expressionOfTheWeek, expressionsOpenToStudents, formatExpressionOfTheWeek, pickExpression, studentExpressions } from "./student-expressions.mjs";
 import { findRecurringCode, studentRates, studentLessonType, lessonPriceSnapshot, lessonPriceSnapshotSql, studentTypePriceSql, priceForMove, teacherRate, withDerived, rateLimitAddress, takeRateLimit, recentBookingUsage, bookingBudget, prepareBookingMarkers } from "./rates.mjs";
 import { nifProblem, normaliseNif } from "./nif.mjs";
@@ -165,13 +166,15 @@ export function bookingPaymentProblem({ paymentRequired, stripeIsReady, paymentC
  */
 /**
  * The largest body a POST may send: photos to read, a worksheet being made,
- * a student's answers, an expression; anything else 32 KB. Checked against
+ * a student's answers, a spoken or photographed note, an expression; anything
+ * else 32 KB. Checked against
  * Content-Length before anything is read, and again while reading.
  */
 function bodyLimitFor(path) {
   if (/^\/admin\/lessons\/[^/]+\/homework\/transcribe$/.test(path)) return HOMEWORK_PHOTO_BODY_LIMIT;
   if (/^\/admin\/lessons\/[^/]+\/homework(?:\/(?:generate|publish|return))?$/.test(path)) return 1048576;
   if (/^\/me\/homework\/[^/]+(?:\/submit)?$/.test(path)) return 262144;
+  if (/^\/admin\/students\/[^/]+\/notes$/.test(path)) return NOTE_BODY_LIMIT;
   if (path === "/admin/expressions" || path.startsWith("/admin/expressions/")) return 131072;
   return 32768;
 }
@@ -2633,7 +2636,8 @@ async function answer(request, env, ctx) {
           contactEmail: settings.contactEmail,
           portoAddress: settings.portoAddress,
           expressionsOpenToStudents: openExpressions,
-          expressionOfTheWeek: weeklyExpression
+          expressionOfTheWeek: weeklyExpression,
+          homeworkOn: settings.homeworkOn
         },
         200,
         request,
@@ -2697,7 +2701,7 @@ async function answer(request, env, ctx) {
     if (request.method === "POST" && path === "/me/card") return await handleStudentCard(request, env);
     if (request.method === "POST" && path === "/me/card/remove") return await handleRemoveStudentCard(request, env);
     if (path === "/me/homework" || /^\/(?:me|student)\/homework\/[^/]+(?:\/(?:submit|take-back))?$/.test(path)) {
-      if (!tutorOf(env).features?.homework) return fail("Not found.", 404, request, env);
+      if (!(await loadSettings(env)).homeworkOn) return fail("Not found.", 404, request, env);
       const student = await currentStudent(request, env);
       if (!student) return fail("Please sign in.", 401, request, env);
       const bearer = (request.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
@@ -3556,7 +3560,7 @@ export async function sendMondayDigest(env, now = new Date()) {
     env.DB.prepare(
       "SELECT COUNT(*) AS count FROM waitlist_entries WHERE notified_at IS NULL AND expires_at > ?"
     ).bind(nowIso).first(),
-    tutorOf(env).features?.homework ? homeworkReturns(env) : { submissions: [] }
+    settings.homeworkOn ? homeworkReturns(env) : { submissions: [] }
   ]);
 
   const declinedCount = Number(declinedRow?.count ?? 0);
@@ -9246,7 +9250,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
 
   const homework = path.match(/^\/admin\/lessons\/([^/]+)\/homework(?:\/(transcribe|generate|publish|return))?$/);
   if (homework) {
-    if (!tutorOf(env).features?.homework) return fail("Not found.", 404, request, env);
+    if (!(await loadSettings(env)).homeworkOn) return fail("Not found.", 404, request, env);
     const action = homework[2] ?? "";
     const bookingId = homework[1];
     const reply = await homeworkReply(request, env, async () => teacherHomework(env, request.method, bookingId, action,
@@ -9263,7 +9267,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
 
   const adminHomeworkDelete = path.match(/^\/admin\/homework\/([^/]+)$/);
   if (adminHomeworkDelete && request.method === "DELETE") {
-    if (!tutorOf(env).features?.homework) return fail("Not found.", 404, request, env);
+    if (!(await loadSettings(env)).homeworkOn) return fail("Not found.", 404, request, env);
     return homeworkReply(request, env, async () => deleteHomework(env, decodeURIComponent(adminHomeworkDelete[1]), authorization));
   }
 
@@ -9706,12 +9710,12 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
   }
 
   if (request.method === "GET" && path === "/admin/students") {
-    // Homework waiting for her is read only while her pages show homework.
     const [{ students, settings, dismissed }, { submissions }] = await Promise.all([
       teacherStudentList(env, null, { includeMeta: true }),
-      tutorOf(env).features?.homework ? homeworkReturns(env) : { submissions: [] }
+      homeworkReturns(env)
     ]);
-    return json({ students: students.map(student => ({ ...student, homeworkToReview: submissions.filter(item => item.studentId === student.id) })), cardsAccepted: cardsTaken(env, settings),
+    // Homework waiting for her shows only while homework is on.
+    return json({ students: students.map(student => ({ ...student, homeworkToReview: settings.homeworkOn ? submissions.filter(item => item.studentId === student.id) : [] })), cardsAccepted: cardsTaken(env, settings),
       dismissed }, 200, request, env);
   }
 
@@ -9967,13 +9971,34 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
   // while, kept apart in her list and offered her come-back email. Marking
   // sends nothing. Someone with a lesson to come isn't dormant, and a lesson
   // of theirs ending after the mark makes them active again by itself.
-  // A student's Notes & homework page: her plan and each lesson's notes.
-  const notedStudent = path.match(/^\/admin\/students\/([^/]+)\/(notes|plan)$/);
-  if (notedStudent && request.method === (notedStudent[2] === "notes" ? "GET" : "POST")) {
-    const student = await env.DB.prepare(`SELECT id FROM students WHERE id = ? AND ${studentLikeSql()}`).bind(notedStudent[1]).first();
+  // What she keeps on a student: her plan and each lesson's notes and, once
+  // homework is on, what she has said, snapped or typed about them.
+  const noted = path.match(/^\/admin\/students\/([^/]+)\/(notes|plan|organise)(?:\/([^/]+)(\/photo)?)?$/);
+  if (noted) {
+    const [, studentId, what, noteId, notePhoto] = noted;
+    const student = await env.DB.prepare(`SELECT id, name FROM students WHERE id = ? AND ${studentLikeSql()}`).bind(studentId).first();
     if (!student) return fail("That student couldn’t be found.", 404, request, env);
-    return homeworkReply(request, env, async () => notedStudent[2] === "notes"
-      ? studentNotes(env, student.id) : saveStudentPlan(env, student.id, adminBody, authorization));
+    const { homeworkOn } = await loadSettings(env);
+    const doing = {
+      "GET notes": () => (homeworkOn ? studentRecord : studentNotes)(env, student.id),
+      "POST plan": async () => {
+        const saved = await saveStudentPlan(env, student.id, adminBody, authorization);
+        return homeworkOn ? studentRecord(env, student.id) : saved;
+      },
+      ...(homeworkOn ? {
+        "POST notes": () => addStudentNote(env, student, adminBody, authorization),
+        "POST notes/": () => editStudentNote(env, student, noteId, adminBody, authorization),
+        "DELETE notes/": () => deleteStudentNote(env, student, noteId, authorization),
+        "GET notes/photo": () => studentNotePhoto(env, student, noteId),
+        "POST organise": () => organiseStudent(env, student, adminBody, authorization),
+        ...(noteId === "undo" ? { "POST organise/": () => undoOrganise(env, student, adminBody, authorization) } : {})
+      } : {})
+    }[`${request.method} ${what}${noteId ? "/" : ""}${notePhoto ? "photo" : ""}`];
+    if (!doing) return fail("Not found.", 404, request, env);
+    const work = homeworkReply(request, env, doing);
+    // Speech and organising take a while: they finish even if she puts her phone away.
+    if (request.method === "POST") ctx.waitUntil(work.catch(() => {}));
+    return work;
   }
 
   const dormantStudent = path.match(/^\/admin\/students\/([^/]+)\/dormant$/);
@@ -10103,6 +10128,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
       env.DB.prepare(`DELETE FROM homework_progress WHERE student_id = ? AND ${emptyGuard}`).bind(student.id, ...guardValues),
       env.DB.prepare(`DELETE FROM lesson_homework WHERE student_id = ? AND ${emptyGuard}`).bind(student.id, ...guardValues),
       env.DB.prepare(`DELETE FROM waitlist_entries WHERE student_id = ? AND ${emptyGuard}`).bind(student.id, ...guardValues),
+      env.DB.prepare(`DELETE FROM student_notes WHERE student_id = ? AND ${emptyGuard}`).bind(student.id, ...guardValues),
       env.DB.prepare(`DELETE FROM students WHERE id = ? AND ${emptyGuard}`).bind(student.id, ...guardValues)
     ]);
     const deletedStudent = results.at(-1);
@@ -10201,14 +10227,16 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
       env.DB.prepare(`DELETE FROM expression_translations WHERE student_id = ? AND ${erasedNowGuard}`).bind(student.id, student.id, now),
       env.DB.prepare(`DELETE FROM homework_progress WHERE student_id = ? AND ${erasedNowGuard}`).bind(student.id, student.id, now),
       env.DB.prepare(`DELETE FROM lesson_homework WHERE student_id = ? AND ${erasedNowGuard}`).bind(student.id, student.id, now),
+      env.DB.prepare(`DELETE FROM student_notes WHERE student_id = ? AND ${erasedNowGuard}`).bind(student.id, student.id, now),
       env.DB.prepare(`DELETE FROM waitlist_entries WHERE (student_id = ? OR lower(trim(email)) = ?) AND ${erasedNowGuard}`)
         .bind(student.id, originalEmail.trim().toLowerCase(), student.id, now),
       env.DB.prepare(
-        `DELETE FROM request_limits WHERE key IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) AND ${erasedNowGuard}`
+        `DELETE FROM request_limits WHERE key IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) AND ${erasedNowGuard}`
       ).bind(
         `login:${originalEmail}`, `email-change-to:${originalEmail}`, `forgot:${student.id}`, `rate:${student.id}`,
         `email-change:${student.id}`, `welcome:${student.id}`, `card-link:${student.id}`, `invite-link:${student.id}`,
         `rebook:${student.id}`, `lesson-card:${student.id}`, `stripe-contact:${student.id}`,
+        `student-voice:${student.id}`, `homework-ai:student:${student.id}`,
         student.id, now
       ),
       env.DB.prepare(
@@ -11733,6 +11761,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     contact_email: settings.contactEmail,
     porto_address: settings.portoAddress,
     expressions_for_students: settings.expressionsForStudents,
+    homework_on: settings.homeworkOn,
     teacher_notifications_enabled: settings.teacherNotificationsEnabled,
     morning_briefing_enabled: settings.morningBriefingEnabled,
     monday_digest_enabled: settings.mondayDigestEnabled,
@@ -11769,6 +11798,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
       "contact_email",
       "porto_address",
       "expressions_for_students",
+      "homework_on",
       "teacher_notifications_enabled",
       "morning_briefing_enabled",
       "monday_digest_enabled"
@@ -11789,6 +11819,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     const emailKeys = new Set(["teacher_email", "reply_to_email", "contact_email"]);
     const boolKeys = new Set([
       "expressions_for_students",
+      "homework_on",
       "teacher_notifications_enabled",
       "morning_briefing_enabled",
       "monday_digest_enabled"

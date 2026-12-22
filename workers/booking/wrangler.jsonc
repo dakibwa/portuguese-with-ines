@@ -24,6 +24,9 @@
       "database_id": "e61786c2-f195-4087-b276-5f20bf64c429"
     }
   ],
+  // Writes down what she says about a student (Whisper, on Cloudflare's own
+  // machines). Wrangler asks for a sign-in when it runs this Worker locally.
+  "ai": { "binding": "AI" },
   "vars": {
     // Origins allowed to call the live API: the live domains, plus
     // localhost:3000 because CI serves the built export there for the journey
@@ -97,6 +100,7 @@
           "database_id": "b4b5af8e-2fdc-4ea9-a5e7-0cc91688fc0f"
         }
       ],
+      "ai": { "binding": "AI" },
       "vars": {
         "ALLOWED_ORIGIN": "http://localhost:3002,http://127.0.0.1:3002,http://localhost:3000,http://127.0.0.1:3000,http://localhost:3211",
         "SITE_URL": "http://localhost:3211",
