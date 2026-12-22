@@ -9,7 +9,8 @@ import { PutBackButton } from "@/components/teacher/PutBack";
 import { addedByTeacher, canPutBack, paidByHand, setLessonPaid, type AdminBooking, type AdminSeries, type NoteHomework, type StudentNoteLesson } from "@/lib/admin-api";
 import { formatBookedLessonLabel, formatMoneyCents, formatSlotTime } from "@/lib/booking-api";
 import { WEEKDAYS, dateKey, dateLabel, minuteLabel, mondayOf, shiftDate, shortDateLabel, shownAsAdded } from "@/lib/teacher-calendar";
-import { HOMEWORK, IN_PERSON } from "@/lib/tutor";
+import { useLiveSiteConfig } from "@/lib/live-config";
+import { IN_PERSON } from "@/lib/tutor";
 
 /** A pause slides up to twelve weeks, or has no end date. Either way only Resume starts the run again. */
 const OPEN_PAUSE = 13;
@@ -152,7 +153,7 @@ const PAST_SHOWN = 8;
  * past and cancelled, newest first, with her notes beneath (Dan: "a homework
  * page for each student … it can build up over time").
  */
-export function StudentLessons({ bookings, series = [], notes, level, error, now, token, busy, selectedId, details, openNotes, onChangeRun, onPauseRun, onResumeRun, onCancelRun, onCloseNotes, onBusy, onRetry, onOpenLesson, onCloseLesson, onRecordRefund, onPaid, onPutBack }: {
+export function StudentLessons({ bookings, series = [], notes, level, error, now, token, busy, selectedId, details, openNotes, homeworkAsked, onChangeRun, onPauseRun, onResumeRun, onCancelRun, onCloseNotes, onBusy, onRetry, onOpenLesson, onCloseLesson, onRecordRefund, onPaid, onPutBack }: {
   token: string;
   /** The lesson whose details are open in place, and those details. */
   selectedId: string | null;
@@ -170,6 +171,8 @@ export function StudentLessons({ bookings, series = [], notes, level, error, now
   busy: boolean;
   /** The lesson whose notes and homework are open in its row, from Homework to review. */
   openNotes: string | null;
+  /** Counts the times it was asked for, so each brings her to it. */
+  homeworkAsked?: number;
   /** A weekly run's Change: open its first upcoming lesson straight on changing every week. */
   onChangeRun?: (firstLesson: AdminBooking) => void;
   /** Pause an active weekly run (Pass 1A /admin/series/:id/pause). */
@@ -199,6 +202,7 @@ export function StudentLessons({ bookings, series = [], notes, level, error, now
   const [runBusyId, setRunBusyId] = useState("");
   const [runError, setRunError] = useState<{ id: string; message: string } | null>(null);
   const [showEarlier, setShowEarlier] = useState(false);
+  const { homeworkOn } = useLiveSiteConfig();
   const listed = bookings ?? [];
   const upcoming = upcomingLessons(listed, now);
   const entries = upcomingEntries(upcoming, now);
@@ -257,7 +261,7 @@ export function StudentLessons({ bookings, series = [], notes, level, error, now
     const opened = Boolean(note) && openNotes === booking.id;
     const selected = selectedId === booking.id;
     const detailsId = `teacher-lesson-details-${booking.id}`;
-    const state = HOMEWORK && note ? homeworkState[note.homework] : "";
+    const state = homeworkOn && note ? homeworkState[note.homework] : "";
     const refund = cancelled && paidByHand(booking) && booking.payment_status !== "refunded" && selectedId !== booking.id;
     // Her own cancellation of a lesson still to come goes back from the row's end too, as a refund is recorded there.
     const putBack = cancelled && canPutBack(booking, now) && selectedId !== booking.id;
@@ -336,7 +340,7 @@ export function StudentLessons({ bookings, series = [], notes, level, error, now
         ) : null}
         {/* Open, its details say the student's note; her own message stays. */}
         {openDetails && booking.cancellation_message ? cancelSaid : null}
-        {opened ? <TeacherHomework key={`${booking.id}-${token}`} bookingId={booking.id} token={token} onBusy={onBusy} /> : null}
+        {opened ? <TeacherHomework key={`${booking.id}-${token}`} bookingId={booking.id} token={token} asked={homeworkAsked} onBusy={onBusy} /> : null}
       </li>
     );
   }

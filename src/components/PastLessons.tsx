@@ -7,7 +7,8 @@ import { readSession, type MyBooking } from "@/lib/auth-api";
 import { clockDiffersFromPorto, dateKeyIn, formatBookedLessonLabel, formatShortDay, formatSlotTime, formatTimeIn, portoDateKey } from "@/lib/booking-api";
 import { BOOKING_TIME_ZONE } from "@/lib/config";
 import type { HomeworkSummary } from "@/lib/homework-api";
-import { HOMEWORK, IN_PERSON, LANGUAGE_CODE, TUTOR_NAME } from "@/lib/tutor";
+import { useLiveSiteConfig } from "@/lib/live-config";
+import { IN_PERSON, LANGUAGE_CODE, TUTOR_NAME } from "@/lib/tutor";
 
 /** The latest few, then the rest on request, so a long history stays short. */
 const SHOWN = 6;
@@ -63,6 +64,7 @@ export function PastLessons({ bookings, clock, onOpenHomework, onOpenLesson, zon
   zone: string;
 }) {
   const [token] = useState(() => readSession());
+  const { homeworkOn } = useLiveSiteConfig(false);
   const [homework, setHomework] = useState<HomeworkSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -70,15 +72,15 @@ export function PastLessons({ bookings, clock, onOpenHomework, onOpenLesson, zon
   const [receiptOpen, setReceiptOpen] = useState(false);
 
   useEffect(() => {
-    // Hidden, homework is not even asked for, and its code never loads.
-    if (!token || !HOMEWORK) return;
+    // Switched off, homework is not even asked for, and its code never loads.
+    if (!token || !homeworkOn) return;
     const controller = new AbortController();
     void import("@/lib/homework-api").then(({ fetchHomework }) => fetchHomework(token, controller.signal)).then(result => {
       if (readSession() !== token) return;
       setHomework(result); setFailed(false);
     }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => controller.abort();
-  }, [token, attempt]);
+  }, [token, attempt, homeworkOn]);
 
   // The booking page redraws this whenever anything on it changes; the rows
   // change only with the lessons, the minute and the homework.
@@ -167,7 +169,7 @@ export function PastLessons({ bookings, clock, onOpenHomework, onOpenLesson, zon
           </div>
           <div className="past-lesson__line past-lesson__facts">
             <span>{row.length} · {row.location === "porto" ? IN_PERSON : "Online"}</span>
-            {row.homework ? <span className="past-lesson__title" lang={LANGUAGE_CODE}>{row.homework.title}</span> : null}
+            {row.homework ? <span>Homework: <span className="past-lesson__title" lang={LANGUAGE_CODE}>{row.homework.title}</span></span> : null}
             {row.bookAgain ? <button className="teacher-quiet" type="button" onClick={(event) => onOpenLesson(row.bookAgain!, event.currentTarget)}>
               Book again<span className="visually-hidden">: {day(row.at, lessonZone, clock)}</span>
             </button> : null}

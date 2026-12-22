@@ -136,6 +136,7 @@ export type AdminSettings = {
   contact_email: string;
   porto_address: string;
   expressions_for_students: boolean;
+  homework_on: boolean;
   teacher_notifications_enabled: boolean;
   morning_briefing_enabled: boolean;
   monday_digest_enabled: boolean;
@@ -1059,14 +1060,32 @@ export type StudentNoteLesson = {
   bookingId: string; lessonAt: string; minutes: number;
   notes: string; level: string | null; homework: NoteHomework;
 };
-export type StudentNotes = { plan: string; planUpdatedAt: string | null; lessons: StudentNoteLesson[] };
+/** Something she said, snapped or typed about a student, kept as she gave it. A photo's words say what it shows. */
+export type StudentNote = {
+  id: string; kind: "voice" | "photo" | "text"; text: string;
+  createdAt: string; updatedAt: string;
+  /** Its facts are in the profile already. */
+  organised: boolean;
+  thumb?: string;
+};
+export type StudentNotes = {
+  /** Her plan for them, which Organise keeps as their profile. */
+  plan: string; planUpdatedAt: string | null; lessons: StudentNoteLesson[];
+  /** Only while homework is switched on in Settings. */
+  notes?: StudentNote[]; speech?: boolean; canOrganise?: boolean; canUndo?: boolean;
+};
+/** `id` is the page's own, so sending one again is still the same note. */
+export type NewStudentNote = { id: string } & ({ text: string } | { photo: string; thumb: string } | { audio: string });
 
 const noteHomework: NoteHomework[] = ["none", "draft", "published", "review", "done"];
 function studentNotes(data: StudentNotes) {
   if (typeof data.plan !== "string" || (data.planUpdatedAt !== null && typeof data.planUpdatedAt !== "string") ||
     !Array.isArray(data.lessons) || !data.lessons.every(row => isApiRecord(row) && typeof row.bookingId === "string" &&
       isApiInstant(row.lessonAt) && Number.isFinite(row.minutes) && typeof row.notes === "string" &&
-      (row.level === null || typeof row.level === "string") && noteHomework.includes(row.homework as NoteHomework))) throw new Error(BOOKING_REPLY_ERROR);
+      (row.level === null || typeof row.level === "string") && noteHomework.includes(row.homework as NoteHomework)) ||
+    (data.notes !== undefined && !(Array.isArray(data.notes) && data.notes.every(note => isApiRecord(note) && typeof note.id === "string" &&
+      ["voice", "photo", "text"].includes(note.kind as string) && typeof note.text === "string" && isApiInstant(note.createdAt) &&
+      typeof note.updatedAt === "string" && (note.thumb === undefined || typeof note.thumb === "string"))))) throw new Error(BOOKING_REPLY_ERROR);
   return data;
 }
 
@@ -1081,6 +1100,26 @@ export function saveStudentPlan(token: string, studentId: string, plan: string, 
     body: JSON.stringify({ plan, updatedAt }),
   }).then(studentNotes);
 }
+
+/** Every change answers with their whole page, so what she sees is what is kept. Two minutes is long enough for a
+    recording on a weak signal; a send that hangs then comes back as one to try again. */
+const changeNotes = (token: string, studentId: string, path: string, body?: object, method = "POST") =>
+  adminRequest<StudentNotes>(token, `/admin/students/${encodeURIComponent(studentId)}/${path}`, {
+    method, signal: AbortSignal.timeout(120_000), ...(body ? { body: JSON.stringify(body) } : {}),
+  }).then(studentNotes);
+export const addStudentNote = (token: string, studentId: string, note: NewStudentNote) => changeNotes(token, studentId, "notes", note);
+export const editStudentNote = (token: string, studentId: string, { id, updatedAt }: StudentNote, text: string) =>
+  changeNotes(token, studentId, `notes/${encodeURIComponent(id)}`, { text, updatedAt });
+export const deleteStudentNote = (token: string, studentId: string, id: string) =>
+  changeNotes(token, studentId, `notes/${encodeURIComponent(id)}`, undefined, "DELETE");
+/** Claude sorts what is new into the profile; Undo puts the profile back as it was. */
+export const organiseStudent = (token: string, studentId: string, updatedAt: string | null) => changeNotes(token, studentId, "organise", { updatedAt });
+export const undoOrganise = (token: string, studentId: string, updatedAt: string | null) => changeNotes(token, studentId, "organise/undo", { updatedAt });
+export const fetchNotePhoto = (token: string, studentId: string, id: string) =>
+  adminRequest<{ photo: string }>(token, `/admin/students/${encodeURIComponent(studentId)}/notes/${encodeURIComponent(id)}/photo`).then(({ photo }) => {
+    if (typeof photo !== "string" || !photo.startsWith("data:image/")) throw new Error(BOOKING_REPLY_ERROR);
+    return photo;
+  });
 
 /** Live teacher self-serve settings and standard lesson types. */
 export function fetchAdminSettings(token: string) {

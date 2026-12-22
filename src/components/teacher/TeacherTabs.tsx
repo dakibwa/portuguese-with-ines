@@ -119,9 +119,9 @@ export function TeacherTabs({ current, held = false, hoursDirty, more: controlle
                     : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : null;
                 if (next === null) return;
                 event.preventDefault();
+                listRef.current?.querySelector<HTMLButtonElement>(`#teacher-tab-${tabs[next].id}`)?.click();
                 if (moreRef.current?.offsetWidth) setMore(next > 2);
-                onSelect(tabs[next].id);
-                requestAnimationFrame(() => listRef.current?.querySelector<HTMLButtonElement>(`#teacher-tab-${tabs[next].id}`)?.focus({ preventScroll: true }));
+                requestAnimationFrame(() => listRef.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus({ preventScroll: true }));
               }}
               role="tab"
               tabIndex={current === tab.id || (more && index > 2) ? 0 : -1}

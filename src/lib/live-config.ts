@@ -30,6 +30,8 @@ export type LiveSiteConfig = {
   contactEmail: string;
   portoAddress: string;
   expressionsOpenToStudents?: boolean;
+  /** Homework, and what she knows about each student: off until she turns it on in Settings. */
+  homeworkOn?: boolean;
   expressionOfTheWeek?: ExpressionOfTheWeek | null;
 };
 
@@ -81,6 +83,7 @@ function mergeFromPublicReply(reply: LessonTypesResponse): LiveSiteConfig {
     contactEmail: reply.contactEmail?.trim() || currentConfig.contactEmail,
     portoAddress: reply.portoAddress?.trim() || currentConfig.portoAddress,
     expressionsOpenToStudents: reply.expressionsOpenToStudents ?? currentConfig.expressionsOpenToStudents,
+    homeworkOn: reply.homeworkOn ?? currentConfig.homeworkOn,
     expressionOfTheWeek:
       reply.expressionOfTheWeek !== undefined ? reply.expressionOfTheWeek : currentConfig.expressionOfTheWeek,
   };
@@ -121,6 +124,7 @@ export function applyAdminToLiveConfig(
     contactEmail: settings?.contact_email?.trim() || currentConfig.contactEmail,
     portoAddress: settings?.porto_address?.trim() || currentConfig.portoAddress,
     expressionsOpenToStudents: settings?.expressions_for_students ?? currentConfig.expressionsOpenToStudents,
+    homeworkOn: settings?.homework_on ?? currentConfig.homeworkOn,
     expressionOfTheWeek:
       settings?.expressions_for_students === false ? null : currentConfig.expressionOfTheWeek,
   };

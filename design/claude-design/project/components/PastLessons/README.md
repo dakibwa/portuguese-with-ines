@@ -11,7 +11,7 @@ Lessons already had, newest first, under the calendar in Your lessons.
 
 ## Write
 
-Drawn by `PastLessons` (`src/components/PastLessons.tsx`) in a student’s Your lessons: change it there. The homework at a row’s end is off while `features.homework` is `false` in `tutors/ines/tutor.json` (11 November 2026, Dan: “Hide homework for now”).
+Drawn by `PastLessons` (`src/components/PastLessons.tsx`) in a student’s Your lessons: change it there. The homework at a row’s end is there only while `Homework & notes` is on in Inês’s Settings.
 
 ## Source
 

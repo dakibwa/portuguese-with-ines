@@ -1,7 +1,7 @@
 "use client";
 
 import { readSession } from "@/lib/auth-api";
-import { LESSON_AREA, HOMEWORK, IN_PERSON, TUTOR_CITY } from "@/lib/tutor";
+import { LESSON_AREA, IN_PERSON, TUTOR_CITY } from "@/lib/tutor";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { X, ArrowLeft, ArrowUpRight, Check, CheckCircle2, CircleX, Globe, Mail, MessageCircle, Phone, Plus, Trash2, UserRound, UserX } from "lucide-react";
 import {
@@ -47,6 +47,7 @@ import { lockPageScroll } from "@/lib/scroll-lock";
 import { useDialogBackdrop } from "@/lib/dialog-backdrop";
 import { TeacherHomework } from "@/components/homework/lazy";
 import { EditActions, EditValue } from "@/components/teacher/EditControls";
+import { ProfileText } from "@/components/teacher/ProfileText";
 import { LessonDatePicker } from "@/components/teacher/LessonDatePicker";
 import { Tick } from "@/components/Tick";
 import { CardApprovalLink } from "@/components/teacher/CardApprovalLink";
@@ -220,7 +221,7 @@ export function LessonDetails({
   onChanged,
   initialAction = "view",
   initialFollowing = false,
-  presentation = "dialog",
+  presentation: wanted = "dialog",
   onOpenStudent,
   onBusy,
   inlineHeading,
@@ -228,6 +229,7 @@ export function LessonDetails({
 }: Props) {
   const liveConfig = useLiveSiteConfig();
   const trialPrice = standardTrialPrice();
+  const [presentation, setPresentation] = useState(wanted);
   const inline = presentation === "inline";
   const panel = presentation === "panel";
   const nonModal = inline || panel;
@@ -242,6 +244,8 @@ export function LessonDetails({
   const [action, setAction] = useState<
     "view" | "change" | "cancel" | "no-show" | "undo-no-show" | "homework" | "refund" | "stripe-refund" | "waive"
   >(initialAction);
+  // Homework being written stays in the frame it was opened in, as a tablet is turned.
+  if (wanted !== presentation && action !== "homework") setPresentation(wanted);
   // Stripe refund form state
   const [refundPart, setRefundPart] = useState<"lesson" | "fee">("lesson");
   const [refundAmount, setRefundAmount] = useState("");
@@ -319,6 +323,8 @@ export function LessonDetails({
     }).catch(() => { if (active) setPrep(null); });
     return () => { active = false; };
   }, [booking.student_id, action, toCome, token]);
+  // On their own page the profile is already in view.
+  const plan = inline && prep?.notes ? "" : prep?.plan;
   const previousNote = prep?.lessons.filter((lesson) => lesson.notes && lesson.lessonAt < booking.starts_at)
     .sort((a, b) => b.lessonAt.localeCompare(a.lessonAt))[0];
   const earlier = toCome ? upcomingRun.filter(lesson => lesson.starts_at < booking.starts_at) : [];
@@ -611,6 +617,7 @@ export function LessonDetails({
     };
   }, [afterChangeFocusRef, booking.id, inline, panel]);
 
+  useEffect(() => { if (wanted !== presentation) panelRef.current?.scrollIntoView({ block: "start" }); }, [wanted, presentation]);
   // Escape closes the desktop right-hand inspector panel when idle on view.
   useEffect(() => {
     if (!panel) return;
@@ -826,7 +833,6 @@ export function LessonDetails({
             <button
               aria-label={`Open ${booking.student_name}’s profile`}
               className="teacher-student-jump"
-              data-homework-exit
               onClick={() => onOpenStudent(student)}
               title={`Open ${booking.student_name} in Students`}
               type="button"
@@ -943,7 +949,7 @@ export function LessonDetails({
   // and in the timetable modal beneath what happened. Both are the quiet chip
   // at their own width (10 November 2026, Dan: one way for each thing); the
   // modal's one filled button is its call.
-  const homeworkTrigger = HOMEWORK && booking.student_id ? <button className="teacher-quiet teacher-lesson-homework" type="button" disabled={busy || editingPrice} onClick={() => setAction("homework")}>Homework</button> : null;
+  const homeworkTrigger = liveConfig.homeworkOn && booking.student_id ? <button className="teacher-quiet teacher-lesson-homework" type="button" disabled={busy || editingPrice} onClick={() => setAction("homework")}>Homework</button> : null;
   const extraBillingActions = (
     <>
       {canUndoNoShow ? (
@@ -1061,9 +1067,9 @@ export function LessonDetails({
           {inline ? null : <>{paidProblem}{recordBlock}</>}
         </>
       ) : null}
-      {action === "view" && toCome && (prep?.plan || previousNote) && (
+      {action === "view" && toCome && (plan || previousNote) && (
         <div className="teacher-prep">
-          {prep?.plan && <p><b>Teaching plan</b>{prep.plan}</p>}
+          {plan && (prep?.notes ? <div><b>Profile</b><ProfileText text={plan} /></div> : <p><b>Teaching plan</b>{plan}</p>)}
           {previousNote && <p><b>Last note · {dateLabel(dateKey(new Date(previousNote.lessonAt)), { day: "numeric", month: "short" })}</b>{previousNote.notes}</p>}
         </div>
       )}
@@ -1628,6 +1634,7 @@ export function LessonDetails({
         event.preventDefault();
         if (!busy) onClose();
       }}
+      onClose={(event) => { const dialog = event.currentTarget; if (dialog.isConnected && !dialog.open) dialog.showModal(); }}
     >
       {dialogHead}
       {main}

@@ -980,15 +980,10 @@
   transition: background-color var(--motion-surface) var(--motion-ease), filter var(--motion-surface) var(--motion-ease);
 }
 
-/* Homework still to do is the row's one coral action; done is the brand's blue. */
+/* Homework still to do is the row's one main button. */
 .past-lesson__homework--new,
 .past-lesson__homework--started {
   border-radius: var(--squiggle-button-alt);
-  background: var(--coral-action);
-  color: var(--paper-light);
-}
-
-.past-lesson__homework--returned {
   background: var(--blue-deep);
   color: var(--paper-light);
 }

@@ -36,6 +36,7 @@ export function BookedLessonCard({ booking, note, onOpen, onOpenStudent }: {
       </span>
       <button
         className="teacher-quiet"
+        data-homework-exit
         type="button"
         aria-label={`Change lesson for ${booking.student_name} on ${day}`}
         onClick={() => onOpen(booking)}

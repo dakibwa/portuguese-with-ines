@@ -69,7 +69,7 @@ export function NextLesson({
               <strong>{next.student_name}</strong>
             </button>
           ) : null}
-          <button className="teacher-next__lesson" type="button" onClick={() => onOpen(next)}>
+          <button className="teacher-next__lesson" data-homework-exit type="button" onClick={() => onOpen(next)}>
             {!(onOpenStudent && next.student_id) ? <strong>{next.student_name}</strong> : null}
             {/* Happening now says when already; its times are enough. */}
             <span>

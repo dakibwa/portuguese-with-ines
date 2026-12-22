@@ -125,7 +125,7 @@ CREATE TABLE IF NOT EXISTS students (
   -- When the student's account was erased under GDPR (migration 0040); statutory
   -- tax/receipt rows remain scrubbed of contact PII.
   erased_at TEXT,
-  -- Her plan for them on their Notes & homework page (migration 0038).
+  -- Her plan for them, or their profile once she keeps notes on them (migration 0038).
   lesson_plan TEXT NOT NULL DEFAULT '',
   lesson_plan_updated_at TEXT,
   -- Rotatable token for the student's live subscribable .ics calendar feed (migration 0041).
@@ -519,6 +519,21 @@ CREATE TABLE IF NOT EXISTS homework_ai_usage (
   month TEXT PRIMARY KEY,
   calls INTEGER NOT NULL DEFAULT 0
 );
+
+-- What she knows about a student, as she gave it, with the profile as it stood
+-- before each sort into it and what each lesson's notes said then (migration 0044).
+CREATE TABLE IF NOT EXISTS student_notes (
+  id TEXT PRIMARY KEY,
+  student_id TEXT NOT NULL REFERENCES students(id),
+  kind TEXT NOT NULL CHECK (kind IN ('voice', 'photo', 'text', 'profile', 'lesson')),
+  body TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  organised_at TEXT,
+  thumb TEXT,
+  photo TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_student_notes_student ON student_notes (student_id, created_at);
 
 -- Quiet waitlist for open slots (migration 0041). Notifies at most once when a
 -- matching slot opens or frees up; expires after 60 days.

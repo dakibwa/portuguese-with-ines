@@ -7,9 +7,10 @@ import { Printer, BookOpen, CheckCircle2, RotateCcw, CircleHelp, PencilLine, Eye
 import { lessonDateZone, type HomeworkMark, type HomeworkSheet, type LessonPlace } from "@/lib/homework-api";
 import { Tick } from "@/components/Tick";
 import { DrawnRule, HomeworkSplat, PaperBloom } from "./HomeworkArt";
+import { HomeworkOptions, keyText } from "./HomeworkOptions";
 
 /** The site's sliding two-option control, for a choice of view rather than a form value. */
-export function HomeworkToggle<T extends string>({ label, value, options, onChange, controls, className = "" }: {
+function HomeworkToggle<T extends string>({ label, value, options, onChange, controls, className = "" }: {
   label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (value: T) => void; controls?: string; className?: string;
 }) {
   const second = options.findIndex(([option]) => option === value) === 1;
@@ -76,7 +77,7 @@ export function HomeworkWorksheet({ sheet, lessonAt, location, level, minutes, a
       <p>Compara as tuas respostas. Nas respostas pessoais, há várias possibilidades.</p>
       {sheet.sections.map((section, si) => <div key={si}>
         <h5>{si + 1}. {section.title}</h5>
-        <ol>{section.questions.map(question => <li key={question.id}><p className="homework-sheet__answer">{question.answer}</p>{question.explanation ? <p className="homework-sheet__explanation">{question.explanation}</p> : null}</li>)}</ol>
+        <ol>{section.questions.map(question => <li key={question.id}><p className="homework-sheet__answer">{keyText(question)}</p>{question.explanation ? <p className="homework-sheet__explanation">{question.explanation}</p> : null}</li>)}</ol>
       </div>)}
     </section>;
   }
@@ -107,7 +108,8 @@ export function HomeworkWorksheet({ sheet, lessonAt, location, level, minutes, a
               const FeedbackIcon = edited ? PencilLine : mark?.status === "correct" ? CheckCircle2 : mark?.status === "retry" ? RotateCcw : CircleHelp;
               const feedbackId = `${prefix}-${question.id}-feedback`;
               return <li key={question.id}>
-                {paper || !onAnswer ? <>
+                {question.format ? <HomeworkOptions question={question} answer={writtenAnswer} name={`${prefix}-${question.id}`} paper={paper} disabled={disabled}
+                  describedBy={mark ? feedbackId : undefined} onAnswer={onAnswer && (value => onAnswer(question.id, value))} /> : paper || !onAnswer ? <>
                   <p>{question.prompt}</p>
                   <div className={`homework-sheet__writing${writtenAnswer ? " has-answer" : ""}`}>
                     {writtenAnswer || <>

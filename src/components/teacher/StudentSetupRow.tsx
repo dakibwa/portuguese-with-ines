@@ -15,7 +15,6 @@ import { countryName } from "@/lib/countries";
 import { deleteStudent, setStudentDormant, updateStudentDetails, type AdminStudent } from "@/lib/admin-api";
 import { dateKey, dateLabel, studentEmailHref, studentTelHref, studentWhatsAppHref, taughtGlanceLabel, type StudentProgress } from "@/lib/teacher-calendar";
 import { defaultStudentMark } from "@/lib/student-marks";
-import { HOMEWORK } from "@/lib/tutor";
 
 /** Their profile, or one piece of it open in its place. */
 export type StudentPanel = "history" | "lessons" | "invite" | "come-back";
@@ -300,6 +299,7 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
     aria-controls={paneId}
     aria-expanded={false}
     className={`button button--${nextTone} button--small teacher-student__next`}
+    data-homework-exit="page"
     disabled={disabled}
     onClick={() => open(next.panel)}
     type="button"
@@ -326,6 +326,7 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
   const tool = (panel: StudentPanel, label: string, Icon: typeof Euro) => <button
     aria-controls={paneId}
     className={`button button--${panel === "lessons" && !next && !declined && !outstanding ? "blue" : "outline"} button--small`}
+    data-homework-exit="page"
     disabled={disabled}
     onClick={() => open(panel)}
     type="button"
@@ -415,7 +416,7 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
     {!next ? tool("invite", "Sign-in link", KeyRound) : null}
     {rare}
   </div>;
-  const line = (label: string, Icon: typeof Euro, onClick: () => void) => <button className="profile-line" type="button" disabled={disabled} onClick={onClick}>
+  const line = (label: string, Icon: typeof Euro, onClick: () => void, exit?: "page") => <button className="profile-line" type="button" data-homework-exit={exit} disabled={disabled} onClick={onClick}>
     <Icon size={17} aria-hidden="true" />{label}<ChevronRight size={16} aria-hidden="true" />
   </button>;
 
@@ -457,9 +458,9 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
             </FactRow>;
 
   return <li ref={row} data-student-id={student.id} className={`teacher-setup teacher-setup--inline teacher-student teacher-student--inline${step ? " is-open" : ""}`}>
-    <div className={`teacher-setup__header${overview ? " profile-head" : ""}`} ref={header} data-homework-exit>
+    <div className={`teacher-setup__header${overview ? " profile-head" : ""}`} ref={header}>
       {overview && <div className="profile-tools">
-        <button className="teacher-quiet" type="button" disabled={disabled} onClick={close}><ChevronLeft size={16} aria-hidden="true" />Students</button>
+        <button className="teacher-quiet" type="button" data-homework-exit="page" disabled={disabled} onClick={close}><ChevronLeft size={16} aria-hidden="true" />Students</button>
         <button className="teacher-quiet" type="button" data-edit="details" disabled={disabled} aria-expanded={editing.details}
           onClick={() => setEditing((value) => ({ ...value, details: !value.details }))}>
           Edit details
@@ -473,6 +474,7 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
           aria-controls={paneId}
           aria-expanded={profile}
           aria-label={`Open ${student.name}’s profile`}
+          data-homework-exit="page"
           ref={nameControl}
           disabled={disabled}
           onClick={() => open(profile ? null : "history")}
@@ -490,11 +492,11 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
       </div> : null}
       {overview ? <div className="profile-tools">{checks ?? dormantLabel}{outstanding ? null : nextButton}</div> : null}
       {overview ? null : step ? <div className="teacher-setup__action teacher-setup__close">
-        <button className="teacher-dialog-close" aria-label="Close" aria-controls={paneId} disabled={disabled} onClick={close} type="button"><X size={20} aria-hidden="true" /></button>
+        <button className="teacher-dialog-close" aria-label="Close" aria-controls={paneId} data-homework-exit="page" disabled={disabled} onClick={close} type="button"><X size={20} aria-hidden="true" /></button>
       </div> : null}
     </div>
     {attention && !profile ? <div className="teacher-setup__attention">{attention}</div> : null}
-    {HOMEWORK && student.homeworkToReview?.length ? <div className="teacher-setup__attention">
+    {student.homeworkToReview?.length ? <div className="teacher-setup__attention">
       <button className="button button--blue button--small" type="button" data-homework-exit disabled={disabled} onClick={() => onHomework?.(student.homeworkToReview![0].bookingId)}>
         Homework to review{student.homeworkToReview.length > 1 ? ` · ${student.homeworkToReview.length}` : ""}
       </button>
@@ -514,6 +516,7 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
           key={`${student.id}-${token}`}
           student={student}
           token={token}
+          card={row}
           homeworkId={homeworkId}
           homeworkRequestKey={homeworkRequestKey}
           onBusy={setBusy}
@@ -525,7 +528,7 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
           addLesson={tool("lessons", "Add a lesson", CalendarPlus)}
           receipt={student.hasLessons && line("Monthly receipt", FileText, () => setReceiptOpen(true))}
           more={<>
-            {!next ? line("Sign-in link", KeyRound, () => open("invite")) : null}
+            {!next ? line("Sign-in link", KeyRound, () => open("invite"), "page") : null}
             {rare ? <div className="teacher-student__actions">{rare}</div> : null}
             {refusal}
             {deleteQuestion}

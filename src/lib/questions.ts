@@ -1,7 +1,7 @@
 import { formatPriceCents } from "@/lib/config";
 import { lessonProducts } from "@/lib/lesson-products";
 import { noticeCutoffExample, type LiveSiteConfig } from "@/lib/live-config";
-import { HOMEWORK, LESSON_AREA } from "@/lib/tutor";
+import { LESSON_AREA } from "@/lib/tutor";
 
 export type Answer = {
   id: string;
@@ -56,7 +56,7 @@ export function topics(live: LiveSiteConfig): Topic[] {
         answer: "No. I’ll have something ready. If there’s a question you’ve been saving up, we can start there.",
         keywords: "bring preparation first time before lesson topic prepare conversation", link: prices },
       { id: "homework", question: "Is there homework?",
-        answer: HOMEWORK ? "Only if you’d like some. You’ll find it under Past lessons. You can do it online or print it." : "Only if you’d like some. We can pick one small thing to practise between lessons.",
+        answer: "Only if you’d like some. We can pick one small thing to practise between lessons.",
         keywords: "home work exercise practice studying task" }
     ] },
     { id: "levels", title: "Your Portuguese", questions: [

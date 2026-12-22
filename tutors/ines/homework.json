@@ -1,0 +1,136 @@
+[
+  {
+    "name": "O Principezinho",
+    "levels": ["A2", "B1"],
+    "minutes": 20,
+    "notes": "O Principezinho, capítulos I e II: compreensão, vocabulário, pretérito perfeito e imperfeito, pronomes.",
+    "sheet": {
+      "title": "O Principezinho",
+      "objective": "Capítulos I e II: compreender o início da história, contar o que aconteceu e usar os pronomes «o», «a» e «lhe».",
+      "reminder": "Amanhã, conta o início da história em voz alta, sem olhar para o livro.",
+      "sections": [
+        {
+          "title": "Antes de ler",
+          "instruction": "Abre o teu livro no capítulo I e procura as palavras «desenho número 1». Tapa o resto da página e observa só o desenho que vem a seguir. Ainda não leias o texto nem o resto da ficha.",
+          "example": "",
+          "questions": [
+            {
+              "id": "q1",
+              "prompt": "O que vês no desenho? Escreve duas hipóteses. Na próxima aula, falamos sobre elas.",
+              "answer": "Vejo um chapéu. Também pode ser uma montanha.",
+              "explanation": "Há muitas respostas possíveis. Vais descobrir a do narrador no texto.",
+              "marking": "written"
+            }
+          ]
+        },
+        {
+          "title": "Primeira leitura",
+          "instruction": "Lê os capítulos I e II com calma: a leitura não conta para o tempo da ficha. Não precisas de perceber todas as palavras.",
+          "example": "",
+          "questions": [
+            {
+              "id": "q2",
+              "prompt": "Qual é a melhor síntese dos dois capítulos?",
+              "format": "choice",
+              "options": [
+                "O narrador faz, em criança, um desenho que os adultos não percebem e, mais tarde, conhece um rapazinho no deserto.",
+                "O narrador é um pintor famoso que viaja pelo mundo e, no deserto, ensina um rapazinho a desenhar ovelhas.",
+                "O narrador conta as suas aventuras na selva e explica como, um dia, salvou um rapazinho de uma jiboia."
+              ],
+              "explanation": "O narrador deixou de desenhar em criança e tornou-se piloto. As jiboias só aparecem num livro e nos desenhos."
+            },
+            {
+              "id": "q3",
+              "prompt": "As jiboias do capítulo I engolem os outros animais. Aqui, o que quer dizer «engolir»?",
+              "format": "choice",
+              "options": ["Comer sem mastigar", "Mastigar muito bem", "Comer muito devagar"],
+              "explanation": "A jiboia come o animal inteiro, por isso o elefante aparece inteiro dentro dela."
+            },
+            {
+              "id": "q4",
+              "prompt": "Ordena os acontecimentos, do primeiro ao último.",
+              "format": "order",
+              "options": [
+                "O narrador vê a imagem de uma jiboia num livro.",
+                "O narrador faz o seu primeiro desenho: uma jiboia que engoliu um elefante.",
+                "Os adultos acham que o desenho é um chapéu.",
+                "O narrador deixa de desenhar e aprende a pilotar aviões.",
+                "O avião avaria no deserto do Sara.",
+                "Um rapazinho pede ao narrador o desenho de uma ovelha."
+              ],
+              "explanation": "Os primeiros quatro acontecimentos são do capítulo I. Os dois últimos são do capítulo II."
+            },
+            {
+              "id": "q5",
+              "prompt": "No fim do capítulo II, de que desenho é que o rapazinho gosta?",
+              "format": "choice",
+              "options": ["Uma caixa com a ovelha lá dentro", "Uma jiboia com um elefante lá dentro", "Uma ovelha já muito velha"],
+              "explanation": "Só se vê a caixa. O rapazinho imagina a ovelha lá dentro."
+            }
+          ]
+        },
+        {
+          "title": "O passado e os pronomes",
+          "instruction": "Nas três primeiras frases, põe o verbo no pretérito perfeito ou no imperfeito. Nas duas últimas, escreve o pronome que falta.",
+          "example": "Um dia, o narrador viu (ver) uma imagem num livro. Era (ser) uma jiboia.\nEle desenhou a jiboia. → Ele desenhou-a.",
+          "questions": [
+            {
+              "id": "q6",
+              "prompt": "Quando olharam para o desenho, os adultos ____ (dizer) que era um chapéu.",
+              "answer": "disseram",
+              "explanation": "Aconteceu uma vez, num momento preciso: pretérito perfeito.",
+              "marking": "exact",
+              "acceptedAnswers": ["disseram", "disseram que era um chapéu", "Os adultos disseram que era um chapéu", "Quando olharam para o desenho, os adultos disseram que era um chapéu", "Quando olharam para o desenho os adultos disseram que era um chapéu"]
+            },
+            {
+              "id": "q7",
+              "prompt": "O narrador estava sozinho no deserto e só ____ (ter) água para oito dias.",
+              "answer": "tinha",
+              "explanation": "Descreve a situação, tal como «estava»: pretérito imperfeito.",
+              "marking": "exact",
+              "acceptedAnswers": ["tinha", "só tinha", "só tinha água para oito dias", "O narrador estava sozinho no deserto e só tinha água para oito dias"]
+            },
+            {
+              "id": "q8",
+              "prompt": "O narrador ____ (dormir) na areia quando ouviu uma voz.",
+              "answer": "dormia",
+              "explanation": "O imperfeito mostra o que estava a acontecer quando o narrador ouviu a voz. Também podes dizer «estava a dormir».",
+              "marking": "exact",
+              "acceptedAnswers": ["dormia", "estava a dormir", "dormia na areia", "estava a dormir na areia", "O narrador dormia na areia quando ouviu uma voz", "O narrador estava a dormir na areia quando ouviu uma voz"]
+            },
+            {
+              "id": "q9",
+              "prompt": "O narrador mostrou o desenho aos adultos. → O narrador mostrou-____ aos adultos.",
+              "answer": "O narrador mostrou-o aos adultos.",
+              "explanation": "Mostrou o quê? O desenho, por isso «o».",
+              "marking": "exact",
+              "acceptedAnswers": ["o", "-o", "mostrou-o", "Mostrou-o aos adultos", "Ele mostrou-o aos adultos", "O narrador mostrou-o aos adultos"]
+            },
+            {
+              "id": "q10",
+              "prompt": "O rapazinho pediu um desenho ao narrador. → O rapazinho pediu-____ um desenho.",
+              "answer": "O rapazinho pediu-lhe um desenho.",
+              "explanation": "Pediu a quem? Ao narrador, por isso «lhe».",
+              "marking": "exact",
+              "acceptedAnswers": ["lhe", "-lhe", "pediu-lhe", "Pediu-lhe um desenho", "Ele pediu-lhe um desenho", "O rapazinho pediu-lhe um desenho"]
+            }
+          ]
+        },
+        {
+          "title": "Agora tu",
+          "instruction": "Escreve entre três e cinco frases. Depois, lê o teu texto em voz alta.",
+          "example": "",
+          "questions": [
+            {
+              "id": "q11",
+              "prompt": "Conta uma situação em que alguém não percebeu o que querias dizer. Onde estavas? O que aconteceu?",
+              "answer": "Estava num café e queria um copo de água. O empregado não percebeu e trouxe-me uma garrafa grande. Rimo-nos muito e agora já sei pedir.",
+              "explanation": "Usa o imperfeito para descrever a situação e o perfeito para contar o que aconteceu.",
+              "marking": "written"
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

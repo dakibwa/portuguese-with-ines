@@ -96,7 +96,7 @@ export function NeedsYou({ items, onMeet, onStudent, onDismiss, onWaive, waiving
       who = full = item.reconnect ? "Google Meet needs reconnecting" : "Google Meet isn’t connected";
       detail = item.reconnect ? "Until then, new lessons get no Meet link" : "Until then, online lessons get no Meet link";
       action = (
-        <button className="teacher-quiet" type="button" onClick={onMeet}>
+        <button className="teacher-quiet" data-homework-exit type="button" onClick={onMeet}>
           {item.reconnect ? "Reconnect" : "Connect"}<span className="visually-hidden"> Google Meet</span>
         </button>
       );
@@ -201,7 +201,7 @@ export function NeedsYou({ items, onMeet, onStudent, onDismiss, onWaive, waiving
     <section aria-label="Needs you">
       <h2 className="teacher-eyebrow">Needs you</h2>
       <ul className="teacher-lesson-cards">{(onSeeAll ? items.slice(0, SHOWN) : items).map(card)}</ul>
-      {onSeeAll && items.length > SHOWN ? <button className="teacher-quiet teacher-needs-you__all" onClick={onSeeAll} type="button">See all in Students</button> : null}
+      {onSeeAll && items.length > SHOWN ? <button className="teacher-quiet teacher-needs-you__all" data-homework-exit onClick={onSeeAll} type="button">See all in Students</button> : null}
     </section>
   </div>;
 }

@@ -2,19 +2,15 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { chromium, expect } from "@playwright/test";
 
-// One UI journey, with synthetic lesson material and an isolated AI response.
-// Real SQL, ownership, publication and provider failures are tested in the Worker suite.
-//
-// Homework is hidden for now (11 November 2026, Dan: "Hide homework for now"),
-// so the release does not run this: a build with `features.homework` false in
-// the tutor's record has no way in for it to follow. Set it true, build, and
-// run this before homework comes back, then put it back on a journeys line in
-// .github/workflows/deploy-pages.yml.
+// One UI journey, with synthetic lesson material and an isolated AI response:
+// what Inês knows about a student, then homework from a lesson. Real SQL,
+// ownership, publication and provider failures are tested in the Worker suite.
+// Both are switched on here, as she would in Settings; every other journey has them off.
 const base = process.env.QA_BASE_URL;
 if (!base) throw new Error("Supply QA_BASE_URL explicitly.");
 const output = "tmp/qa/homework";
 await mkdir(output, { recursive: true });
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
 const student = { id: "homework-student", name: "Ana Martins", email: "ana@example.invalid", phone: "", timezone: "Europe/Lisbon", role: "student" };
 const lesson = { id: "homework-lesson", student_id: student.id, reference: "HW-TEST", student_name: student.name, student_email: student.email, student_phone: "",
   lesson_name: "60 minutes", lesson_type_id: "single", starts_at: "2026-10-14T09:00:00.000Z", ends_at: "2026-10-14T10:00:00.000Z", status: "confirmed", location: "online", notes: "",
@@ -33,14 +29,17 @@ const exampleSheet = {
     { title: "Agora é contigo", instruction: "Imagina que estás num café em Porto.", example: "", questions: [
       { id: "q5", prompt: "Escolhe uma bebida da aula e escreve o teu pedido.", answer: "Resposta possível: Queria um chá, por favor.", explanation: "Podes escolher outra bebida. Usa queria e por favor." },
       { id: "q6", prompt: "O empregado entrega-te a bebida. Como agradeces?", answer: "Obrigado. / Obrigada.", explanation: "Usa obrigado se és homem e obrigada se és mulher." },
+      { id: "q7", prompt: "Qual é o pedido mais educado?", format: "choice", options: ["Queria uma água.", "Dá-me uma água.", "Uma água!"], answer: "Queria uma água.", marking: "exact", acceptedAnswers: ["Queria uma água."], explanation: "" },
+      { id: "q8", prompt: "Ordena a conversa.", format: "order", options: ["Bom dia!", "Queria um café.", "Obrigada."], answer: "Bom dia!\nQueria um café.\nObrigada.", marking: "exact", acceptedAnswers: ["Bom dia!\nQueria um café.\nObrigada."], explanation: "" },
     ] },
   ],
 };
 
 try {
   for (const width of [1280, 390]) {
-    const context = await browser.newContext({ viewport: { width, height: 900 }, hasTouch: width < 600, reducedMotion: "reduce" });
+    const context = await browser.newContext({ viewport: { width, height: 900 }, hasTouch: width < 600, reducedMotion: "reduce", permissions: ["microphone"] });
     await context.addInitScript(() => localStorage.setItem("ines-student-session", "isolated-homework-session"));
+    const known = { plan: "Loves cooking.", planUpdatedAt: null, notes: [], canOrganise: false, canUndo: false, speech: true };
     let studentView = false, photoCalls = 0, answerSaveFails = false, generated = null, slow = false, staleHomeworkList = false;
     // The Worker starts a new sheet at the student's last level (A2 here) and 15 minutes.
     let homework = { bookingId: lesson.id, studentName: student.name, lessonAt: lesson.starts_at, notes: "", level: "A2", minutes: 15,
@@ -49,12 +48,12 @@ try {
       const request = route.request();
       const url = new URL(request.url());
       if (!["/me", "/lesson-types", "/availability", "/me/recurring-rates", "/me/expressions"].includes(url.pathname) && !url.pathname.startsWith("/admin/") && !url.pathname.startsWith("/me/homework")) return route.continue();
-      const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
+      const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS" };
       const json = (data, status = 200) => route.fulfill({ status, headers, contentType: "application/json", body: JSON.stringify(data) });
       if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
       const data = request.method() === "POST" ? request.postDataJSON() : null;
       if (url.pathname === "/me") return json({ student: studentView ? student : { ...student, id: "teacher", name: "Inês", role: "teacher" }, bookings: [], series: [] });
-      if (url.pathname === "/lesson-types") return json({ lessonTypes: [{ id: "single", slug: "single", name: "60 minutes", duration_minutes: 60, price_cents: 2500 }], postpay: false });
+      if (url.pathname === "/lesson-types") return json({ lessonTypes: [{ id: "single", slug: "single", name: "60 minutes", duration_minutes: 60, price_cents: 2500 }], postpay: false, homeworkOn: true });
       if (url.pathname === "/availability" || url.pathname === "/admin/lesson-availability") return json({ slotsByDate: {}, horizonDays: 56 });
       if (url.pathname === "/me/recurring-rates") return json({ rates: {} });
       if (url.pathname === "/me/expressions") return json({ expression: null, canPick: false, hasPublished: false, shuffleLabels: [] });
@@ -64,10 +63,23 @@ try {
       if (url.pathname === "/admin/google-calendar") return json({ configured: false, connected: false });
       if (url.pathname === "/admin/exceptions/stretch") return json({ stretches: [] });
       if (url.pathname === "/admin/waitlist") return json({ entries: [] });
-      if (url.pathname === "/admin/settings") return json({ settings: {} });
+      if (url.pathname === "/admin/settings") return json({ settings: { homework_on: true } });
       if (url.pathname === "/admin/lesson-types") return json({ lessonTypes: [] });
       if (url.pathname === "/admin/snippets") return json({ snippets: [], limit: 30 });
-      if (url.pathname === `/admin/students/${student.id}/notes`) return json({ plan: "", planUpdatedAt: null, lessons: [{ bookingId: lesson.id, lessonAt: lesson.starts_at, minutes: 60,
+      const [, noted] = url.pathname.split(`/admin/students/${student.id}/`);
+      if (noted === "notes" && data) {
+        if (data.photo) [data.photo, data.thumb].forEach(image => assert.match(image, /^data:image\/jpeg;base64,/));
+        if (data.audio) assert.match(data.audio, /^GkXf/, "her voice goes as a recording, with nothing around it");
+        const at = new Date().toISOString();
+        known.notes.unshift({ id: data.id, kind: data.audio ? "voice" : data.photo ? "photo" : "text", text: data.audio ? "Shy when she speaks." : data.text ?? "", thumb: data.thumb, createdAt: at, updatedAt: at, organised: false });
+      }
+      if (noted?.startsWith("organise")) {
+        const undo = noted.endsWith("undo");
+        known.plan = undo ? "Loves cooking." : "Who she is\nMoving to Porto in March\nLoves cooking\n\nHer Portuguese\nShy when she speaks";
+        known.notes.forEach(note => { note.organised = !undo; }); known.canUndo = !undo;
+      }
+      known.canOrganise = known.notes.some(note => !note.organised);
+      if (noted?.startsWith("notes") || noted?.startsWith("organise")) return json({ ...known, lessons: [{ bookingId: lesson.id, lessonAt: lesson.starts_at, minutes: 60,
         notes: homework.notes, level: homework.sheet ? homework.level : null, homework: !homework.publishedAt ? (homework.sheet ? "draft" : "none")
           : !homework.progress.submission ? "published" : homework.progress.submission.returnedAt ? "done" : "review" }] });
       // Slowed while the progress card is photographed.
@@ -98,6 +110,7 @@ try {
             q1: { status: "correct", feedback: "Está certo.", source: "key" }, q2: { status: "correct", feedback: "Está certo.", source: "key" },
             q3: { status: "retry", feedback: "Escreve café com acento.", source: "key" }, q4: { status: "correct", feedback: "Está certo.", source: "key" },
             q5: { status: "review", feedback: "Confirma este pedido.", source: "ai" }, q6: { status: "correct", feedback: "Está certo.", source: "key" },
+            q7: { status: "correct", feedback: "Está certo.", source: "key" }, q8: { status: "correct", feedback: "Está certo.", source: "key" },
           } };
         }
         const progress = structuredClone(homework.progress);
@@ -107,6 +120,7 @@ try {
       return json({ error: "Unexpected fixture request" }, 404);
     });
     const page = await context.newPage();
+    page.setDefaultTimeout(10000);
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.clock.setFixedTime(new Date("2026-10-15T12:00:00Z"));
@@ -114,6 +128,42 @@ try {
     await page.getByRole("tab", { name: /^Students/ }).click();
     // A wide screen opens the first student's profile by itself.
     if (width === 390) await page.getByRole("button", { name: "Open Ana Martins’s profile", exact: true }).click();
+    const pages = await page.evaluate(() => [["No café", "Queria um café, por favor."], ["uma água / um chá", "obrigado / obrigada"]].map(lines => {
+      const canvas = document.createElement("canvas"); canvas.width = 800; canvas.height = 500;
+      const ctx = canvas.getContext("2d"); ctx.fillStyle = "white"; ctx.fillRect(0, 0, 800, 500); ctx.fillStyle = "#203e82"; ctx.font = "32px sans-serif";
+      lines.forEach((line, i) => ctx.fillText(line, 40, 70 + i * 70));
+      return canvas.toDataURL("image/jpeg").split(",")[1];
+    }));
+    const photos = pages.map((photo, i) => ({ name: `lesson-notes-${i + 1}.jpg`, mimeType: "image/jpeg", buffer: Buffer.from(photo, "base64") }));
+    // What she knows about them, typed, snapped and spoken; then sorted into their profile, and put back.
+    if (width === 390) await page.getByText("Profile & notes", { exact: true }).click();
+    const about = page.locator(".teacher-dashboard__about"), notes = about.getByRole("region", { name: "Notes about Ana" });
+    await notes.getByRole("button", { name: "Type", exact: true }).click();
+    await notes.getByRole("textbox").fill("Moving to Porto in March");
+    // Not kept yet, it is asked about before another part of their page takes its place.
+    page.once("dialog", dialog => dialog.dismiss());
+    await page.getByRole("button", { name: /^Add a lesson/ }).filter({ visible: true }).first().click();
+    await expect(notes.getByRole("textbox")).toHaveValue("Moving to Porto in March");
+    await notes.getByRole("button", { name: "Save note", exact: true }).click();
+    await expect(notes.getByRole("listitem")).toContainText("Moving to Porto in March");
+    await notes.locator('input[type="file"]').setInputFiles(photos[0]);
+    await expect(notes.getByRole("button", { name: /^Open the photo/ })).toBeVisible();
+    await notes.getByRole("button", { name: "Speak", exact: true }).click();
+    // The splat grows once it can hear her: the test microphone beeps now and then.
+    await page.waitForFunction(() => Number(document.querySelector(".student-notes__meter")?.style.getPropertyValue("--level")) > 0);
+    await notes.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(notes.getByRole("listitem")).toHaveCount(3);
+    await expect(notes).toContainText("Shy when she speaks.");
+    await about.screenshot({ path: `${output}/notes-1-new-${width}.png` });
+    await notes.getByRole("button", { name: "Organise into their profile", exact: true }).click();
+    // The notes fold away once sorted, so what reads now is the profile.
+    await expect(about.getByText("Moving to Porto in March")).toBeVisible();
+    await expect(notes.getByRole("button", { name: "3 notes in the profile", exact: true })).toBeVisible();
+    await about.screenshot({ path: `${output}/notes-2-profile-${width}.png` });
+    await notes.getByRole("button", { name: "Undo organising", exact: true }).click();
+    await notes.getByRole("button", { name: "Yes, put it back", exact: true }).click();
+    await expect(notes.getByRole("listitem")).toHaveCount(3);
+    await expect(about.getByText("Loves cooking.")).toBeVisible();
     // Homework is written from the lesson itself: its row on their profile
     // opens it, and Homework is one of the things she does with it.
     await page.getByRole("button", { name: /^Wed 14 Oct/ }).click();
@@ -127,14 +177,9 @@ try {
     await expect(capture).toContainText("Take a photo");
     assert.equal(await capture.locator('input[type="file"]').getAttribute("capture"), "environment");
     await expect(editor.getByRole("button", { name: "Type it", exact: true })).toBeVisible();
+    await expect(editor.getByRole("button", { name: "O Principezinho", exact: true })).toBeVisible();
     await shot("01-what");
-    const pages = await page.evaluate(() => [["No café", "Queria um café, por favor."], ["uma água / um chá", "obrigado / obrigada"]].map(lines => {
-      const canvas = document.createElement("canvas"); canvas.width = 800; canvas.height = 500;
-      const ctx = canvas.getContext("2d"); ctx.fillStyle = "white"; ctx.fillRect(0, 0, 800, 500); ctx.fillStyle = "#203e82"; ctx.font = "32px sans-serif";
-      lines.forEach((line, i) => ctx.fillText(line, 40, 70 + i * 70));
-      return canvas.toDataURL("image/jpeg").split(",")[1];
-    }));
-    await capture.locator('input[type="file"]').setInputFiles(pages.map((photo, i) => ({ name: `lesson-notes-${i + 1}.jpg`, mimeType: "image/jpeg", buffer: Buffer.from(photo, "base64") })));
+    await capture.locator('input[type="file"]').setInputFiles(photos);
     // The photos answer the first step: on to the level, the student's last (A2), then the length (15).
     await heading("Level");
     await expect(editor.locator(".homework-summary")).toContainText("2 photos");
@@ -175,6 +220,14 @@ try {
     await editor.getByRole("button", { name: "Fine-tune", exact: true }).click();
     await expect(editor.getByRole("button", { name: "Fine-tune", exact: true })).toHaveAttribute("aria-pressed", "true");
     await editor.getByRole("textbox", { name: /^Instruction/ }).nth(2).fill("Imagina que estás num café no Porto.");
+    // How a question is answered can change, and the right option becomes its answer.
+    const chosen = editor.locator(".homework-editor__question").nth(6);
+    await chosen.getByRole("textbox", { name: /^Options/ }).fill("Queria uma água fresca.\nDá-me uma água.");
+    await chosen.getByRole("button", { name: "Written answer", exact: true }).click();
+    await expect(chosen.getByRole("textbox", { name: /^Answer/ })).toHaveValue("Queria uma água fresca.");
+    await chosen.getByRole("button", { name: "Short answer", exact: true }).click();
+    await expect(chosen.getByRole("textbox", { name: /^Accepted answers/ })).toHaveValue("Queria uma água fresca.");
+    await chosen.getByRole("button", { name: "Choose one", exact: true }).click();
     await editor.locator(".homework-editor").screenshot({ path: `${output}/teacher-08-fine-tune-${width}.png` });
     await editor.getByRole("button", { name: "Fine-tune", exact: true }).click();
     await expect(editor.locator(".homework-sheet")).toContainText("Imagina que estás num café no Porto.");
@@ -206,7 +259,6 @@ try {
     }
     studentView = true;
     await page.evaluate(() => { localStorage.clear(); localStorage.setItem("ines-student-session", "isolated-homework-session"); });
-    await page.goto(`${base}/book/?view=lessons`);
     // Homework is at the end of its lesson's row beneath their calendar:
     // one schedule (9 November 2026, Dan).
     const homeworkRow = page.locator("#lesson-calendar #account-past-lessons .past-lesson__homework");
@@ -225,7 +277,8 @@ try {
       if (await back.isVisible()) await back.click();
       else await page.locator("#account-menu").getByRole("button", { name: "Your lessons", exact: true }).click();
     }
-    await openHomework();
+    // The email saying it is there opens it.
+    await page.goto(`${base}/book/?view=lessons&homework=${lesson.id}`);
     await page.locator(".student-homework textarea").first().fill("Queria.");
     await page.getByRole("button", { name: "Save answers", exact: true }).click();
     await expect(page.locator(".homework-save")).toContainText("Answers saved.");
@@ -233,10 +286,17 @@ try {
     await expect(page.locator(".student-homework textarea").first()).toHaveValue("Queria.");
     const answers = ["Queria.", "Por favor.", "cafe", "Queria", "Queria um chá, por favor.", "Obrigado."];
     for (let i = 0; i < answers.length; i++) await page.locator(".student-homework textarea").nth(i).fill(answers[i]);
+    // Two are pressed: one answer chosen, and lines numbered in the order they are pressed, one put right.
+    const sheet = page.locator(".student-homework");
+    await sheet.locator("label", { hasText: "Queria uma água fresca." }).click();
+    await expect(sheet.getByRole("radio", { name: "Queria uma água fresca.", exact: true })).toBeChecked();
+    for (const line of ["Bom dia!", "Obrigada.", "Obrigada. número 2", "Queria um café.", "Obrigada."]) await sheet.getByRole("button", { name: line, exact: true }).click();
+    await expect(sheet.getByRole("button", { name: "Obrigada. número 3", exact: true })).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("button", { name: "Submit to Inês", exact: true }).click();
     await expect(page.locator(".student-homework .homework-status")).toContainText("Sent to Inês");
     await expect(page.locator(".student-homework .homework-feedback")).toHaveCount(0);
     await expect(page.locator(".student-homework textarea").first()).toBeDisabled();
+    assert.deepEqual([homework.progress.answers.q7, homework.progress.answers.q8], ["Queria uma água fresca.", "Bom dia!\nQueria um café.\nObrigada."]);
     studentView = false;
     await page.evaluate(() => { localStorage.clear(); localStorage.setItem("ines-student-session", "isolated-homework-session"); });
     await page.goto(`${base}/schedule/`); await page.getByRole("tab", { name: /^Students/ }).click();
@@ -246,17 +306,18 @@ try {
     await page.getByRole("button", { name: "Close homework", exact: true }).click();
     await page.getByRole("button", { name: /^Homework to review/ }).click();
     await expect(editor.locator(".homework-review")).toBeVisible();
+    await expect(editor.getByRole("heading", { name: "Homework", exact: true })).toBeInViewport();
     await expect(editor.getByRole("button", { name: "Approve & send back", exact: true })).toBeDisabled();
     // Settled answers fold to their mark and feedback; only the uncertain one is open.
-    await expect(editor.locator(".homework-review__question--folded")).toHaveCount(5);
+    await expect(editor.locator(".homework-review__question--folded")).toHaveCount(7);
     await expect(editor.locator(".homework-review__tally")).toContainText("1 needs you");
     await shot("11-review");
     await editor.getByRole("radio", { name: "Correct", exact: true }).first().check();
     await editor.getByLabel("Feedback", { exact: false }).first().fill("Muito bem. O teu pedido está claro e educado.");
     // Still open after it is settled, so she can finish her sentence.
-    await expect(editor.locator(".homework-review__question--folded")).toHaveCount(5);
+    await expect(editor.locator(".homework-review__question--folded")).toHaveCount(7);
     await editor.getByRole("button", { name: "Change mark for Pratica, question 1", exact: true }).click();
-    await expect(editor.locator(".homework-review__question--folded")).toHaveCount(4);
+    await expect(editor.locator(".homework-review__question--folded")).toHaveCount(6);
     await shot("12-review-ready");
     await editor.getByRole("button", { name: "Approve & send back", exact: true }).click();
     // Approved reads as Done, plainly, on both sides.
@@ -269,7 +330,7 @@ try {
     await page.goto(`${base}/book/?view=lessons`); await openHomework();
     await expect(page.locator(".student-homework .homework-status")).toHaveCount(0);
     await expect(page.locator(".student-homework .homework-done")).toContainText("Done");
-    await expect(page.locator(".student-homework .homework-feedback")).toHaveCount(6);
+    await expect(page.locator(".student-homework .homework-feedback")).toHaveCount(8);
     await expect(page.locator(".student-homework .homework-feedback").nth(4)).toContainText("O teu pedido está claro e educado.");
     // Back on Your lessons, the row reads what the sheet just said.
     await backToLessons();
@@ -319,5 +380,5 @@ try {
     assert.deepEqual(errors, []);
     await context.close();
   }
-  console.log("Homework passed: teacher steps (photo, level, length, back, generate with progress), two pages read and drafted in one press, preview, fine-tune and publication; student submission, private automatic marking, teacher correction/approval, Done for both, returned feedback and black-and-white print; desktop and phone. AI responses are synthetic fixtures.");
+  console.log("Homework passed: notes typed, snapped and spoken, sorted into a profile and put back; teacher steps (photo, level, length, back, generate with progress), two pages read and drafted in one press, preview, fine-tune and publication; student submission, private automatic marking, teacher correction/approval, Done for both, returned feedback and black-and-white print; desktop and phone. AI responses are synthetic fixtures.");
 } finally { await browser.close(); }
