@@ -10,9 +10,8 @@ import { dateKey, dateLabel } from "@/lib/teacher-calendar";
  * which opens the lesson itself so she can move or cancel it there. Nothing
  * here changes the lesson on its own.
  */
-export function BookedLessonCard({ booking, disabled, note, onOpen, onOpenStudent }: {
+export function BookedLessonCard({ booking, note, onOpen, onOpenStudent }: {
   booking: AdminBooking;
-  disabled: boolean;
   /** Why it is in her way, in a word or two: `day off`. */
   note?: string;
   onOpen: (booking: AdminBooking) => void;
@@ -25,7 +24,6 @@ export function BookedLessonCard({ booking, disabled, note, onOpen, onOpenStuden
         {onOpenStudent && booking.student_id ? (
           <button
             className="teacher-student-inline-link"
-            disabled={disabled}
             onClick={() => onOpenStudent(booking.student_id!)}
             type="button"
           >
@@ -39,7 +37,6 @@ export function BookedLessonCard({ booking, disabled, note, onOpen, onOpenStuden
       <button
         className="teacher-quiet"
         type="button"
-        disabled={disabled}
         aria-label={`Change lesson for ${booking.student_name} on ${day}`}
         onClick={() => onOpen(booking)}
       >

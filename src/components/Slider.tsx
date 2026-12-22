@@ -184,9 +184,11 @@ function TimeField({ label, time, alone, disabled, invalid, onChange, onStep }: 
         if (read && read !== time) onChange(read);
       }}
       onClick={(event) => {
-        // A frame later: the last thing a press does is put the caret down.
+        // A frame later, as the last thing a press does is put the caret down;
+        // by then she may be typing, and what she has typed is never selected.
         const field = event.currentTarget;
-        requestAnimationFrame(() => field.select());
+        const stood = field.value;
+        requestAnimationFrame(() => { if (field.value === stood) field.select(); });
       }}
       onFocus={(event) => event.target.select()}
       placeholder="--:--"

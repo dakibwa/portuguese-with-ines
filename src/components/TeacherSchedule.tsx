@@ -1417,7 +1417,6 @@ export function TeacherSchedule() {
                 <BookedLessonCard
                   key={booking.id}
                   booking={booking}
-                  disabled={savingHours}
                   onOpen={setSelectedBooking}
                   onOpenStudent={(studentId) => openStudentById(studentId)}
                 />
@@ -1431,7 +1430,6 @@ export function TeacherSchedule() {
                     <BookedLessonCard
                       key={booking.id}
                       booking={booking}
-                      disabled={savingHours}
                       onOpen={setSelectedBooking}
                       onOpenStudent={(studentId) => openStudentById(studentId)}
                     />
