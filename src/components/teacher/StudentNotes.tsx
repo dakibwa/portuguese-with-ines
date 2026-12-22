@@ -363,7 +363,11 @@ export function StudentNotes({ studentId, name, token, record, page, disabled, o
     <input accept="image/*" aria-label="Photos to add" hidden multiple ref={files} type="file"
       onChange={(event) => { const chosen = [...event.target.files ?? []]; event.target.value = ""; void addPhotos(chosen); }} />
     {typing ? <NoteForm busy={busy === "save"} id={typing} label={`Note about ${name}`} onClose={() => backTo("type", () => setTyping(""))} onEdited={setEdited}
-      onSave={(text) => change("save", () => addStudentNote(token, studentId, { id: typing, text }), "Added to their notes.")} placeholder="Anything worth remembering for next time" start="" /> : null}
+      onSave={(text) => change("save", () => {
+        // Kept already, with only its answer lost: saving again changes that note.
+        const kept = notes.find((note) => note.id === typing);
+        return kept ? editStudentNote(token, studentId, kept, text) : addStudentNote(token, studentId, { id: typing, text });
+      }, "Added to their notes.")} placeholder="Anything worth remembering for next time" start="" /> : null}
     {unsent && !recording && busy !== "voice" && busy !== "photo" ? <div className="teacher-inline-error" role="alert">
       <p>{error ? `${error} ` : ""}{unsent === 1 ? "This note is only here until it’s sent, so keep this page open." : `These ${unsent} notes are only here until they’re sent, so keep this page open.`}</p>
       <button autoFocus className="button button--outline button--small" disabled={held} hidden={asking === "discard"} onClick={() => void send([])} type="button">Try again</button>

@@ -6754,6 +6754,11 @@ await test("student notes: hers alone, off until she turns homework on, and each
     assert.equal((await add({ text: "Nurse, moving to Porto in March." }, typed)).status, 200);
     assert.deepEqual((await read()).notes.map(({ id, kind, text, organised }) => ({ id, kind, text, organised })), [{ id: typed, kind: "text", text: "Nurse, moving to Porto in March.", organised: false }]);
     assert.equal((await (await add({ text: "Nurse, moving to Porto in May." }, typed)).json()).notes[0].text, "Nurse, moving to Porto in May.", "words changed before trying again are the ones kept");
+    // Put right on another device since: a late retry never writes over that by itself.
+    const late = await add({ text: "Nurse, moving to Porto in March." }, typed);
+    assert.equal(late.status, 409);
+    assert.match((await late.json()).error, /now says “Nurse, moving to Porto in May”/);
+    assert.equal((await read()).notes[0].text, "Nurse, moving to Porto in May.");
     assert.equal((await call("/admin/students/bob/notes", { user: "teacher", body: { id: typed, text: "Bob" } })).status, 409);
     assert.equal((await call(`/admin/students/bob/notes/${typed}`, { user: "teacher", body: { text: "Bob", updatedAt: null } })).status, 404);
     for (const body of [{}, { text: " " }, { text: "x".repeat(6001) }, { text: "One", audio: "AAAA" }, { text: "One", id: "profile:notes-marta" },
@@ -6882,6 +6887,7 @@ await test("student notes: Organise sorts what is new into the profile, and Undo
     for (const [change, status] of [
       [() => db.prepare("UPDATE student_notes SET updated_at = 'changed' WHERE id = ?").run(typed), 409],
       [() => db.prepare("UPDATE students SET lesson_plan_updated_at = 'changed' WHERE id = 'notes-rui'").run(), 409],
+      [() => db.prepare("UPDATE bookings SET teacher_note = 'Pretérito imperfeito.' WHERE id = ?").run(lesson), 409],
       [() => db.prepare("UPDATE students SET session_version=session_version+1 WHERE id='teacher'").run(), 401]]) {
       during = change;
       assert.equal((await organise()).status, status);
@@ -6890,6 +6896,7 @@ await test("student notes: Organise sorts what is new into the profile, and Undo
       assert.equal(untouched().sorted, 0);
     }
     during = null;
+    db.prepare("UPDATE bookings SET teacher_note = 'Pretérito perfeito.' WHERE id = ?").run(lesson);
     db.prepare("DELETE FROM request_limits WHERE key = 'homework-ai:student:notes-rui'").run();
 
     const sorted = await organise();

@@ -225,6 +225,8 @@ try {
     await chosen.getByRole("textbox", { name: /^Options/ }).fill("Queria uma água fresca.\nDá-me uma água.");
     await chosen.getByRole("button", { name: "Written answer", exact: true }).click();
     await expect(chosen.getByRole("textbox", { name: /^Answer/ })).toHaveValue("Queria uma água fresca.");
+    await chosen.getByRole("button", { name: "Short answer", exact: true }).click();
+    await expect(chosen.getByRole("textbox", { name: /^Accepted answers/ })).toHaveValue("Queria uma água fresca.");
     await chosen.getByRole("button", { name: "Choose one", exact: true }).click();
     await editor.locator(".homework-editor").screenshot({ path: `${output}/teacher-08-fine-tune-${width}.png` });
     await editor.getByRole("button", { name: "Fine-tune", exact: true }).click();

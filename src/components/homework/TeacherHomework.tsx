@@ -380,8 +380,10 @@ function HomeworkWorking({ seed, reading, pages, level, minutes }: { seed: strin
 function answeredBy(question: HomeworkQuestion, way: string): HomeworkQuestion {
   const { format, options, answer = "", acceptedAnswers = [] } = question;
   if (way === "choice" || way === "order") return { ...question, format: way, options: options ?? answer.split("\n") };
-  const key = !format || options?.join("\n") === answer ? answer : keyOf(question);
-  return { ...question, format: undefined, marking: way as "written" | "exact", answer: key, acceptedAnswers: format && !acceptedAnswers.length ? [key] : acceptedAnswers };
+  const same = !format || options?.join("\n") === answer, key = same ? answer : keyOf(question);
+  // What is accepted must be what the key now says, or a right answer would be marked wrong.
+  const kept = !format || acceptedAnswers.includes(key) || (same && acceptedAnswers.length > 0);
+  return { ...question, format: undefined, marking: way as "written" | "exact", answer: key, acceptedAnswers: kept ? acceptedAnswers : [key] };
 }
 
 function SheetEditor({ sheet, disabled, ai, onChange }: { sheet: HomeworkSheet; disabled: boolean; ai: boolean; onChange: (sheet: HomeworkSheet) => void }) {

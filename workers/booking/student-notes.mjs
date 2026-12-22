@@ -55,7 +55,7 @@ async function ownNote(db, studentId, noteId, columns = "id, kind, body, updated
 async function waiting(page, rows) {
   const sorted = new Map(rows.filter(row => row.kind === "lesson" && row.organised_at).map(row => [row.id, row.body]));
   const recent = await Promise.all(page.lessons
-    .map(({ bookingId, lessonAt, teacherNote, notes }) => ({ id: `lesson:${bookingId}`, lessonAt, text: [teacherNote, notes].filter(Boolean).join("\n") }))
+    .map(({ bookingId, lessonAt, teacherNote, notes }) => ({ id: `lesson:${bookingId}`, bookingId, lessonAt, teacherNote, notes, text: [teacherNote, notes].filter(Boolean).join("\n") }))
     .filter(lesson => lesson.text).slice(0, LESSONS_A_RUN)
     .map(async lesson => ({ ...lesson, hash: await hashOf(lesson.text) })));
   return {
@@ -111,11 +111,12 @@ export async function addStudentNote(env, student, body, authorization = null) {
   if (typeof body.id !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(body.id)) throw new HomeworkProblem("Reload the page before adding a note.");
   const [given, ...more] = ["text", "photo", "audio"].filter(key => body[key] !== undefined);
   if (!given || more.length) throw new HomeworkProblem("Add one note at a time.");
-  const sent = await env.DB.prepare("SELECT student_id, updated_at FROM student_notes WHERE id = ?").bind(body.id).first();
+  const sent = await env.DB.prepare("SELECT student_id, created_at FROM student_notes WHERE id = ?").bind(body.id).first();
   if (sent) {
     if (sent.student_id !== student.id) throw stale();
-    // It was saved and only its answer was lost. She may have changed the words before trying again.
-    return given === "text" ? editStudentNote(env, student, body.id, { text: body.text, updatedAt: sent.updated_at }, authorization) : studentRecord(env, student.id);
+    // It was saved and only its answer was lost. She may have changed the words before
+    // trying again, but not over a correction made somewhere else in between.
+    return given === "text" ? editStudentNote(env, student, body.id, { text: body.text, updatedAt: sent.created_at }, authorization) : studentRecord(env, student.id);
   }
   let words = "", full = null, thumb = null;
   if (given === "text") words = text(body.text, NOTE_LIMIT, "the note");
@@ -211,7 +212,7 @@ function profileText(sections) {
 
 /**
  * Sorts what is new into the profile. One paid request, and nothing is saved
- * unless the profile and every note it read are still as they were. The profile
+ * unless the profile and every note it read, the lessons' too, are still as they were. The profile
  * as it stood is kept beside the notes, one for each Organise, so Undo can put
  * it back.
  */
@@ -243,14 +244,18 @@ export async function organiseStudent(env, student, body, authorization = null) 
   const shown = Array.isArray(result.photos) ? result.photos : [];
   const used = JSON.stringify(taken.map(note => ({ id: note.id, at: note.updated_at,
     says: note.kind === "photo" ? line(shown[snapped.indexOf(note)] ?? "", 600) : "" })));
+  const read = JSON.stringify(fresh.recent.map(({ bookingId, teacherNote, notes }) => ({ id: bookingId, teacherNote, notes })));
   const time = stamp(page.planUpdatedAt);
   const organisedNow = "EXISTS (SELECT 1 FROM students WHERE id = ? AND lesson_plan_updated_at = ?)";
   const [saved] = await env.DB.batch([
     env.DB.prepare(`UPDATE students SET lesson_plan = ?, lesson_plan_updated_at = ?
       WHERE id = ? AND erased_at IS NULL AND lesson_plan_updated_at IS ? AND ${authSql(authorization)}
         AND (SELECT COUNT(*) FROM json_each(?) AS used JOIN student_notes n ON n.id = json_extract(used.value, '$.id')
-          AND n.updated_at = json_extract(used.value, '$.at') AND n.student_id = students.id) = ?`)
-      .bind(plan, time, student.id, page.planUpdatedAt, ...authValues(authorization), used, taken.length),
+          AND n.updated_at = json_extract(used.value, '$.at') AND n.student_id = students.id) = ?
+        AND (SELECT COUNT(*) FROM json_each(?) AS read JOIN bookings b ON b.id = json_extract(read.value, '$.id') AND b.student_id = students.id
+          LEFT JOIN lesson_homework h ON h.booking_id = b.id AND h.student_id = b.student_id
+          WHERE COALESCE(b.teacher_note, '') = json_extract(read.value, '$.teacherNote') AND COALESCE(h.notes, '') = json_extract(read.value, '$.notes')) = ?`)
+      .bind(plan, time, student.id, page.planUpdatedAt, ...authValues(authorization), used, taken.length, read, fresh.recent.length),
     env.DB.prepare(`INSERT INTO student_notes (id, student_id, kind, body, created_at, updated_at, organised_at)
       SELECT ?, ?, 'profile', ?, ?, ?, ? WHERE ${organisedNow}`)
       .bind(`profile:${student.id}:${time}`, student.id, page.plan, time, time, time, student.id, time),
