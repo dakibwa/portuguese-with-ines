@@ -914,21 +914,6 @@ p {
   background: var(--paper);
 }
 
-.is-bar .nav-mobile__close {
-  border-color: var(--outline-light-edge);
-  color: var(--paper);
-}
-
-.is-bar .nav-mobile__close:focus-visible {
-  color: var(--blue-deep);
-}
-
-@media (hover: hover) {
-  .is-bar .nav-mobile__close:hover {
-    color: var(--blue-deep);
-  }
-}
-
 .is-bar > .skip-link {
   background: var(--paper-light);
   color: var(--blue-deep);
@@ -1146,14 +1131,6 @@ p {
   background: var(--blue);
 }
 
-.short-rule {
-  display: block;
-  width: 30px;
-  height: 1px;
-  margin: 0.8rem 0 1.1rem;
-  background: var(--lavender);
-}
-
 /* Decorative rules arrive with the hero and its marks. */
 @keyframes rule-draw {
   from {
@@ -1162,17 +1139,10 @@ p {
 }
 
 @media screen and (prefers-reduced-motion: no-preference) {
-  .editorial-rule,
-  .short-rule {
+  .editorial-rule {
     transform-origin: left center;
-    animation: rule-draw var(--rule-duration, 820ms) var(--motion-pen) var(--rule-delay, 240ms) backwards;
+    animation: rule-draw 820ms var(--motion-pen) 240ms backwards;
   }
-
-  .short-rule {
-    --rule-duration: 520ms;
-    --rule-delay: calc(var(--land-start, 25ms) + var(--land-order, 0) * var(--land-step, 42ms) + 60ms);
-  }
-
 }
 
 .asset-mark {
@@ -1296,7 +1266,6 @@ p {
   display: grid;
   flex: 1 0 auto;
   grid-template-columns: minmax(0, 1.15fr) minmax(420px, 0.85fr);
-  min-height: min(660px, calc(100vh - var(--header-height)));
   min-height: min(560px, calc(100vh - var(--header-height)));
 }
 
@@ -1837,30 +1806,12 @@ p {
   .lesson-product:is(:hover, :focus-within) .lesson-product__link {
     border-radius: var(--squiggle-button-shift);
   }
-
-  .lesson-product:is(:hover, :focus-within) .lesson-product__link.button--outline {
-    border-radius: var(--squiggle-button-alt-shift);
-  }
 }
 
-.lesson-product:hover .lesson-product__link.button--coral,
-.lesson-product:focus-within .lesson-product__link.button--coral {
-  background: var(--coral-pressed);
-}
+.lesson-product:is(:hover, :focus-within) .button--coral { background: var(--coral-pressed); }
+.lesson-product:is(:hover, :focus-within) .button--blue { background: var(--blue-hover); }
 
-.lesson-product .lesson-product__link.button--outline {
-  background: var(--blue-deep);
-  color: var(--paper-light);
-  border-color: transparent;
-}
-.lesson-product:hover .lesson-product__link.button--outline,
-.lesson-product:focus-within .lesson-product__link.button--outline {
-  border-color: var(--ink);
-  background: var(--blue-hover);
-  color: var(--paper-light);
-}
-
-/* The price with its length beside it as a small tag: one line, one unit. */
+/* The price with its length beside it: one line, one unit. */
 .lesson-product__pricing {
   display: flex;
   flex-wrap: wrap;

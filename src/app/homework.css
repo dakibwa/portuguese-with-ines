@@ -413,7 +413,6 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
 .homework-sheet__splat { position: absolute; top: 50%; right: clamp(-3.5rem, -4cqi, -1.25rem); width: clamp(7rem, 24cqi, 15rem); height: clamp(7rem, 24cqi, 15rem); translate: 0 -50%; pointer-events: none; }
 .homework-sheet__meta { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; color: var(--lavender-ink); font: 700 0.74rem/1.5 var(--ui); letter-spacing: 0.14em; text-transform: uppercase; }
 .homework-sheet__head h3 { margin: 0.7rem 0 0; color: var(--ink); font: 400 clamp(2.4rem, 6.6cqi, 4.4rem)/1.15 var(--display); letter-spacing: -0.035em; }
-.homework-sheet__head .short-rule { width: 44px; height: 2px; margin: 1.1rem 0 1rem; background: var(--blue-deep); }
 .homework-sheet__objective { max-width: 40rem; margin: 0; font-size: clamp(1.02rem, 1.6cqi, 1.18rem); line-height: 1.5; }
 .homework-sheet p { line-height: 1.6; white-space: pre-wrap; }
 .homework-sheet:not(.homework-sheet--paper) .homework-sheet__section { padding-top: clamp(2.25rem, 5cqi, 3.5rem); }
@@ -573,7 +572,6 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
 @media (orientation: landscape) and (max-height: 500px) {
   .homework-sheet:not(.homework-sheet--paper) .homework-sheet__head { padding-block: 1.1rem 1.25rem; }
   .homework-sheet__head h3 { font-size: 2.3rem; }
-  .homework-sheet__head .short-rule { margin-block: 0.7rem 0.6rem; }
   .homework-sheet__splat { width: 6.5rem; height: 6.5rem; }
 }
 

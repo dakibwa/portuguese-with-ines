@@ -305,7 +305,11 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
   const overview = profile && compact;
   const declined = Boolean(student.cardDeclined?.length);
   const outstanding = Boolean(student.unpaidPast);
+  // On a phone what is missing and the button that asks for it stand under
+  // their name; what they owe has its own card, with the button in it.
+  const upFront = overview && nextButton && !outstanding;
   const checks = student.dormant ? null : <ProgressChecks progress={progress} declined={declined} />;
+  const dormantLabel = student.dormant ? <span className="teacher-student__label">Dormant</span> : null;
   const heading = step === "lessons" ? "Add a lesson"
     : step === "invite" ? `Send ${first} their link` : step === "come-back" ? `Come-back email to ${first}` : "";
   const comeBackSent = student.dormantEmailedAt ? shortDate(student.dormantEmailedAt) : "";
@@ -358,7 +362,7 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
   // their name and how far they have got (9 November 2026, Dan), and wraps on
   // a phone: the one next step, Add a lesson, then the rarer ones.
   const actions = <div className="teacher-student__actions">
-    {!outstanding || !compact ? nextButton : null}
+    {compact ? null : nextButton}
     {!compact && tool("lessons", "Add a lesson", CalendarPlus)}
     {!compact && student.hasLessons ? (
       <button
@@ -448,7 +452,7 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
           disabled={disabled}
           onClick={() => open(profile ? null : "history")}
           type="button"
-        ><AccountAvatar mark={student.mark || defaultStudentMark(student.id)} name={student.name} /><span className="teacher-setup__identity"><strong>{student.name}</strong>{student.dormant ? <span className="teacher-student__label">Dormant</span> : null}{taughtSummary ? <span className="teacher-student__taught">{taughtSummary}</span> : null}</span></button>
+        ><AccountAvatar mark={student.mark || defaultStudentMark(student.id)} name={student.name} /><span className="teacher-setup__identity"><strong>{student.name}</strong>{upFront ? null : dormantLabel}{taughtSummary ? <span className="teacher-student__taught">{taughtSummary}</span> : null}</span></button>
       </div>
       {/* Open, how far they have got and what she can do sit in this one row
           (9 November 2026, Dan: "more consolidate and simple"): their checks
@@ -459,6 +463,7 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
         {checks}
         {profile ? actions : null}
       </div> : null}
+      {upFront ? <div className="profile-tools">{checks ?? dormantLabel}{nextButton}</div> : null}
       {overview ? null : step ? <div className="teacher-setup__action teacher-setup__close">
         <button className="teacher-dialog-close" aria-label="Close" aria-controls={paneId} disabled={disabled} onClick={close} type="button"><X size={20} aria-hidden="true" /></button>
       </div> : null}
@@ -527,7 +532,7 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
           onPaidChanged={() => onChanged?.()}
           facts={<>
             {!compact && contact}
-            {compact && checks}
+            {compact && !upFront && checks}
             <FactRow label="Price" labelId={`${paneId}-price-label`}
               edit={editing.price ? null : { disabled, field: "price", label: `Change price for ${student.name}`, onClick: () => setEditing(now => ({ ...now, price: true })) }}>
               <StudentPrice

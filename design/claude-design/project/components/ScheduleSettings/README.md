@@ -1,4 +1,4 @@
-# ScheduleProfile
+# ScheduleSettings
 
 Inês's Settings tab: standard lessons & prices, booking rules, contact & notification toggles, note snippets, her own sign-in details (name, email and password), and Google Meet — all using the same raised-row pattern.
 

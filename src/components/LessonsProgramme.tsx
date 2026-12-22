@@ -48,7 +48,7 @@ export function LessonsProgramme() {
             <div className="lesson-product__action">
               {/* The link stretches over the whole card, so the card itself is the target. */}
               <Link
-                className={`button button--compact lesson-product__link ${product.id === "trial" ? "button--coral" : "button--outline"}`}
+                className={`button button--compact lesson-product__link ${product.id === "trial" ? "button--coral" : "button--blue"}`}
                 aria-label={bookingLabel}
                 href={`/book/?lesson=${product.id}`}
                 onNavigate={() => saveDraft(null)}

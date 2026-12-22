@@ -4373,9 +4373,9 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
   .teacher-dashboard__about > .profile-section > .teacher-facts { margin: 0; }
 }
 @media (max-width: 959px) {
-  .teacher-students__open .teacher-setup:has(.profile-head) { container-type: normal; gap: .45rem; }
+  .teacher-students__open .teacher-setup:has(.profile-head) { container-type: normal; gap: 1.1rem; }
   .teacher-setup__header.profile-head { display: block; }
-  .profile-head .teacher-setup__profile { width: 100%; padding: 1rem 0 1.25rem; }
+  .profile-head .teacher-setup__profile { width: 100%; padding: 1rem 0 .65rem; }
   .profile-head .teacher-setup__identity strong { font-size: clamp(1.75rem, 8vw, 2.65rem); }
   .teacher-setup:has(.profile-head) .teacher-setup__body { border-top: 0; padding-top: 0; }
   .teacher-setup .teacher-dashboard { grid-template-columns: minmax(0, 1fr); }

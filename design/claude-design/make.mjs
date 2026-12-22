@@ -229,7 +229,7 @@ const pieceOf = (p, url) => {
   const c = cap.pieces[p.id];
   if (!c?.html) { problem(`piece ${p.id} was not captured`); return null; }
   const [pageId, size] = p.page.split('/');
-  return { id: p.id, group: p.group, subtitle: p.subtitle, page: p.page, selector: p.selector, show: p.show ?? null, dialog: !!p.dialog, size, width: c.width, view: VIEW[size],
+  return { id: p.id, group: p.group, subtitle: p.subtitle, page: p.page, selector: p.selector, show: p.show ?? null, dialog: !!p.dialog, size, width: c.width, view: p.view ?? VIEW[size],
     height: c.rect.h, htmlClass: c.htmlClass, sheets: sheetsOf[pageId], html: withAssets(c.html, url), prints: c.prints };
 };
 const views = [...PAGES.map((p) => ({ id: p.id, title: p.title })), { id: 'menu', title: 'Phone menu', only: 'phone' }, { id: 'terms', title: 'Terms dialog', only: 'desktop' }];
@@ -363,7 +363,7 @@ async function checkPreviews(browser, dir, blobs) {
   for (const p of PIECES) {
     const piece = cap.pieces[p.id];
     const size = p.page.split('/')[1];
-    const page = await browser.newPage({ viewport: { width: piece.width, height: VIEW[size] } });
+    const page = await browser.newPage({ viewport: { width: piece.width, height: p.view ?? VIEW[size] } });
     const failed = [];
     page.on('requestfailed', (r) => failed.push(r.url()));
     page.on('response', (r) => { if (r.status() >= 400) failed.push(`${r.status()} ${r.url()}`); });
