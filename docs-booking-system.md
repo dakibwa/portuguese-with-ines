@@ -954,10 +954,10 @@ part in fee detection.
 ### Lesson notes and her plan
 
 Each student's dashboard (their open card in Students) carries her plan for
-them beside their details and, while **Homework & notes** is on in her Settings,
-her notes and their homework on each past lesson's row. It is hers alone. The dashboard reads the lessons and the notes side
-by side and
-matches them by booking id. `GET /admin/students/:id/notes` returns her plan and every confirmed
+them beside their details and her notes on each past lesson's row. While
+**Homework & notes** is on in her Settings, the row also says where its homework
+is. It is hers alone. The dashboard reads the lessons and the notes side by side
+and matches them by booking id. `GET /admin/students/:id/notes` returns her plan and every confirmed
 lesson of theirs that has started (no-shows left out), newest first, with the
 private notes from `lesson_homework`, its level and one homework state:
 `none`, `draft`, `published` (with them), `review` (submitted, not yet
@@ -984,7 +984,8 @@ easiest: **Speak**, **Photo** or **Type**. Each note is kept as she gave it in
 `student_notes`, up to 200 a student. **Organise into their profile** has Claude
 sort what is new into the profile. All of it is hers alone: no student route
 reads the table. The privacy notice describes it, and homework, whether the
-switch is on or off, so students have been told before she first uses it.
+switch is on or off, so it is there to read before she first uses it. Nobody is
+emailed when it changes, so a student who booked earlier may not have seen it.
 `workers/booking/student-notes.mjs` holds the rules and limits.
 
 - **Speaking.** Her browser records up to three minutes

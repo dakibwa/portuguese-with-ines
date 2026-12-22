@@ -29,6 +29,8 @@ const exampleSheet = {
     { title: "Agora é contigo", instruction: "Imagina que estás num café em Porto.", example: "", questions: [
       { id: "q5", prompt: "Escolhe uma bebida da aula e escreve o teu pedido.", answer: "Resposta possível: Queria um chá, por favor.", explanation: "Podes escolher outra bebida. Usa queria e por favor." },
       { id: "q6", prompt: "O empregado entrega-te a bebida. Como agradeces?", answer: "Obrigado. / Obrigada.", explanation: "Usa obrigado se és homem e obrigada se és mulher." },
+      { id: "q7", prompt: "Qual é o pedido mais educado?", format: "choice", options: ["Queria uma água.", "Dá-me uma água.", "Uma água!"], answer: "Queria uma água.", marking: "exact", acceptedAnswers: ["Queria uma água."], explanation: "" },
+      { id: "q8", prompt: "Ordena a conversa.", format: "order", options: ["Bom dia!", "Queria um café.", "Obrigada."], answer: "Bom dia!\nQueria um café.\nObrigada.", marking: "exact", acceptedAnswers: ["Bom dia!\nQueria um café.\nObrigada."], explanation: "" },
     ] },
   ],
 };
@@ -108,6 +110,7 @@ try {
             q1: { status: "correct", feedback: "Está certo.", source: "key" }, q2: { status: "correct", feedback: "Está certo.", source: "key" },
             q3: { status: "retry", feedback: "Escreve café com acento.", source: "key" }, q4: { status: "correct", feedback: "Está certo.", source: "key" },
             q5: { status: "review", feedback: "Confirma este pedido.", source: "ai" }, q6: { status: "correct", feedback: "Está certo.", source: "key" },
+            q7: { status: "correct", feedback: "Está certo.", source: "key" }, q8: { status: "correct", feedback: "Está certo.", source: "key" },
           } };
         }
         const progress = structuredClone(homework.progress);
@@ -174,6 +177,7 @@ try {
     await expect(capture).toContainText("Take a photo");
     assert.equal(await capture.locator('input[type="file"]').getAttribute("capture"), "environment");
     await expect(editor.getByRole("button", { name: "Type it", exact: true })).toBeVisible();
+    await expect(editor.getByRole("button", { name: "O Principezinho", exact: true })).toBeVisible();
     await shot("01-what");
     await capture.locator('input[type="file"]').setInputFiles(photos);
     // The photos answer the first step: on to the level, the student's last (A2), then the length (15).
@@ -216,6 +220,12 @@ try {
     await editor.getByRole("button", { name: "Fine-tune", exact: true }).click();
     await expect(editor.getByRole("button", { name: "Fine-tune", exact: true })).toHaveAttribute("aria-pressed", "true");
     await editor.getByRole("textbox", { name: /^Instruction/ }).nth(2).fill("Imagina que estás num café no Porto.");
+    // How a question is answered can change, and the right option becomes its answer.
+    const chosen = editor.locator(".homework-editor__question").nth(6);
+    await chosen.getByRole("textbox", { name: /^Options/ }).fill("Queria uma água fresca.\nDá-me uma água.");
+    await chosen.getByRole("button", { name: "Written answer", exact: true }).click();
+    await expect(chosen.getByRole("textbox", { name: /^Answer/ })).toHaveValue("Queria uma água fresca.");
+    await chosen.getByRole("button", { name: "Choose one", exact: true }).click();
     await editor.locator(".homework-editor").screenshot({ path: `${output}/teacher-08-fine-tune-${width}.png` });
     await editor.getByRole("button", { name: "Fine-tune", exact: true }).click();
     await expect(editor.locator(".homework-sheet")).toContainText("Imagina que estás num café no Porto.");
@@ -274,10 +284,17 @@ try {
     await expect(page.locator(".student-homework textarea").first()).toHaveValue("Queria.");
     const answers = ["Queria.", "Por favor.", "cafe", "Queria", "Queria um chá, por favor.", "Obrigado."];
     for (let i = 0; i < answers.length; i++) await page.locator(".student-homework textarea").nth(i).fill(answers[i]);
+    // Two are pressed: one answer chosen, and lines numbered in the order they are pressed, one put right.
+    const sheet = page.locator(".student-homework");
+    await sheet.locator("label", { hasText: "Queria uma água fresca." }).click();
+    await expect(sheet.getByRole("radio", { name: "Queria uma água fresca.", exact: true })).toBeChecked();
+    for (const line of ["Bom dia!", "Obrigada.", "Obrigada. número 2", "Queria um café.", "Obrigada."]) await sheet.getByRole("button", { name: line, exact: true }).click();
+    await expect(sheet.getByRole("button", { name: "Obrigada. número 3", exact: true })).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("button", { name: "Submit to Inês", exact: true }).click();
     await expect(page.locator(".student-homework .homework-status")).toContainText("Sent to Inês");
     await expect(page.locator(".student-homework .homework-feedback")).toHaveCount(0);
     await expect(page.locator(".student-homework textarea").first()).toBeDisabled();
+    assert.deepEqual([homework.progress.answers.q7, homework.progress.answers.q8], ["Queria uma água fresca.", "Bom dia!\nQueria um café.\nObrigada."]);
     studentView = false;
     await page.evaluate(() => { localStorage.clear(); localStorage.setItem("ines-student-session", "isolated-homework-session"); });
     await page.goto(`${base}/schedule/`); await page.getByRole("tab", { name: /^Students/ }).click();
@@ -290,15 +307,15 @@ try {
     await expect(editor.getByRole("heading", { name: "Homework", exact: true })).toBeInViewport();
     await expect(editor.getByRole("button", { name: "Approve & send back", exact: true })).toBeDisabled();
     // Settled answers fold to their mark and feedback; only the uncertain one is open.
-    await expect(editor.locator(".homework-review__question--folded")).toHaveCount(5);
+    await expect(editor.locator(".homework-review__question--folded")).toHaveCount(7);
     await expect(editor.locator(".homework-review__tally")).toContainText("1 needs you");
     await shot("11-review");
     await editor.getByRole("radio", { name: "Correct", exact: true }).first().check();
     await editor.getByLabel("Feedback", { exact: false }).first().fill("Muito bem. O teu pedido está claro e educado.");
     // Still open after it is settled, so she can finish her sentence.
-    await expect(editor.locator(".homework-review__question--folded")).toHaveCount(5);
+    await expect(editor.locator(".homework-review__question--folded")).toHaveCount(7);
     await editor.getByRole("button", { name: "Change mark for Pratica, question 1", exact: true }).click();
-    await expect(editor.locator(".homework-review__question--folded")).toHaveCount(4);
+    await expect(editor.locator(".homework-review__question--folded")).toHaveCount(6);
     await shot("12-review-ready");
     await editor.getByRole("button", { name: "Approve & send back", exact: true }).click();
     // Approved reads as Done, plainly, on both sides.
@@ -311,7 +328,7 @@ try {
     await page.goto(`${base}/book/?view=lessons`); await openHomework();
     await expect(page.locator(".student-homework .homework-status")).toHaveCount(0);
     await expect(page.locator(".student-homework .homework-done")).toContainText("Done");
-    await expect(page.locator(".student-homework .homework-feedback")).toHaveCount(6);
+    await expect(page.locator(".student-homework .homework-feedback")).toHaveCount(8);
     await expect(page.locator(".student-homework .homework-feedback").nth(4)).toContainText("O teu pedido está claro e educado.");
     // Back on Your lessons, the row reads what the sheet just said.
     await backToLessons();

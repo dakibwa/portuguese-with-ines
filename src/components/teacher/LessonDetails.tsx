@@ -221,7 +221,7 @@ export function LessonDetails({
   onChanged,
   initialAction = "view",
   initialFollowing = false,
-  presentation = "dialog",
+  presentation: wanted = "dialog",
   onOpenStudent,
   onBusy,
   inlineHeading,
@@ -229,6 +229,7 @@ export function LessonDetails({
 }: Props) {
   const liveConfig = useLiveSiteConfig();
   const trialPrice = standardTrialPrice();
+  const [presentation, setPresentation] = useState(wanted);
   const inline = presentation === "inline";
   const panel = presentation === "panel";
   const nonModal = inline || panel;
@@ -243,6 +244,8 @@ export function LessonDetails({
   const [action, setAction] = useState<
     "view" | "change" | "cancel" | "no-show" | "undo-no-show" | "homework" | "refund" | "stripe-refund" | "waive"
   >(initialAction);
+  // Homework being written stays in the frame it was opened in, as a tablet is turned.
+  if (wanted !== presentation && action !== "homework") setPresentation(wanted);
   // Stripe refund form state
   const [refundPart, setRefundPart] = useState<"lesson" | "fee">("lesson");
   const [refundAmount, setRefundAmount] = useState("");
@@ -614,6 +617,7 @@ export function LessonDetails({
     };
   }, [afterChangeFocusRef, booking.id, inline, panel]);
 
+  useEffect(() => { if (wanted !== presentation) panelRef.current?.scrollIntoView({ block: "start" }); }, [wanted, presentation]);
   // Escape closes the desktop right-hand inspector panel when idle on view.
   useEffect(() => {
     if (!panel) return;
@@ -1630,6 +1634,7 @@ export function LessonDetails({
         event.preventDefault();
         if (!busy) onClose();
       }}
+      onClose={(event) => { const dialog = event.currentTarget; if (dialog.isConnected && !dialog.open) dialog.showModal(); }}
     >
       {dialogHead}
       {main}

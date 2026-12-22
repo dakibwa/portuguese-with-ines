@@ -1222,7 +1222,7 @@ export function TeacherSchedule() {
     return <ScheduleLoading current={activeTab} more={moreTabs} onMoreChange={setMoreTabs} onSelect={setActiveTab} weekStart={weekStart} />;
 
   function signOut() {
-    if (savingDays || savingOnline || savingHours || accountBusy) return;
+    if (savingDays || savingOnline || savingHours || accountBusy || !mayOpenStudent("", false)) return;
     clearSession();
     resetAccount();
   }

@@ -79,6 +79,11 @@ export function StudentHomework({ bookingId, leaveGuard, onBack }: {
     };
   }, [dirty, leaveGuard]);
 
+  // The browser's Back can take this page away without unloading it: the answers go with a last save.
+  const latest = useRef(draft);
+  useEffect(() => { latest.current = draft; });
+  useEffect(() => () => { if (unsaved.current && latest.current && readSession() === token) void saveHomeworkAnswers(token, bookingId, latest.current).catch(() => {}); }, [token, bookingId]);
+
   async function refresh() {
     if (busy) return;
     setBusy("asking"); setError(""); setNotice(""); setLeaving(false);
@@ -140,7 +145,7 @@ export function StudentHomework({ bookingId, leaveGuard, onBack }: {
         <p role="status">{busy === "submit" ? `Saving your work and preparing it for ${TUTOR_NAME}…` : busy ? "One moment…" : notice || (awaitingReview
           ? `${TUTOR_NAME} is checking your work. Your answers are saved.`
           : submission?.returnedAt ? "You can change your answers and send them again."
-          : selected.aiMarking ? `${TUTOR_NAME} checks your answers before you see any feedback. Anthropic’s Claude suggests marks for written answers, so keep personal details out.`
+          : selected.aiMarking ? `${TUTOR_NAME} checks your answers before you see any feedback. Claude, Anthropic’s AI, suggests marks for written answers, so keep personal details out.`
           : `${TUTOR_NAME} checks your answers and sends you feedback here.`)}</p>
         {leaving ? null : problem}
         <div className="homework-save__actions">

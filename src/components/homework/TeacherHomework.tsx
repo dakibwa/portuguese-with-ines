@@ -2,19 +2,25 @@
 
 import { LANGUAGE, LANGUAGE_CODE, LANGUAGE_VARIETY } from "@/lib/tutor";
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Camera, Sparkles, CheckCircle2, ChevronDown, Image as ImageIcon, Lock, PenLine, Plus, RotateCcw, Send, SlidersHorizontal, Trash2, X } from "lucide-react";
-import { deleteTeacherHomework, HOMEWORK_PHOTO_LIMIT, prepareHomeworkPhoto, teacherHomeworkRequest, transcribeHomeworkPhotos, type HomeworkSheet, type TeacherHomeworkData, type HomeworkMark } from "@/lib/homework-api";
+import { ArrowLeft, ArrowRight, BookOpen, Camera, Sparkles, CheckCircle2, ChevronDown, Image as ImageIcon, Lock, PenLine, Plus, RotateCcw, Send, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { deleteTeacherHomework, HOMEWORK_PHOTO_LIMIT, prepareHomeworkPhoto, teacherHomeworkRequest, transcribeHomeworkPhotos, type HomeworkQuestion, type HomeworkSheet, type TeacherHomeworkData, type HomeworkMark } from "@/lib/homework-api";
 import { readSession } from "@/lib/auth-api";
 import { useLeaveGuard } from "@/lib/leave-guard";
 import { Tick } from "@/components/Tick";
 import { AskFirst } from "@/components/teacher/EditControls";
+import ready from "../../../tutors/ines/homework.json";
 import { HomeworkSplat } from "./HomeworkArt";
-import { HomeworkToggle, HomeworkWorksheet } from "./HomeworkWorksheet";
+import { answerText, keyOf, keyText } from "./HomeworkOptions";
+import { HomeworkWorksheet } from "./HomeworkWorksheet";
 import "@/app/homework.css";
 
+/** Sheets of hers that are ready to use, each a press away and hers to change. The Worker checks one as it does any other. */
+const readySheets = ready as unknown as { name: string; levels: string[]; minutes: number; notes: string; sheet: HomeworkSheet }[];
+
+const emptyQuestion = (): HomeworkQuestion => ({ id: `new-${Date.now()}`, prompt: "", answer: "", explanation: "", marking: "written" });
 const emptySheet = (): HomeworkSheet => ({
   title: "Vamos praticar", objective: "", reminder: "Amanhã, tenta recordar três coisas que praticaste, sem olhar para a ficha.",
-  sections: [{ title: "Recorda", instruction: "", example: "", questions: [{ id: "q1", prompt: "", answer: "", explanation: "" }] }],
+  sections: [{ title: "Recorda", instruction: "", example: "", questions: [emptyQuestion()] }],
 });
 
 export function TeacherHomework({ bookingId, token, asked, onBusy }: {
@@ -126,7 +132,8 @@ export function TeacherHomework({ bookingId, token, asked, onBusy }: {
     if (!draft || busy) return;
     setBusy("delete"); setError(""); setNotice("");
     try {
-      await deleteTeacherHomework(token, bookingId);
+      // One she hasn't saved is nowhere but here.
+      if (saved?.updatedAt) await deleteTeacherHomework(token, bookingId);
       if (!active.current || readSession() !== token) return;
       const fresh = await teacherHomeworkRequest(token, bookingId, "", undefined, controller.current?.signal);
       if (!active.current || readSession() !== token) return;
@@ -185,6 +192,9 @@ export function TeacherHomework({ bookingId, token, asked, onBusy }: {
   </ul> : null;
   const notesField = (labelledBy?: string) => draft ? <textarea id={`${inputId}-notes`} className="homework-notes__field" aria-labelledby={labelledBy} aria-label={labelledBy ? undefined : "Lesson notes"} value={draft.notes} rows={5} maxLength={10000}
     onChange={event => edit({ notes: event.target.value })} placeholder="Words, grammar and examples from the lesson" /> : null;
+  const readyOptions = draft ? readySheets.map(({ name, levels, minutes, notes, sheet }) => <button type="button" className="homework-option" disabled={Boolean(busy)} key={name}
+    onClick={() => { edit({ level: levels.includes(draft.level) ? draft.level : levels[0], minutes, notes: draft.notes.trim() ? draft.notes : notes, sheet }); setError(""); setMode("preview"); }}>
+    <BookOpen size={17} aria-hidden="true" />{name}</button>) : null;
   const uncertainList = uncertain.length ? <ul className="homework-uncertain" aria-label="Unsure readings">{uncertain.map((item, index) => <li key={index}>{item}</li>)}</ul> : null;
   // eslint-disable-next-line @next/next/no-img-element
   const fullPhoto = read[showPhoto] ? <img className="homework-photo-full" src={read[showPhoto]} alt="Lesson notes to compare with the transcription" /> : null;
@@ -266,13 +276,13 @@ export function TeacherHomework({ bookingId, token, asked, onBusy }: {
             <div className="homework-step__options">
               {photos.length ? <button type="button" className="button button--blue button--compact" disabled={Boolean(busy)} onClick={() => go("level")}>Next<ArrowRight size={16} aria-hidden="true" /></button> : null}
               {photos.length < HOMEWORK_PHOTO_LIMIT ? <label className="homework-option"><ImageIcon size={17} aria-hidden="true" />Gallery{photoInput(false)}</label> : null}
-              {photos.length ? null : <button type="button" className="homework-option" onClick={() => setWriting(true)}><PenLine size={17} aria-hidden="true" />Type it</button>}
+              {photos.length ? null : <><button type="button" className="homework-option" onClick={() => setWriting(true)}><PenLine size={17} aria-hidden="true" />Type it</button>{readyOptions}</>}
             </div>
           </> : <>
             {notesField(`${inputId}-step`)}{thumbs(read, false)}{fullPhoto}
             <div className="homework-step__options">
               <button type="button" className="button button--blue button--compact" disabled={draft.aiAvailable && draft.notes.trim().length < 10} onClick={() => go("level")}>Next<ArrowRight size={16} aria-hidden="true" /></button>
-              {draft.aiAvailable ? <button type="button" className="homework-option" onClick={() => setWriting(false)}><Camera size={17} aria-hidden="true" />Photo instead</button> : null}
+              {draft.aiAvailable ? <button type="button" className="homework-option" onClick={() => setWriting(false)}><Camera size={17} aria-hidden="true" />Photo instead</button> : readyOptions}
             </div>
           </>}
         </> : step === "level" ? <>
@@ -366,9 +376,20 @@ function HomeworkWorking({ seed, reading, pages, level, minutes }: { seed: strin
   </div>;
 }
 
+/** Another way to answer keeps what she has written: an answer becomes the options, and the right option the answer. */
+function answeredBy(question: HomeworkQuestion, way: string): HomeworkQuestion {
+  const { format, options, answer = "", acceptedAnswers = [] } = question;
+  if (way === "choice" || way === "order") return { ...question, format: way, options: options ?? answer.split("\n") };
+  const key = !format || options?.join("\n") === answer ? answer : keyOf(question);
+  return { ...question, format: undefined, marking: way as "written" | "exact", answer: key, acceptedAnswers: format && !acceptedAnswers.length ? [key] : acceptedAnswers };
+}
+
 function SheetEditor({ sheet, disabled, ai, onChange }: { sheet: HomeworkSheet; disabled: boolean; ai: boolean; onChange: (sheet: HomeworkSheet) => void }) {
   function sectionChange(index: number, values: Partial<HomeworkSheet["sections"][number]>) {
     onChange({ ...sheet, sections: sheet.sections.map((section, si) => si === index ? { ...section, ...values } : section) });
+  }
+  function questionChange(si: number, qi: number, values: Partial<HomeworkQuestion>) {
+    sectionChange(si, { questions: sheet.sections[si].questions.map((question, i) => i === qi ? { ...question, ...values } : question) });
   }
   return <fieldset className="homework-editor" disabled={disabled}>
     <div className="homework-editor__intro"><label>Title<input maxLength={160} value={sheet.title} onChange={e => onChange({ ...sheet, title: e.target.value })} /></label>
@@ -379,18 +400,19 @@ function SheetEditor({ sheet, disabled, ai, onChange }: { sheet: HomeworkSheet; 
       <div className="homework-editor__pair"><label>Instruction<textarea maxLength={600} rows={2} value={section.instruction} onChange={e => sectionChange(si, { instruction: e.target.value })} /></label>
         <label>Worked example <small>Optional</small><textarea maxLength={800} rows={2} value={section.example} onChange={e => sectionChange(si, { example: e.target.value })} /></label></div>
       {section.questions.map((q, qi) => <div aria-label={`Question ${qi + 1}`} className="homework-editor__question" key={qi} role="group">
-        <div className="homework-editor__pair"><label>Question {qi + 1}<textarea rows={2} maxLength={800} value={q.prompt} onChange={e => sectionChange(si, { questions: section.questions.map((item, i) => i === qi ? { ...item, prompt: e.target.value } : item) })} /></label>
-          <label>Answer or example answer<textarea rows={2} maxLength={1200} value={q.answer} onChange={e => sectionChange(si, { questions: section.questions.map((item, i) => i === qi ? { ...item, answer: e.target.value } : item) })} /></label></div>
-        <label>Explanation <small>Optional</small><textarea rows={2} maxLength={800} value={q.explanation} onChange={e => sectionChange(si, { questions: section.questions.map((item, i) => i === qi ? { ...item, explanation: e.target.value } : item) })} /></label>
-        <div className="homework-editor__marking">Marking<HomeworkToggle label={`Marking for question ${qi + 1}`} value={q.marking ?? "written"} options={[["written", "Written answer"], ["exact", "Short answer"]]}
-          onChange={marking => sectionChange(si, { questions: section.questions.map((item, i) => i === qi ? { ...item, marking, acceptedAnswers: item.acceptedAnswers ?? [] } : item) })} />
-          <small>{q.marking === "exact" ? "Checked against the accepted answers." : ai ? "AI suggests a mark, you approve it." : "You mark it."}</small></div>
-        {q.marking === "exact" ? <label>Accepted answers <small>One per line. Include every valid alternative.</small><textarea rows={3} maxLength={9600} value={(q.acceptedAnswers ?? []).join("\n")} onChange={e => sectionChange(si, { questions: section.questions.map((item, i) => i === qi ? { ...item, acceptedAnswers: e.target.value.split("\n") } : item) })} /></label> : null}
+        <div className="homework-editor__pair"><label>Question {qi + 1}<textarea rows={2} maxLength={800} value={q.prompt} onChange={e => questionChange(si, qi, { prompt: e.target.value })} /></label>
+          {q.format ? <label>Options <small>One per line, {q.format === "choice" ? "the right one first" : "in the right order"}. The student sees them mixed.</small><textarea rows={4} maxLength={1700} value={(q.options ?? []).join("\n")} onChange={e => questionChange(si, qi, { options: e.target.value.split("\n") })} /></label>
+            : <label>Answer or example answer<textarea rows={2} maxLength={1200} value={q.answer} onChange={e => questionChange(si, qi, { answer: e.target.value })} /></label>}</div>
+        <label>Explanation <small>Optional</small><textarea rows={2} maxLength={800} value={q.explanation} onChange={e => questionChange(si, qi, { explanation: e.target.value })} /></label>
+        <div className="homework-editor__marking"><Choices small label="Answered by" options={[["written", "Written answer"], ["exact", "Short answer"], ["choice", "Choose one"], ["order", "Put in order"]]}
+          value={q.format ?? q.marking ?? "written"} onPick={way => questionChange(si, qi, answeredBy(q, way))} />
+          <small>{q.format ? "Checked against your options." : q.marking === "exact" ? "Checked against the accepted answers." : ai ? "AI suggests a mark, you approve it." : "You mark it."}</small></div>
+        {q.marking === "exact" && !q.format ? <label>Accepted answers <small>One per line. Include every valid alternative.</small><textarea rows={3} maxLength={9600} value={(q.acceptedAnswers ?? []).join("\n")} onChange={e => questionChange(si, qi, { acceptedAnswers: e.target.value.split("\n") })} /></label> : null}
         {section.questions.length > 1 ? <button className="homework-link" type="button" onClick={() => sectionChange(si, { questions: section.questions.filter((_, i) => i !== qi) })}><Trash2 size={15} aria-hidden="true" />Remove question {qi + 1}</button> : null}
       </div>)}
-      {section.questions.length < 6 && sheet.sections.flatMap(s => s.questions).length < 12 ? <button className="homework-link" type="button" onClick={() => sectionChange(si, { questions: [...section.questions, { id: `new-${Date.now()}`, prompt: "", answer: "", explanation: "" }] })}><Plus size={16} aria-hidden="true" />Add question</button> : null}
+      {section.questions.length < 6 && sheet.sections.flatMap(s => s.questions).length < 12 ? <button className="homework-link" type="button" onClick={() => sectionChange(si, { questions: [...section.questions, emptyQuestion()] })}><Plus size={16} aria-hidden="true" />Add question</button> : null}
     </section>)}
-    {sheet.sections.length < 4 && sheet.sections.flatMap(s => s.questions).length < 12 ? <button type="button" className="button button--outline button--compact homework-editor__add" onClick={() => onChange({ ...sheet, sections: [...sheet.sections, { title: "", instruction: "", example: "", questions: [{ id: `new-${Date.now()}`, prompt: "", answer: "", explanation: "" }] }] })}>Add section</button> : null}
+    {sheet.sections.length < 4 && sheet.sections.flatMap(s => s.questions).length < 12 ? <button type="button" className="button button--outline button--compact homework-editor__add" onClick={() => onChange({ ...sheet, sections: [...sheet.sections, { title: "", instruction: "", example: "", questions: [emptyQuestion()] }] })}>Add section</button> : null}
     <label>Review reminder<textarea maxLength={400} rows={2} value={sheet.reminder} onChange={e => onChange({ ...sheet, reminder: e.target.value })} /></label>
   </fieldset>;
 }
@@ -431,7 +453,7 @@ function HomeworkReview({ sheet, answers, marks, marking, note, busy, onChange, 
           const name = `${id}-${question.id}`;
           const unresolved = unresolvedMark(mark);
           const prompt = <p className="homework-review__prompt" lang={LANGUAGE_CODE}><span className="homework-dab" aria-hidden="true">{qi + 1}</span><span className="visually-hidden">{qi + 1}. </span>{question.prompt}</p>;
-          const answer = <p className="homework-review__answer" lang={LANGUAGE_CODE}>{answers[question.id] || <em lang="en">No answer</em>}</p>;
+          const answer = <p className="homework-review__answer" lang={LANGUAGE_CODE}>{answerText(question, answers[question.id]) || <em lang="en">No answer</em>}</p>;
           if (!unresolved && !opened.includes(question.id)) return <div className={`homework-review__question homework-review__question--folded homework-review__question--${mark.status}`} key={question.id}>
             <div className="homework-review__work">{prompt}{answer}</div>
             <div className="homework-review__verdict">
@@ -445,7 +467,7 @@ function HomeworkReview({ sheet, answers, marks, marking, note, busy, onChange, 
           return <div className={`homework-review__question${needsHer ? " is-open" : ""}`} key={question.id}>
             <div className="homework-review__work">
               {prompt}{answer}
-              <details className="homework-guide"><summary className="teacher-quiet"><ChevronDown size={15} aria-hidden="true" />Answer guide</summary><p lang={LANGUAGE_CODE}>{question.answer}</p>{question.explanation ? <p lang={LANGUAGE_CODE}>{question.explanation}</p> : null}</details>
+              <details className="homework-guide"><summary className="teacher-quiet"><ChevronDown size={15} aria-hidden="true" />Answer guide</summary><p lang={LANGUAGE_CODE}>{keyText(question)}</p>{question.explanation ? <p lang={LANGUAGE_CODE}>{question.explanation}</p> : null}</details>
             </div>
             <div className="homework-review__mark">
               <fieldset className="homework-review__choice">

@@ -2701,7 +2701,7 @@ async function answer(request, env, ctx) {
     if (request.method === "POST" && path === "/me/card") return await handleStudentCard(request, env);
     if (request.method === "POST" && path === "/me/card/remove") return await handleRemoveStudentCard(request, env);
     if (path === "/me/homework" || /^\/(?:me|student)\/homework\/[^/]+(?:\/(?:submit|take-back))?$/.test(path)) {
-      if (!(await loadSettings(env)).homeworkOn) return fail("Not found.", 404, request, env);
+      if (!(await loadSettings(env)).homeworkOn) return fail(`Homework isn’t available just now, so this can’t be opened or saved. Ask ${tutorOf(env).shortName} about it.`, 404, request, env);
       const student = await currentStudent(request, env);
       if (!student) return fail("Please sign in.", 401, request, env);
       const bearer = (request.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");

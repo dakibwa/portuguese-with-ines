@@ -8,6 +8,7 @@ import { ProfileText } from "@/components/teacher/ProfileText";
 import { StudentLessons, sharedFacts, settles } from "@/components/teacher/StudentLessons";
 import { StudentNotes as NotesAbout } from "@/components/teacher/StudentNotes";
 import {
+  AdminApiError,
   fetchAdminSeries,
   fetchBookings,
   fetchStudentNotes,
@@ -163,7 +164,9 @@ export function StudentDashboard({ student, token, card, facts, compact, addLess
     setSelected(current => current?.id === homeworkId ? null : current);
   }, [homeworkId, homeworkRequestKey]);
 
-  useEffect(() => onBookingsReloaded(() => setLessonsRead(value => value + 1)), []);
+  useEffect(() => onBookingsReloaded(() => { setLessonsRead(value => value + 1); setNotesAttempt(value => value + 1); }), []);
+  const homeworkOpen = useRef(false);
+  useEffect(() => { homeworkOpen.current = Boolean(openNotes || selected); });
   useEffect(() => {
     let active = true;
     void fetchBookings(token, "1970-01-01T00:00:00.000Z", studentId).then(result => {
@@ -184,7 +187,7 @@ export function StudentDashboard({ student, token, card, facts, compact, addLess
       onTaughtStatsRef.current?.({ lessons: completed.length, minutes: taughtMinutes });
     }).catch(caught => {
       if (!active || readSession() !== token) return;
-      setHistory({ token, studentId, email, bookings: null, error: caught instanceof Error ? caught.message : "Lesson history couldn’t be loaded." });
+      setHistory(current => homeworkOpen.current && current?.bookings && current.token === token && current.studentId === studentId && current.email === email ? current : { token, studentId, email, bookings: null, error: caught instanceof Error ? caught.message : "Lesson history couldn’t be loaded." });
     });
     void fetchAdminSeries(token, studentId)
       .then((list) => { if (active && readSession() === token) setSeries(list); })
@@ -200,7 +203,7 @@ export function StudentDashboard({ student, token, card, facts, compact, addLess
   const takeNotes = useCallback((result: StudentNotes) => {
     setNotes({ token, studentId, notes: result, error: "" });
     const typed = planDraftRef.current.trim();
-    if (typed !== planSavedRef.current.trim()) return;
+    if (typed !== planSavedRef.current.trim() || (result.planUpdatedAt ?? "") < (planUpdatedAtRef.current ?? "")) return;
     planSavedRef.current = result.plan;
     planUpdatedAtRef.current = result.planUpdatedAt;
     if (typed === result.plan.trim()) return;
@@ -221,6 +224,12 @@ export function StudentDashboard({ student, token, card, facts, compact, addLess
     // Again once homework is switched on or off, which adds or takes away what she has told it.
   }, [token, studentId, notesAttempt, homeworkOn, takeNotes]);
 
+  useEffect(() => {
+    if (planDraft.trim() === planSavedRef.current.trim()) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [planDraft, planState]);
   const leaving = useEffectEvent(() => {
     if (planSavedClearRef.current != null) window.clearTimeout(planSavedClearRef.current);
     flushPlanSave();
@@ -246,8 +255,13 @@ export function StudentDashboard({ student, token, card, facts, compact, addLess
     try { return await saveStudentPlan(token, studentId, text, planUpdatedAtRef.current); }
     catch (caught) {
       const kept = await fetchStudentNotes(token, studentId).catch(() => null);
-      if (!kept || !planSentRef.current.includes(kept.plan)) throw caught;
-      return kept.plan === text ? kept : saveStudentPlan(token, studentId, text, kept.planUpdatedAt);
+      if (!kept || kept.planUpdatedAt === planUpdatedAtRef.current) throw caught;
+      if (planSentRef.current.includes(kept.plan)) return kept.plan === text ? kept : saveStudentPlan(token, studentId, text, kept.planUpdatedAt);
+      const began = planSavedRef.current.split("\n");
+      const hers = planDraftRef.current.split("\n").filter((line) => line.trim() && !began.includes(line));
+      planSavedRef.current = kept.plan; planUpdatedAtRef.current = kept.planUpdatedAt; planSentRef.current = [];
+      planDraftRef.current = [kept.plan, ...hers].join("\n"); setPlanDraft(planDraftRef.current);
+      throw new Error("This was changed somewhere else too. Both are here now. Check them, then try again.");
     }
   }
 
@@ -266,7 +280,6 @@ export function StudentDashboard({ student, token, card, facts, compact, addLess
         planSentRef.current = [];
         planSavedRef.current = updated.plan;
         planUpdatedAtRef.current = updated.planUpdatedAt;
-        setNotes({ token, studentId, notes: updated, error: "" });
       }
       setPlanState("saved");
       if (planSavedClearRef.current != null) window.clearTimeout(planSavedClearRef.current);
@@ -277,8 +290,10 @@ export function StudentDashboard({ student, token, card, facts, compact, addLess
       setPlanState("error");
       setPlanError(caught instanceof Error ? caught.message : "This couldn’t be saved.");
       // With their page closed, there is nowhere else to say so.
-      const again = !root.current && readSession() === token && window.confirm(`What you wrote in ${student.name}’s ${notesOn ? "profile" : "plan"} wasn’t saved. Try again?`);
-      planQueuedRef.current = again ? planDraftRef.current : null;
+      const lost = !root.current && readSession() === token && `What you wrote in ${student.name}’s ${notesOn ? "profile" : "plan"} wasn’t saved.`;
+      const refused = caught instanceof AdminApiError && caught.status < 500;
+      if (lost && refused) window.alert(`${lost} ${caught.message}`);
+      planQueuedRef.current = lost && !refused && window.confirm(`${lost} Try again?`) ? planDraftRef.current : null;
     } finally {
       planSavingRef.current = false;
     }
@@ -304,7 +319,7 @@ export function StudentDashboard({ student, token, card, facts, compact, addLess
     if (planTimerRef.current != null) window.clearTimeout(planTimerRef.current);
     planTimerRef.current = window.setTimeout(() => {
       planTimerRef.current = null;
-      queuePlanSave(value);
+      queuePlanSave(planDraftRef.current);
     }, 800);
   }
 
@@ -449,7 +464,7 @@ export function StudentDashboard({ student, token, card, facts, compact, addLess
       </div>
       <details>
         <summary className="button button--blue button--compact">Review payments <ChevronRight aria-hidden="true" size={17} /></summary>
-        {direct.map((lesson) => <button className="profile-line" key={lesson.id} disabled={busy} type="button" onClick={() => inspect(lesson.id)}>
+        {direct.map((lesson) => <button className="profile-line" data-homework-exit key={lesson.id} disabled={busy} type="button" onClick={() => inspect(lesson.id)}>
           {short(lesson.starts_at)} · {formatSlotTime(lesson.starts_at)} · Direct payment {lesson.amount_cents != null && formatMoneyCents(lesson.amount_cents)}
           <ChevronRight size={16} />
         </button>)}
@@ -459,7 +474,7 @@ export function StudentDashboard({ student, token, card, facts, compact, addLess
     <div className={`teacher-dashboard__about${!compact && notesOn && !currentNotes && !late ? " is-coming" : ""}`}>
       {compact && <>
         <div className="profile-tools"><span className="teacher-history__legend">Next lesson</span>{addLesson}</div>
-        {next && day ? <button type="button" className="profile-line profile-next" disabled={busy} onClick={() => inspect(next.id)}>
+        {next && day ? <button type="button" className="profile-line profile-next" data-homework-exit disabled={busy} onClick={() => inspect(next.id)}>
           <span>{dateLabel(day, { month: "short" })}<b>{Number(day.slice(-2))}</b></span>
           <span><b>{day === dateKey(new Date(now)) ? "Today" : dateLabel(day, { weekday: "long" })} · {formatSlotTime(next.starts_at)}</b>
           {next.location === "porto" ? LESSON_AREA : "Online"} · {Math.round((Date.parse(next.ends_at) - Date.parse(next.starts_at)) / 60000)} mins</span>

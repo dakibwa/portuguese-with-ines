@@ -55,7 +55,7 @@ async function ownNote(db, studentId, noteId, columns = "id, kind, body, updated
 async function waiting(page, rows) {
   const sorted = new Map(rows.filter(row => row.kind === "lesson" && row.organised_at).map(row => [row.id, row.body]));
   const recent = await Promise.all(page.lessons
-    .map(({ bookingId, lessonAt, teacherNote, notes }) => ({ id: `lesson:${bookingId}`, lessonAt, text: [teacherNote, notes].filter(Boolean).join("\n").slice(0, 3000) }))
+    .map(({ bookingId, lessonAt, teacherNote, notes }) => ({ id: `lesson:${bookingId}`, lessonAt, text: [teacherNote, notes].filter(Boolean).join("\n") }))
     .filter(lesson => lesson.text).slice(0, LESSONS_A_RUN)
     .map(async lesson => ({ ...lesson, hash: await hashOf(lesson.text) })));
   return {
@@ -150,7 +150,9 @@ export async function editStudentNote(env, student, noteId, body, authorization 
       WHERE id = ? AND student_id = ? AND updated_at = ? AND ${authSql(authorization)}`)
       .bind(words, stamp(note.updated_at), noteId, student.id, body.updatedAt ?? "", ...authValues(authorization)).run();
     await authorization?.assert();
-    if (!changed.meta.changes) throw stale();
+    // Her box keeps her words, so what is kept is told her here.
+    const kept = note.body.length > 200 ? `${note.body.slice(0, 200).trim()}…` : note.body.replace(/\.$/u, "");
+    if (!changed.meta.changes) throw new HomeworkProblem(`This was changed somewhere else${kept ? ` and now says “${kept}”` : ""}. Save again to replace it.`, 409);
   }
   return studentRecord(env, student.id);
 }

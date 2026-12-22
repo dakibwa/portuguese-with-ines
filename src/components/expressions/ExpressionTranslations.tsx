@@ -2,7 +2,7 @@
 
 import { LANGUAGE_CODE, TUTOR_NAME } from "@/lib/tutor";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import Link from "next/link";
+import { publicAssetPath } from "@/lib/paths";
 import { AuthApiError, readSession } from "@/lib/auth-api";
 import { forgetTranslations, loadedTranslations, prefetchTranslations, sendTranslation, subscribeToTranslations, TRANSLATION_LIMITS, type ExpressionTranslation } from "@/lib/expression-translations-api";
 
@@ -76,7 +76,7 @@ export function ExpressionTranslations({ expressionId, viewer }: { expressionId:
       ) : <p>{viewer.viewer === "teacher" ? "None yet." : "Do you say it another way in your language?"}</p>}
       {unpublished ? null : viewer.viewer === "teacher" ? (
         <p className="expression-translations__hint">
-          Students can add their own here. <Link href="/schedule/?tab=expressions">Review them in your collection.</Link>
+          Students can add their own here. <a href={publicAssetPath("/schedule/?tab=expressions")}>Review them in your collection.</a>
         </p>
       ) : <AddVersion expressionId={expressionId} token={viewer.token} />}
     </div>

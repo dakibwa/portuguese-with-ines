@@ -2,7 +2,11 @@ import { BOOKING_API_BASE_URL, BOOKING_TIME_ZONE } from "@/lib/config";
 import { forgetSession } from "@/lib/auth-api";
 import { browserTimeZone } from "@/lib/booking-api";
 
-export type HomeworkQuestion = { id: string; prompt: string; answer: string; explanation: string; marking?: "exact" | "written"; acceptedAnswers?: string[] };
+export type HomeworkQuestion = {
+  id: string; prompt: string; answer: string; explanation: string; marking?: "exact" | "written"; acceptedAnswers?: string[];
+  /** Pressed rather than typed. As written, the options are its key: the right one first, or all in the right order. */
+  format?: "choice" | "order"; options?: string[];
+};
 export type HomeworkSheet = {
   title: string;
   objective: string;
@@ -54,6 +58,30 @@ function isProgress(value: unknown): value is HomeworkProgress {
 }
 const invalid = () => new Error("Homework couldn’t be loaded. Please try again.");
 
+/** What each sheet was sent since its last reply. A save whose reply was lost may have been kept: the next one goes over that, and over nothing else. */
+const unanswered = new Map<string, Record<string, unknown>[]>();
+const plain = (value: unknown) => String(value ?? "").replace(/\s+/gu, " ").trim();
+/** Is this what was sent? The Worker trims it, drops blank lines, fills in answers left blank, numbers the questions and writes the key of a pressed one. */
+function same(kept: unknown, sent: unknown): boolean {
+  if (!kept || typeof kept !== "object") return plain(kept) === plain(sent);
+  const from = (Array.isArray(sent) ? sent.filter(plain) : sent ?? {}) as Record<string, unknown>;
+  const written = "format" in kept ? ["id", "answer", "marking", "acceptedAnswers"] : ["id"];
+  return Object.entries(kept).every(([key, value]) => written.includes(key) || same(value, from[key]));
+}
+async function save(token: string, sheet: string, action: string, body: Record<string, unknown>, signal?: AbortSignal) {
+  const before = unanswered.get(sheet) ?? [], sent = { ...body };
+  // Neither comes back as it was sent; Generate writes a sheet of its own.
+  for (const key of ["updatedAt", "reviewed", ...(action === "generate" ? ["sheet"] : [])]) delete sent[key];
+  if (before.length) {
+    const now = await request(token, sheet, undefined, signal), kept = sheet.startsWith("/me/") ? now.progress : now;
+    if (before.some((one) => Object.keys(one).every((key) => same(kept[key], one[key])))) body = { ...body, updatedAt: kept.updatedAt };
+  }
+  unanswered.set(sheet, [...before, sent]);
+  try { return await request(token, action ? `${sheet}/${action}` : sheet, body, signal); }
+  catch (caught) { if (caught instanceof Refused) unanswered.set(sheet, before); throw caught; }
+}
+class Refused extends Error {}
+
 async function request(token: string, path: string, body?: unknown, signal?: AbortSignal, method?: "GET" | "POST" | "DELETE") {
   const httpMethod = method ?? (body === undefined ? "GET" : "POST");
   const response = await fetch(`${BOOKING_API_BASE_URL}${path}`, {
@@ -66,16 +94,18 @@ async function request(token: string, path: string, body?: unknown, signal?: Abo
   });
   const data = await response.json().catch(() => null);
   if (response.status === 401) forgetSession(token);
-  if (!response.ok) throw typeof data?.error === "string" ? new Error(data.error) : httpMethod === "GET" ? invalid() : new Error("Homework couldn’t be saved. Please try again.");
+  if (!response.ok) throw typeof data?.error === "string" ? new Refused(data.error) : httpMethod === "GET" ? invalid() : new Refused("Homework couldn’t be saved. Please try again.");
   if (!data || typeof data !== "object") throw invalid();
   return data;
 }
 
 export async function teacherHomeworkRequest(token: string, id: string, action = "", body?: unknown, signal?: AbortSignal): Promise<TeacherHomeworkData> {
-  const data = await request(token, `/admin/lessons/${encodeURIComponent(id)}/homework${action ? `/${action}` : ""}`, body, signal);
+  const sheet = `/admin/lessons/${encodeURIComponent(id)}/homework`;
+  const data = body ? await save(token, sheet, action, body as Record<string, unknown>, signal) : await request(token, sheet, undefined, signal);
   if (data.bookingId !== id || typeof data.lessonAt !== "string" || typeof data.notes !== "string" || typeof data.level !== "string" ||
     !Number.isFinite(data.minutes) || (data.sheet !== null && !isSheet(data.sheet)) || !isProgress(data.progress) ||
     (data.updatedAt !== null && typeof data.updatedAt !== "string") || (data.publishedAt !== null && typeof data.publishedAt !== "string")) throw invalid();
+  unanswered.delete(sheet);
   return data;
 }
 /** The Worker reads up to this many photos in one request (HOMEWORK_PHOTO_LIMIT). */
@@ -96,8 +126,10 @@ export async function fetchHomeworkSheet(token: string, id: string, signal?: Abo
   return data;
 }
 export async function saveHomeworkAnswers(token: string, id: string, progress: HomeworkProgress, submit = false): Promise<HomeworkProgress> {
-  const data = await request(token, `/me/homework/${encodeURIComponent(id)}${submit ? "/submit" : ""}`, { answers: progress.answers, updatedAt: progress.updatedAt });
+  const sheet = `/me/homework/${encodeURIComponent(id)}`;
+  const data = await save(token, sheet, submit ? "submit" : "", { answers: progress.answers, updatedAt: progress.updatedAt });
   if (!isProgress(data.progress)) throw invalid();
+  unanswered.delete(sheet);
   return data.progress;
 }
 /** Deletes a lesson's homework sheet and any student progress. */

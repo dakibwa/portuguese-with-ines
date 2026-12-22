@@ -6,9 +6,9 @@ Settings turns it on when she is ready, together with
 [her notes on each student](../docs-booking-system.md#her-notes-on-a-student-and-their-profile).
 The switch is the setting `homework_on`; until she first presses it the site
 starts from `features.homework` in `tutors/ines/tutor.json`, which is `false`.
-Switched off, the site shows no way into homework or lesson notes, on her pages
-or students', a student's Your lessons does not ask the Worker for homework at
-all, and the Worker answers its routes with 404. Nothing is deleted either way.
+Switched off, the site shows no way into homework, on her pages or students', a
+student's Your lessons does not ask the Worker for homework at all, and the
+Worker answers its routes with 404. Nothing is deleted either way.
 The pages read the switch as `homeworkOn` in the public `GET /lesson-types`.
 The privacy notice describes homework and names Anthropic either way.
 
@@ -16,7 +16,11 @@ Inês opens **Homework** in a lesson, from the timetable or from that lesson's
 row on the student's page. A new sheet is one decision per step, as in
 the booking journey (15 October 2026, Dan: far too much text). **What did you
 work on?** offers one big **Take a photo** blob, which opens the phone's rear
-camera (`capture="environment"`), with **Gallery** and **Type it** beneath.
+camera (`capture="environment"`), with **Gallery**, **Type it** and her ready
+sheets beneath. A ready sheet opens as a preview straight away, hers to change,
+and nothing is kept until she saves or publishes it. They live in
+`tutors/ines/homework.json`; the first, *O Principezinho*, grew out of a
+worksheet of hers (22 December 2026).
 A photo moves straight on; typed notes take **Next**. **Level** offers A1–C2
 as blobs, starting at the student's latest earlier sheet (by lesson date),
 else A1. **Length** offers 10, 15 or 20 minutes, starting at 15. Each tap moves
@@ -35,13 +39,19 @@ with **Make a new draft**. Privacy is one lock icon in the heading, its words
 ("Private draft: only you can see it. Anthropic reads any photos; this site
 doesn't keep them.") on hover and for screen readers; the site privacy notice
 carries the full explanation. Students
-see only published sheets in **Homework**, grouped by lesson. They can save
-answers and resume them. **Do online** submits a fixed copy for marking.
+see only published sheets, each at the end of its lesson's row in **Your
+lessons**. They can save answers and resume them. **Do online** submits a fixed copy for marking.
 **Print worksheet** opens a black-and-white paper preview with writing lines;
 it is blank by default, with optional student answers and a separate answer key.
 Paper work is not marked automatically: students can enter their answers online.
 
 ## Marking and approval
+
+**Choose one** and **Put in order** questions are pressed rather than typed: one
+answer chosen, or lines numbered as they are pressed (on paper, a box to mark or
+a line for the number). Their options as written are their key, the right one
+first or all in the right order. The page mixes them, the same way every time,
+and the server marks them itself, with no AI.
 
 Short-answer questions declare their accepted answers. The server ignores case,
 spacing and final punctuation but preserves meaningful accents and internal
@@ -106,7 +116,9 @@ card to Done immediately. Draft writes check the lesson's current owner and
 confirmed status when saving, including after an AI request has been waiting.
 
 The sheet has recall, focused practice with a worked example, and a small
-practical communication task. Answers are separate and can be shown after an
+practical communication task. When her notes show a student is reading a book of
+their own, it may be about that reading: by chapter, in their own copy, never
+quoted, translated or retold. Answers are separate and can be shown after an
 attempt. Personal questions use possible answers, not a single compulsory
 response. The A4 print view has writing space, a separate optional answer key,
 12-point body text and no navigation, coloured fills or decorative background.

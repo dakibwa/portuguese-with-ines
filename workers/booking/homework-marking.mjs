@@ -8,7 +8,9 @@ export function initialMarks(sheet, answers, { language } = currentTutor()) {
   const { code, phrases } = language;
   return Object.fromEntries(sheet.sections.flatMap(section => section.questions.map(question => {
     const answer = answers[question.id] ?? "";
-    const correct = question.marking === "exact" && question.acceptedAnswers?.some(value => normalise(value, code) === normalise(answer, code));
+    // One pressed is the option itself, so “Português” isn’t “português”.
+    const read = value => question.format ? value : normalise(value, code);
+    const correct = question.marking === "exact" && question.acceptedAnswers?.some(value => read(value) === read(answer));
     return [question.id, !answer.trim()
       ? { status: "retry", feedback: phrases.unanswered, source: "key" }
       : question.marking === "exact"

@@ -3,7 +3,8 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { emailLifecycle } from "./email.mjs";
 import worker, { acquireSweepLease, chargeDueLessons, chargeDueSameDayFees, notifyMeetingReady, notifySeries, notifyWaitlist, pruneExpiredRows, releaseExpiredHolds, releaseSweepLease, resendFailedEmails, retryPaymentRecovery, retryRefunds, sendLessonReminders, sendMondayDigest, sendMorningBriefing, sendUnpaidFollowups, syncMissingCheckoutContacts } from "./index.mjs";
-import { notifyHomeworkSubmissions } from "./homework.mjs";
+import { notifyHomeworkSubmissions, validateSheet } from "./homework.mjs";
+import { initialMarks } from "./homework-marking.mjs";
 import { createSession, createResetToken, createSignInToken, hashPassword, sessionHash, sessionVersion } from "./auth.mjs";
 import { createManageToken, createUnsubscribeToken, readManageToken, sign } from "./tokens.mjs";
 import { findRecurringCode, studentLessonType, priceForMove, takeRateLimit } from "./rates.mjs";
@@ -6352,7 +6353,9 @@ await test("homework: private drafts, teacher review, lesson ownership and saved
   assert.ok(feedback.submission.returnedAt);
   assert.equal(feedback.submission.marks.q2.feedback, marks.q2.feedback);
   assert.equal(feedback.submission.automaticMarks, undefined, "unapproved earlier suggestions never leak beside approved marks");
-  assert.equal((await call(`${route}/return`, { user: "teacher", body: { ...returnBody, marks } })).status, 409, "a stale review cannot overwrite a returned one");
+  const twice = await call(`${route}/return`, { user: "teacher", body: { ...returnBody, marks } });
+  assert.equal(twice.status, 409, "a stale review cannot overwrite a returned one");
+  assert.match((await twice.json()).error, /already been sent back/, "pressed again after its reply was lost, she hears it is done");
   const newAttempt = await call(`/me/homework/${id}/submit`, { body: { answers: { q1: "cafe", q2: "Queria uma água." }, updatedAt: feedback.updatedAt } });
   assert.equal(newAttempt.status, 200);
   const again = await (await call(route, { user: "teacher", method: "GET" })).json();
@@ -6485,6 +6488,59 @@ await test("homework accepts valid large sheets and answers and refuses writes a
       assert.equal(response.status, 409, await response.clone().text());
       assert.equal(db.prepare("SELECT notes FROM lesson_homework WHERE booking_id=?").get(changed)?.notes, existing ? body.notes : undefined);
     } finally { beforeRun = null; }
+  }
+}));
+await test("homework answered by pressing: its options are its key, checked as she writes them and marked without AI", () => withHomework(async () => {
+  const id = linkedBooking("homework-pressed");
+  const route = `/admin/lessons/${id}/homework`;
+  const beforeFetch = globalThis.fetch;
+  const sheet = (...questions) => ({ title: "No café", objective: "Pedir.", reminder: "Recorda.", sections: [{ title: "Lê", instruction: "Responde.", example: "", questions }] });
+  const input = (...questions) => ({ notes: "", level: "A2", minutes: 10, sheet: sheet(...questions), updatedAt: null });
+  // Pasted from Word: its own line break, a blank line, a tab and stray spaces.
+  const choice = { prompt: "Que língua falas?\u000bEscolhe uma.", explanation: "", format: "choice", options: [" Português ", "", "português", "O\tpão"], answer: "Something else", acceptedAnswers: ["Something else"] };
+  const order = { prompt: "Ordena.", explanation: "Primeiro entras.", format: "order", options: ["Entro.", "Peço.", "Pago."] };
+  try {
+    env.HOMEWORK_AI_ENABLED = "1"; env.ANTHROPIC_API_KEY = "isolated-ai-key";
+    globalThis.fetch = async () => { throw new Error("Nothing here is for Claude."); };
+    for (const [wrong, message] of [
+      [{ ...choice, options: ["Uma"] }, /Choose one question two to five different/], [{ ...choice, options: ["Uma", "Uma "] }, /two to five different/],
+      [{ ...choice, options: ["1", "2", "3", "4", "5", "6"] }, /two to five different/], [{ ...order, options: ["Entro.", "Peço."] }, /Put in order question three to eight different/],
+      [{ ...order, options: undefined }, /three to eight different/], [{ ...order, options: ["a", "b", "x".repeat(201)] }, /Check the options/], [{ ...order, format: "drawing" }, /how to mark/],
+    ]) {
+      const refused = await call(route, { user: "teacher", body: input(wrong) });
+      assert.equal(refused.status, 400, JSON.stringify(wrong));
+      assert.match((await refused.json()).error, message);
+    }
+    const draft = await (await call(route, { user: "teacher", body: input(choice, order) })).json();
+    const [first, second] = draft.sheet.sections[0].questions;
+    assert.equal(first.prompt, "Que língua falas?\nEscolhe uma.");
+    assert.deepEqual([first.options, first.answer, first.marking, first.acceptedAnswers], [["Português", "português", "O pão"], "Português", "exact", ["Português"]], "the right one is the first she wrote, whatever else was sent");
+    assert.equal(second.answer, "Entro.\nPeço.\nPago.");
+    assert.equal((await call(`${route}/publish`, { user: "teacher", body: { ...input(choice, order), updatedAt: draft.updatedAt, reviewed: true } })).status, 200);
+    assert.equal((await (await call(`/me/homework/${id}`, { method: "GET" })).json()).aiMarking, false, "nothing on it is for Claude");
+    let updatedAt = null;
+    for (const [answers, marks] of [
+      [{ q1: "Português", q2: "Entro.\nPeço.\nPago." }, ["correct", "correct"]],
+      [{ q1: "português", q2: "Entro.\n–\nPago." }, ["retry", "retry"]], // One letter apart, and one line still to place.
+    ]) {
+      assert.equal((await call(`/me/homework/${id}/submit`, { body: { answers, updatedAt } })).status, 200);
+      const { progress } = await (await call(route, { user: "teacher", method: "GET" })).json();
+      assert.equal(progress.submission.state, "submitted");
+      assert.deepEqual(Object.values(progress.submission.marks).map(mark => mark.status), marks);
+      assert.equal((await call(`${route}/return`, { user: "teacher", body: { submissionId: progress.submission.id, updatedAt: progress.updatedAt, marks: progress.submission.marks, approved: true } })).status, 200);
+      ({ updatedAt } = (await (await call(`/me/homework/${id}`, { method: "GET" })).json()).progress);
+    }
+    // The sheets she can start from are ready to publish, and right by their own answers.
+    for (const { name, sheet: ready } of JSON.parse(readFileSync(new URL("../../tutors/ines/homework.json", import.meta.url), "utf8"))) {
+      const kept = validateSheet(ready), questions = kept.sections.flatMap(section => section.questions).filter(question => question.marking === "exact");
+      for (const answered of [questions.map(question => [question.id, question.answer]), ...questions.map(question => question.acceptedAnswers.map(answer => [question.id, answer])).flat().map(one => [one])]) {
+        const marks = initialMarks(kept, Object.fromEntries(answered), tutorOf(env));
+        for (const [question, answer] of answered) assert.equal(marks[question].status, "correct", `${name} ${question}: ${answer}`);
+      }
+    }
+  } finally {
+    globalThis.fetch = beforeFetch;
+    delete env.HOMEWORK_AI_ENABLED; delete env.ANTHROPIC_API_KEY;
   }
 }));
 await test("homework defaults: a new sheet starts at the student's latest earlier level and 15 minutes", () => withHomework(async () => {
@@ -6744,7 +6800,9 @@ await test("student notes: hers alone, off until she turns homework on, and each
     db.prepare("UPDATE student_notes SET organised_at = updated_at WHERE id = ?").run(typed);
     const edited = await (await call(`${notes}/${typed}`, { user: "teacher", body: { text: "Nurse. Moves in April.", updatedAt: first.updatedAt } })).json();
     assert.deepEqual((({ text, organised }) => ({ text, organised }))(edited.notes.find(note => note.id === typed)), { text: "Nurse. Moves in April.", organised: false }, "a corrected note waits to be sorted again");
-    assert.equal((await call(`${notes}/${typed}`, { user: "teacher", body: { text: "Stale", updatedAt: first.updatedAt } })).status, 409);
+    const clash = await call(`${notes}/${typed}`, { user: "teacher", body: { text: "Stale", updatedAt: first.updatedAt } });
+    assert.equal(clash.status, 409);
+    assert.match((await clash.json()).error, /now says “Nurse\. Moves in April”/, "her box holds her words, so she is told what is kept");
     assert.equal((await call(`${notes}/${typed}`, { user: "teacher", body: { text: "", updatedAt: null } })).status, 400);
     assert.equal((await call(`${notes}/${photo}`, { user: "teacher", body: { text: "", updatedAt: shown.updatedAt } })).status, 200, "a photo needs no words");
     assert.equal((await (await call(`${notes}/${typed}`, { user: "teacher", method: "DELETE" })).json()).notes.length, 2);
@@ -6866,9 +6924,12 @@ await test("student notes: Organise sorts what is new into the profile, and Undo
     assert.equal((await undo(again)).status, 409, "only from the profile as it is saved now");
     clock += 60000;
     assert.equal((await call(`/admin/bookings/${lesson}/note`, { method: "PUT", user: "teacher", body: { note: "Já usa o perfeito." } })).status, 200);
+    const long = `${"Muito. ".repeat(700)}O fim.`;
+    assert.equal((await call(`/admin/lessons/${lesson}/homework`, { user: "teacher", body: { notes: long, level: "A2", minutes: 10, sheet: null, updatedAt: null } })).status, 200);
     assert.equal((await read()).canOrganise, true, "a lesson note she has rewritten is new");
     const second = await (await organise()).json();
     assert.deepEqual(asked.at(-1).given.newNotes, []);
+    assert.equal(asked.at(-1).given.recentLessons[0].text, `Já usa o perfeito.\n${long}`, "however long it is");
     const back = await (await undo(second)).json();
     assert.deepEqual([back.plan, back.canOrganise, back.canUndo], ["Meu.", true, true]);
     assert.ok(back.notes.every(note => note.organised), "the first one's notes stay sorted");
@@ -6877,7 +6938,8 @@ await test("student notes: Organise sorts what is new into the profile, and Undo
 
     // A homework sheet knows who it is for.
     answer = { sections: [] };
-    await call(`/admin/lessons/${lesson}/homework/generate`, { user: "teacher", body: { notes: "Pretérito perfeito.", level: "A2", minutes: 10, updatedAt: null } });
+    const { updatedAt } = await (await call(`/admin/lessons/${lesson}/homework`, { user: "teacher", method: "GET" })).json();
+    await call(`/admin/lessons/${lesson}/homework/generate`, { user: "teacher", body: { notes: "Pretérito perfeito.", level: "A2", minutes: 10, updatedAt } });
     assert.equal(asked.at(-1).given.learnerProfile, first.plan);
     assert.match(asked.at(-1).system, /never quote the profile/);
   } finally {
@@ -8496,7 +8558,9 @@ await test("homework routes return 404 when tutor features.homework is disabled"
     [`/me/homework/${id}`, "POST", { answers: {}, updatedAt: null }],
     [`/me/homework/${id}/submit`, "POST", { answers: {}, updatedAt: null }],
   ]) {
-    assert.equal((await call(path, { method, body })).status, 404, `student ${method} ${path}`);
+    const off = await call(path, { method, body });
+    assert.equal(off.status, 404, `student ${method} ${path}`);
+    assert.match((await off.json()).error, /^Homework isn’t available just now/, "a sheet left open says why it won’t save");
     assert.equal((await call(path, { user: null, method, body })).status, 404, `anon ${method} ${path}`);
   }
   for (const [path, method, body] of [

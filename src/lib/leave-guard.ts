@@ -50,7 +50,7 @@ export function useLeaveGuard(inside: RefObject<HTMLElement | null>, { unsaved, 
           if (link.hasAttribute("download") || (link.target && link.target !== "_self")) return;
           const url = new URL(link.href);
           if (!/^https?:$/.test(url.protocol) || (url.pathname === location.pathname && url.search === location.search && url.hash)) return;
-        } else if (tab?.hidden || (tab && busy && button?.getAttribute("role") === "tab") || (!button?.closest("[data-homework-exit]") && !backdrop)) return;
+        } else if (tab?.hidden || button?.getAttribute("aria-selected") === "true" || (tab && busy && button?.getAttribute("role") === "tab") || (!button?.closest("[data-homework-exit]") && !backdrop)) return;
       }
     }
     if (busy || !window.confirm(question)) {

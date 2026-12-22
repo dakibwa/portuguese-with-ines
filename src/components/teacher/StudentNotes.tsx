@@ -51,7 +51,7 @@ function Ask({ busy, children, onNo, onYes, yes }: { busy?: string; children: Re
   </div>;
 }
 
-/** Her words in a box that opens where they read: the tick saves, the cross and Escape change nothing. */
+/** Her words in a box that opens where they read: the tick saves, and the cross and Escape ask before they lose any. */
 function NoteForm({ busy, hidden, id, label, optional, placeholder, start, onClose, onDelete, onEdited, onSave }: {
   busy: boolean;
   /** Out of sight with her words in it, while deleting is asked about. */
@@ -87,9 +87,10 @@ function NoteForm({ busy, hidden, id, label, optional, placeholder, start, onClo
     setError(problem);
     field.current?.focus({ preventScroll: true });
   }
+  const leave = () => { if (!changed || window.confirm("Leave without saving this note?")) onClose(); };
   return <form className="student-note__form" hidden={hidden}
     onKeyDown={(event) => {
-      if (event.key === "Escape" && !busy) { event.preventDefault(); event.stopPropagation(); onClose(); }
+      if (event.key === "Escape" && !busy) { event.preventDefault(); event.stopPropagation(); leave(); }
       if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void save(); }
     }}
     onSubmit={(event) => { event.preventDefault(); void save(); }}>
@@ -98,7 +99,7 @@ function NoteForm({ busy, hidden, id, label, optional, placeholder, start, onClo
     <Problem>{error || (text.length >= NOTE_LIMIT ? "That’s as much as one note holds. Put the rest in another." : "")}</Problem>
     <span className="student-note__actions">
       {onDelete ? <button className="teacher-quiet" disabled={busy} onClick={onDelete} type="button">Delete</button> : null}
-      <EditActions busy={busy} onCancel={onClose} saveDisabled={unchanged} saveLabel="Save note" />
+      <EditActions busy={busy} onCancel={leave} saveDisabled={unchanged} saveLabel="Save note" />
     </span>
   </form>;
 }
@@ -223,7 +224,7 @@ export function StudentNotes({ studentId, name, token, record, page, disabled, o
   }, [recording]);
   useLeaveGuard(page, {
     unsaved: Boolean(recording || unsent || edited.length) || busy === "photo", busy: busy === "voice" || busy === "photo" || busy === "save",
-    question: unsent + edited.length > 1 ? "Leave without saving these notes?" : "Leave without saving this note?",
+    question: unsent + edited.length + (recording ? 1 : 0) > 1 ? "Leave without saving these notes?" : "Leave without saving this note?",
     onLeave: onForget,
   });
 
@@ -326,10 +327,10 @@ export function StudentNotes({ studentId, name, token, record, page, disabled, o
   async function rewrite(kind: "organise" | "undo") {
     setAsking("");
     const work = running.get(studentId)?.work ?? begin(kind);
-    const problem = await change(kind, () => work, kind === "organise" ? "Their profile is up to date." : "Their profile is back as it was.");
+    const problem = await change(kind, () => work, kind === "organise" ? "Sorted into their profile." : "Their profile is back as it was.");
     if (problem) setOrganiseError(problem);
     // She may be writing somewhere else by now.
-    else if (live() && document.activeElement === document.body) onRewritten();
+    else if (live() && document.activeElement?.contains(files.current)) onRewritten();
   }
   const pickUp = useEffectEvent(() => { const found = running.get(studentId); if (found) void rewrite(found.kind); });
   useEffect(() => pickUp(), []);
