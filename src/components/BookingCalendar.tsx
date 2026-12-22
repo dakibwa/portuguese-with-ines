@@ -353,7 +353,7 @@ function RepeatAvailability({
       ) : (
         <>
           <WeeklyDates starts={preview.bookable} skipped={preview.skipped} zone={zone} ongoing={ongoing} />
-          <p className="booking-repeat-note">{formatPriceCents(price * preview.bookable.length)} {ongoing ? "for these dates" : "in total"}</p>
+          <p className="booking-repeat-note booking-repeat-total">{formatPriceCents(price * preview.bookable.length)} {ongoing ? "for these dates" : "in total"}</p>
         </>
       )}
     </section>
@@ -3847,7 +3847,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
     });
   }
 
-  const showLoadAlertInForm = isConfirmingBooking && student && !checkingSession && !payment && !freeLesson && Boolean(lessonTypesError);
+  const showLoadAlertInForm = isConfirmingBooking && student && !checkingSession && !payment && !freeLesson && Boolean(loadError);
   const loadAlert = loadError ? (
     <div className="booking-alert" role="status">
       <AlertCircle size={18} aria-hidden="true" />

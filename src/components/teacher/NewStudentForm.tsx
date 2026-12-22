@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { AccountAvatar } from "@/components/AccountMenu";
 import { addStudent, type AdminStudent } from "@/lib/admin-api";
 import { STUDENT_MARKS } from "@/lib/student-marks";
@@ -86,7 +87,7 @@ export function NewStudentForm({ token, onBusy, onAdded, onCancel, cancelLabel, 
             waits, folded, a press away (27 October 2026, Dan: onboarding
             should feel easy). Their price still goes in from the start. */}
         <details className="teacher-profile__more" ref={more}>
-          <summary className="teacher-quiet">Phone, NIF, price and splat</summary>
+          <summary className="teacher-quiet"><ChevronDown size={15} aria-hidden="true" />Phone, NIF, price and splat</summary>
           <div className="teacher-profile__more-body">
             <label>
               <span>Phone</span>

@@ -13,8 +13,7 @@ import { WhatsAppInvite } from "@/components/teacher/WhatsAppInvite";
 import { ResidenceSelect } from "@/components/ResidenceSelect";
 import { countryName } from "@/lib/countries";
 import { deleteStudent, setStudentDormant, updateStudentDetails, type AdminStudent } from "@/lib/admin-api";
-import { dateKey, dateLabel, hasLessons, studentEmailHref, studentTelHref, studentWhatsAppHref, taughtGlanceLabel, type StudentProgress } from "@/lib/teacher-calendar";
-import { formatMoneyCents } from "@/lib/booking-api";
+import { dateKey, dateLabel, studentEmailHref, studentTelHref, studentWhatsAppHref, taughtGlanceLabel, type StudentProgress } from "@/lib/teacher-calendar";
 import { defaultStudentMark } from "@/lib/student-marks";
 import { HOMEWORK } from "@/lib/tutor";
 
@@ -27,22 +26,21 @@ const shortDate = (at: string) => dateLabel(dateKey(new Date(at)), { day: "numer
 /**
  * The three checks that say how far they have got (2 November 2026, Dan:
  * "get everyone logged in, pay for previous lessons and able to book their
- * own lessons"), each done or still to do, said in a word or two.
+ * own lessons"), each done or still to do, said in a word or two. What they
+ * owe, or a card that was declined, has its own card just beneath instead.
  */
 function ProgressChecks({ progress, declined }: { progress: StudentProgress; declined: boolean }) {
-  const checks: { key: string; done: boolean; label: string; owed?: boolean }[] = [
+  const checks: { key: string; done: boolean; label: string }[] = [
     { key: "in", done: progress.signedIn, label: progress.signedIn ? "Signed in" : progress.invitedAt ? `Link sent ${shortDate(progress.invitedAt)}` : "Not signed in" },
     ...(progress.card === null ? [] : [
       { key: "card", done: progress.card, label: progress.card ? "Card saved" : progress.cardSaved ? "Lessons not on card" : "No card yet" },
-      // A declined card has its own notice just beneath, which says so.
-      ...(declined ? [] : [{ key: "paid", done: !progress.openLessons, owed: Boolean(progress.openLessons),
-        label: progress.openLessons ? `${formatMoneyCents(progress.openCents)} open` : "Paid up" }]),
+      ...(declined || progress.openLessons ? [] : [{ key: "paid", done: true, label: "Paid up" }]),
     ]),
   ];
   return <ul className="teacher-student__checks">
-    {checks.map(check => <li className={check.done ? "is-done" : check.owed ? "is-owed" : ""} key={check.key}>
+    {checks.map(check => <li className={check.done ? "is-done" : ""} key={check.key}>
       <i aria-hidden="true">{check.done ? <Check size={11} strokeWidth={3} /> : null}</i>
-      <span>{check.label}{check.owed ? <span className="visually-hidden"> in {progress.openLessons === 1 ? "1 lesson" : `${progress.openLessons} lessons`} not marked paid</span> : null}</span>
+      <span>{check.label}</span>
     </li>)}
   </ul>;
 }
@@ -290,7 +288,12 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
     : progress.next === "invite" ? { panel: "invite", label: "Invite", tone: "blue" }
     : progress.next === "pay" ? { panel: "invite", label: "Ask to pay", tone: "coral" }
     : progress.next === "card" ? { panel: "invite", label: "Ask for card", tone: "coral" } : null;
-  const nextTone = confirmingDelete ? "outline" : next?.tone;
+  const profile = step === "history";
+  const overview = profile && compact;
+  const declined = Boolean(student.cardDeclined?.length);
+  const outstanding = Boolean(student.unpaidPast);
+  // Beside a card asking her to review what they owe, the filled button is that card's.
+  const nextTone = confirmingDelete || (outstanding && !overview) ? "outline" : next?.tone;
   const nextButton = next && step === "history" ? <button
     aria-controls={paneId}
     aria-expanded={false}
@@ -300,10 +303,6 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
     type="button"
   >{next.label}<span className="visually-hidden"> for {student.name}</span></button> : null;
 
-  const profile = step === "history";
-  const overview = profile && compact;
-  const declined = Boolean(student.cardDeclined?.length);
-  const outstanding = Boolean(student.unpaidPast);
   // On a phone how far they have got stands under their name, with the button
   // that asks for what is missing; what they owe has its own card, with the
   // button in it.
@@ -313,11 +312,9 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
     : step === "invite" ? `Send ${first} their link` : step === "come-back" ? `Come-back email to ${first}` : "";
   const comeBackSent = student.dormantEmailedAt ? shortDate(student.dormantEmailedAt) : "";
   const help: string[] = step === "invite" ? ["Signs them in once, within 14 days."]
-    : step === "lessons" ? [
-      ...(!hasLessons(student) ? ["No lessons added yet."] : []),
-      student.awaitingWelcome ? "Lesson emails wait for the welcome email."
-        : student.email ? "Lessons to come email the student." : "No email yet, so nothing is emailed.",
-    ] : step === "come-back" ? ["Ends with a button to sign in and book.", comeBackSent ? `Last sent ${comeBackSent}.` : "Not sent yet."] : [];
+    : step === "lessons" ? student.awaitingWelcome ? ["Lesson emails wait for the welcome email."]
+      : student.email ? [] : ["No email yet, so nothing is emailed."]
+    : step === "come-back" ? ["Ends with a button to sign in and book.", comeBackSent ? `Last sent ${comeBackSent}.` : "Not sent yet."] : [];
   async function saveDetails(details: Partial<Details>) {
     setNotice(""); setProblem("");
     const { student: updated } = await updateStudentDetails(token, student.id, details);

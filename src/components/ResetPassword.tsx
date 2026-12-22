@@ -116,7 +116,6 @@ export function ResetPassword() {
       <AuthPanel
         heading="Your account"
         headingLevel={2}
-        initialError={token ? "" : "This page needs the link from your reset email."}
         initialMode="forgot"
         onSignedIn={(account) => router.push(account.role === "teacher" ? "/schedule/" : "/book/?view=lessons")}
       />

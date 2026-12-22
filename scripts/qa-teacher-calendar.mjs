@@ -1271,7 +1271,9 @@ try {
   await page.getByRole("tab", { name: /^Students/ }).click();
   const forSam = await openStudentCard(page, "Sam Known");
   const forSamForm = forSam.getByRole("region", { name: "Sam Known’s profile", exact: true });
-  await expect(forSam.locator(".teacher-student__checks")).toHaveText(/Not signed in.*No card yet.*€50 open/);
+  // What Sam owes is said once, on the card that lets her settle it.
+  await expect(forSam.locator(".teacher-student__checks li")).toHaveText(["Not signed in", "No card yet"]);
+  await expect(forSam.getByRole("region", { name: "Outstanding payments", exact: true })).toContainText("to check");
   await expect(forSam).toContainText("4 lessons · 4.5h taught");
   // 1-tap WhatsApp / Call / Email links sit right inside Details.
   await expect(forSamForm.getByRole("link", { name: "WhatsApp", exact: true })).toHaveAttribute("href", "https://wa.me/351912345678");

@@ -5,14 +5,16 @@ import { minuteLabel, parseMinute } from "@/lib/teacher-calendar";
 
 /** The blob she holds is this wide, so its centre runs between the track's ends. */
 const KNOB = 28;
+const SMALL_KNOB = 22;
 
 /**
  * A painted track and the one or two blobs on it. A press anywhere takes the
  * nearer blob along; a finger that turns out to be scrolling moves nothing.
  */
-function Track({ at, disabled, onHold, onMove }: {
+function Track({ at, knob = KNOB, disabled, onHold, onMove }: {
   /** Where each blob stands, from 0 to 1. */
   at: number[];
+  knob?: number;
   disabled?: boolean;
   /** As a blob is taken: what puts everything back should the page scroll instead. */
   onHold: () => () => void;
@@ -22,7 +24,7 @@ function Track({ at, disabled, onHold, onMove }: {
   const [holding, setHolding] = useState(false);
   const place = (event: PointerEvent<HTMLElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
-    return (event.clientX - box.left - KNOB / 2) / (box.width - KNOB);
+    return (event.clientX - box.left - knob / 2) / (box.width - knob);
   };
   const clamp = (value: number) => Math.min(1, Math.max(0, value));
   const letGo = () => {
@@ -42,7 +44,7 @@ function Track({ at, disabled, onHold, onMove }: {
         const to = place(event);
         const blob = at.length > 1 && Math.abs(to - at[0]) < Math.abs(to - at[1]) ? 0 : at.length - 1;
         // Taken by its edge, the blob stays where it is under the finger.
-        const near = Math.abs(to - at[blob]) * (event.currentTarget.clientWidth - KNOB) <= KNOB * 0.75;
+        const near = Math.abs(to - at[blob]) * (event.currentTarget.clientWidth - knob) <= knob * 0.75;
         held.current = { blob, grip: near ? to - at[blob] : 0, x: event.clientX, moved: false, undo: onHold() };
         event.currentTarget.setPointerCapture(event.pointerId);
       }}
@@ -58,7 +60,7 @@ function Track({ at, disabled, onHold, onMove }: {
         if (hold && !hold.moved && !hold.grip) onMove(hold.blob, clamp(place(event)));
         letGo();
       }}
-      style={{ "--from": at.length > 1 ? at[0] : 0, "--to": at[at.length - 1] } as CSSProperties}
+      style={{ "--knob": `${knob}px`, "--from": at.length > 1 ? at[0] : 0, "--to": at[at.length - 1] } as CSSProperties}
     >
       {at.map((value, index) => <i key={index} style={{ "--at": value } as CSSProperties} />)}
     </span>
@@ -120,8 +122,9 @@ export function Slider({ label, stops, value, say, disabled, onChange }: {
 
 /** Times on a track land on quarter hours; typed, they are exact. */
 const QUARTER = 15;
-const DAY_START = 6 * 60;
-const DAY_END = 24 * 60;
+const HOUR = 60;
+const DAY_START = 6 * HOUR;
+const DAY_END = 24 * HOUR;
 
 /** `9`, `930`, `9.30` and `21:15` are all times. Empty while it isn't one. */
 function readTime(text: string) {
@@ -134,7 +137,7 @@ function readTime(text: string) {
 /** Typed so far, it can only be this time: `9:30`, `930`, `0930`. */
 const WHOLE = /^(\d{1,2}[:.h ]\d{2}|\d{4}|[3-9]\d{2})$/;
 /** An hour by itself, on its way to `15:30` or already all she means. */
-const HOUR = /^([3-9]|[01]\d|2[0-4])$/;
+const HOUR_ALONE = /^([3-9]|[01]\d|2[0-4])$/;
 
 function TimeField({ label, time, alone, disabled, invalid, onChange, onStep }: {
   label: string;
@@ -167,7 +170,7 @@ function TimeField({ label, time, alone, disabled, invalid, onChange, onStep }: 
         const typed = first ?? event.target.value;
         if (typed.length > 5) return;
         setDraft(typed);
-        const read = WHOLE.test(typed) || (alone && HOUR.test(typed)) ? readTime(typed) : "";
+        const read = WHOLE.test(typed) || (alone && HOUR_ALONE.test(typed)) ? readTime(typed) : "";
         if (read && read !== time) onChange(read);
       }}
       onFocus={(event) => event.target.select()}
@@ -193,28 +196,35 @@ function TimeField({ label, time, alone, disabled, invalid, onChange, onStep }: 
  * Dan). It slides in quarter hours, and each time can still be typed to the
  * minute.
  */
-export function TimeSlider({ labels, times, latest, disabled, invalid, onChange }: {
+export function TimeSlider({ labels, times, latest, nearby = false, disabled, invalid, onChange }: {
   labels: readonly string[];
   times: readonly string[];
   /** Where the track ends, for a day that isn’t over; midnight otherwise. */
   latest?: number;
+  /** A short track, only the hours round these times: across a whole day the two blobs of half an hour would be one. */
+  nearby?: boolean;
   disabled?: boolean;
   invalid?: boolean;
   onChange: (times: string[]) => void;
 }) {
   const minutes = times.map(parseMinute);
-  // An earlier time typed in lengthens the track, and it stays long: one that
+  const known = minutes.filter(Number.isFinite);
+  const hour = (minute: number) => Math.floor(minute / HOUR) * HOUR;
+  // A time typed beyond the track lengthens it, and it stays long: one that
   // changed under her finger would carry the time off with it.
-  const [start, setStart] = useState(DAY_START);
-  const earliest = Math.min(start, ...minutes.filter(Number.isFinite).map((minute) => Math.floor(minute / 60) * 60));
-  if (earliest < start) setStart(earliest);
-  const end = latest ?? DAY_END;
+  const [track, setTrack] = useState(() => nearby
+    ? [Math.max(0, hour(known[0]) - HOUR), Math.min(DAY_END, hour(known[known.length - 1]) + 3 * HOUR)]
+    : [DAY_START, DAY_END]);
+  const earliest = Math.min(track[0], ...known.map(hour));
+  const furthest = Math.max(track[1], ...known);
+  if (earliest < track[0] || furthest > track[1]) setTrack([earliest, furthest]);
+  const end = latest ?? furthest;
   // Midnight ends a day; it never ends one before it began.
   const change = (index: number, time: string) =>
     onChange(times.map((current, at) => at !== index ? current : index && time === "00:00" ? "24:00" : time));
   const set = (index: number, minute: number) => {
     const other = minutes[1 - index];
-    const least = index && Number.isFinite(other) ? other + QUARTER : earliest;
+    const least = index && Number.isFinite(other) ? other + QUARTER : 0;
     const most = index ? DAY_END : Number.isFinite(other) ? other - QUARTER : latest ?? DAY_END - QUARTER;
     const next = Math.max(least, Math.min(most, minute));
     if (next !== minutes[index]) change(index, minuteLabel(next));
@@ -240,6 +250,7 @@ export function TimeSlider({ labels, times, latest, disabled, invalid, onChange 
       <Track
         at={minutes.map((minute) => Math.min(1, Math.max(0, (minute - earliest) / (end - earliest))))}
         disabled={disabled}
+        knob={nearby ? SMALL_KNOB : KNOB}
         onHold={() => () => onChange([...times])}
         onMove={(index, to) => set(index, Math.round((earliest + to * (end - earliest)) / QUARTER) * QUARTER)}
       />

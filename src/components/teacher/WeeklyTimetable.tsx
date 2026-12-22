@@ -1336,7 +1336,9 @@ export function WeeklyTimetable({
                   {/* Exactly, to the minute, as hours off always could be. */}
                   <TimeSlider
                     invalid={Boolean(timesError)}
+                    key={`${slotMenu.day} ${slotMenu.minute}`}
                     labels={["From", "Until"]}
+                    nearby
                     onChange={([from, until]) => { setTimesError(""); setTimes({ from, until }); }}
                     times={[times.from, times.until]}
                   />

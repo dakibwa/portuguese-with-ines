@@ -1569,7 +1569,7 @@
   display: none;
 }
 
-@container booking (min-width: 700px) {
+@container booking (min-width: 780px) {
   .calendar-booking-times > span:has(.calendar-booking-times__place) {
     flex-direction: row;
     gap: 0.3rem;
@@ -2724,7 +2724,7 @@ p.lesson-when > span {
   max-width: none;
   margin: 0;
 }
-@container booking (min-width: 321px) and (max-width: 899.98px) {
+@container booking (max-width: 899.98px) {
   .booking-confirmation-main:has(> .booking-step-heading:not(.visually-hidden)),
   .booking-confirmation-main .auth-panel {
     padding: var(--pad-card);
@@ -2922,7 +2922,7 @@ p.lesson-when > span {
   font-family: var(--display);
   font-size: clamp(1.9rem, 4.6vw, 2.4rem);
   font-weight: 400;
-  line-height: 1.1;
+  line-height: 1.35;
 }
 
 .auth-panel__intro {
@@ -3602,7 +3602,7 @@ p.lesson-when > span {
 
 @media (hover: hover) {
   .my-lessons__fact:has(.teacher-edit:hover:not(:disabled)) {
-    background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
+    background-color: var(--lavender-soft);
   }
 
   .my-lessons__fact .teacher-edit:hover:not(:disabled) > svg {
@@ -3741,7 +3741,7 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
 }
 
 .my-lessons__edit > :is(input, .country-picker) {
-  flex: 1 1 11rem;
+  flex: 1 1 10.5rem;
   width: auto;
   min-width: 0;
   max-width: 24rem;
@@ -3789,6 +3789,10 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
     padding-block: 0.55rem;
+  }
+
+  .my-lessons__fact[data-field="mark"] .teacher-edit {
+    padding-block: 0.4rem 0.1rem;
   }
 
   .my-lessons__fact:not([data-field="password"]):has(> :is(.teacher-pencil, .teacher-quiet)) {
@@ -4079,6 +4083,10 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
   font-size: 0.84rem;
   line-height: 1.5;
   color: var(--lavender-ink);
+}
+.booking-repeat-total {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 /* Dates sit directly on the sheet, two across or four, never three, so none
@@ -4481,7 +4489,7 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
 
 .booking-success__when strong {
   display: block;
-  font-size: 1.1rem;
+  font-size: min(1.1rem, 4.6vw);
   font-weight: 700;
 }
 
@@ -5741,8 +5749,8 @@ p.booking-alert,
 .slider__track::before,
 .slider__track::after { content: ""; position: absolute; top: 17px; height: 10px; border-radius: 6px 4px 7px 5px / 5px 7px 4px 6px; }
 .slider__track::before { inset-inline: 0; background: var(--lavender-soft); }
-.slider__track::after { left: calc((100% - 28px) * var(--from)); width: calc((100% - 28px) * (var(--to) - var(--from)) + 14px); background: var(--lavender); }
-.slider__track > i { position: absolute; z-index: 1; top: 8px; left: calc((100% - 28px) * var(--at)); width: 28px; height: 28px; border-radius: 54% 46% 49% 51% / 47% 54% 46% 53%; box-shadow: 0 0 0 3px var(--raised); background: var(--blue-deep); transition: scale 140ms var(--motion-ease); }
+.slider__track::after { left: calc((100% - var(--knob)) * var(--from)); width: calc((100% - var(--knob)) * (var(--to) - var(--from)) + var(--knob) / 2); background: var(--lavender); }
+.slider__track > i { position: absolute; z-index: 1; top: calc((100% - var(--knob)) / 2); left: calc((100% - var(--knob)) * var(--at)); width: var(--knob); height: var(--knob); border-radius: 54% 46% 49% 51% / 47% 54% 46% 53%; box-shadow: 0 0 0 3px var(--raised); background: var(--blue-deep); transition: scale 140ms var(--motion-ease); }
 .slider__track.is-held > i { scale: 1.14; }
 @media (hover: hover) { .slider__track:hover > i { background: var(--blue-hover); } }
 .slider__bar:has(> input:focus-visible) i { outline: 2px solid var(--coral); outline-offset: 5px; box-shadow: 0 0 0 2px var(--paper-light), 0 0 0 5px var(--blue-deep); }
@@ -6134,9 +6142,7 @@ p.booking-alert,
 .expression-reading__actions .button { width: auto; min-width: 9.5rem; }
 /* Its two labels in hiding already hold the button's width, so on a phone the
    way to the full page fits beside it. */
-.expression-reading__page { margin-right: auto; }
 @container expressions (max-width: 33.99rem) { .expression-reading__actions { column-gap: 0.5rem; } .expression-reading__actions .button { min-width: 0; padding-inline: 1.1rem; } }
-@container expressions (min-width: 34rem) { .expression-reading__page { margin-right: 0; } }
 .expression-reading__go { display: inline-grid; place-items: center; }
 .expression-reading__go > span { grid-area: 1 / 1; }
 .expression-reading__go-sizer { visibility: hidden; }

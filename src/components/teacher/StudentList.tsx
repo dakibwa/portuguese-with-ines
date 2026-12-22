@@ -25,26 +25,23 @@ function needsAttention(row: StudentWorkspaceRow) {
   );
 }
 
-function rowStageHint(row: StudentWorkspaceRow) {
+/** What waits on her, or how far they have got. Only money that hasn't come in is said in red. */
+function rowStageHint(row: StudentWorkspaceRow): { label: string; owed?: boolean } {
   const item = row.items[0];
-  if (item?.kind === "declined") return "Card declined";
-  if (item?.kind === "payment") return "Check payment";
+  if (item?.kind === "declined") return { label: "Card declined", owed: true };
+  if (item?.kind === "payment") return { label: "Check payment", owed: true };
   if (item && "booking" in item) {
     const what = item.kind === "first" ? "First lesson" : item.kind === "cancelled" ? "Cancelled" : "Lesson moved";
-    return `${what} · ${formatShortDay(item.booking.starts_at)}`;
+    return { label: `${what} · ${formatShortDay(item.booking.starts_at)}` };
   }
-  if (HOMEWORK && row.student.homeworkToReview?.length) return "Homework to review";
-  if (row.student.dormant) return "Dormant";
-  if (row.progress.openCents) return `${formatMoneyCents(row.progress.openCents)} open`;
+  if (HOMEWORK && row.student.homeworkToReview?.length) return { label: "Homework to review" };
+  if (row.student.dormant) return { label: "Dormant" };
+  if (row.progress.openCents) return { label: `${formatMoneyCents(row.progress.openCents)} open`, owed: true };
   if (row.progress.stage === "todo") {
-    return row.progress.next === "pay"
-      ? "Ask to pay"
-      : row.progress.next === "card"
-        ? "Ask for card"
-        : "Invite to send";
+    const { next } = row.progress;
+    return { label: next === "pay" ? "Ask to pay" : next === "card" ? "Ask for card" : "Invite to send" };
   }
-  if (row.progress.stage === "waiting") return "Link sent";
-  return "All set";
+  return { label: row.progress.stage === "waiting" ? "Link sent" : "All set" };
 }
 
 /** One list at every width. On a phone, the profile replaces the list. */
@@ -281,7 +278,7 @@ export function StudentList({
         const isSelected = openRow?.student.id === student.id;
         const taught = taughtGlanceLabel(student.lessonsTaught, student.minutesTaught);
         const hasFlag = needsAttention(entry);
-        const stageLabel = rowStageHint(entry);
+        const hint = rowStageHint(entry);
         const weekly = student.weekly ? "Weekly" : student.pausedWeekly ? "Paused" : "";
         return (
           <li
@@ -306,8 +303,8 @@ export function StudentList({
               <span className="teacher-master-row__text">
                 <strong>{student.name}</strong>
                 {weekly ? <span className="teacher-master-row__weekly" id={`student-weekly-${student.id}`}>{weekly}</span> : null}
-                <span className={`teacher-master-row__meta${hasFlag ? " needs-attention" : ""}`} id={`student-glance-${student.id}`}>
-                  {taught && !hasFlag && !student.dormant && entry.progress.stage !== "waiting" ? taught : stageLabel}
+                <span className={`teacher-master-row__meta${hasFlag ? ` needs-attention${hint.owed ? " is-owed" : ""}` : ""}`} id={`student-glance-${student.id}`}>
+                  {taught && !hasFlag && !student.dormant && entry.progress.stage !== "waiting" ? taught : hint.label}
                 </span>
               </span>
               {!isDesktopSplit && <ChevronRight size={17} aria-hidden />}

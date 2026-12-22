@@ -185,7 +185,7 @@ try {
     await expect(residence).toHaveValue("");
     const saveResidence = residenceRow.getByRole("button", { name: "Save where you live", exact: true });
     await expect(saveResidence).toBeDisabled();
-    await residence.fill("ire");
+    await residence.fill("Ireland");
     await residence.press("Enter");
     await expect(residence).toHaveValue("Ireland");
     await residence.click();

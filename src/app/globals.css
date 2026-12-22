@@ -1289,8 +1289,8 @@ p {
   background-image: var(--paper-texture);
   color: var(--paper);
   container-type: inline-size;
-  /* Her greeting is the page: it takes the blue column's own width, on a
-     phone as on a desk (21 December 2026). The rule beneath is as wide as it. */
+  /* Her greeting is the page: it grows with the blue column (21 December
+     2026). The rule beneath is as wide as it. */
   --hero-title: clamp(2.6rem, 16.5cqi, 8.4rem);
 }
 
@@ -1339,9 +1339,13 @@ p {
 }
 
 
-/* On a phone the pair shares the row in full; where both labels no longer
-   fit, each takes a row of its own. */
+/* On a phone her greeting fills the column, and the pair shares the row in
+   full; where both labels no longer fit, each takes a row of its own. */
 @media (max-width: 560px) {
+  .home-hero__copy {
+    --hero-title: 23.5cqi;
+  }
+
   .home-hero__actions > .button {
     flex: 1 0 auto;
     width: auto;
@@ -1549,6 +1553,10 @@ p {
    * reads as cream on cream. Mobile stacks these sections, so spacing and the
    * intervening rules already provide the separation there.
    */
+  .approach-list {
+    display: grid;
+    grid-auto-rows: 1fr;
+  }
   .approach-list,
   .faq-index {
     background-color: var(--lavender-soft);
@@ -1596,13 +1604,10 @@ p {
   word-spacing: 0.12em;
 }
 
-/* Three facts across the band, each balanced in its own column; one to a line
-   where the band stacks (21 December 2026). */
+/* Three facts across a wide band, the gaps between them even; one to a line
+   anywhere narrower (21 December 2026). */
 .teacher-band__credentials {
   display: grid;
-  grid-template-columns: auto auto auto;
-  align-items: center;
-  justify-content: space-between;
   margin: 0;
   padding: 0;
   font-size: clamp(1.1rem, 1.5vw, 1.35rem);
@@ -1611,9 +1616,17 @@ p {
   gap: 0.45rem 2rem;
 }
 
-.teacher-band__credentials li {
-  max-width: 14em;
-  text-wrap: balance;
+@media (min-width: 1100px) {
+  .teacher-band__credentials {
+    grid-template-columns: auto auto auto;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* No wider than its longer line, or the gap after it would look the larger. */
+  .teacher-band__credentials li:nth-child(2) {
+    max-width: 10.8em;
+  }
 }
 
 .editorial-callout {
@@ -1970,21 +1983,6 @@ p {
 
   .lessons-closing {
     border-radius: var(--squiggle-card);
-  }
-
-  .lessons-closing__mark {
-    width: 58px;
-    height: 58px;
-  }
-}
-
-@media (max-width: 640px) {
-  .lessons-closing {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .lessons-closing > .button {
-    grid-column: 1 / -1;
   }
 }
 
@@ -3108,14 +3106,6 @@ dialog[open]::backdrop {
     padding-bottom: 2rem;
   }
 
-  .teacher-band__credentials {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .teacher-band__credentials li {
-    max-width: none;
-  }
-
   /* The index keeps its two columns on a phone, so it is a short block
      rather than the whole first screen. The sections name themselves, so the
      Index label goes; the list keeps its name for assistive technology. */
@@ -3457,10 +3447,26 @@ dialog[open]::backdrop {
   .lesson-product__description { margin-top: .3rem; }
 }
 @media (max-width: 369px) {
-  .lesson-programme { padding-inline: .75rem; }
   .lesson-product { grid-template-columns: 2.8rem minmax(0, 1fr) auto; padding: .9rem .8rem; gap: .25rem .55rem; }
   .lesson-product .lesson-product__action .button { min-width: 5rem; padding-inline: .65rem; }
   .lesson-product__pricing { column-gap: .5rem; }
+}
+/* The closing card keeps the cards' edges and columns, so its words start
+   where theirs do. */
+@media (max-width: 900px) {
+  .lessons-closing {
+    grid-template-columns: clamp(3.3rem, 16vw, 4.6rem) minmax(0, 1fr) auto;
+    gap: 1rem clamp(.65rem, 3vw, 1.4rem);
+    padding: clamp(1rem, 3.8vw, 1.4rem);
+  }
+  .lessons-closing__mark { justify-self: center; width: 94%; height: auto; aspect-ratio: 1; }
+}
+@media (max-width: 640px) {
+  .lessons-closing { grid-template-columns: clamp(3.3rem, 16vw, 4.6rem) minmax(0, 1fr); }
+  .lessons-closing > .button { grid-column: 1 / -1; }
+}
+@media (max-width: 369px) {
+  .lessons-closing { grid-template-columns: 2.8rem minmax(0, 1fr); column-gap: .55rem; padding: .9rem .8rem; }
 }
 .faq-search, .faq-picker {
   display: flex;
