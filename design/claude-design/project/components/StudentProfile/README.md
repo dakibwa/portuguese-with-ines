@@ -10,7 +10,7 @@ A student’s card opened on their profile: who they are, how far they have got 
 - From 42rem of the card’s own width the rows are a column beside the lessons; from 30rem they pair up above them, an odd one out taking the whole line as the Plan does. In a window under 960px it is `PhoneStudentCard`.
 - Use the space: the card is as tall as what is in it, the actions on one row where they fit (Dan’s complaint of 9 Nov 2026 was wasted space on this profile).
 - A lesson is a line under a fine rule, not a card: day and time, its facts as dabs, `Already paid` at its end. Its state is plain words, `Happening now` in `blue-deep` and the rest in `lavender-ink`. Pressed, it opens in place as a `raised` tile. What every lesson shares is said once, in `Every lesson`.
-- A weekly run is one line with `Change`, `Pause` or `Resume`, `Cancel` and `Show weeks`; a paused run with no lessons to come stays, with `Resume`. `Pause` slides from one week to twelve, each ending on a Sunday (`11 Oct · 2 weeks`), then `You resume it`; the line then ends `Paused until 11 Oct`.
+- A weekly run is one line with `Change`, `Pause` or `Resume`, `Cancel` and `Show weeks`; a paused run with no lessons to come stays, with `Resume`. `Pause` slides from one week to twelve, each ending on a Sunday (`11 Oct · 2 weeks`), then `No end date`; the line then ends `Paused until 11 Oct`. The run starts again only when `Resume` is pressed, whatever the date.
 - `Delete student` is there only for someone with no lessons, payments or saved card. It asks where it stands (`AskFirst`): the question and what goes at the left, `Yes, delete student` and `Cancel` at the right; `Escape` puts the button back with the focus on it.
 
 ## Write

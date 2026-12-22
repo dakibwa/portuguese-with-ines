@@ -11,7 +11,7 @@ import { formatBookedLessonLabel, formatMoneyCents, formatSlotTime } from "@/lib
 import { WEEKDAYS, dateKey, dateLabel, minuteLabel, mondayOf, shiftDate, shortDateLabel, shownAsAdded } from "@/lib/teacher-calendar";
 import { HOMEWORK, IN_PERSON } from "@/lib/tutor";
 
-/** A pause slides up to twelve weeks; past them, it lasts until she resumes it. */
+/** A pause slides up to twelve weeks, or has no end date. Either way only Resume starts the run again. */
 const OPEN_PAUSE = 13;
 const PAUSES = Array.from({ length: OPEN_PAUSE }, (_, index) => index + 1);
 
@@ -534,7 +534,7 @@ export function StudentLessons({ bookings, series = [], notes, level, error, now
                   disabled={isWorking}
                   label="Pause until"
                   onChange={setPauseWeeks}
-                  say={(weeks) => weeks === OPEN_PAUSE ? "You resume it" : `${shortDateLabel(pausedTo(weeks))} · ${weeks} ${weeks === 1 ? "week" : "weeks"}`}
+                  say={(weeks) => weeks === OPEN_PAUSE ? "No end date" : `${shortDateLabel(pausedTo(weeks))} · ${weeks} ${weeks === 1 ? "week" : "weeks"}`}
                   stops={PAUSES}
                   value={pauseWeeks}
                 />
