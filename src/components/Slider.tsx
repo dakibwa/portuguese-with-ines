@@ -142,6 +142,8 @@ function readTime(text: string) {
   return Number(match[2] ?? 0) < 60 && minute <= DAY_END ? minuteLabel(minute) : "";
 }
 
+/** On its way to a time: `1`, `11:`, `113`. */
+const PART = /^\d{0,2}[:.h ]?\d{0,2}$/;
 /** Typed so far, it can only be this time: `9:30`, `930`, `0930`. */
 const WHOLE = /^(\d{1,2}[:.h ]\d{2}|\d{4}|[3-9]\d{2})$/;
 /** An hour by itself, on its way to `15:30` or already all she means. */
@@ -176,10 +178,15 @@ function TimeField({ label, time, alone, disabled, invalid, onChange, onStep }: 
         // is: Safari lets go of the selection as the press that made it ends.
         const first = draft === null ? (event.nativeEvent as InputEvent).data : null;
         const typed = first ?? event.target.value;
-        if (typed.length > 5) return;
+        if (!PART.test(typed)) return;
         setDraft(typed);
         const read = WHOLE.test(typed) || (alone && HOUR_ALONE.test(typed)) ? readTime(typed) : "";
         if (read && read !== time) onChange(read);
+      }}
+      onClick={(event) => {
+        // A frame later: the last thing a press does is put the caret down.
+        const field = event.currentTarget;
+        requestAnimationFrame(() => field.select());
       }}
       onFocus={(event) => event.target.select()}
       placeholder="--:--"

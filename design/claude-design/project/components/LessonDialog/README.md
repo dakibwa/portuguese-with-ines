@@ -2,7 +2,7 @@
 
 One booked lesson, opened from the calendar: when and where it is, Join Google Meet, and Change or Cancel. A weekly lesson offers This lesson or Every week inside each action.
 
-**Markup:** `<div class="lesson-manage-overlay" role="presentation"><div class="lesson-manage-dialog" role="dialog" aria-modal="true">…close…<div class="lesson-manage-dialog__content"><div class="lesson-manage-dialog__lesson lesson-manage-dialog__lesson--title">…</div><div class="lesson-manage-dialog__actions">…</div></div></div></div>`
+**Markup:** `<div class="booking-provider booking-layer"><div class="lesson-manage-overlay" role="presentation"><div class="lesson-manage-dialog" role="dialog" aria-modal="true">…close…<div class="lesson-manage-dialog__content"><div class="lesson-manage-dialog__lesson lesson-manage-dialog__lesson--title">…</div><div class="lesson-manage-dialog__actions">…</div></div></div></div></div>`, the last thing in the page (`OverPage`): Safari before 18.4 holds a fixed layer inside the booking column and puts its last buttons out of reach.
 
 - At most 440px (600px on a sideways phone, 1040px with the calendar when changing a lesson), `squiggle-panel`, `--dialog-surface`, `shadow-dialog`, over a dimmed page; it fades in briefly.
 - The date is the title with its time beneath, in `ink` 700, then `60 mins · Cedofeita, Porto · €25`. `Manage this lesson` is for screen readers. A tag heads it only when the lesson is not simply booked: `Cancelled` or `Not confirmed`.

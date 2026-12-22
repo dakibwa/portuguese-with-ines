@@ -1032,6 +1032,7 @@ p {
   gap: 0.5rem;
   font: 700 0.98rem/1.2 var(--ui);
   text-align: center;
+  overflow-wrap: break-word;
   transition:
     background 200ms ease,
     border-color 200ms ease,
@@ -1351,7 +1352,7 @@ p {
   }
 
   .home-hero__actions > .button {
-    flex: 1 0 auto;
+    flex: 1 1 auto;
     width: auto;
   }
 }
@@ -1425,8 +1426,8 @@ p {
     border-left: 0;
   }
   .principle {
-    grid-template-columns: clamp(3.25rem, 12vw, 6rem) minmax(0, 1fr);
-    gap: clamp(1.25rem, 5vw, 3rem);
+    grid-template-columns: clamp(52px, 12vw, 96px) minmax(0, 1fr);
+    gap: clamp(20px, 5vw, 48px);
     padding: clamp(1.4rem, 4.4vw, 2.4rem) var(--page-pad);
   }
   .principle h2 { font-size: clamp(1.65rem, 4.5vw, 2rem); }
@@ -3000,9 +3001,9 @@ dialog[open]::backdrop {
     padding: 0 var(--page-pad);
   }
   .approach-item {
-    grid-template-columns: clamp(3.25rem, 12vw, 6rem) minmax(0, 1fr);
+    grid-template-columns: clamp(52px, 12vw, 96px) minmax(0, 1fr);
     min-height: 0;
-    gap: clamp(1.25rem, 5vw, 3rem);
+    gap: clamp(20px, 5vw, 48px);
     padding-block: 1.5rem;
   }
   .approach-composition {
@@ -3367,7 +3368,7 @@ dialog[open]::backdrop {
   from { opacity: 0; transform: translateY(7px); }
 }
 @container (max-width: 29rem) {
-  .coffee-line { grid-template-columns: minmax(0, 1fr) auto; justify-content: stretch; gap: .25rem .45rem; padding-block: .85rem; }
+  .coffee-line { grid-template-columns: auto minmax(0, auto); justify-content: space-between; gap: .25rem .45rem; padding-block: .85rem; }
   .coffee-line [lang] { grid-column: 1 / -1; }
   .coffee-translation { grid-area: 1 / 2; padding-inline: .7rem; }
 }
@@ -3444,8 +3445,10 @@ dialog[open]::backdrop {
   .lesson-product .lesson-product__action .button { min-width: 5rem; padding-inline: .65rem; }
   .lesson-product__pricing { column-gap: .5rem; }
 }
-/* With much larger text, Book takes the card's foot rather than cover the price. */
+/* With much larger text, Book takes the card's foot rather than cover the
+   price, and Approach's heading has no room left for the fan. */
 @media (max-width: 19.9rem) {
+  .approach-intro__splat { display: none; }
   .lesson-product { grid-template-columns: 2.8rem minmax(0, 1fr); grid-template-areas: "mark name" "mark price" "copy copy" "action action"; }
   .lesson-product .lesson-product__action .button { width: 100%; }
 }

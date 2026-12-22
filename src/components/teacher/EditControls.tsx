@@ -23,7 +23,7 @@ export function EditValue({ label, field, controls, disabled, empty, onEdit, chi
 }
 
 /**
- * How every in-place editor ends: a small coral tick to save and a quiet
+ * How every in-place editor ends: a small blue tick to save and a quiet
  * cross to cancel, so they share the field's line even in
  * a narrow column and never take a row of their own (10 November 2026, Dan).
  * The tick submits the form it is in.

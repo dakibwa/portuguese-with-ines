@@ -41,6 +41,19 @@
   container-name: booking;
 }
 
+/* A lesson's pop-ups, over the whole page in a column as wide as this one. */
+.booking-layer {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  background: none;
+  pointer-events: none;
+}
+
+.booking-layer > * {
+  pointer-events: auto;
+}
+
 .booking-placeholder {
   min-height: 360px;
   margin-top: 1.5rem;
@@ -315,35 +328,63 @@
   font-weight: 700;
 }
 
-/* On Your lessons with lessons on both clocks, the line names one at a time:
-   the next lesson's, then whichever lesson is hovered or focused. The two
-   names share one place, so switching never moves anything. */
+/* On Your lessons with lessons on both clocks, a touch screen names both, each
+   after the mark its lessons carry in the grid. */
+.calendar-zone--switching > svg {
+  display: none;
+}
+
 .calendar-zone--switching strong {
-  display: inline-grid;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.85rem;
 }
 
 .calendar-zone--switching strong > span {
-  grid-area: 1 / 1;
-  transition: opacity 160ms var(--motion-ease);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
 }
 
-.calendar-zone__porto,
-.calendar-zone--porto .calendar-zone__own {
-  opacity: 0;
-}
+/* With a pointer the line names one at a time: the next lesson's, then
+   whichever lesson is hovered or focused. The two names share one place, so
+   switching never moves anything. */
+@media (hover: hover) {
+  .calendar-zone--switching > svg {
+    display: block;
+  }
 
-.calendar-zone--porto .calendar-zone__porto {
-  opacity: 1;
-}
+  .calendar-zone--switching strong {
+    display: inline-grid;
+  }
 
-.unified-calendar:has(.is-porto-day:is(:hover, :focus-visible)) .calendar-zone__own,
-.unified-calendar:has(.is-own-day:is(:hover, :focus-visible)) .calendar-zone__porto {
-  opacity: 0;
-}
+  .calendar-zone--switching strong > span {
+    grid-area: 1 / 1;
+    transition: opacity 160ms var(--motion-ease);
+  }
 
-.unified-calendar:has(.is-porto-day:is(:hover, :focus-visible)) .calendar-zone__porto,
-.unified-calendar:has(.is-own-day:is(:hover, :focus-visible)) .calendar-zone__own {
-  opacity: 1;
+  .calendar-zone--switching strong svg {
+    display: none;
+  }
+
+  .calendar-zone__porto,
+  .calendar-zone--porto .calendar-zone__own {
+    opacity: 0;
+  }
+
+  .calendar-zone--porto .calendar-zone__porto {
+    opacity: 1;
+  }
+
+  .unified-calendar:has(.is-porto-day:is(:hover, :focus-visible)) .calendar-zone__own,
+  .unified-calendar:has(.is-own-day:is(:hover, :focus-visible)) .calendar-zone__porto {
+    opacity: 0;
+  }
+
+  .unified-calendar:has(.is-porto-day:is(:hover, :focus-visible)) .calendar-zone__porto,
+  .unified-calendar:has(.is-own-day:is(:hover, :focus-visible)) .calendar-zone__own {
+    opacity: 1;
+  }
 }
 
 .unified-calendar-shell {
@@ -358,6 +399,7 @@
     "panel";
   gap: 0.75rem 1rem;
   align-items: start;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .unified-calendar.unified-calendar--overview {
@@ -380,6 +422,7 @@
 .booking-bar {
   display: grid;
   grid-area: bar;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   border: 1px solid var(--rule);
   border-radius: var(--squiggle-panel);
@@ -601,6 +644,11 @@
     display: block;
   }
 
+  /* The times' own place says they are being checked. */
+  .unified-calendar--booking:has(> .unified-calendar__panel--loading) .unified-calendar__checking {
+    display: none;
+  }
+
   /* Waiting, it takes no width at all: its padding and border hung past the
      calendar's edge and let a tablet's page drift sideways by a few pixels.
      They ease back in with the column. */
@@ -788,8 +836,9 @@
   text-transform: uppercase;
 }
 
-/* "Checking what's free" and "No free times" sit under the key at one gap. */
-.unified-calendar__legend ~ .booking-state-note {
+/* "Checking what's free" and "No other free times" sit under the weeks, or
+   under their key, at one gap. */
+.calendar-weeks ~ .booking-state-note {
   margin: 0.9rem 0 0;
 }
 
@@ -995,10 +1044,6 @@
   margin: 0;
   color: var(--lavender-ink);
   font: 400 0.78rem / 1.4 var(--ui);
-}
-
-.unified-calendar__expand {
-  white-space: nowrap;
 }
 
 .unified-calendar__range-actions {
@@ -1472,8 +1517,9 @@
 
 /* Back from saving a card: what is happening until the booking confirms. */
 .booking-card-return {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
   margin-bottom: 1rem;
   border: 1px solid var(--rule);
   border-radius: var(--squiggle-field);
@@ -1481,11 +1527,10 @@
   background: var(--lavender-soft);
   color: var(--ink);
   gap: 0.6rem;
-  flex-wrap: wrap;
 }
 
 .booking-card-return > svg {
-  flex: none;
+  margin-top: 0.12rem;
   color: var(--lavender-ink);
 }
 
@@ -1494,21 +1539,50 @@
 }
 
 .booking-card-return p {
-  flex: 1 1 14rem;
   margin: 0;
+  line-height: 1.5;
+}
+
+.booking-card-return .button {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: start;
 }
 
 .booking-card-return__close {
   display: inline-grid;
   width: 44px;
   height: 44px;
-  flex: none;
+  grid-column: 3;
+  grid-row: 1;
+  margin: -0.6rem -0.5rem -0.6rem 0;
   place-items: center;
   border: 0;
   border-radius: 50%;
   background: transparent;
   color: var(--ink);
   cursor: pointer;
+}
+
+@container booking (min-width: 700px) {
+  .booking-card-return {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+  }
+
+  .booking-card-return > svg {
+    margin-top: 0;
+  }
+
+  .booking-card-return .button {
+    grid-column: 3;
+    grid-row: 1;
+    margin-block: -0.3rem;
+  }
+
+  .booking-card-return__close {
+    grid-column: 4;
+  }
 }
 
 .booking-card-return__close:hover {
@@ -1552,8 +1626,8 @@
 
 /*
  * Your lessons spells each booked day out: a globe for online or a little
- * person for in person, over the start time on a phone, and on a wide card
- * beside the time it runs from and until, on one line.
+ * person for in person, over the start time on a phone, beside it on a tablet,
+ * and on a wide card beside the time it runs from and until, on one line.
  */
 .calendar-booking-times > span:has(.calendar-booking-times__place) {
   display: flex;
@@ -1570,12 +1644,14 @@
   display: none;
 }
 
-@container booking (min-width: 700px) {
+@container booking (min-width: 520px) {
   .calendar-booking-times > span:has(.calendar-booking-times__place) {
     flex-direction: row;
     gap: 0.3rem;
   }
+}
 
+@container booking (min-width: 780px) {
   .calendar-booking-times__until {
     display: inline;
   }
@@ -1601,7 +1677,6 @@
 
 .lesson-manage-overlay {
   position: fixed;
-  z-index: 60;
   inset: 0;
   display: grid;
   place-items: center;
@@ -1615,7 +1690,6 @@
    the student a full screen down to a second interface. */
 .unified-calendar--managed-overlay {
   position: fixed;
-  z-index: 61;
   top: 50%;
   left: 50%;
   box-sizing: border-box;
@@ -2269,13 +2343,14 @@ p.lesson-when > span {
 
 .unified-calendar__panel .manage-booking__actions > .button {
   width: 100%;
+  padding-inline: 1.1rem;
+  white-space: nowrap;
 }
 
 /* Stacked, the one filled button keeps the panel's width, as the sliders
    above it do; its quiet way back is as wide as its words (11 November 2026). */
 .unified-calendar__panel .manage-booking__actions > .button--outline {
   width: auto;
-  padding-inline: 1.4rem;
 }
 
 /* The short way back leaves room for the weekly action beside it and
@@ -2343,7 +2418,6 @@ p.lesson-when > span {
 /* Step 2 — day */
 
 .calendar-panel {
-  position: relative;
   overflow: hidden;
   /* Unlike hidden, clip cannot retain an internal horizontal scroll after a
      focused desktop control disappears and the viewport becomes narrow. */
@@ -2483,6 +2557,14 @@ p.lesson-when > span {
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+/* A booked 1st has its month beside its number, leaving two lessons their room. */
+@container booking (min-width: 520px) {
+  .calendar-week button.has-booking em {
+    display: inline;
+    margin-left: 0.25rem;
+  }
 }
 
 /* Today, the same on every calendar on the site (10 November 2026, Dan: no
@@ -2726,7 +2808,7 @@ p.lesson-when > span {
   max-width: none;
   margin: 0;
 }
-@container booking (min-width: 321px) and (max-width: 899.98px) {
+@container booking (max-width: 899.98px) {
   .booking-confirmation-main:has(> .booking-step-heading:not(.visually-hidden)),
   .booking-confirmation-main .auth-panel {
     padding: var(--pad-card);
@@ -2816,13 +2898,6 @@ p.lesson-when > span {
 
 .booking-confirmation-payment > .booking-agreement {
   margin-top: 0;
-}
-
-@container booking (max-width: 430px) {
-
-  .slot-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 
 .student-details-form label {
@@ -2924,7 +2999,7 @@ p.lesson-when > span {
   font-family: var(--display);
   font-size: clamp(1.9rem, 4.6vw, 2.4rem);
   font-weight: 400;
-  line-height: 1.1;
+  line-height: 1.35;
 }
 
 .auth-panel__intro {
@@ -2946,21 +3021,17 @@ p.lesson-when > span {
   margin-bottom: 1.1rem;
 }
 
-/*
- * Google's button is Google's. What is ours is the frame around it, white
- * and cut to her corner shape, which is as far as this can go without
- * breaking the sign-in itself.
- */
-.google-signin {
-  margin-bottom: 0.5rem;
-}
-
 /* Not display:none: Google measures the frame before it will render into it,
    and keeping the height reserved stops the card jumping when it arrives. */
 .google-signin.is-loading {
   visibility: hidden;
 }
 
+/*
+ * Google's button is Google's. What is ours is the frame around it, white
+ * and cut to her corner shape, which is as far as this can go without
+ * breaking the sign-in itself.
+ */
 .google-signin__frame {
   display: flex;
   overflow: hidden;
@@ -2980,7 +3051,7 @@ p.lesson-when > span {
 .google-signin__divider {
   display: flex;
   align-items: center;
-  margin: 1rem 0 0.25rem;
+  margin: 1rem 0;
   gap: 0.7rem;
   color: var(--lavender-ink);
   font: 600 0.72rem/1.4 var(--ui);
@@ -3002,7 +3073,7 @@ p.lesson-when > span {
 .segmented {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-bottom: 1.2rem;
   border-radius: var(--squiggle-tabs);
   padding: 4px;
@@ -3027,10 +3098,8 @@ p.lesson-when > span {
   transition: color 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* "Create account" never wraps inside its half of the track. */
 .auth-tabs button {
   min-height: 44px;
-  white-space: nowrap;
 }
 
 /* On a phone the labels close up, so the longest stay on their line with air
@@ -3376,6 +3445,11 @@ p.lesson-when > span {
   background: var(--hover-wash);
   color: var(--blue-deep);
 }
+/* The panel clips, so the ring is drawn inside its row. */
+.account-menu__panel button:focus-visible {
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 4px var(--blue-deep);
+}
 .account-menu__panel button[aria-current="true"] {
   background: var(--lavender-soft);
   color: var(--blue-deep);
@@ -3608,7 +3682,7 @@ p.lesson-when > span {
 
 @media (hover: hover) {
   .my-lessons__fact:has(.teacher-edit:hover:not(:disabled)) {
-    background-image: linear-gradient(var(--hover-wash), var(--hover-wash));
+    background-color: var(--lavender-soft);
   }
 
   .my-lessons__fact .teacher-edit:hover:not(:disabled) > svg {
@@ -3679,10 +3753,10 @@ p.lesson-when > span {
   cursor: default;
 }
 @media (prefers-reduced-motion: reduce) { .teacher-pencil, .teacher-edit { transition: none; } }
-/* Save and cancel, at the end of whatever is being edited: a coral tick and
-   a quiet cross, the pencil's size. */
+/* Save and cancel, at the end of whatever is being edited: a blue tick, as
+   every Save is, and a quiet cross, the pencil's size. */
 .teacher-edit-actions { display: inline-flex; flex: none; align-items: center; gap: 0.25rem; }
-.teacher-edit-save { position: relative; display: inline-grid; flex: none; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--squiggle-chip); background: var(--coral-action); color: var(--paper-light); cursor: pointer; transition: background var(--motion-surface) var(--motion-ease); }
+.teacher-edit-save { position: relative; display: inline-grid; flex: none; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--squiggle-chip); background: var(--blue-deep); color: var(--paper-light); cursor: pointer; transition: background var(--motion-surface) var(--motion-ease); }
 .teacher-edit-save::after { content: ""; position: absolute; inset: -7px; }
 .teacher-edit-actions .teacher-edit-save::after { inset: -7px -2px; }
 .teacher-edit-actions .teacher-pencil::after { inset: -8px -2px; }
@@ -3691,14 +3765,14 @@ p.lesson-when > span {
   .teacher-edit-actions .teacher-edit-save::after { inset: -7px; }
   .teacher-edit-actions .teacher-pencil::after { inset: -8px; }
 }
-@media (hover: hover) { .teacher-edit-save:hover:not(:disabled) { background: var(--coral-pressed); } }
+@media (hover: hover) { .teacher-edit-save:hover:not(:disabled) { background: var(--blue-hover); } }
 /* With nothing to save yet it waits as any button does, never a faded fill. */
 .teacher-edit-save:disabled { background: var(--hover-wash); color: var(--lavender-ink); cursor: default; }
 /* The one secondary button beside the thing it acts on (Show weeks, Record
    refund, Remove card), on Inês's side and a student's: soft lilac, dark
    blue words in sentence case, the site's organic edge. Hover deepens the
    lilac, focus outlines it, and it keeps a 44 px press area. Coral stays for
-   a save, a confirmed cancel and the single next step. */
+   booking, money and a confirmed loss. */
 .teacher-quiet { position: relative; display: inline-flex; flex: none; align-items: center; gap: 0.3rem; min-height: 32px; margin: 0; padding: 0.25rem 0.8rem; border: 0; border-radius: var(--squiggle-chip); background: var(--lavender-soft); color: var(--blue-deep); cursor: pointer; font: 600 0.78rem/1.3 var(--ui); letter-spacing: 0; text-transform: none; white-space: nowrap; transition: background var(--motion-surface) var(--motion-ease); }
 .teacher-quiet::after { content: ""; position: absolute; inset: -6px 0; }
 @media (hover: hover) { .teacher-quiet:hover:not(:disabled) { background: var(--lilac-pressed); } }
@@ -3747,7 +3821,7 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
 }
 
 .my-lessons__edit > :is(input, .country-picker) {
-  flex: 1 1 11rem;
+  flex: 1 1 10.5rem;
   width: auto;
   min-width: 0;
   max-width: 24rem;
@@ -3781,10 +3855,16 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
   }
 }
 
-.my-lessons__edit > .my-lessons__details-note {
+.my-lessons__edit > :is(.my-lessons__details-note, .teacher-inline-error) {
   flex: 0 0 100%;
   max-width: none;
   margin: 0;
+}
+
+.my-lessons__fact > .booking-alert {
+  grid-column: 2;
+  max-width: 34rem;
+  margin: 0.45rem 0 0.35rem;
 }
 
 /* On a phone each name sits above its value. */
@@ -3795,6 +3875,10 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
     padding-block: 0.55rem;
+  }
+
+  .my-lessons__fact[data-field="mark"] .teacher-edit {
+    padding-block: 0.4rem 0.1rem;
   }
 
   .my-lessons__fact:not([data-field="password"]):has(> :is(.teacher-pencil, .teacher-quiet)) {
@@ -3814,6 +3898,10 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
 
   .my-lessons__edit > :is(input, .country-picker) {
     max-width: none;
+  }
+
+  .my-lessons__fact > .booking-alert {
+    grid-column: 1 / -1;
   }
 }
 
@@ -4018,10 +4106,6 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
   text-align: left;
 }
 
-.lesson-calendar__lesson:last-child {
-  padding-bottom: 0.35rem;
-}
-
 .lesson-calendar__lesson:hover,
 .lesson-calendar__lesson:focus-visible {
   color: var(--coral-action);
@@ -4086,10 +4170,15 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
   line-height: 1.5;
   color: var(--lavender-ink);
 }
+.booking-repeat-total {
+  color: var(--ink);
+  font-weight: 600;
+}
 
-/* Dates sit directly on the sheet. Two short rows on a phone, four
-   across when the confirmation column has room. */
+/* Dates sit directly on the sheet, two across or four, never three, so none
+   of the first four is left on a row alone. */
 .weekly-dates {
+  container-type: inline-size;
   min-width: 0;
   color: var(--ink);
   font: 400 0.82rem/1.45 var(--ui);
@@ -4112,13 +4201,16 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
 
 .weekly-dates__head,
 .weekly-dates__changes li {
-  flex-wrap: wrap;
   justify-content: space-between;
 }
 
 .weekly-dates__head {
   color: var(--lavender-ink);
   text-wrap: pretty;
+}
+
+.weekly-dates__head > .teacher-quiet {
+  flex: none;
 }
 
 .weekly-dates ol {
@@ -4133,8 +4225,14 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
 
 .weekly-dates__times {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.6rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.6rem, 34%)), 1fr));
   gap: 0 1rem;
+}
+
+@container (min-width: 38rem) {
+  .weekly-dates__times {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .weekly-dates li {
@@ -4163,6 +4261,8 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
 
 .weekly-dates__when {
   gap: 0.12rem 0.35rem;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .weekly-dates__when > span:not(.visually-hidden) {
@@ -4184,17 +4284,17 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
   white-space: nowrap;
 }
 
-.weekly-dates__cancel,
-.booking-skipped {
+.weekly-dates__cancel {
   color: var(--coral-action);
 }
 
 .booking-skipped {
-  margin-top: 0.35rem;
-  font: 600 0.82rem/1.45 var(--ui);
+  color: var(--coral-pressed);
+  font-weight: 600;
 }
 
 .student-details-form label em,
+.booking-waitlist__fields label em,
 .auth-panel label em {
   font-style: normal;
   font-weight: 400;
@@ -4476,7 +4576,7 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
 
 .booking-success__when strong {
   display: block;
-  font-size: 1.1rem;
+  font-size: min(1.1rem, 4.6vw);
   font-weight: 700;
 }
 
@@ -4513,6 +4613,7 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
   font-size: 0.95rem;
   line-height: 1.5;
   text-wrap: pretty;
+  overflow-wrap: anywhere;
 }
 
 .booking-success .meeting-link {
@@ -4635,6 +4736,11 @@ summary.teacher-quiet::-webkit-details-marker { display: none; }
   margin: 0 auto;
   padding: clamp(1rem, 2vw, 1.5rem) var(--page-pad) 4rem;
 }
+/* What a form ended with stands where the form stood, at its width. */
+.manage-page > .booking-outcome {
+  max-width: 460px;
+  margin-inline: auto;
+}
 
 /*
  * Restores the alert row. Its base rule was dropped when the booking layout was
@@ -4673,6 +4779,7 @@ p.booking-alert,
   font-size: 0.9rem;
   font-weight: 600;
   line-height: 1.5;
+  text-wrap: pretty;
 }
 
 /* The account's own notice sits above the calendar card, never against it;
@@ -4741,7 +4848,7 @@ p.booking-alert,
   }
 }
 
-.auth-panel__form > .booking-alert {
+:is(.auth-panel__form, .student-details-form, .sign-in-link) > .booking-alert {
   margin-bottom: 0.9rem;
 }
 
@@ -4954,7 +5061,7 @@ p.booking-alert,
   padding: 0.3rem 1rem 0.3rem 0.35rem;
   background: var(--raised);
   color: var(--ink);
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   font-weight: 700;
   line-height: 1.4;
   text-decoration: none;
@@ -5322,7 +5429,7 @@ p.booking-alert,
      places on the right, rather than wrapping onto three ragged lines. */
   .unified-calendar--overview .unified-calendar__legend {
     display: grid;
-    grid-template-columns: repeat(2, max-content);
+    grid-template-columns: repeat(2, minmax(0, max-content));
     grid-auto-flow: row dense;
     justify-content: start;
     margin-top: 1.25rem;
@@ -5538,6 +5645,7 @@ p.booking-alert,
   display: grid;
   justify-items: start;
   gap: 0.5rem;
+  min-width: 0;
 }
 
 .card-prompt h3 {
@@ -5550,6 +5658,7 @@ p.booking-alert,
   color: var(--lavender-ink);
   font-size: 0.88rem;
   line-height: 1.55;
+  overflow-wrap: anywhere;
 }
 
 /* Wherever the line and Add card fit side by side, Add card sits at the
@@ -5736,9 +5845,12 @@ p.booking-alert,
 .slider__track::before,
 .slider__track::after { content: ""; position: absolute; top: 17px; height: 10px; border-radius: 6px 4px 7px 5px / 5px 7px 4px 6px; }
 .slider__track::before { inset-inline: 0; background: var(--lavender-soft); }
-.slider__track::after { left: calc((100% - 28px) * var(--from)); width: calc((100% - 28px) * (var(--to) - var(--from)) + 14px); background: var(--lavender); }
-.slider__track > i { position: absolute; z-index: 1; top: 8px; left: calc((100% - 28px) * var(--at)); width: 28px; height: 28px; border-radius: 54% 46% 49% 51% / 47% 54% 46% 53%; box-shadow: 0 0 0 3px var(--raised); background: var(--blue-deep); transition: scale 140ms var(--motion-ease); }
+.slider__track::after { left: calc((100% - var(--knob)) * var(--from)); width: calc((100% - var(--knob)) * (var(--to) - var(--from)) + var(--knob) / 2); background: var(--lavender); }
+.slider__track > i { position: absolute; z-index: 1; top: calc((100% - var(--knob)) / 2); left: calc((100% - var(--knob)) * var(--at)); width: var(--knob); height: var(--knob); border-radius: 54% 46% 49% 51% / 47% 54% 46% 53%; box-shadow: 0 0 0 3px var(--raised); background: var(--blue-deep); transition: scale 140ms var(--motion-ease); }
 .slider__track.is-held > i { scale: 1.14; }
+/* Nothing chosen yet: the blob waits halfway, faint, and the track is empty. */
+.slider__track.is-unset::after { content: none; }
+.slider__track.is-unset > i { background: var(--lavender); }
 @media (hover: hover) { .slider__track:hover > i { background: var(--blue-hover); } }
 .slider__bar:has(> input:focus-visible) i { outline: 2px solid var(--coral); outline-offset: 5px; box-shadow: 0 0 0 2px var(--paper-light), 0 0 0 5px var(--blue-deep); }
 .slider__bar:has(> input:disabled) .slider__track { cursor: default;  }
@@ -5749,6 +5861,7 @@ p.booking-alert,
 .time-slider .time-slider__times input { width: 4.6rem; min-width: 0; min-height: 44px; border: 1px solid var(--rule); border-radius: var(--squiggle-field); padding: 0.4rem; background: var(--raised); color: var(--ink); font: 600 0.95rem/1.3 var(--ui); letter-spacing: 0; text-align: center; }
 .time-slider .time-slider__times input:focus { border-color: var(--blue-deep); outline: 0; box-shadow: inset 0 0 0 1px var(--blue-deep); }
 .time-slider .time-slider__times input[aria-invalid] { border-color: var(--warning-ink); }
+.time-slider .time-slider__times input::placeholder { color: var(--lavender-ink); opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   .choice > button > svg,
   .slider__track > i { transition: none; }
@@ -5819,6 +5932,16 @@ p.booking-alert,
 }
 .country-empty { display: block; padding: .9rem; color: var(--lavender-ink); }
 
+/* High contrast takes the washes away, and which one is on goes with them. */
+@media (forced-colors: active) {
+  .segmented__thumb,
+  .option-list [data-active=true],
+  .slider__track > i,
+  [aria-pressed=true],
+  [aria-current=true],
+  [role=tab][aria-selected=true] { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+
 .email-prompt__form label {
   flex: 1 1 14rem;
   min-width: 0;
@@ -5837,6 +5960,12 @@ p.booking-alert,
 
 .email-prompt__form .button {
   flex: 0 0 auto;
+}
+
+.email-prompt__form > .booking-alert {
+  flex: 0 0 100%;
+  grid-column: 1 / -1;
+  margin: 0;
 }
 
 .card-terms {
@@ -6129,9 +6258,7 @@ p.booking-alert,
 .expression-reading__actions .button { width: auto; min-width: 9.5rem; }
 /* Its two labels in hiding already hold the button's width, so on a phone the
    way to the full page fits beside it. */
-.expression-reading__page { margin-right: auto; }
 @container expressions (max-width: 33.99rem) { .expression-reading__actions { column-gap: 0.5rem; } .expression-reading__actions .button { min-width: 0; padding-inline: 1.1rem; } }
-@container expressions (min-width: 34rem) { .expression-reading__page { margin-right: 0; } }
 .expression-reading__go { display: inline-grid; place-items: center; }
 .expression-reading__go > span { grid-area: 1 / 1; }
 .expression-reading__go-sizer { visibility: hidden; }
@@ -6446,6 +6573,12 @@ p.booking-alert,
   margin: 0;
 }
 
+.booking-waitlist__row > .teacher-quiet {
+  flex: 0 1 auto;
+  text-align: left;
+  white-space: normal;
+}
+
 .booking-waitlist__form {
   display: grid;
   border-radius: var(--squiggle-field);
@@ -6477,6 +6610,11 @@ p.booking-alert,
   letter-spacing: 0;
   text-transform: none;
 }
+/* Under 16px an iPhone zooms the page in on the field and leaves it there. */
+@media (pointer: coarse) {
+  .booking-waitlist__fields input,
+  .expression-translations__form textarea { font-size: 1rem; }
+}
 
 .booking-waitlist__controls {
   display: flex;
@@ -6493,17 +6631,11 @@ p.booking-alert,
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   border-radius: var(--squiggle-field);
   padding: 0.65rem 0.9rem;
   background: var(--raised);
   gap: 0.5rem 0.85rem;
-}
-
-.booking-waitlist__joined p {
-  margin: 0;
-  color: var(--ink);
-  font-size: 0.84rem;
+  font-size: 0.92rem;
   line-height: 1.45;
 }
 
@@ -6573,7 +6705,7 @@ dialog.monthly-receipt-dialog {
   position: fixed;
   width: min(560px, calc(100vw - 2rem));
   max-height: min(86vh, 720px);
-  margin: auto;
+  margin: 8vh auto auto;
   overflow-y: auto;
   border: 1px solid var(--rule);
   border-radius: var(--squiggle-panel);
@@ -6743,6 +6875,5 @@ dialog.monthly-receipt-dialog[open] {
   color: var(--blue-deep);
   margin-top: .25rem;
 }
-.weekly-dates .booking-skipped { display: grid; padding: .38rem 0; margin: 0; color: var(--coral-pressed); }
 
 .booking-confirmation-main .auth-panel .asset-mark { display: none; }

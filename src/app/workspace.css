@@ -3752,10 +3752,10 @@ p.lesson-when > span {
   cursor: default;
 }
 @media (prefers-reduced-motion: reduce) { .teacher-pencil, .teacher-edit { transition: none; } }
-/* Save and cancel, at the end of whatever is being edited: a coral tick and
-   a quiet cross, the pencil's size. */
+/* Save and cancel, at the end of whatever is being edited: a blue tick, as
+   every Save is, and a quiet cross, the pencil's size. */
 .teacher-edit-actions { display: inline-flex; flex: none; align-items: center; gap: 0.25rem; }
-.teacher-edit-save { position: relative; display: inline-grid; flex: none; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--squiggle-chip); background: var(--coral-action); color: var(--paper-light); cursor: pointer; transition: background var(--motion-surface) var(--motion-ease); }
+.teacher-edit-save { position: relative; display: inline-grid; flex: none; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--squiggle-chip); background: var(--blue-deep); color: var(--paper-light); cursor: pointer; transition: background var(--motion-surface) var(--motion-ease); }
 .teacher-edit-save::after { content: ""; position: absolute; inset: -7px; }
 .teacher-edit-actions .teacher-edit-save::after { inset: -7px -2px; }
 .teacher-edit-actions .teacher-pencil::after { inset: -8px -2px; }
@@ -3764,14 +3764,14 @@ p.lesson-when > span {
   .teacher-edit-actions .teacher-edit-save::after { inset: -7px; }
   .teacher-edit-actions .teacher-pencil::after { inset: -8px; }
 }
-@media (hover: hover) { .teacher-edit-save:hover:not(:disabled) { background: var(--coral-pressed); } }
+@media (hover: hover) { .teacher-edit-save:hover:not(:disabled) { background: var(--blue-hover); } }
 /* With nothing to save yet it waits as any button does, never a faded fill. */
 .teacher-edit-save:disabled { background: var(--hover-wash); color: var(--lavender-ink); cursor: default; }
 /* The one secondary button beside the thing it acts on (Show weeks, Record
    refund, Remove card), on Inês's side and a student's: soft lilac, dark
    blue words in sentence case, the site's organic edge. Hover deepens the
    lilac, focus outlines it, and it keeps a 44 px press area. Coral stays for
-   a save, a confirmed cancel and the single next step. */
+   booking, money and a confirmed loss. */
 .teacher-quiet { position: relative; display: inline-flex; flex: none; align-items: center; gap: 0.3rem; min-height: 32px; margin: 0; padding: 0.25rem 0.8rem; border: 0; border-radius: var(--squiggle-chip); background: var(--lavender-soft); color: var(--blue-deep); cursor: pointer; font: 600 0.78rem/1.3 var(--ui); letter-spacing: 0; text-transform: none; white-space: nowrap; transition: background var(--motion-surface) var(--motion-ease); }
 .teacher-quiet::after { content: ""; position: absolute; inset: -6px 0; }
 @media (hover: hover) { .teacher-quiet:hover:not(:disabled) { background: var(--lilac-pressed); } }
@@ -5428,7 +5428,7 @@ p.booking-alert,
      places on the right, rather than wrapping onto three ragged lines. */
   .unified-calendar--overview .unified-calendar__legend {
     display: grid;
-    grid-template-columns: repeat(2, max-content);
+    grid-template-columns: repeat(2, minmax(0, max-content));
     grid-auto-flow: row dense;
     justify-content: start;
     margin-top: 1.25rem;
@@ -5935,8 +5935,10 @@ p.booking-alert,
 @media (forced-colors: active) {
   .segmented__thumb,
   .option-list [data-active=true],
-  .teacher-month-day[aria-pressed=true],
-  .slider__track > i { outline: 2px solid Highlight; outline-offset: -2px; }
+  .slider__track > i,
+  [aria-pressed=true],
+  [aria-current=true],
+  [role=tab][aria-selected=true] { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 
 .email-prompt__form label {

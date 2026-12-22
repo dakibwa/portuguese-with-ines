@@ -6,7 +6,7 @@ A number, a time of day, or a start and an end, slid along a painted track.
 
 - The track is 10px of `lavender-soft`, painted `lavender` up to the blob (or between two), inside a 44px band that takes the press. The blob is 28px of `blue-deep`, an uneven round in a 3px `raised` ring; held, it grows to 1.14.
 - A number is said in words over its track (`14 hours before a lesson`, `None`), 600 at 1rem, and lands only on the values worth having (`stops`).
-- A time stands over its track as a field (beside it in exact hours, from 761px), so it can still be typed to the minute (`9`, `930` and `9.30` all read as times). Slid, it moves by quarter hours and a start never passes its finish.
+- A time stands over its track as a field (beside it in exact hours, from 761px), so it can still be typed to the minute (`9`, `930` and `9.30` all read as times). Pressed, the whole time is chosen, so the next figure replaces it. Slid, it moves by quarter hours and a start never passes its finish. With no time chosen yet the field reads `--:--` and the blob waits in the middle in `lavender`.
 - The range input keeps the keyboard and the spoken value. A finger that turns out to be scrolling moves nothing.
 - Prices, fees and a lesson’s length are typed, never slid (21 December 2026, Dan: “slide for a price doesn't make sense actually or lessons”).
 

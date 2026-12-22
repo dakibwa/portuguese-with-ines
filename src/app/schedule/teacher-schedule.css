@@ -290,7 +290,7 @@
 .teacher-week-days,
 .teacher-time-grid {
   display: grid;
-  grid-template-columns: 56px var(--teacher-day-cols, repeat(var(--teacher-days, 7), minmax(0, 1fr)));
+  grid-template-columns: 3.5rem var(--teacher-day-cols, repeat(var(--teacher-days, 7), minmax(0, 1fr)));
 }
 .teacher-week-days {
   background: var(--paper);
@@ -1495,7 +1495,7 @@
     background-image: var(--hatch-booked);
   }
   .teacher-time-grid {
-    grid-template-columns: 49px minmax(0, 1fr);
+    grid-template-columns: 3.0625rem minmax(0, 1fr);
   }
   .teacher-time-day[data-mobile-active="false"] {
     display: none;
@@ -1599,7 +1599,7 @@
   .teacher-week-toolbar :is(.teacher-week-mode, .teacher-pager-current) { padding-inline: 0.65rem; }
 }
 /* The smallest phones say the month alone; the dates beneath do the rest. */
-@media (max-width: 384px) {
+@media (max-width: 24rem) {
   .teacher-week-toolbar { column-gap: 0.3rem; }
   .teacher-week-toolbar :is(.teacher-week-mode, .teacher-pager-current) { padding-inline: 0.45rem; }
   .teacher-week-title .teacher-month-label--short > span { display: none; }
@@ -1614,7 +1614,7 @@
 @media (min-width: 601px) and (max-width: 740px) {
   .teacher-workspace { --teacher-slot-height: 44px; }
   .teacher-time-grid,
-  .teacher-week-days { grid-template-columns: 44px var(--teacher-day-cols, repeat(var(--teacher-days, 7), minmax(0, 1fr))); }
+  .teacher-week-days { grid-template-columns: 2.75rem var(--teacher-day-cols, repeat(var(--teacher-days, 7), minmax(0, 1fr))); }
   .teacher-day-cell__band > .teacher-day-switches { display: grid; }
   .teacher-axis-heading { display: grid; }
   .teacher-calendar-lesson { padding: 5px; }
@@ -1866,6 +1866,11 @@
     width: 30px;
     height: 30px;
   }
+}
+/* With larger text the call goes under the lesson rather than squeeze their name. */
+@media (max-width: 19.9rem) {
+  .teacher-next { grid-template-areas: "label" "lesson" "join"; grid-template-columns: minmax(0, 1fr); }
+  .teacher-next__join, .teacher-next__waiting { justify-self: start; }
 }
 
 /* A free time's choice: add a lesson there, or take it off. */
@@ -4248,6 +4253,7 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
 .teacher-more, .teacher-tabs button svg, .teacher-tab-today-label, .teacher-agenda { display: none; }
 .profile-tools { display: flex; align-items: center; justify-content: space-between; gap: .55rem; }
 .profile-tools .button { width: auto; }
+.profile-head .profile-tools { flex-wrap: wrap; }
 .profile-line, .profile-balance summary { list-style: none; }
 .profile-line::-webkit-details-marker, .profile-balance summary::-webkit-details-marker { display: none; }
 .profile-line {
@@ -4274,6 +4280,7 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
 .profile-next { border-block: 1px solid var(--rule-soft); }
 .profile-next > span:first-child {
   display: grid;
+  flex: none;
   min-width: 46px;
   padding: .35rem;
   background: var(--paper-light);
@@ -4427,7 +4434,7 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
     min-height: 67px;
     padding: .38rem 0;
     color: var(--lavender-ink);
-    font: 600 .74rem/1.2 var(--body);
+    font: 600 min(.74rem, 4.7vw)/1.2 var(--body);
     letter-spacing: 0;
     text-transform: none;
     border: 0;

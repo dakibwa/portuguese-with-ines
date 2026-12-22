@@ -57,6 +57,7 @@ What makes a screen hers, in the order a person notices it:
 - The public header is 108px with a hairline of ink at 10% under it (84px on a phone). The account bar of booking and the schedule is 76px (64–65px on a phone).
 - Buttons come in three heights: 56px for the main action of a page, 48px beside it and in booking, 40px for a tool among rows. A small action inside one of Inês's rows is a 32px chip. The Booking pill, Sign in, footer links, tabs, toggles, times and a dialog's close are 44px, the phone menu's close 46px. Under a finger nothing is shorter than 44px: the small button and the chip grow to it.
 - A main button fills its row on a phone and keeps its own width on anything wider. Two side by side share the row.
+- What holds words is sized in `rem` or wraps, so it grows with the browser's own text size. Paint keeps its size, and gives way where there is no room for both.
 
 ## Depth
 
@@ -74,8 +75,9 @@ Three shadows: a dialog, what floats over the page (an open list, a menu, a less
 - What cannot be pressed yet is a `hover-wash` with its words in `lavender-ink`: still readable, never a faded copy of itself.
 - A loss is asked about where it was pressed: the question, what goes with it and its two buttons take the button's place, and `Escape` or the second button puts it back.
 - What went wrong is said over the button that was pressed, never at the top of the page.
+- An edit made in its row ends in a small blue tick and a quiet cross. The tick is a Save like any other, so it is never coral.
 - The active menu item changes colour. Keep the baseline clear.
-- **Keyboard:** a 2px `coral` outline 5px out, around a ring of `paper-light` (2px) and `blue-deep` (5px), so it shows cleanly on paper, lilac and blue alike across public pages, booking and Inês's schedule. Text fields show one clear blue boundary instead.
+- **Keyboard:** a 2px `coral` outline 5px out, around a ring of `paper-light` (2px) and `blue-deep` (5px), so it shows cleanly on paper, lilac and blue alike across public pages, booking and Inês's schedule. Text fields show one clear blue boundary instead. In a box that cuts off its edges (a timetable’s day, a list’s row, a menu) the ring is drawn inside the control.
 
 ## Marks
 

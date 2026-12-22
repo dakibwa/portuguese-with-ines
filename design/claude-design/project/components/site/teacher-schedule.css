@@ -159,7 +159,7 @@
 }
 /* Her hours' title, legend and way back share one row (15 October 2026,
    Dan: the legend stacked under the title wasted the top). */
-@media (min-width: 1200px) {
+@media (min-width: 75em) {
   .teacher-week--editing .teacher-week-toolbar {
     grid-template-areas: "title mode switch hint pager";
     grid-template-columns: auto auto auto 1fr auto;
@@ -284,14 +284,14 @@
   --slot-count: 1;
   --slot-step: 30;
   border: 1px solid var(--rule);
-  border-radius: 22px 30px 24px 28px / 26px 22px 30px 24px;
+  border-radius: var(--squiggle-field);
   overflow: clip;
   background: var(--paper-light);
 }
 .teacher-week-days,
 .teacher-time-grid {
   display: grid;
-  grid-template-columns: 56px var(--teacher-day-cols, repeat(var(--teacher-days, 7), minmax(0, 1fr)));
+  grid-template-columns: 3.5rem var(--teacher-day-cols, repeat(var(--teacher-days, 7), minmax(0, 1fr)));
 }
 .teacher-week-days {
   background: var(--paper);
@@ -479,10 +479,12 @@
   touch-action: pan-y;
   user-select: none;
 }
-.teacher-timetable--editing .teacher-time-slot:hover:not(:disabled) {
-  box-shadow: inset 0 0 0 1px var(--blue);
-  background-color: rgba(170, 164, 230, 0.48);
-  z-index: 1;
+@media (hover: hover) {
+  .teacher-timetable--editing .teacher-time-slot:hover:not(:disabled) {
+    box-shadow: inset 0 0 0 1px var(--blue);
+    background-color: rgba(170, 164, 230, 0.48);
+    z-index: 1;
+  }
 }
 .teacher-timetable:not(.teacher-timetable--editing) .teacher-time-slot {
   cursor: pointer;
@@ -562,6 +564,11 @@
 .teacher-time-slot:focus-visible {
   z-index: 3;
   outline-offset: -3px;
+}
+/* In a box that clips its edges the ring is drawn inside the control. */
+:is(.teacher-day-heading, .teacher-day-switches > button, .teacher-weekend-expand, .teacher-master-row__button, .teacher-picker__choice, .teacher-lesson-picker__slot):focus-visible {
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 4px var(--blue-deep);
 }
 .teacher-time-day--off {
   background: repeating-linear-gradient(
@@ -688,6 +695,7 @@
 .teacher-lesson-time:has(.teacher-lesson-no-show) .teacher-lesson-added { display: none; }
 @media (min-width: 601px) {
   .teacher-lesson-meet { gap: 0; padding-inline: 0.35rem; font-size: 0; }
+  .teacher-lesson-meet::after { left: -4px; }
   .teacher-calendar-lesson:not(.teacher-calendar-lesson--short) :is(.teacher-lesson-added, .teacher-lesson-no-show) {
     position: absolute;
     bottom: 7px;
@@ -698,8 +706,15 @@
   .teacher-calendar-lesson--short .teacher-lesson-added { display: none; }
   /* A narrow day gives the time a lesson starts, and its height says how
      long it runs. "Added" gives way to the lesson's call where only one fits. */
-  @container lesson-block (max-width: 4.95rem) {
+  .teacher-calendar-lesson--short:has(.teacher-lesson-no-show) .teacher-lesson-clock { display: none; }
+  .teacher-calendar-lesson--short .teacher-lesson-no-show { white-space: nowrap; }
+  @container lesson-block (max-width: 5.95rem) {
+    .teacher-calendar-lesson--short:has(+ .teacher-lesson-meet) .teacher-lesson-until { display: none; }
+  }
+  @container lesson-block (max-width: 5.4rem) {
     .teacher-lesson-until { display: none; }
+  }
+  @container lesson-block (max-width: 4.95rem) {
     .teacher-calendar-lesson:not(.teacher-calendar-lesson--short) :is(.teacher-lesson-added, .teacher-lesson-no-show) {
       left: 5px;
       padding-inline: 0.25rem;
@@ -729,6 +744,7 @@
   margin-top: 0.6rem;
 }
 .teacher-save-state {
+  margin: 0;
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
@@ -743,7 +759,9 @@
   color: var(--blue);
 }
 .teacher-save-state.is-error {
-  color: var(--coral-action);
+  color: var(--ink);
+  font: 600 0.8rem/1.5 var(--ui);
+  text-align: left;
 }
 .teacher-calendar-key {
   display: flex;
@@ -808,7 +826,7 @@
   justify-self: end;
 }
 .teacher-hours-invalid {
-  margin-top: 0.8rem;
+  margin: 0 0 0.9rem;
 }
 .teacher-form label {
   display: flex;
@@ -951,22 +969,22 @@
     content: none;
   }
 }
-/* At 320 px Until stopped keeps inside its pill, and the long submit label
-   wraps rather than running off both edges. */
+/* At 320 px Until stopped keeps inside its pill. */
 @media (max-width: 360px) {
   .teacher-manual-choice .segmented--four label {
     padding-inline: 0.25rem;
     font-size: 0.7rem;
     letter-spacing: 0.02em;
   }
-  .teacher-lesson-dialog .teacher-manual-submit .button {
-    white-space: normal;
-    line-height: 1.35;
-  }
 }
 .teacher-manual-submit {
   grid-column: 1/-1;
   margin-top: 0.25rem;
+}
+/* Its longest words fold in two before they run off both edges. */
+.teacher-lesson-dialog .teacher-manual-submit .button {
+  white-space: normal;
+  line-height: 1.35;
 }
 .teacher-inline-error,
 .teacher-inline-notice,
@@ -989,6 +1007,8 @@
   color: var(--ink);
   font-weight: 600;
 }
+.teacher-inline-error:has(> .button) { align-items: center; }
+.teacher-inline-error.teacher-inline-error > p { margin: 0; }
 /* Good news keeps its tick beside the words, in the site's blue. */
 .teacher-inline-success {
   flex-wrap: nowrap;
@@ -999,14 +1019,35 @@
 .teacher-inline-success > svg {
   color: var(--blue);
 }
-/* A line she can undo ends on its one action, beside the words. */
-.teacher-inline-success__text {
-  flex: 1;
-  min-width: 0;
-}
 .teacher-inline-success > .teacher-quiet {
   align-self: center;
 }
+/* What just happened stays in the window while she is further down the week,
+   which passes under it: one line, its one action and a cross. */
+.teacher-said {
+  position: sticky;
+  top: calc(0.6rem + env(safe-area-inset-top));
+  z-index: 5;
+  flex-wrap: nowrap;
+  align-items: center;
+  padding: 0.55rem 0.6rem 0.55rem 1rem;
+}
+.teacher-said.teacher-inline-error {
+  background: linear-gradient(rgba(239, 93, 60, 0.1) 0 0), var(--paper);
+}
+.teacher-said.teacher-inline-success {
+  background: linear-gradient(var(--hover-wash) 0 0), var(--paper);
+}
+.teacher-said > svg { margin-top: 0; }
+.teacher-said__text {
+  flex: 1;
+  min-width: 0;
+}
+@media (max-width: 480px) {
+  .teacher-said > svg { display: none; }
+}
+.teacher-said__close { width: 32px; height: 32px; }
+.teacher-said__close::after { inset: -6px; }
 .teacher-inline-notice {
   background: rgba(220, 216, 245, 0.5);
   color: var(--ink);
@@ -1045,7 +1086,7 @@
   place-items: center;
   min-height: 602px;
   border: 1px solid var(--rule);
-  border-radius: 22px 30px 24px 28px / 26px 22px 30px 24px;
+  border-radius: var(--squiggle-field);
   background: var(--paper-light);
 }
 .teacher-panel-loading {
@@ -1344,13 +1385,13 @@
   gap: 1rem;
   container-type: inline-size;
 }
-.teacher-change-form > :is(.teacher-manual-choice, ul, .teacher-dialog-actions) {
+.teacher-change-form > :is(label, .teacher-manual-choice, ul, .teacher-dialog-actions) {
   grid-column: 1/-1;
   margin: 0;
 }
 /* Twice the class: a student's card spans its own sliders across. */
 @container (min-width: 34rem) {
-  .teacher-change-form.teacher-change-form > .teacher-manual-choice {
+  .teacher-change-form.teacher-change-form > :is(label, .teacher-manual-choice) {
     grid-column: auto;
   }
   .teacher-change-form.teacher-change-form > .teacher-week-choice {
@@ -1364,7 +1405,7 @@
    at the right, level with its last line, never on a row of their own
    beneath (11 November 2026, Dan: "there's space on the right so the buttons
    can go there"). Narrower, they follow it as before. */
-@container (min-width: 34rem) {
+@container (min-width: 40rem) {
   .teacher-change-form.teacher-change-form > ul {
     grid-column: 1;
   }
@@ -1455,7 +1496,7 @@
     background-image: var(--hatch-booked);
   }
   .teacher-time-grid {
-    grid-template-columns: 49px minmax(0, 1fr);
+    grid-template-columns: 3.0625rem minmax(0, 1fr);
   }
   .teacher-time-day[data-mobile-active="false"] {
     display: none;
@@ -1475,13 +1516,6 @@
     overflow: auto;
     /* A turning week slides its day sideways without a scrollbar flashing. */
     overflow-x: hidden;
-  }
-  .teacher-timetable--editing .teacher-time-slot > span {
-    opacity: 1;
-    place-items: center start;
-    padding-left: 1rem;
-    font-weight: 400;
-    font-size: 0.74rem;
   }
   .teacher-calendar-lesson {
     padding: 7px 12px;
@@ -1566,7 +1600,7 @@
   .teacher-week-toolbar :is(.teacher-week-mode, .teacher-pager-current) { padding-inline: 0.65rem; }
 }
 /* The smallest phones say the month alone; the dates beneath do the rest. */
-@media (max-width: 384px) {
+@media (max-width: 24rem) {
   .teacher-week-toolbar { column-gap: 0.3rem; }
   .teacher-week-toolbar :is(.teacher-week-mode, .teacher-pager-current) { padding-inline: 0.45rem; }
   .teacher-week-title .teacher-month-label--short > span { display: none; }
@@ -1581,7 +1615,7 @@
 @media (min-width: 601px) and (max-width: 740px) {
   .teacher-workspace { --teacher-slot-height: 44px; }
   .teacher-time-grid,
-  .teacher-week-days { grid-template-columns: 44px var(--teacher-day-cols, repeat(var(--teacher-days, 7), minmax(0, 1fr))); }
+  .teacher-week-days { grid-template-columns: 2.75rem var(--teacher-day-cols, repeat(var(--teacher-days, 7), minmax(0, 1fr))); }
   .teacher-day-cell__band > .teacher-day-switches { display: grid; }
   .teacher-axis-heading { display: grid; }
   .teacher-calendar-lesson { padding: 5px; }
@@ -1704,8 +1738,11 @@
 /* Whose lesson it is at a glance: their own splat, as in the lesson itself. */
 .teacher-next__mark {
   flex: none;
-  width: 52px;
-  height: 52px;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--squiggle-chip);
+  padding: 7px;
+  background: var(--paper-light);
 }
 .teacher-next .teacher-eyebrow {
   display: flex;
@@ -1831,6 +1868,11 @@
     height: 30px;
   }
 }
+/* With larger text the call goes under the lesson rather than squeeze their name. */
+@media (max-width: 19.9rem) {
+  .teacher-next { grid-template-areas: "label" "lesson" "join"; grid-template-columns: minmax(0, 1fr); }
+  .teacher-next__join, .teacher-next__waiting { justify-self: start; }
+}
 
 /* A free time's choice: add a lesson there, or take it off. */
 .teacher-slot-menu {
@@ -1955,7 +1997,7 @@
 }
 
 .teacher-hours-warning:not(:empty) {
-  margin: 0 0 0.8rem;
+  margin: 0.9rem 0 0;
   font: 400 0.8rem/1.5 var(--ui);
 }
 .teacher-hours-warning p { margin: 0; }
@@ -1967,19 +2009,27 @@
 .teacher-lesson-card { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; min-width: 0; padding: 0.65rem 0.75rem 0.65rem 0.9rem; border: 1px solid rgba(239, 93, 60, 0.35); border-radius: var(--squiggle-field); background: var(--paper-light); }
 .teacher-lesson-card__who { display: grid; flex: 1 1 auto; min-width: 0; }
 .teacher-lesson-card__who strong { font: 600 0.88rem/1.35 var(--ui); overflow-wrap: anywhere; }
-.teacher-lesson-card__who span { color: var(--lavender-ink); font-size: 0.75rem; }
+.teacher-lesson-card__who span { color: var(--lavender-ink); font: 400 0.75rem/1.4 var(--ui); }
 /* The times wrap with the date, never between their own ends. */
 .teacher-lesson-card__time { white-space: nowrap; }
 .teacher-lesson-card .button { flex: none; width: auto; padding-inline: 0.95rem; }
 .teacher-hours-clashes-more { margin-top: 0.55rem; }
-/* Under the week, what the Time off month used to show beside it (11
-   November 2026): Clashes, then Coming up, side by side where there is room.
+/* What the Time off month used to show (11 November 2026): Clashes, then
+   Coming up. Under the week they stand side by side where there is room; from
+   1040px they follow her next lesson in the side column, which was empty.
    No card around them: space and their capitals group them. */
 .teacher-ahead { display: grid; gap: 1rem 1.5rem; margin-top: 1rem; }
 @media (min-width: 900px) { .teacher-ahead { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .teacher-ahead { margin-top: 0.4rem; } }
 .teacher-ahead > section { display: grid; align-content: start; gap: 0.45rem; min-width: 0; }
 .teacher-ahead .teacher-eyebrow { margin: 0; }
+/* Side by side, every heading sits on the line of Coming up's button. */
+@media (min-width: 900px) and (max-width: 1039.98px) {
+  .teacher-ahead > section > .teacher-eyebrow { display: flex; align-items: center; min-height: 32px; }
+}
+@media (min-width: 900px) and (max-width: 1039.98px) and (pointer: coarse) {
+  .teacher-ahead > section > .teacher-eyebrow { min-height: 44px; }
+}
 .teacher-ahead .teacher-lesson-cards { grid-template-columns: minmax(0, 1fr); }
 /* A list alone has the whole width, its rows paired where they fit. */
 .teacher-ahead > section:only-child { grid-column: 1 / -1; }
@@ -2047,6 +2097,11 @@
   .teacher-month-heading { flex-wrap: nowrap; }
   .teacher-month-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .teacher-month-label--short { display: inline; white-space: nowrap; }
+  .teacher-month-heading .teacher-pager-current.is-idle { display: none; }
+}
+@media (max-width: 360px) {
+  .teacher-month-heading .teacher-pager { gap: 0.15rem; }
+  .teacher-month-heading .teacher-pager-current { margin: 0; padding-inline: 0.45rem; }
 }
 .teacher-month-heading h3:focus:not(:focus-visible) {
   outline: none;
@@ -2055,7 +2110,7 @@
 .teacher-month-heading h3:focus-visible {
   border-radius: var(--squiggle-chip);
 }
-.teacher-month .teacher-month-heading { gap: 0.35rem 0.75rem; margin-bottom: 0.7rem; }
+.teacher-month .teacher-month-heading { gap: 0.35rem; margin-bottom: 0.7rem; }
 .teacher-month .teacher-month-heading h3 { font-size: 0.9rem; }
 .teacher-month-grid {
   display: grid;
@@ -2164,7 +2219,6 @@
 /* On a phone every tab stays on ONE single row (no 3 + 2 wrapping at 375-390px):
    tighter font, tracking and padding keep all five tabs clear and tap-sized. */
 @media (max-width: 1000px) {
-  .teacher-tabs-scroll { overflow-x: auto; }
   .teacher-tabs { display: flex; width: 100%; min-width: 0; gap: 2px; padding: 3px; }
   .teacher-tabs button {
     flex: 1 1 auto;
@@ -2178,9 +2232,6 @@
 }
 @media (max-width: 480px) {
   .teacher-tools-header { flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; }
-  .teacher-tabs-scroll { flex: 1 1 100%; }
-}
-@media (max-width: 480px) {
   .teacher-month-heading { gap: 0.15rem; }
   .teacher-month-key { column-gap: 0.65rem; }
 }
@@ -2190,7 +2241,7 @@
 .teacher-students__search { flex: 1; min-width: 0; }
 .teacher-students__search input {
   width: 100%;
-  min-height: 44px;
+  min-height: 48px;
   border: 1px solid var(--rule);
   border-radius: var(--squiggle-field, 12px);
   padding: 0 0.75rem;
@@ -2198,27 +2249,10 @@
   font: inherit;
   font-size: 0.86rem;
 }
-/* One small sheet card each: their splat or initial, who they are, where
-   they are in one line, and only the buttons that help. Two across at a
-   laptop's width, so a card's two buttons share their row, and the buttons
-   sit at the foot, level with the card beside it. */
-.teacher-student {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-rows: auto auto 1fr;
-  gap: 0.85rem 0.85rem;
-  align-items: start;
-  border: 1px solid var(--rule);
-  border-radius: var(--squiggle-panel);
-  padding: 1rem 1.1rem;
-  background: var(--sheet);
-}
 .teacher-students__add-short { display: none; }
 @media (max-width: 480px) {
   .teacher-students__add-full { display: none; }
   .teacher-students__add-short { display: inline; }
-  .teacher-students__bar { gap: 0.5rem; }
   .teacher-students__bar .button { padding-inline: 0.8rem; }
 }
 /* One profile for a student, their card and its Add a lesson button, Add a
@@ -2258,7 +2292,7 @@
   min-width: 0;
 }
 .teacher-student__actions .button {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   width: auto;
   padding-inline: .85rem;
 }
@@ -2327,66 +2361,8 @@
 .teacher-profile > h2 {
   margin-right: 2.5rem;
 }
-/* The dialog's gap spaces its parts; the free time stays close under its
-   title. */
-.teacher-profile__when {
-  margin: -0.5rem 0 0;
-  font: 700 0.95rem/1.35 var(--ui);
-}
 .teacher-profile__facts {
   margin: 0;
-}
-.teacher-profile__pick {
-  display: grid;
-  gap: 0.6rem;
-}
-.teacher-profile__pick .teacher-eyebrow {
-  margin: 0;
-}
-.teacher-profile__choices {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
-  gap: 0.5rem;
-  max-height: 18rem;
-  overflow: auto;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.teacher-profile__choices button {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  width: 100%;
-  min-height: 52px;
-  border: 1px solid var(--rule);
-  border-radius: var(--squiggle-field);
-  padding: 0.45rem 0.7rem;
-  background: var(--paper-light);
-  color: var(--ink);
-  font: 600 0.85rem/1.3 var(--ui);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color var(--motion-surface) var(--motion-ease), background var(--motion-surface) var(--motion-ease);
-}
-/* A touch never leaves a hover behind; the keyboard's focus always shows. */
-@media (hover: hover) {
-  .teacher-profile__choices button:hover {
-    border-color: var(--blue);
-    background: var(--lavender-soft);
-  }
-}
-.teacher-profile__choices button:focus-visible {
-  border-color: var(--blue);
-  background: var(--lavender-soft);
-}
-.teacher-profile__choices .account-avatar {
-  width: 34px;
-  height: 34px;
-  flex: none;
-}
-.teacher-profile__new {
-  justify-self: start;
 }
 /* Their details, whether adding a student or bringing them out with Edit
    details: labelled fields two to a row where the dialog is wide, one column
@@ -2535,7 +2511,7 @@
 .teacher-expression__draft + .expression-card .expression-card__title { padding-right: 3.75rem; }
 .teacher-expression__order { display: flex; }
 .teacher-expression__order .teacher-icon-button { width: 34px; height: 34px; }
-.teacher-expression__order .teacher-icon-button[hidden] { visibility: hidden; }
+.teacher-expression__order .teacher-icon-button[hidden] { display: none; }
 .teacher-expression > .expression-card > .expression-card__extras { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding-left: 0; }
 .teacher-expression .expression-card__tags { margin: 0; }
 .expression-card__actions { display: flex; align-items: center; gap: 0.4rem; margin-left: auto; }
@@ -2551,6 +2527,7 @@
 .expression-form__more { margin-top: 0.4rem; padding-left: 1.75rem; font-size: 0.85rem; }
 .expression-form__more > div { display: grid; gap: 0.8rem; padding-block: 0.8rem 0.4rem; }
 .teacher-expression__editor > .teacher-inline-error { margin: 0.5rem 0 0; }
+:is(.teacher-expression, .teacher-translation) > .teacher-inline-error { margin: 0.75rem 0 0; }
 .teacher-expression__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; margin-top: 0.6rem; }
 .teacher-expression__foot > .teacher-quiet { margin-right: auto; }
 /* A question keeps its button and cross on its line; its words wrap instead. */
@@ -2564,7 +2541,7 @@
   .teacher-expression :is(.expression-card__fact, .expression-card__examples) { display: grid; grid-template-columns: 10.25rem minmax(0, 1fr); column-gap: 1rem; align-items: start; --lead: 0.22rem; }
   .teacher-expression .expression-card__examples { --lead: 0.24rem; margin-top: 0.55rem; }
   .teacher-expression .expression-card__label { padding-top: var(--lead); }
-  .teacher-expression .expression-card__label::before { top: calc(0.02rem + var(--lead)); }
+  .teacher-expression :is(.expression-card__fact, .expression-card__examples)::before { top: calc(0.02rem + var(--lead)); }
   .teacher-expression dd, .teacher-expression .expression-card__examples ul { margin: 0; }
   .teacher-expression .expression-card__extras { margin-top: 0.4rem; padding-left: 13rem; }
   .teacher-expression > .teacher-expression__editor > .expression-card__extras { grid-template-columns: 10.25rem minmax(0, 1fr); margin-top: 0.55rem; }
@@ -2690,6 +2667,7 @@
   /* The date answers upwards and the name down, so neither takes the other's. */
   .teacher-receipts__table td:first-child .teacher-receipts__student-link::after { inset: -16px 0 -2px; }
   .teacher-receipts__table td[data-label="Student"] .teacher-receipts__student-link::after { inset: -2px 0 -9px; }
+  .teacher-receipts__table td[data-label="NIF"] .teacher-receipts__student-link::after { inset: 0 0 -18px; }
   .teacher-receipts__table td[data-label="Amount"] {
     grid-column: 2;
     grid-row: 1;
@@ -2818,13 +2796,12 @@
   .teacher-setup__action { grid-column: 2; grid-row: 1; }
 }
 @container student-card (max-width: 30rem) {
-  .teacher-setup__profile { gap: 0.45rem; }
   .teacher-setup__action { gap: 0.35rem; }
 }
 
 /* Add a lesson: choose its day and a free time in the same form. */
 .teacher-lesson-picker { grid-column: 1 / -1; container-type: inline-size; }
-.teacher-lesson-picker__layout { display: grid; gap: 1rem; align-items: start; }
+.teacher-lesson-picker__layout { display: grid; gap: 1rem; align-items: start; grid-template-columns: minmax(0, 1fr); }
 /* A cream day has times free in her hours, as on a student's calendar; the
    rest lie flat and can still be pressed, since she can add a lesson at any
    time (10 November 2026, Dan: no dot). Until the times are known every day
@@ -2844,6 +2821,7 @@
 .teacher-lesson-picker .teacher-month-day.is-past:not([aria-pressed="true"]) { background: transparent; color: var(--lavender-ink); }
 @container (min-width: 34rem) {
   .teacher-lesson-picker__layout { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); gap: 1.5rem; }
+  .teacher-lesson-picker__times h4 { display: flex; align-items: center; min-height: 44px; }
 }
 
 /* A student's labels, their weekly tag and any notices of theirs. */
@@ -2874,9 +2852,6 @@
 .teacher-student__checks i > svg { transform: rotate(12deg); }
 .teacher-student__checks .is-done { color: var(--ink); }
 .teacher-student__checks .is-done i { border-color: var(--blue); background: var(--blue); color: var(--paper-light); }
-/* What is still open is the one figure in coral, as a charge is elsewhere. */
-.teacher-student__checks .is-owed { color: var(--coral-action); font-weight: 700; }
-.teacher-student__checks .is-owed i { border-color: currentColor; }
 /* A student's dashboard (9 November 2026, Dan: "a simple dashboard for all
    things for that student … no repeated information"): their details, price,
    what every lesson shares and her plan as raised rows, each its capitals
@@ -2933,7 +2908,6 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
 .teacher-fact__value { display: grid; justify-items: start; gap: 0.05rem; grid-area: value; min-width: 0; font-size: .89rem; line-height: 1.5; overflow-wrap: anywhere; }
 .teacher-fact__action { grid-area: action; }
 .teacher-fact__empty { color: var(--lavender-ink); }
-.teacher-fact__dabs.booking-payment-facts { display: flex; flex-wrap: wrap; gap: 0.2rem 0.85rem; margin: 0.15rem 0 0; font-size: 0.78rem; }
 /* Details open where they read (10 November 2026, Dan): each value a
    field with its name at its left, then the tick and cross at the end. */
 .teacher-details-edit { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.4rem 0.75rem; justify-self: stretch; width: 100%; min-width: 0; margin-block: 0.3rem 0.15rem; }
@@ -3059,6 +3033,10 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
   .teacher-lesson-row { grid-template-columns: minmax(14.5rem, auto) minmax(0, 1fr) auto auto; grid-template-areas: "what facts side money"; }
   .teacher-lesson-row__facts, .teacher-lesson-row__foot > :is(.tick, .teacher-quiet, .teacher-lesson-row__actions) { margin-top: 0; }
 }
+/* Its four buttons want a row of their own a while longer than a lesson's do. */
+@container lessons (min-width: 40rem) and (max-width: 49.99rem) {
+  .teacher-history-run:has(> .teacher-lesson-row__line > .teacher-lesson-row__side > :nth-child(2)) { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "what what what" "facts facts facts" "side side side"; row-gap: 0.35rem; }
+}
 .teacher-lesson-row__what { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; min-width: 0; font-size: 0.8rem; }
 /* The day and time press the whole lesson (9 November 2026, Dan): the button
    stretches over the tile, following its organic edge, and the tile takes the
@@ -3126,15 +3104,16 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
   .teacher-lesson-dialog--inline .meeting-link--compact { min-height: 44px; }
   .teacher-lesson-dialog--inline .meeting-link--compact::after { inset: 0; }
 }
-.teacher-lesson-dialog--inline > .teacher-lesson-facts { margin: 0; }
 /* Paid, no-show and Create payment link join the toolbar: the record group
    sizes to its contents, the initial payment trigger is a plain flex item, and
    the expanded payment block takes the full width beneath the buttons. */
 .teacher-lesson-dialog--inline .teacher-dialog-actions > .teacher-card-link--trigger { display: contents; }
+.teacher-card-link--trigger > .teacher-inline-error { flex: 1 1 100%; order: -1; }
+.teacher-lesson-dialog--inline .teacher-card-link--trigger > .teacher-inline-error { order: 1; }
 .teacher-lesson-dialog--inline .teacher-lesson-inline__head .teacher-dialog-actions > .teacher-card-link:not(.teacher-card-link--trigger) { order: 1; flex: 1 1 100%; padding-top: 0; border-top: 0; }
 .teacher-lesson-row__side { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.25rem 0.4rem; }
 .teacher-lesson-row > :is(.teacher-notes__text, .teacher-history-lesson__note, .teacher-inline-error, .teacher-homework) { position: relative; z-index: 1; }
-.teacher-lesson-row > .teacher-inline-error { margin: 0; }
+.teacher-lesson-row > .teacher-inline-error { margin: 0.5rem 0 0; }
 .teacher-lesson-row > :is(.teacher-history-lesson__note, .teacher-notes__text) { margin: 0.15rem 0 0; }
 .teacher-lesson-row .teacher-homework { margin-top: 0.5rem; }
 .teacher-history-earlier.teacher-quiet { justify-self: start; }
@@ -3177,6 +3156,7 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
 /* Inline, so on a narrow row its time drops beneath and Show weeks still fits beside it. */
 .teacher-history-run__when { display: inline-block; font: 700 0.8rem/1.4 var(--ui); }
 .teacher-history-run__when .teacher-history-lesson__time { font-weight: 400; white-space: nowrap; }
+.teacher-history-run__when .teacher-history-status { white-space: nowrap; }
 .teacher-history-run__mark { display: inline-block; margin-right: 0.35rem; color: var(--blue); vertical-align: -0.15em; }
 .teacher-history-run__span { color: var(--lavender-ink); font: 400 0.74rem/1.4 var(--ui); }
 .teacher-history-run__span > span { white-space: nowrap; }
@@ -3277,9 +3257,14 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
   font: 400 0.88rem/1.5 var(--ui);
 }
 .teacher-stretch-clashes .teacher-hours-warning__lead { margin: 0 !important; }
-.teacher-stretch-clashes strong { color: var(--ink); font-weight: 600; }
+.teacher-stretch-clashes strong { color: var(--ink); font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
 .teacher-stretch-clashes .teacher-dialog-actions { flex-wrap: nowrap; align-items: center; }
 .teacher-stretch-clashes .teacher-dialog-actions > .button { padding-inline: 0.75rem; }
+.teacher-stretch-clashes .teacher-dialog-actions > :not(.button) { flex: none; }
+@media (max-width: 360px) {
+  .teacher-stretch-clashes .teacher-dialog-actions { gap: 0.35rem; }
+  .teacher-stretch-clashes .teacher-dialog-actions > .button { padding-inline: 0.3rem; }
+}
 .teacher-stretch-status {
   margin: 0;
 }
@@ -3300,10 +3285,12 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
   border-radius: var(--squiggle-field);
   padding: 0.55rem 0.6rem 0.55rem 0.85rem;
   background: var(--raised);
+  flex-wrap: wrap;
 }
+.teacher-stretch-row > .teacher-inline-error { flex: 1 1 100%; margin: 0; }
 .teacher-stretch-row__go {
   display: grid;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   min-height: 44px;
   align-content: center;
@@ -3324,7 +3311,7 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
 }
 .teacher-waitlist-row__info {
   display: grid;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
 }
 .teacher-waitlist-row__info strong {
@@ -3421,7 +3408,7 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
 .teacher-settings__toggle .teacher-day-toggle__track::after { width: 18px; height: 18px; }
 .teacher-settings__toggle > [aria-checked="true"] .teacher-day-toggle__track::after { transform: translateX(16px); }
 @media (hover: hover) {
-  .teacher-settings__toggle:has(.teacher-day-toggle:hover:not(:disabled)) { background-image: linear-gradient(var(--hover-wash), var(--hover-wash)); }
+  .teacher-settings__toggle:has(.teacher-day-toggle:hover:not(:disabled)) { background-color: var(--lavender-soft); }
   .teacher-settings__toggle > .teacher-day-toggle:hover:not(:disabled) { background: none; }
 }
 .teacher-settings__unit { color: var(--ink); font: 600 1rem/1.4 var(--ui); }
@@ -3497,31 +3484,16 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
 }
 /* Its name over its words, wherever the lesson is open, so a note has the width. */
 .teacher-lesson-dialog .teacher-private-note .my-lessons__fact {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.25rem 0.5rem;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
   border: 0;
   border-radius: var(--squiggle-field);
   margin: 0 -0.6rem;
   padding: 0.3rem 0.6rem;
   background: transparent;
 }
-.teacher-lesson-dialog .teacher-private-note .my-lessons__fact-label {
-  grid-column: 1;
-}
-.teacher-lesson-dialog .teacher-private-note .my-lessons__fact-value,
-.teacher-lesson-dialog .teacher-private-note .teacher-private-note__preview {
-  grid-column: 1;
-}
-.teacher-lesson-dialog .teacher-private-note .teacher-pencil {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  align-self: center;
-}
-.teacher-lesson-dialog .teacher-private-note .teacher-private-note__form {
-  grid-column: 1 / -1;
-}
+/* Room for the pencil at its end. */
+.teacher-private-note .teacher-edit { padding-right: 1.6rem; }
 .teacher-private-note .my-lessons__fact-label {
   display: inline-flex;
   align-items: center;
@@ -3542,10 +3514,12 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
 .teacher-private-note__form {
   display: grid;
   gap: 0.55rem;
+  grid-template-columns: minmax(0, 1fr);
 }
 .teacher-snippets-picker {
   display: grid;
   gap: 0.4rem;
+  grid-template-columns: minmax(0, 1fr);
 }
 .teacher-snippets-picker__chips {
   display: flex;
@@ -3557,15 +3531,22 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
   display: inline-flex;
   align-items: center;
   gap: 0.1rem;
+  max-width: 100%;
   border-radius: var(--squiggle-chip);
   background: var(--lavender-soft);
 }
 .teacher-snippet-chip > .teacher-quiet {
+  flex: 0 1 auto;
+  min-width: 0;
   background: transparent;
+  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: normal;
 }
 .teacher-snippet-chip__del {
   position: relative;
   display: inline-grid;
+  flex: none;
   place-items: center;
   width: 28px;
   height: 28px;
@@ -3634,18 +3615,28 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
 .teacher-week-rail .teacher-needs-you {
   margin: 0;
 }
-.teacher-rail-empty {
-  display: none;
-}
+/* One after the other round the week, until there is a column for both. */
+.teacher-week-side { display: contents; }
+.teacher-week-side > .teacher-ahead { margin-top: 0; }
 @media (min-width: 1040px) {
   .teacher-week-layout {
     grid-template-columns: minmax(0, 1fr) 21.5rem;
   }
-  .teacher-week-rail {
-    order: 0;
+  .teacher-week-side {
     position: sticky;
     top: 1rem;
+    display: grid;
+    align-content: start;
+    gap: 1.25rem;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
   }
+  /* While she paints days off, the month and its button are taller than the window. */
+  .teacher-week-side:has(.teacher-stretch-form) { position: static; }
+  .teacher-week-side > .teacher-ahead { grid-template-columns: minmax(0, 1fr); }
+  .teacher-week-rail { order: 0; }
+  .teacher-week-rail:empty { display: none; }
+  .teacher-said ~ .teacher-tools-panel .teacher-week-side { top: 5rem; }
   .teacher-week-rail .teacher-next {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -3658,22 +3649,6 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
   .teacher-week-rail .teacher-next__join { justify-content: center; }
   .teacher-week-rail .teacher-lesson-cards {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .teacher-rail-empty {
-    display: grid;
-    gap: 0.35rem;
-    border: 1px solid var(--rule);
-    border-radius: var(--squiggle-panel);
-    padding: 1rem 1.1rem;
-    background: var(--sheet);
-  }
-  .teacher-rail-empty .teacher-eyebrow {
-    margin: 0;
-  }
-  .teacher-rail-empty p:not(.teacher-eyebrow) {
-    margin: 0;
-    color: var(--lavender-ink);
-    font: 400 0.82rem/1.5 var(--ui);
   }
 }
 
@@ -3709,6 +3684,11 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
   grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
 }
+/* "December 2026" and its arrows are wider than the panel: the month is short
+   there, as on a phone, so the arrows keep their place from month to month. */
+.teacher-lesson-dialog--panel .teacher-month-heading { flex-wrap: nowrap; }
+.teacher-lesson-dialog--panel .teacher-month-label { display: none; }
+.teacher-lesson-dialog--panel .teacher-month-label--short { display: inline; }
 
 /* Clickable student name in lesson inspector, Next lesson, and clash cards. */
 .teacher-student-jump {
@@ -3808,6 +3788,33 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
   display: flex;
   justify-content: flex-end;
   margin-top: 0.5rem;
+}
+/* A save that failed, or one she can still undo, is said in the window, not
+   under the whole week. The cells behind the words can still be pressed. */
+.teacher-grid-footnote:has(.is-error, .teacher-hours-undo) { display: contents; }
+.teacher-grid-footnote:has(.is-error, .teacher-hours-undo) > .teacher-calendar-key { margin-top: 0.6rem; }
+.teacher-save-strip:has(.is-error, .teacher-hours-undo) {
+  position: sticky;
+  bottom: 1rem;
+  z-index: 5;
+  display: flex;
+  flex-wrap: nowrap;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.55rem 0.6rem 0.55rem 1rem;
+  margin-top: 0.6rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--squiggle-field);
+  background: var(--paper-light);
+  pointer-events: none;
+}
+.teacher-save-strip:has(.is-error) {
+  border: 1.5px solid var(--coral);
+  background: linear-gradient(rgba(239, 93, 60, 0.1) 0 0), var(--paper);
+}
+.teacher-save-strip .teacher-quiet { pointer-events: auto; }
+@media (max-width: 820px) {
+  .teacher-save-strip:has(.is-error, .teacher-hours-undo) { bottom: calc(5rem + env(safe-area-inset-bottom)); }
 }
 
 /* Selected & drag-to-move states on desktop Timetable lessons. */
@@ -4059,16 +4066,15 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
     justify-content: space-between;
     gap: .45rem;
     min-height: 44px;
-    padding: .45rem .8rem;
-    background: var(--blue-deep);
-    color: var(--paper-light);
-    border: 0;
-    border-radius: var(--squiggle-button);
-    font: 600 .82rem/1.25 var(--ui);
+    padding: .45rem .8rem .45rem .95rem;
+    background: var(--raised);
+    color: var(--ink);
+    border: 1px solid var(--rule);
+    border-radius: var(--squiggle-field);
+    font: 600 .88rem/1.3 var(--ui);
     text-align: left;
     cursor: pointer;
   }
-  .teacher-students__filter:is(:hover, :focus-visible) { background: var(--blue-hover); }
   .teacher-students__filter svg { flex: none; }
   .teacher-students__filter[aria-expanded=true] svg { rotate: 180deg; }
   .teacher-filter-chips { display: none; grid-column: 1 / -1; grid-row: 2; }
@@ -4095,6 +4101,10 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
   overscroll-behavior: contain;
   min-width: 0;
   padding-right: 0.2rem;
+}
+.teacher-said ~ .teacher-tools-panel .teacher-students-master {
+  top: 5rem;
+  max-height: calc(100vh - 6rem);
 }
 .teacher-students-master__list {
   display: grid;
@@ -4163,8 +4173,10 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
   color: var(--lavender-ink);
   font-size: 0.9rem;
 }
-/* What waits on her, in words, where the rest say what they have been taught. */
-.teacher-master-row__meta.needs-attention { font-weight: 600; color: var(--coral-pressed); }
+/* What waits on her, in ink, where the rest say what they have been taught;
+   red only for money that hasn't come in. */
+.teacher-master-row__meta.needs-attention { color: var(--ink); font-weight: 600; }
+.teacher-master-row__meta.is-owed { color: var(--coral-pressed); }
 .teacher-master-row__weekly { flex: none; color: var(--lavender-ink); font: 600 0.7rem/1.3 var(--ui); }
 @media (max-width: 959px) {
   .teacher-students-master__list { gap: 0; }
@@ -4242,6 +4254,7 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
 .teacher-more, .teacher-tabs button svg, .teacher-tab-today-label, .teacher-agenda { display: none; }
 .profile-tools { display: flex; align-items: center; justify-content: space-between; gap: .55rem; }
 .profile-tools .button { width: auto; }
+.profile-head .profile-tools { flex-wrap: wrap; }
 .profile-line, .profile-balance summary { list-style: none; }
 .profile-line::-webkit-details-marker, .profile-balance summary::-webkit-details-marker { display: none; }
 .profile-line {
@@ -4268,6 +4281,7 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
 .profile-next { border-block: 1px solid var(--rule-soft); }
 .profile-next > span:first-child {
   display: grid;
+  flex: none;
   min-width: 46px;
   padding: .35rem;
   background: var(--paper-light);
@@ -4354,6 +4368,7 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
 .teacher-students__open .teacher-setup__profile > :first-child { width: 50px; height: 50px; flex: none; }
 .teacher-students__open .teacher-setup__identity strong {
   font: 400 clamp(1.75rem, 2.45vw, 2.65rem)/1.45 var(--display);
+  overflow-wrap: anywhere;
 }
 .teacher-students__open .teacher-student__taught { font-size: .84rem; }
 .teacher-students__open .teacher-student__checks { font-size: .82rem; }
@@ -4420,7 +4435,7 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
     min-height: 67px;
     padding: .38rem 0;
     color: var(--lavender-ink);
-    font: 600 .74rem/1.2 var(--body);
+    font: 600 min(.74rem, 4.7vw)/1.2 var(--body);
     letter-spacing: 0;
     text-transform: none;
     border: 0;

@@ -227,7 +227,7 @@ export function MonthlyReceiptModal({
                 {statement.totals.refundedCents > 0 ? (
                   <div className="monthly-receipt__total-row">
                     <span>Refunds</span>
-                    <span>-{formatMoneyCents(statement.totals.refundedCents)}</span>
+                    <span>−{formatMoneyCents(statement.totals.refundedCents)}</span>
                   </div>
                 ) : null}
                 <div className="monthly-receipt__total-row is-net">
