@@ -1,11 +1,12 @@
 import { chromium } from "playwright";
 
 const base = (process.env.QA_BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+// Her headings, questions and prices are hers to change, so none is spelled out here.
 const routes = [
-  { id: "home", path: "/", heading: "Olá, sou" },
-  { id: "approach", path: "/approach", heading: "No class." },
-  { id: "lessons", path: "/lessons", heading: "Lessons and prices" },
-  { id: "faq", path: "/faq", heading: "Questions" },
+  { id: "home", path: "/" },
+  { id: "approach", path: "/approach" },
+  { id: "lessons", path: "/lessons" },
+  { id: "faq", path: "/faq" },
   // A visitor without an account is here to book; a student sees Your Lessons.
   { id: "booking", path: "/book", heading: "Book a Lesson" }
 ];
@@ -94,7 +95,7 @@ if (!(await localMotionPage.getByRole("radio", { name: "Trial", exact: true }).i
   throw new Error("A first booking should start from the trial lesson.");
 }
 await localMotionSingle.check();
-await localMotionPage.getByRole("radio", { name: "60-minute lesson · €25", exact: true }).waitFor({ state: "attached" });
+await localMotionPage.getByRole("radio", { name: /^60-minute lesson · €\d/ }).waitFor({ state: "attached" });
 await localMotionPage.locator(`#lesson-calendar [data-date-key="${localMotionDate}"]`).click();
 await localMotionPage.locator("#lesson-calendar .slot-grid button").first().click();
 await localMotionPage.locator(".booking-selection-stack").waitFor({ state: "visible" });
@@ -271,7 +272,8 @@ for (const route of routes) {
     await page.evaluate(() => document.fonts.ready);
 
     const heading = (await page.locator("h1").first().innerText()).replace(/\s+/g, " ").trim();
-    assertIncludes(heading, route.heading, `${route.id} heading`);
+    if (!heading) throw new Error(`${route.id} has an empty heading.`);
+    if (route.heading) assertIncludes(heading, route.heading, `${route.id} heading`);
 
     const headingCount = await page.locator("h1").count();
     if (headingCount !== 1) {
@@ -427,9 +429,10 @@ await page.setViewportSize({ width: 1440, height: 1000 });
 await page.goto(`${base}/faq`, { waitUntil: "domcontentloaded" });
 await page.locator('.faq-index[data-ready="true"]').waitFor();
 const search = page.getByRole("searchbox", { name: "Search all questions" });
-for (const [term, answer] of [["where in porto", "Cedofeita"], ["cost", "€"], ["nervous", "English"]]) {
-  await search.fill(term);
-  await page.locator(".faq-row[open] .faq-row__answer").filter({ hasText: answer }).first().waitFor();
+const questions = (await page.locator(".faq-row summary").allTextContents()).map((question) => question.trim());
+for (const question of [questions[0], questions.at(-1)]) {
+  await search.fill(question);
+  await page.locator(".faq-row[open]").filter({ has: page.locator("summary", { hasText: question }) }).first().waitFor();
 }
 await search.clear();
 const firstFaq = page.locator(".faq-row").first();
