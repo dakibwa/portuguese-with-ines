@@ -93,7 +93,7 @@ jobs:
 
       - name: Checkout
         if: vars.DEPLOY_WORKER == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
 
@@ -114,7 +114,7 @@ jobs:
 
       - name: Setup Node
         if: vars.DEPLOY_WORKER == 'true' && steps.worker_diff.outputs.changed == 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
 
@@ -127,7 +127,7 @@ jobs:
       - name: Restore installed dependencies
         if: vars.DEPLOY_WORKER == 'true' && steps.worker_diff.outputs.changed == 'true'
         id: modules
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules
           key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'scripts/harden-braces.mjs') }}
@@ -142,7 +142,7 @@ jobs:
 
       - name: Deploy the booking Worker
         if: vars.DEPLOY_WORKER == 'true' && steps.worker_diff.outputs.changed == 'true'
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -155,16 +155,16 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
 
       - name: Restore installed dependencies
         id: modules
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules
           key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'scripts/harden-braces.mjs') }}
@@ -174,7 +174,7 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Cache ESLint and TypeScript incremental build
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             .next/cache/eslint
@@ -198,13 +198,13 @@ jobs:
       modules_key: ${{ steps.key.outputs.modules }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           sparse-checkout-cone-mode: false
           sparse-checkout: ${{ env.SITE_CHECKOUT }}
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
 
@@ -218,7 +218,7 @@ jobs:
       - name: Restore the exact export that passed every journey
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         id: proved
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: out
           key: ${{ steps.key.outputs.name }}
@@ -226,7 +226,7 @@ jobs:
       - name: Restore installed dependencies
         if: steps.proved.outputs.cache-hit != 'true'
         id: modules
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules
           key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'scripts/harden-braces.mjs') }}
@@ -237,7 +237,7 @@ jobs:
 
       - name: Cache Next.js build
         if: steps.proved.outputs.cache-hit != 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .next/cache
           key: next-build-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'next.config.ts') }}-${{ github.sha }}
@@ -252,7 +252,7 @@ jobs:
       # Hidden files are kept, so anything in public/ whose name starts with a
       # dot is deployed as well.
       - name: Upload build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: site
           path: out
@@ -290,19 +290,19 @@ jobs:
           - "qa-selection-calendar-recovery | qa-request-recovery qa-expression-translations"
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           sparse-checkout-cone-mode: false
           sparse-checkout: ${{ env.SITE_CHECKOUT }}
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
 
       - name: Restore installed dependencies
         id: modules
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules
           key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'scripts/harden-braces.mjs') }}
@@ -314,7 +314,7 @@ jobs:
       # Kept between releases, so cache hits skip the Playwright install completely.
       - name: Cache the Playwright browser
         id: playwright
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
@@ -329,7 +329,7 @@ jobs:
         run: npx playwright install chromium
 
       - name: Download build
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: site
           path: out
@@ -407,13 +407,13 @@ jobs:
     needs: [worker, build]
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           sparse-checkout-cone-mode: false
           sparse-checkout: ${{ env.SITE_CHECKOUT }}
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
 
@@ -422,7 +422,7 @@ jobs:
 
       - name: Restore installed dependencies
         id: modules
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules
           key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'scripts/harden-braces.mjs') }}
@@ -433,7 +433,7 @@ jobs:
 
       - name: Cache the Playwright browser
         id: playwright
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
@@ -443,7 +443,7 @@ jobs:
         run: npx playwright install chromium
 
       - name: Download build
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: site
           path: out
@@ -497,19 +497,19 @@ jobs:
           fi
 
       - name: Download build
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: site
           path: out
 
       - name: Restore Wrangler from dependency cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules
           key: ${{ needs.build.outputs.modules_key }}
 
       - name: Deploy to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -517,7 +517,7 @@ jobs:
 
       - name: Keep the released export for identical fixture journeys
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.outputs.proved != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: out
           key: ${{ needs.build.outputs.site_key }}

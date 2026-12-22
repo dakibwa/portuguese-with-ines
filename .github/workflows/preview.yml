@@ -35,17 +35,17 @@ jobs:
       NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${{ vars.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}
       NEXT_PUBLIC_SAME_DAY_RESCHEDULE_FEE_CENTS: ${{ vars.NEXT_PUBLIC_SAME_DAY_RESCHEDULE_FEE_CENTS || '500' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
       - run: npm run check:bloat
       - run: npm run check:design
       - name: Restore installed dependencies
         id: modules
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules
           key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'scripts/harden-braces.mjs') }}
@@ -53,7 +53,7 @@ jobs:
         if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund
       - name: Cache Next.js build
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .next/cache
           key: next-preview-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'next.config.ts') }}-${{ github.sha }}
@@ -61,7 +61,7 @@ jobs:
             next-preview-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'next.config.ts') }}-
       # Build only. No Worker deployment, release probes or D1 commands.
       - run: npm run build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: preview-site
           path: out
@@ -79,7 +79,7 @@ jobs:
     steps:
       # Deliberately no checkout: deploy only the static export, with no access
       # to repository Worker configuration, functions or migration scripts.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: preview-site
           path: out
@@ -99,14 +99,14 @@ jobs:
           JS
       - name: Deploy static preview to Cloudflare Pages
         id: deploy
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: '4.160.0'
           command: pages deploy out --project-name=portuguese-with-ines --branch=${{ steps.branch.outputs.name }}
       - name: Post or update the preview link
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         env:
           PREVIEW_URL: ${{ steps.deploy.outputs.deployment-url }}
         with:
