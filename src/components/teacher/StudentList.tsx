@@ -8,6 +8,7 @@ import { NeedsYou } from "@/components/teacher/NeedsYou";
 import { StudentSetupRow, type StudentRowSelection } from "@/components/teacher/StudentSetupRow";
 import type { AdminStudent } from "@/lib/admin-api";
 import { formatMoneyCents, formatShortDay } from "@/lib/booking-api";
+import { mayOpenStudent } from "@/lib/leave-guard";
 import { defaultStudentMark } from "@/lib/student-marks";
 import { taughtGlanceLabel, type StudentWorkspaceRow, type studentWorkspace } from "@/lib/teacher-calendar";
 
@@ -186,7 +187,7 @@ export function StudentList({
     onWaive,
     waivingId,
     onStudent: (student: AdminStudent, panel: "lessons" | "history" = "lessons", lessonId?: string) => {
-      if (!busyStudent) {
+      if (!busyStudent && mayOpenStudent(student.id, panel === "history")) {
         explicitlyClosed.current = false;
         setExpanded({ studentId: student.id, panel, lessonToOpen: lessonId ? { id: lessonId } : undefined });
       }
@@ -290,9 +291,9 @@ export function StudentList({
               aria-describedby={`student-glance-${student.id}${weekly ? ` student-weekly-${student.id}` : ""}`}
               aria-current={isSelected ? "true" : undefined}
               className="teacher-master-row__button"
-              data-homework-exit
               disabled={Boolean(busyStudent)}
               onClick={() => {
+                if (!mayOpenStudent(student.id, true)) return;
                 explicitlyClosed.current = false;
                 setExpanded({ studentId: student.id, panel: "history" });
               }}
@@ -324,7 +325,6 @@ export function StudentList({
             <label className="teacher-students__search">
               <span className="visually-hidden">Find a student</span>
               <input
-                data-homework-exit
                 disabled={Boolean(busyStudent)}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Find a student"

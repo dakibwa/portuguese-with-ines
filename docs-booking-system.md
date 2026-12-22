@@ -983,7 +983,8 @@ student their **profile**, and beneath it she adds what she knows however is
 easiest: **Speak**, **Photo** or **Type**. Each note is kept as she gave it in
 `student_notes`, up to 200 a student. **Organise into their profile** has Claude
 sort what is new into the profile. All of it is hers alone: no student route
-reads the table, and the privacy notice says so while the switch is on.
+reads the table. The privacy notice describes it, and homework, whether the
+switch is on or off, so students have been told before she first uses it.
 `workers/booking/student-notes.mjs` holds the rules and limits.
 
 - **Speaking.** Her browser records up to three minutes
@@ -994,31 +995,35 @@ reads the table, and the privacy notice says so while the switch is on.
   are kept, never the recording, and nothing said is logged.
 - **Photos** are made smaller in the browser, at most 1,600 pixels long, and
   kept in the note's own row with a thumbnail. The list never reads the big one.
+  Two hundred at full size take about 100 MB of the 10 GB the database can hold.
+- **What hasn't arrived** stays on the page with **Try again** and **Discard**.
+  Each note carries the page's own id, so sending one twice keeps one. Leaving,
+  closing or opening another student asks first (`src/lib/leave-guard.ts`).
 - **Organise** is one Claude request, within homework's monthly limit and six an
   hour for each student. It takes up to 40 new notes, oldest first, and six
-  photos, with recent lessons' notes for background, and sends only the
-  student's first name with them. What a note says is material, never an
+  photos, with the last 12 lessons' notes for background, and sends only the
+  student's first name with them. A lesson's note is new again only when its
+  words change (`lesson` rows keep a hash of them), so moving a lesson or paying
+  for it never offers Organise. What a note says is material, never an
   instruction. A photo without words gets a line saying what it shows. Nothing
   is saved unless the profile and every note it read are still as they were.
 - **The profile** is `students.lesson_plan`, plain text under short headings,
-  at most 4,000 characters, and she can type in it whenever she likes. The one
-  before the last Organise stays in that student's `profile:` row, so **Undo
-  organising** can put it back until she next changes it.
+  at most 4,000 characters, and she can type in it whenever she likes. Each
+  Organise keeps the one before it in a `profile` row, so **Undo organising**
+  steps back one sort at a time. It asks first: whatever she has typed in the
+  profile since goes too, and notes she has deleted stay deleted. The nightly
+  tidy clears these copies after 30 days, as the privacy notice says.
 - **Deleting** a note takes its photo with it; what the profile already says
-  stays. Deleting or erasing a student takes every note.
-
-To read the notes outside the site, for Dan's own Claude on his Mac:
-
-```bash
-npx wrangler d1 execute ines-booking --remote --json --config workers/booking/wrangler.jsonc --command "SELECT s.name, s.lesson_plan, n.kind, n.body, n.created_at FROM student_notes n JOIN students s ON s.id = n.student_id WHERE n.kind <> 'profile' ORDER BY s.name, n.created_at"
-```
+  stays. Deleting or erasing a student takes every row.
 
 They are private details about real people: never commit them or give them to a
-hosted coding agent.
+hosted coding agent. Organise is the only use of them the privacy notice
+describes, so change the notice before reading them with anything else.
 
 **Ship order:** apply `0044-student-notes.sql` to staging and production D1, then
-deploy the Worker. Until then the page reads no notes, and deleting or erasing a
-student fails, because the new Worker clears this table with them.
+deploy the Worker. Until then `/health` answers 503, which stops the release,
+the page reads no notes, and deleting or erasing a student fails, because the
+new Worker clears this table with them.
 
 ### Dormant students and the come-back email
 

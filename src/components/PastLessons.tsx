@@ -169,7 +169,7 @@ export function PastLessons({ bookings, clock, onOpenHomework, onOpenLesson, zon
           </div>
           <div className="past-lesson__line past-lesson__facts">
             <span>{row.length} · {row.location === "porto" ? IN_PERSON : "Online"}</span>
-            {row.homework ? <span className="past-lesson__title" lang={LANGUAGE_CODE}>{row.homework.title}</span> : null}
+            {row.homework ? <span>Homework: <span className="past-lesson__title" lang={LANGUAGE_CODE}>{row.homework.title}</span></span> : null}
             {row.bookAgain ? <button className="teacher-quiet" type="button" onClick={(event) => onOpenLesson(row.bookAgain!, event.currentTarget)}>
               Book again<span className="visually-hidden">: {day(row.at, lessonZone, clock)}</span>
             </button> : null}

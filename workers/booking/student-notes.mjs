@@ -1,3 +1,4 @@
+import { sessionHash as hashOf } from "./auth.mjs";
 import { HomeworkProblem, PLAN_LIMIT, ai, homeworkAiOn, image, object, photo, readPlan, record, stamp, str, studentNotes, text } from "./homework.mjs";
 import { takeRateLimit } from "./rates.mjs";
 import { dateKey } from "./time.mjs";
@@ -20,13 +21,16 @@ export const NOTE_BODY_LIMIT = AUDIO_LIMIT + 1024;
 const NOTES_A_RUN = 40, PHOTOS_A_RUN = 6, LESSONS_A_RUN = 12;
 const SPEECH_MODEL = "@cf/openai/whisper-large-v3-turbo";
 
-const profileId = studentId => `profile:${studentId}`;
+/** What she gave it, apart from the site's own rows: 'profile', the profile before a sort, and 'lesson', what a lesson's notes said at one. */
+const HERS = "kind IN ('voice', 'photo', 'text')";
+const hers = row => row.kind !== "profile" && row.kind !== "lesson";
 const tableMissing = error => /no such table: student_notes/.test(String(error));
-const stale = () => new HomeworkProblem("This changed in another window. Reload it before saving.", 409);
+// The page reads what stands again when it is told this.
+const stale = () => new HomeworkProblem("This had changed somewhere else. Check it, then try again.", 409);
 const authSql = authorization => `(${authorization?.sql ?? "1"})`;
 const authValues = authorization => authorization?.values ?? [];
 
-/** Every note but its photo, newest first. The photo is read only when asked for. */
+/** Every row but its photo, newest first. The photo is read only when asked for. */
 async function noteRows(db, studentId) {
   try {
     return (await db.prepare(`SELECT id, kind, body, created_at, updated_at, organised_at, thumb FROM student_notes
@@ -38,35 +42,42 @@ async function noteRows(db, studentId) {
   }
 }
 async function ownNote(db, studentId, noteId, columns = "id, kind, body, updated_at") {
-  const row = await db.prepare(`SELECT ${columns} FROM student_notes WHERE id = ? AND student_id = ? AND kind <> 'profile'`).bind(noteId, studentId).first();
+  const row = await db.prepare(`SELECT ${columns} FROM student_notes WHERE id = ? AND student_id = ? AND ${HERS}`).bind(noteId, studentId).first();
   if (!row) throw new HomeworkProblem("That note is no longer here.", 404);
   return row;
 }
 
-const lessonText = lesson => [lesson.teacherNote, lesson.notes].filter(Boolean).join("\n");
-/** What the next Organise would take in: unsorted notes, and lesson notes written or changed since the last. */
-function waiting(page, rows) {
-  const since = rows.find(row => row.kind === "profile")?.organised_at ?? "";
+/**
+ * What the next Organise would take in: unsorted notes, and what recent
+ * lessons' notes say that the last ones didn't. Their words are compared, not
+ * when a lesson changed: a payment or a moved lesson is nothing new.
+ */
+async function waiting(page, rows) {
+  const sorted = new Map(rows.filter(row => row.kind === "lesson" && row.organised_at).map(row => [row.id, row.body]));
+  const recent = await Promise.all(page.lessons
+    .map(({ bookingId, lessonAt, teacherNote, notes }) => ({ id: `lesson:${bookingId}`, lessonAt, text: [teacherNote, notes].filter(Boolean).join("\n").slice(0, 3000) }))
+    .filter(lesson => lesson.text).slice(0, LESSONS_A_RUN)
+    .map(async lesson => ({ ...lesson, hash: await hashOf(lesson.text) })));
   return {
-    notes: rows.filter(row => row.kind !== "profile" && !row.organised_at),
-    lessons: page.lessons.filter(lesson => lessonText(lesson) && lesson.changedAt > since),
+    notes: rows.filter(row => hers(row) && !row.organised_at),
+    lessons: recent.filter(lesson => sorted.get(lesson.id) !== lesson.hash),
+    recent,
   };
 }
 
 /** A student's page for her: the profile, each lesson's notes, and everything she has told it. */
 export async function studentRecord(env, studentId) {
   const [page, rows] = await Promise.all([studentNotes(env, studentId), noteRows(env.DB, studentId)]);
-  const before = rows.find(row => row.kind === "profile");
-  const fresh = waiting(page, rows);
+  const fresh = await waiting(page, rows);
   return {
     ...page,
-    notes: rows.filter(row => row.kind !== "profile").map(row => ({
+    notes: rows.filter(hers).map(row => ({
       id: row.id, kind: row.kind, text: row.body, createdAt: row.created_at, updatedAt: row.updated_at,
       organised: Boolean(row.organised_at), ...(row.thumb ? { thumb: row.thumb } : {}),
     })),
     speech: Boolean(env.AI),
     canOrganise: homeworkAiOn(env) && Boolean(fresh.notes.length || fresh.lessons.length),
-    canUndo: Boolean(before) && before.organised_at === page.planUpdatedAt,
+    canUndo: rows.some(row => row.kind === "profile"),
   };
 }
 
@@ -100,10 +111,11 @@ export async function addStudentNote(env, student, body, authorization = null) {
   if (typeof body.id !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(body.id)) throw new HomeworkProblem("Reload the page before adding a note.");
   const [given, ...more] = ["text", "photo", "audio"].filter(key => body[key] !== undefined);
   if (!given || more.length) throw new HomeworkProblem("Add one note at a time.");
-  const sent = await env.DB.prepare("SELECT student_id FROM student_notes WHERE id = ?").bind(body.id).first();
+  const sent = await env.DB.prepare("SELECT student_id, updated_at FROM student_notes WHERE id = ?").bind(body.id).first();
   if (sent) {
     if (sent.student_id !== student.id) throw stale();
-    return studentRecord(env, student.id);
+    // It was saved and only its answer was lost. She may have changed the words before trying again.
+    return given === "text" ? editStudentNote(env, student, body.id, { text: body.text, updatedAt: sent.updated_at }, authorization) : studentRecord(env, student.id);
   }
   let words = "", full = null, thumb = null;
   if (given === "text") words = text(body.text, NOTE_LIMIT, "the note");
@@ -116,12 +128,15 @@ export async function addStudentNote(env, student, body, authorization = null) {
   // Writing speech down takes a while: the student may have been erased since.
   const saved = await env.DB.prepare(`INSERT INTO student_notes (id, student_id, kind, body, created_at, updated_at, thumb, photo)
     SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM students WHERE id = ? AND erased_at IS NULL)
-      AND (SELECT COUNT(*) FROM student_notes WHERE student_id = ? AND kind <> 'profile') < ${NOTES_EACH} AND ${authSql(authorization)}
+      AND (SELECT COUNT(*) FROM student_notes WHERE student_id = ? AND ${HERS}) < ${NOTES_EACH} AND ${authSql(authorization)}
     ON CONFLICT(id) DO NOTHING`)
     .bind(body.id, student.id, given === "audio" ? "voice" : given, words, now, now, thumb, full, student.id, student.id, ...authValues(authorization)).run();
   await authorization?.assert();
-  if (!saved.meta.changes && !await env.DB.prepare("SELECT 1 AS kept FROM student_notes WHERE id = ? AND student_id = ?").bind(body.id, student.id).first()) {
-    throw new HomeworkProblem(`There’s room for ${NOTES_EACH} notes on each student. Delete some old ones first.`, 409);
+  if (!saved.meta.changes) {
+    const there = await env.DB.prepare(`SELECT EXISTS (SELECT 1 FROM student_notes n WHERE n.id = ? AND n.student_id = s.id) AS kept
+      FROM students s WHERE s.id = ? AND s.erased_at IS NULL`).bind(body.id, student.id).first();
+    if (!there) throw new HomeworkProblem("That student couldn’t be found.", 404);
+    if (!there.kept) throw new HomeworkProblem(`There’s room for ${NOTES_EACH} notes on each student. Delete some old ones first.`, 409);
   }
   return studentRecord(env, student.id);
 }
@@ -141,7 +156,7 @@ export async function editStudentNote(env, student, noteId, body, authorization 
 }
 
 export async function deleteStudentNote(env, student, noteId, authorization = null) {
-  await env.DB.prepare(`DELETE FROM student_notes WHERE id = ? AND student_id = ? AND kind <> 'profile' AND ${authSql(authorization)}`)
+  await env.DB.prepare(`DELETE FROM student_notes WHERE id = ? AND student_id = ? AND ${HERS} AND ${authSql(authorization)}`)
     .bind(noteId, student.id, ...authValues(authorization)).run();
   await authorization?.assert();
   return studentRecord(env, student.id);
@@ -176,17 +191,17 @@ const profileSchema = record({
   photos: { type: "array", items: str },
 });
 
-/** One tidy line of Claude’s, or a refusal to save anything it got wrong. */
+/** One tidy line of Claude’s, or a refusal to save anything it got wrong. A verb ending keeps its hyphen (`-ar`); a bullet goes. */
 function line(value, max) {
-  const clean = typeof value === "string" ? value.replace(/[\s\u0000-\u001f]+/gu, " ").replace(/^[-–•*#\s]+/u, "").trim() : null;
+  const clean = typeof value === "string" ? value.replace(/[\s\u0000-\u001f]+/gu, " ").replace(/^ ?(?:[-–•*#]+(?: |$))*/u, "").trim() : null;
   if (clean === null || clean.length > max) throw new HomeworkProblem("The profile couldn’t be read. Nothing has changed. Try again.", 502);
   return clean;
 }
-/** Plain text she can go on editing: a heading, its lines beneath it, then a blank line. */
+/** Plain text she can go on editing: a heading if there is one, its lines beneath it, then a blank line. */
 function profileText(sections) {
   if (!Array.isArray(sections) || !sections.every(section => object(section) && Array.isArray(section.lines))) line(null);
   const plan = sections.map(({ heading, lines }) => [line(heading, 80).replace(/[:.]+$/, ""), ...lines.map(item => line(item, 600)).filter(Boolean)])
-    .filter(([heading, ...lines]) => heading && lines.length).map(parts => parts.join("\n")).join("\n\n");
+    .filter(([, ...lines]) => lines.length).map(parts => parts.filter(Boolean).join("\n")).join("\n\n");
   if (!plan) throw new HomeworkProblem("These notes don’t say enough about them yet.", 422);
   if (plan.length > PLAN_LIMIT) throw new HomeworkProblem("The profile came out too long. Nothing has changed. Try again.", 502);
   return plan;
@@ -195,12 +210,13 @@ function profileText(sections) {
 /**
  * Sorts what is new into the profile. One paid request, and nothing is saved
  * unless the profile and every note it read are still as they were. The profile
- * as it stood is kept beside the notes, so Undo can put it back.
+ * as it stood is kept beside the notes, one for each Organise, so Undo can put
+ * it back.
  */
 export async function organiseStudent(env, student, body, authorization = null) {
   const [page, rows] = await Promise.all([studentNotes(env, student.id), noteRows(env.DB, student.id)]);
   if (page.planUpdatedAt !== (body.updatedAt ?? null)) throw stale();
-  const fresh = waiting(page, rows);
+  const fresh = await waiting(page, rows);
   if (!fresh.notes.length && !fresh.lessons.length) throw new HomeworkProblem("There’s nothing new to organise.", 409);
   const taken = [];
   let photos = 0;
@@ -217,7 +233,7 @@ export async function organiseStudent(env, student, body, authorization = null) 
     { type: "text", text: JSON.stringify({
       student: name, today: day(Date.now()), profile: page.plan, profileLength: page.plan.length,
       newNotes: taken.map(note => ({ date: day(note.created_at), ...(note.kind === "photo" ? { photo: snapped.indexOf(note) + 1 } : { [note.kind === "voice" ? "spoken" : "typed"]: true }), text: note.body })),
-      recentLessons: page.lessons.filter(lessonText).slice(0, LESSONS_A_RUN).map(lesson => ({ date: day(lesson.lessonAt), text: lessonText(lesson).slice(0, 3000) })),
+      recentLessons: fresh.recent.map(lesson => ({ date: day(lesson.lessonAt), text: lesson.text })),
     }) },
   ], profileSchema, "student_profile", authorization);
   await authorization?.assert();
@@ -234,9 +250,12 @@ export async function organiseStudent(env, student, body, authorization = null) 
           AND n.updated_at = json_extract(used.value, '$.at') AND n.student_id = students.id) = ?`)
       .bind(plan, time, student.id, page.planUpdatedAt, ...authValues(authorization), used, taken.length),
     env.DB.prepare(`INSERT INTO student_notes (id, student_id, kind, body, created_at, updated_at, organised_at)
-      SELECT ?, ?, 'profile', ?, ?, ?, ? WHERE ${organisedNow}
-      ON CONFLICT(id) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at, organised_at = excluded.organised_at`)
-      .bind(profileId(student.id), student.id, page.plan, time, time, time, student.id, time),
+      SELECT ?, ?, 'profile', ?, ?, ?, ? WHERE ${organisedNow}`)
+      .bind(`profile:${student.id}:${time}`, student.id, page.plan, time, time, time, student.id, time),
+    env.DB.prepare(`INSERT INTO student_notes (id, student_id, kind, body, created_at, updated_at, organised_at)
+      SELECT json_extract(value, '$.id'), ?, 'lesson', json_extract(value, '$.hash'), ?, ?, ? FROM json_each(?) WHERE ${organisedNow}
+      ON CONFLICT(id) DO UPDATE SET student_id = excluded.student_id, body = excluded.body, updated_at = excluded.updated_at, organised_at = excluded.organised_at`)
+      .bind(student.id, time, time, time, JSON.stringify(fresh.lessons.map(({ id, hash }) => ({ id, hash }))), student.id, time),
     env.DB.prepare(`UPDATE student_notes SET organised_at = ?, body = CASE WHEN body = '' THEN
         (SELECT json_extract(used.value, '$.says') FROM json_each(?) AS used WHERE json_extract(used.value, '$.id') = student_notes.id) ELSE body END
       WHERE student_id = ? AND id IN (SELECT json_extract(value, '$.id') FROM json_each(?)) AND ${organisedNow}`)
@@ -247,19 +266,23 @@ export async function organiseStudent(env, student, body, authorization = null) 
   return studentRecord(env, student.id);
 }
 
-/** Puts the profile back as it was before the last Organise, and its notes back to waiting. */
+/**
+ * Puts the profile back as it was before the last Organise, and what that took
+ * in back to waiting. Pressed again, it steps back over the one before. Anything
+ * she has typed in the profile since goes, so the page asks her first.
+ */
 export async function undoOrganise(env, student, body, authorization = null) {
-  const before = await env.DB.prepare("SELECT body, organised_at FROM student_notes WHERE id = ?").bind(profileId(student.id)).first();
+  const before = await env.DB.prepare("SELECT id, body, organised_at FROM student_notes WHERE student_id = ? AND kind = 'profile' ORDER BY created_at DESC LIMIT 1").bind(student.id).first();
   const { planUpdatedAt } = await readPlan(env.DB, student.id);
-  if (!before || before.organised_at !== planUpdatedAt || body.updatedAt !== planUpdatedAt) throw stale();
+  if (!before || body.updatedAt !== planUpdatedAt) throw stale();
   const time = stamp(planUpdatedAt);
   const undoneNow = "EXISTS (SELECT 1 FROM students WHERE id = ? AND lesson_plan_updated_at = ?)";
   const [undone] = await env.DB.batch([
     env.DB.prepare(`UPDATE students SET lesson_plan = ?, lesson_plan_updated_at = ? WHERE id = ? AND erased_at IS NULL
       AND lesson_plan_updated_at = ? AND ${authSql(authorization)}`).bind(before.body, time, student.id, planUpdatedAt, ...authValues(authorization)),
     env.DB.prepare(`UPDATE student_notes SET organised_at = NULL WHERE student_id = ? AND kind <> 'profile' AND organised_at = ? AND ${undoneNow}`)
-      .bind(student.id, planUpdatedAt, student.id, time),
-    env.DB.prepare(`DELETE FROM student_notes WHERE id = ? AND ${undoneNow}`).bind(profileId(student.id), student.id, time),
+      .bind(student.id, before.organised_at, student.id, time),
+    env.DB.prepare(`DELETE FROM student_notes WHERE id = ? AND ${undoneNow}`).bind(before.id, student.id, time),
   ]);
   await authorization?.assert();
   if (!undone.meta.changes) throw stale();

@@ -17,7 +17,13 @@ const emptySheet = (): HomeworkSheet => ({
   sections: [{ title: "Recorda", instruction: "", example: "", questions: [{ id: "q1", prompt: "", answer: "", explanation: "" }] }],
 });
 
-export function TeacherHomework({ bookingId, token, onBusy }: { bookingId: string; token: string; onBusy?: (busy: boolean) => void }) {
+export function TeacherHomework({ bookingId, token, asked, onBusy }: {
+  bookingId: string;
+  token: string;
+  /** Each time she asks for it by name, from Homework to review or its email, she is brought to it. */
+  asked?: number;
+  onBusy?: (busy: boolean) => void;
+}) {
   const inputId = useId();
   const [saved, setSaved] = useState<TeacherHomeworkData | null>(null);
   const [draft, setDraft] = useState<TeacherHomeworkData | null>(null);
@@ -71,6 +77,12 @@ export function TeacherHomework({ bookingId, token, onBusy }: { bookingId: strin
     return () => { window.clearInterval(interval); abort.abort(); };
   }, [bookingId, token, draft?.progress.submission?.state]);
   useEffect(() => { onBusy?.(Boolean(busy)); }, [busy, onBusy]);
+  const loaded = Boolean(draft);
+  useEffect(() => {
+    if (!asked || !loaded) return;
+    editor.current?.scrollIntoView({ block: "start" });
+    editor.current?.querySelector("h3")?.focus({ preventScroll: true });
+  }, [asked, loaded]);
   // Each step's question takes focus as it arrives, never on first opening.
   useEffect(() => {
     if (moved.current) stepHeading.current?.focus({ preventScroll: true });
@@ -107,7 +119,7 @@ export function TeacherHomework({ bookingId, token, onBusy }: { bookingId: strin
     if (!active.current || readSession() !== token) return;
     setDraft(result); setSaved(result); setReviewMarks(null); setReviewed(false);
     if (action !== "save") setMode("preview");
-    setNotice(action === "return" ? "Done. Your feedback is with the student." : action === "publish" ? "Published to the student’s Homework." : action === "generate" ? "Draft ready." : "Draft saved.");
+    setNotice(action === "return" ? "Done. Your feedback is with the student." : action === "publish" ? "Published. They’ll find it in Your lessons." : action === "generate" ? "Draft ready." : "Draft saved.");
     if (action === "return") window.dispatchEvent(new Event("homework-returned"));
   }
   async function deleteSheet() {
@@ -206,7 +218,7 @@ export function TeacherHomework({ bookingId, token, onBusy }: { bookingId: strin
   </div>;
 
   return <section className="teacher-homework" ref={editor} aria-labelledby={`${inputId}-title`}>
-    <div className="homework-toolbar homework-toolbar--head"><h3 id={`${inputId}-title`}><HomeworkSplat seed={bookingId} className="homework-heading-mark" />Homework</h3>
+    <div className="homework-toolbar homework-toolbar--head"><h3 id={`${inputId}-title`} tabIndex={-1}><HomeworkSplat seed={bookingId} className="homework-heading-mark" />Homework</h3>
       {draft ? <div className="homework-toolbar__side">
         {returned ? <span className="homework-status homework-status--returned homework-status--done"><CheckCircle2 size={15} aria-hidden="true" />Done</span>
           : draft.publishedAt ? <span className="homework-status homework-status--published"><Send size={14} aria-hidden="true" />Published</span>
@@ -395,6 +407,7 @@ function HomeworkReview({ sheet, answers, marks, marking, note, busy, onChange, 
   const feedbackOf = (mark?: HomeworkMark) => !mark || mark.source === "pending" ? "" : mark.feedback;
   const unresolvedMark = (mark?: HomeworkMark) => !mark || mark.status === "review" || !feedbackOf(mark).trim();
   const open = questions.filter(question => unresolvedMark(marks[question.id])).length;
+  const unmarked = questions.some(question => (marks[question.id]?.status ?? "review") === "review");
   const right = questions.filter(question => !unresolvedMark(marks[question.id]) && marks[question.id].status === "correct").length;
   const retry = questions.length - open - right;
   return <div className="homework-review">
@@ -452,7 +465,7 @@ function HomeworkReview({ sheet, answers, marks, marking, note, busy, onChange, 
       </section>)}
     </fieldset>
     <div className="homework-publish homework-publish--review">
-      <p className="homework-help">{marking ? "" : open ? `${open} left to mark` : "All marked"}</p>
+      <p className="homework-help">{marking ? "" : !open ? "All marked" : unmarked ? `${open} left to mark` : "Add a few words of feedback"}</p>
       <button type="button" className="button button--blue button--compact" disabled={busy || marking || Boolean(open)} onClick={onApprove}>{busy ? "Sending…" : "Approve & send back"}</button>
     </div>
   </div>;

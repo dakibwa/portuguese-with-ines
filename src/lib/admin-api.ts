@@ -1101,10 +1101,11 @@ export function saveStudentPlan(token: string, studentId: string, plan: string, 
   }).then(studentNotes);
 }
 
-/** Every change answers with their whole page, so what she sees is what is kept. */
+/** Every change answers with their whole page, so what she sees is what is kept. Two minutes is long enough for a
+    recording on a weak signal; a send that hangs then comes back as one to try again. */
 const changeNotes = (token: string, studentId: string, path: string, body?: object, method = "POST") =>
   adminRequest<StudentNotes>(token, `/admin/students/${encodeURIComponent(studentId)}/${path}`, {
-    method, ...(body ? { body: JSON.stringify(body) } : {}),
+    method, signal: AbortSignal.timeout(120_000), ...(body ? { body: JSON.stringify(body) } : {}),
   }).then(studentNotes);
 export const addStudentNote = (token: string, studentId: string, note: NewStudentNote) => changeNotes(token, studentId, "notes", note);
 export const editStudentNote = (token: string, studentId: string, { id, updatedAt }: StudentNote, text: string) =>

@@ -153,7 +153,7 @@ const PAST_SHOWN = 8;
  * past and cancelled, newest first, with her notes beneath (Dan: "a homework
  * page for each student … it can build up over time").
  */
-export function StudentLessons({ bookings, series = [], notes, level, error, now, token, busy, selectedId, details, openNotes, onChangeRun, onPauseRun, onResumeRun, onCancelRun, onCloseNotes, onBusy, onRetry, onOpenLesson, onCloseLesson, onRecordRefund, onPaid, onPutBack }: {
+export function StudentLessons({ bookings, series = [], notes, level, error, now, token, busy, selectedId, details, openNotes, homeworkAsked, onChangeRun, onPauseRun, onResumeRun, onCancelRun, onCloseNotes, onBusy, onRetry, onOpenLesson, onCloseLesson, onRecordRefund, onPaid, onPutBack }: {
   token: string;
   /** The lesson whose details are open in place, and those details. */
   selectedId: string | null;
@@ -171,6 +171,8 @@ export function StudentLessons({ bookings, series = [], notes, level, error, now
   busy: boolean;
   /** The lesson whose notes and homework are open in its row, from Homework to review. */
   openNotes: string | null;
+  /** Counts the times it was asked for, so each brings her to it. */
+  homeworkAsked?: number;
   /** A weekly run's Change: open its first upcoming lesson straight on changing every week. */
   onChangeRun?: (firstLesson: AdminBooking) => void;
   /** Pause an active weekly run (Pass 1A /admin/series/:id/pause). */
@@ -338,7 +340,7 @@ export function StudentLessons({ bookings, series = [], notes, level, error, now
         ) : null}
         {/* Open, its details say the student's note; her own message stays. */}
         {openDetails && booking.cancellation_message ? cancelSaid : null}
-        {opened ? <TeacherHomework key={`${booking.id}-${token}`} bookingId={booking.id} token={token} onBusy={onBusy} /> : null}
+        {opened ? <TeacherHomework key={`${booking.id}-${token}`} bookingId={booking.id} token={token} asked={homeworkAsked} onBusy={onBusy} /> : null}
       </li>
     );
   }

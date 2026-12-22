@@ -8,7 +8,7 @@
    sit on little lilac dabs. Paper keeps none of that colour (see Paper). */
 
 .teacher-homework, .student-homework { min-width: 0; color: var(--ink); }
-.teacher-homework { container: homework / inline-size; }
+.teacher-homework { container: homework / inline-size; scroll-margin-top: 1.25rem; }
 .homework-worksheet { container: worksheet / inline-size; }
 .teacher-history-lesson .teacher-homework { margin-top: 1rem; }
 .teacher-homework fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
@@ -198,7 +198,7 @@ ul.homework-help.booking-payment-facts { gap: 0.35rem; color: var(--lavender-ink
 .homework-summary__change:disabled { background: var(--hover-wash); color: var(--lavender-ink); cursor: default; }
 
 /* Private is a lock, not a sentence; its words are for screen readers and on hover. */
-.homework-private { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: var(--squiggle-chip); background: rgba(170, 164, 230, 0.26); color: var(--lavender-ink); }
+.homework-private { display: inline-grid; place-items: center; width: 40px; height: 40px; color: var(--lavender-ink); }
 .homework-source__lock { color: var(--lavender-ink); }
 
 /* While Claude works: the loading splat turns, the step in hand is named, and

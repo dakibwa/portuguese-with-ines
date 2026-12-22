@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type SyntheticEvent } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 import { flushSync } from "react-dom";
 import { BookOpen, Check, ChevronRight, CreditCard, Pencil, UserRound } from "lucide-react";
 import { LessonDetails } from "@/components/teacher/LessonDetails";
@@ -57,6 +57,7 @@ export function FactRow({ label, labelId, edit, extra, action, children, wide, w
   </div>;
 }
 
+const PLAN_LIMIT = 4000;
 const motion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
 
 type History = { token: string; studentId: string; email: string; bookings: AdminBooking[] | null; error: string };
@@ -71,9 +72,11 @@ type Notes = { token: string; studentId: string; notes: StudentNotes | null; err
  * thing is said once. What she does with the student (add a lesson, a sign-in
  * link) is in their card's top row, not here.
  */
-export function StudentDashboard({ student, token, facts, compact, addLesson, paymentActions, receipt, more, lessonToOpen, contact, homeworkId, homeworkRequestKey, onBusy, onPaidChanged, onBookingCount, onTaughtStats }: {
+export function StudentDashboard({ student, token, card, facts, compact, addLesson, paymentActions, receipt, more, lessonToOpen, contact, homeworkId, homeworkRequestKey, onBusy, onPaidChanged, onBookingCount, onTaughtStats }: {
   student: AdminStudent;
   token: string;
+  /** The card this is in, with its own ways out in its top row. */
+  card: RefObject<HTMLElement | null>;
   /** Their details and price, as rows. */
   facts: ReactNode;
   compact: boolean;
@@ -126,12 +129,15 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
   const planSavingRef = useRef(false);
   const planQueuedRef = useRef<string | null>(null);
   const planSaveRef = useRef<Promise<void>>(Promise.resolve());
+  // Her words sent since the last save that was answered.
+  const planSentRef = useRef<string[]>([]);
   // With homework on, the plan reads as their profile and opens to be typed in.
   const [planOpen, setPlanOpen] = useState(false);
   const [planShown, setPlanShown] = useState(!compact);
   const [planHeld, setPlanHeld] = useState(false);
   const planField = useRef<HTMLTextAreaElement>(null);
   const planCursor = useRef(0);
+  const [notesRound, setNotesRound] = useState(0);
   const [busy, setBusyState] = useState(false);
   const setBusy = (value: boolean) => { setBusyState(value); onBusy?.(value); };
   const root = useRef<HTMLDivElement>(null);
@@ -206,15 +212,20 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
     void fetchStudentNotes(token, studentId).then(result => {
       if (active && readSession() === token) takeNotes(result);
     }).catch(caught => {
-      if (active && readSession() === token) setNotes({ token, studentId, notes: null, error: caught instanceof Error ? caught.message : "Their notes couldn’t be loaded." });
+      if (!active || readSession() !== token) return;
+      const error = caught instanceof Error ? caught.message : "Their notes couldn’t be loaded.";
+      // Read already, they stay as they were, with anything of hers still to be kept.
+      setNotes(now => now?.notes && now.token === token && now.studentId === studentId ? now : { token, studentId, notes: null, error });
     });
     return () => { active = false; };
-  }, [token, studentId, notesAttempt, takeNotes]);
+    // Again once homework is switched on or off, which adds or takes away what she has told it.
+  }, [token, studentId, notesAttempt, homeworkOn, takeNotes]);
 
-  useEffect(() => () => {
-    if (planTimerRef.current != null) window.clearTimeout(planTimerRef.current);
+  const leaving = useEffectEvent(() => {
     if (planSavedClearRef.current != null) window.clearTimeout(planSavedClearRef.current);
-  }, []);
+    flushPlanSave();
+  });
+  useEffect(() => () => leaving(), []);
 
   // Hide an old student's result during the render before the next effect.
   const current = history?.token === token && history.studentId === studentId && history.email === email ? history : null;
@@ -229,6 +240,17 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
   const level = written.find(lesson => lesson.level)?.level ?? null;
   const reload = () => { setAttempt(value => value + 1); setNotesAttempt(value => value + 1); };
 
+  /** Her words over the ones they began from. Where only an answer was lost, the ones kept are hers already. */
+  async function sendPlan(text: string) {
+    planSentRef.current.push(text);
+    try { return await saveStudentPlan(token, studentId, text, planUpdatedAtRef.current); }
+    catch (caught) {
+      const kept = await fetchStudentNotes(token, studentId).catch(() => null);
+      if (!kept || !planSentRef.current.includes(kept.plan)) throw caught;
+      return kept.plan === text ? kept : saveStudentPlan(token, studentId, text, kept.planUpdatedAt);
+    }
+  }
+
   async function drainPlanSaves() {
     if (planSavingRef.current) return;
     planSavingRef.current = true;
@@ -236,11 +258,12 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
     setPlanError("");
     try {
       while (planQueuedRef.current !== null) {
-        const nextText = planQueuedRef.current;
+        const nextText = planQueuedRef.current.trim();
         planQueuedRef.current = null;
-        if (nextText.trim() === planSavedRef.current.trim()) continue;
-        const updated = await saveStudentPlan(token, studentId, nextText.trim(), planUpdatedAtRef.current);
+        if (nextText === planSavedRef.current.trim()) continue;
+        const updated = await sendPlan(nextText);
         if (readSession() !== token) return;
+        planSentRef.current = [];
         planSavedRef.current = updated.plan;
         planUpdatedAtRef.current = updated.planUpdatedAt;
         setNotes({ token, studentId, notes: updated, error: "" });
@@ -251,12 +274,15 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
         setPlanState((cur) => (cur === "saved" ? "idle" : cur));
       }, 3_000);
     } catch (caught) {
-      planQueuedRef.current = null;
       setPlanState("error");
-      setPlanError(caught instanceof Error ? caught.message : "The plan couldn’t be saved.");
+      setPlanError(caught instanceof Error ? caught.message : "This couldn’t be saved.");
+      // With their page closed, there is nowhere else to say so.
+      const again = !root.current && readSession() === token && window.confirm(`What you wrote in ${student.name}’s ${notesOn ? "profile" : "plan"} wasn’t saved. Try again?`);
+      planQueuedRef.current = again ? planDraftRef.current : null;
     } finally {
       planSavingRef.current = false;
     }
+    if (planQueuedRef.current !== null) await drainPlanSaves();
   }
 
   function queuePlanSave(value: string) {
@@ -304,7 +330,8 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
   function closePlan() {
     flushPlanSave();
     // Closing moves what is below, so a press on that lands before it does.
-    if (document.querySelector(":active")) window.addEventListener("pointerup", () => window.setTimeout(() => setPlanOpen(false)), { once: true });
+    // (A finger has lifted already by the time the box lets go, so it is the mouse's own lift, which follows both.)
+    if (document.querySelector(":active")) window.addEventListener("mouseup", () => window.setTimeout(() => setPlanOpen(false)), { once: true });
     else setPlanOpen(false);
   }
   /** Claude starts from the profile as she has it, so what she has typed is saved first. */
@@ -334,12 +361,12 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
     action={planStatusNode}
     edit={notesOn && !planOpen ? { field: "plan", label: `Change ${student.name}’s profile`, disabled: busy || planHeld, onClick: openPlan } : null}
     extra={level ? <span className="teacher-notes__level">{level}</span> : null}
-    writing={!notesOn || planOpen}>
+    writing={notesOn && planOpen}>
     {notesOn && !planOpen ? planDraft.trim() ? <ProfileText text={planDraft} /> : <span className="teacher-fact__empty">{planHint}</span> : <textarea
       aria-label={`${student.name}’s ${notesOn ? "profile" : "plan"}`}
       className="teacher-plan__field"
       disabled={busy}
-      maxLength={4000}
+      maxLength={PLAN_LIMIT}
       onBlur={notesOn ? closePlan : flushPlanSave}
       onChange={(event) => handlePlanChange(event.target.value)}
       onKeyDown={(event) => {
@@ -359,19 +386,22 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
       rows={3}
       value={planDraft}
     />}
-    {planError ? <p className="teacher-inline-error" role="alert">{planError}</p> : null}
+    {planError ? <p className="teacher-inline-error" role="alert">{planError}</p>
+      : planDraft.length >= PLAN_LIMIT && (planOpen || !notesOn) ? <p className="teacher-inline-error" role="alert">{notesOn ? "That’s as much as the profile holds. Put the rest in a note." : "That’s as much as the plan holds."}</p> : null}
   </FactRow> : currentNotes?.error ? <FactRow label={notesOn ? "Profile" : "Plan"} wide action={<button className="button button--outline button--small" type="button" onClick={() => setNotesAttempt(value => value + 1)}>Try again</button>}>
     <span className="teacher-fact__empty" role="alert">{currentNotes.error}</span>
   </FactRow> : null;
 
   const aboutThem = currentNotes?.notes?.notes ? <NotesAbout
     disabled={busy}
+    key={notesRound}
     name={student.name.trim().split(/\s+/)[0]}
     onBusy={setBusy}
+    onForget={() => setNotesRound(value => value + 1)}
     onHold={setPlanHeld}
-    onOrganised={showProfile}
     onRecord={takeNotes}
-    page={root}
+    onRewritten={showProfile}
+    page={card}
     profileReady={profileReady}
     record={currentNotes.notes}
     studentId={studentId}
@@ -491,6 +521,8 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
             setHistory((state) => state && state.bookings
               ? { ...state, bookings: state.bookings.map((entry) => entry.id === bookingId ? { ...entry, teacher_note: text } : entry) }
               : state);
+            // It is something new to organise.
+            setNotesAttempt(value => value + 1);
           }}
           onChanged={message => {
             if (readSession() !== token) return;
@@ -501,6 +533,7 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
           }}
         /> : null}
         openNotes={openNotes}
+        homeworkAsked={homeworkRequestKey}
         onChangeRun={booking => { setNotice(""); setOpenNotes(current => current === booking.id ? null : current); setSelected({ id: booking.id, action: "change", following: true }); }}
         onPauseRun={async (seriesId, input) => {
           const result = await pauseAdminSeries(token, seriesId, input);

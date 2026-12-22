@@ -9,8 +9,8 @@ starts from `features.homework` in `tutors/ines/tutor.json`, which is `false`.
 Switched off, the site shows no way into homework or lesson notes, on her pages
 or students', a student's Your lessons does not ask the Worker for homework at
 all, and the Worker answers its routes with 404. Nothing is deleted either way.
-The pages read the switch as `homeworkOn` in the public `GET /lesson-types`,
-and so does the privacy notice, which names Anthropic only while it is on.
+The pages read the switch as `homeworkOn` in the public `GET /lesson-types`.
+The privacy notice describes homework and names Anthropic either way.
 
 Inês opens **Homework** in a lesson, from the timetable or from that lesson's
 row on the student's page. A new sheet is one decision per step, as in
@@ -86,6 +86,9 @@ The email has no booking id
 so the failed-email sweep can never rebuild it as a lesson confirmation. A new
 attempt has a new submission id and is announced in its turn.
 `TEACHER_NOTIFICATIONS_ENABLED=0` pauses it with her other copies.
+
+A student is emailed when a sheet is published and when Inês sends it back. Its
+link, `/book/?view=lessons&homework=…`, opens that sheet once they are signed in.
 
 Students can practise again after feedback. A new attempt replaces the previous
 submission, not the published questions. Changed answers are labelled as not yet
@@ -209,9 +212,11 @@ not a browser control. Manual authoring, saved homework and teacher marking
 remain usable when AI is off or at its limit. While AI is off, the first step
 offers only typed notes and the last **Write the sheet**; written answers arrive
 marked for her review, and students are not told about AI checks they will not
-get. Marking sends only the relevant questions and student answers, never the
-private lesson notes, student name, email or account identifier. Students are
-told about this processing beside Submit and in the privacy notice.
+get. Making a sheet sends the lesson notes, level and length, and the student's
+profile if there is one, which the prompt says never to quote. Marking sends
+only the relevant questions and student answers, never the private lesson
+notes, student name, email or account identifier. Students are told about this
+processing beside Submit and in the privacy notice.
 
 Cost: the Claude API reference bundled with Claude Code (model table cached on
 6 October 2026) lists Claude Opus 5.5 at $4 per million input tokens and $20 per

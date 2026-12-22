@@ -23,7 +23,7 @@ export function StudentHomework({ bookingId, leaveGuard, onBack }: {
   const [selected, setSelected] = useState<StudentHomeworkData | null>(null);
   const [draft, setDraft] = useState<HomeworkProgress | null>(null);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"" | "asking" | "save" | "submit">("");
   const [notice, setNotice] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [view, setView] = useState<"online" | "print">("online");
@@ -81,28 +81,28 @@ export function StudentHomework({ bookingId, leaveGuard, onBack }: {
 
   async function refresh() {
     if (busy) return;
-    setBusy(true); setError(""); setNotice(""); setLeaving(false);
+    setBusy("asking"); setError(""); setNotice(""); setLeaving(false);
     try {
       const result = await fetchHomeworkSheet(token, bookingId);
       if (!active.current || readSession() !== token) return;
       setSelected(result); setDraft(result.progress);
     } catch (error) { if (active.current) setError((error as Error).message); }
-    finally { if (active.current) setBusy(false); }
+    finally { if (active.current) setBusy(""); }
   }
   async function takeBack() {
     if (!selected || !draft || busy) return;
-    setBusy(true); setError(""); setNotice(""); setLeaving(false);
+    setBusy("asking"); setError(""); setNotice(""); setLeaving(false);
     try {
       const progress = await takeBackHomework(token, selected.bookingId, draft.updatedAt);
       if (!active.current || readSession() !== token) return;
       setDraft(progress); setSelected({ ...selected, progress });
       setNotice("Taken back. You can edit your answers and submit again when ready.");
     } catch (caught) { if (active.current) setError((caught as Error).message); }
-    finally { if (active.current) setBusy(false); }
+    finally { if (active.current) setBusy(""); }
   }
   async function save(submit = false, toLeave = false) {
     if (!selected || !draft || busy) return false;
-    setBusy(true); setError(""); setNotice(""); setLeaving(toLeave);
+    setBusy(submit ? "submit" : "save"); setError(""); setNotice(""); setLeaving(toLeave);
     try {
       const progress = await saveHomeworkAnswers(token, selected.bookingId, draft, submit);
       if (!active.current || readSession() !== token) return false;
@@ -111,14 +111,14 @@ export function StudentHomework({ bookingId, leaveGuard, onBack }: {
       setNotice(submit ? `Sent to ${TUTOR_NAME}. Your feedback appears here after ${TUTOR_SUBJECT} approves it.` : "Answers saved.");
       return true;
     } catch (error) { if (active.current) setError((error as Error).message); return false; }
-    finally { if (active.current) setBusy(false); }
+    finally { if (active.current) setBusy(""); }
   }
 
   const problem = error ? <p className="homework-error" ref={errorMessage} role="alert" tabIndex={-1}>{error}</p> : null;
   return <div className="student-homework">
     {selected && draft ? <>
       <div className="homework-toolbar">
-        <button type="button" className="homework-back" disabled={busy} onClick={async () => {
+        <button type="button" className="homework-back" disabled={Boolean(busy)} onClick={async () => {
           if (dirty && !await save(false, true)) return;
           onBack();
         }}><ArrowLeft size={16} aria-hidden="true" />Your lessons</button>
@@ -133,11 +133,11 @@ export function StudentHomework({ bookingId, leaveGuard, onBack }: {
         <span className="homework-done__text"><strong>Done</strong><small>{TUTOR_NAME} has checked it</small></span>
         <HomeworkSplat seed={`${selected.bookingId}-done`} className="homework-done__mark" />
       </div> : null}
-      <HomeworkWorksheet key={selected.bookingId} {...selected} answers={draft.answers} disabled={busy || awaitingReview}
+      <HomeworkWorksheet key={selected.bookingId} {...selected} answers={draft.answers} disabled={Boolean(busy) || awaitingReview}
         marks={submission?.returnedAt ? submission.marks : undefined} markedAnswers={submission?.answers} onViewChange={setView}
         onAnswer={(id, answer) => setDraft({ ...draft, answers: { ...draft.answers, [id]: answer } })} />
       {view === "online" ? <div className="homework-save">
-        <p role="status">{busy ? `Saving your work and preparing it for ${TUTOR_NAME}…` : notice || (awaitingReview
+        <p role="status">{busy === "submit" ? `Saving your work and preparing it for ${TUTOR_NAME}…` : busy ? "One moment…" : notice || (awaitingReview
           ? `${TUTOR_NAME} is checking your work. Your answers are saved.`
           : submission?.returnedAt ? "You can change your answers and send them again."
           : selected.aiMarking ? `${TUTOR_NAME} checks your answers before you see any feedback. Anthropic’s Claude suggests marks for written answers, so keep personal details out.`
@@ -146,12 +146,12 @@ export function StudentHomework({ bookingId, leaveGuard, onBack }: {
         <div className="homework-save__actions">
           {awaitingReview ? <>
             {submission?.state !== "marking" ? (
-              <button type="button" className="button button--outline button--compact" disabled={busy} onClick={() => void takeBack()}>Take back to edit</button>
+              <button type="button" className="button button--outline button--compact" disabled={Boolean(busy)} onClick={() => void takeBack()}>Take back to edit</button>
             ) : null}
-            <button type="button" className="button button--outline button--compact" disabled={busy} onClick={() => void refresh()}>Check for feedback</button>
+            <button type="button" className="button button--outline button--compact" disabled={Boolean(busy)} onClick={() => void refresh()}>Check for feedback</button>
           </> : <>
-            <button type="button" className="button button--outline button--compact" disabled={busy || !dirty} onClick={() => void save()}>Save answers</button>
-            <button type="button" className="button button--blue button--compact" disabled={busy || !answered || Boolean(submission && !changedSinceSubmission)} onClick={() => void save(true)}>{busy ? "Sending…" : submission ? "Send again" : `Submit to ${TUTOR_NAME}`}</button>
+            <button type="button" className="button button--outline button--compact" disabled={Boolean(busy) || !dirty} onClick={() => void save()}>{busy === "save" ? "Saving…" : "Save answers"}</button>
+            <button type="button" className="button button--blue button--compact" disabled={Boolean(busy) || !answered || Boolean(submission && !changedSinceSubmission)} onClick={() => void save(true)}>{busy === "submit" ? "Sending…" : submission ? "Send again" : `Submit to ${TUTOR_NAME}`}</button>
           </>}
         </div>
       </div> : <p className="homework-help homework-help--paper">Paper answers aren’t marked automatically. To send them to {TUTOR_NAME}, type them in Do online.</p>}

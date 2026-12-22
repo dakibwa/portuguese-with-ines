@@ -2786,6 +2786,8 @@ const worker = {
 const SWEEP_LEASE_MS = 6 * 60_000;
 const NIGHTLY_LEASE_MS = 5 * 60_000;
 const TOKEN_PRUNE_GRACE_MS = 2 * 3600000;
+/** How long a student's profile is kept as it stood before a sort, for Undo. The privacy notice says so. */
+const EARLIER_PROFILE_MS = 30 * 86400000;
 
 /**
  * Lightweight D1 lease preventing overlapping cron fan-out when a slow sweep
@@ -2810,7 +2812,7 @@ export async function releaseSweepLease(env, name, owner) {
     .bind(name, owner).run().catch(() => {});
 }
 
-/** Nightly cleanup of expired tokens, sessions, OAuth states and rate windows. */
+/** Nightly cleanup of expired tokens, sessions, OAuth states, rate windows and earlier profiles. */
 export async function pruneExpiredRows(env, now = new Date()) {
   const nowIso = now.toISOString();
   const tokenCutoff = new Date(now.getTime() - TOKEN_PRUNE_GRACE_MS).toISOString();
@@ -2822,7 +2824,8 @@ export async function pruneExpiredRows(env, now = new Date()) {
     env.DB.prepare("DELETE FROM password_resets WHERE created_at < ?").bind(tokenCutoff),
     env.DB.prepare("DELETE FROM email_changes WHERE created_at < ?").bind(tokenCutoff),
     env.DB.prepare("DELETE FROM google_calendar_oauth_states WHERE expires_at < ?").bind(nowIso),
-    env.DB.prepare("DELETE FROM waitlist_entries WHERE expires_at <= ?").bind(nowIso)
+    env.DB.prepare("DELETE FROM waitlist_entries WHERE expires_at <= ?").bind(nowIso),
+    env.DB.prepare("DELETE FROM student_notes WHERE kind = 'profile' AND created_at < ?").bind(new Date(now.getTime() - EARLIER_PROFILE_MS).toISOString())
   ]);
 }
 
@@ -3853,7 +3856,9 @@ async function handleHealth(request, env) {
       env.DB.prepare("SELECT name FROM sweep_leases LIMIT 0"),
       env.DB.prepare("SELECT id FROM waitlist_entries LIMIT 0"),
       env.DB.prepare("SELECT id FROM teacher_snippets LIMIT 0"),
-      env.DB.prepare(SETTINGS_SQL)
+      env.DB.prepare(SETTINGS_SQL),
+      // Deleting or erasing a student clears their notes (0044).
+      env.DB.prepare("SELECT id FROM student_notes LIMIT 0")
     ]);
     lessonTypes = batchResults[0]?.results?.[0]?.count ?? 0;
     settings = parseSettingsRows(env, batchResults[10]?.results);
@@ -9996,7 +10001,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     }[`${request.method} ${what}${noteId ? "/" : ""}${notePhoto ? "photo" : ""}`];
     if (!doing) return fail("Not found.", 404, request, env);
     const work = homeworkReply(request, env, doing);
-    // Speech and organising take a while: they finish even if she puts her phone away.
+    // Speech and organising take a while: these get 30 seconds more if she puts her phone away.
     if (request.method === "POST") ctx.waitUntil(work.catch(() => {}));
     return work;
   }

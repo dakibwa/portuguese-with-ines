@@ -520,12 +520,12 @@ CREATE TABLE IF NOT EXISTS homework_ai_usage (
   calls INTEGER NOT NULL DEFAULT 0
 );
 
--- What she knows about a student, as she gave it, and the profile as it stood
--- before Claude last sorted these into it (migration 0044).
+-- What she knows about a student, as she gave it, with the profile as it stood
+-- before each sort into it and what each lesson's notes said then (migration 0044).
 CREATE TABLE IF NOT EXISTS student_notes (
   id TEXT PRIMARY KEY,
   student_id TEXT NOT NULL REFERENCES students(id),
-  kind TEXT NOT NULL CHECK (kind IN ('voice', 'photo', 'text', 'profile')),
+  kind TEXT NOT NULL CHECK (kind IN ('voice', 'photo', 'text', 'profile', 'lesson')),
   body TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,

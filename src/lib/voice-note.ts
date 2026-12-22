@@ -15,16 +15,17 @@ export type Recording = {
 
 /**
  * Records her voice in the page, as Teaches' voice notes do. `onDone` has the
- * recording as base64, whoever ended it: her, the clock, or the phone taking
- * the microphone back.
+ * recording as base64, whoever ended it: her, the clock (`full`), or the phone
+ * taking the microphone back.
  */
-export async function recordVoice(onDone: (audio: string) => void): Promise<Recording> {
+export async function recordVoice(onDone: (audio: string, full: boolean) => void): Promise<Recording> {
   let stream: MediaStream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
   catch (error) {
-    throw new Error(error instanceof DOMException && error.name === "NotFoundError"
-      ? "No microphone was found. You can type it instead."
-      : "This site can’t use the microphone yet. Allow it in your browser’s settings, or type instead.");
+    const why = error instanceof DOMException ? error.name : "";
+    throw new Error(why === "NotFoundError" ? "No microphone was found. You can type it instead."
+      : why === "NotAllowedError" || why === "SecurityError" ? "This site can’t use the microphone yet. Allow it in your browser’s settings, or type instead."
+      : "The microphone is busy. Close whatever else is using it and try again, or type instead.");
   }
   const letGo = () => { for (const track of stream.getTracks()) track.stop(); };
   const parts: Blob[] = [];
@@ -50,9 +51,9 @@ export async function recordVoice(onDone: (audio: string) => void): Promise<Reco
   } catch {}
   // A phone left untouched while she talks would lock, and stop listening.
   const awake = navigator.wakeLock?.request("screen").catch(() => null);
-  let kept = true;
+  let kept = true, full = false;
   const stop = () => { if (recorder.state !== "inactive") recorder.stop(); };
-  const limit = window.setTimeout(stop, VOICE_SECONDS * 1000);
+  const limit = window.setTimeout(() => { full = true; stop(); }, VOICE_SECONDS * 1000);
   recorder.ondataavailable = ({ data }) => { if (data.size) parts.push(data); };
   recorder.onstop = () => {
     window.clearTimeout(limit);
@@ -61,8 +62,8 @@ export async function recordVoice(onDone: (audio: string) => void): Promise<Reco
     void awake?.then((lock) => lock?.release());
     if (!kept) return;
     const reader = new FileReader();
-    reader.onload = () => { const url = String(reader.result); onDone(url.slice(url.lastIndexOf(",") + 1)); };
-    reader.onerror = () => onDone("");
+    reader.onload = () => { const url = String(reader.result); onDone(url.slice(url.lastIndexOf(",") + 1), full); };
+    reader.onerror = () => onDone("", full);
     reader.readAsDataURL(new Blob(parts, { type: recorder.mimeType }));
   };
   return {

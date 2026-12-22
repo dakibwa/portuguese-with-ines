@@ -829,7 +829,6 @@ export function LessonDetails({
             <button
               aria-label={`Open ${booking.student_name}’s profile`}
               className="teacher-student-jump"
-              data-homework-exit
               onClick={() => onOpenStudent(student)}
               title={`Open ${booking.student_name} in Students`}
               type="button"

@@ -1359,6 +1359,14 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
       window.history.replaceState({}, "", `/book/?${params}`);
       setPendingSignIn(signInToken);
     }
+    // From an email about a lesson's homework, which opens in Your lessons.
+    const homework = params.get("homework");
+    if (homework) {
+      setHomeworkId(homework);
+      setAccountView("homework");
+      params.delete("homework");
+      window.history.replaceState({}, "", `/book/?${params}`);
+    }
     setHasStoredSession(Boolean(readSession()));
     setStudentZone(browserTimeZone());
     // Back from Stripe with a card for a lesson from its own link: the lesson
@@ -2197,7 +2205,8 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
     transitionBooking(() => {
       setStudent(signedIn);
       setShowAccountSignIn(false);
-      setAccountView("upcoming");
+      // The homework they came for, or were in the middle of.
+      setAccountView((view) => view === "homework" ? view : "upcoming");
       setUpcomingRequestKey((current) => current + 1);
     });
   };
@@ -4010,7 +4019,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
               openUpcomingRequest={upcomingRequestKey}
               homeworkId={homeworkId}
               residenceAsked={isConfirmingBooking && asksResidence}
-              section={intent === "lessons" ? accountView : "upcoming"}
+              section={intent === "lessons" && !pendingSignIn ? accountView : "upcoming"}
             />
           </div>
         ) : null}

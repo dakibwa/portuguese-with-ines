@@ -43,6 +43,7 @@ import { clearSession, fetchMe, readSession, subscribeToSession, type Student } 
 import { forgetAvailability, formatSlotTime, portoTimeToUtc } from "@/lib/booking-api";
 import { BOOKING_CONFIGURED } from "@/lib/config";
 import { useKeptPlace } from "@/lib/keep-place";
+import { mayOpenStudent } from "@/lib/leave-guard";
 import { useLiveSiteConfig } from "@/lib/live-config";
 import { SITE_BASE_PATH } from "@/lib/paths";
 import {
@@ -206,17 +207,18 @@ export function TeacherSchedule() {
   const [addingStudent, setAddingStudent] = useState(false);
   const [studentRequest, setStudentRequest] = useState<StudentOpenRequest | null>(null);
   const openStudent = (student: AdminStudent, panel: StudentOpenRequest["panel"], lessonId?: string, openDetails = false) => {
-    setStudentRequest({ studentId: student.id, panel, lessonToOpen: lessonId ? { id: lessonId } : undefined, openDetails, key: Date.now() });
-    setActiveTab("students");
+    const free = mayOpenStudent(student.id, panel === "history");
+    if (free) setStudentRequest({ studentId: student.id, panel, lessonToOpen: lessonId ? { id: lessonId } : undefined, openDetails, key: Date.now() });
+    // Kept from going, she stays with the lesson whose homework she is writing, or is taken to what is still to be sent or saved on a student's page.
+    if (free || activeTab !== "week" || !selectedBooking) setActiveTab("students");
+    return free;
   };
   // Her students, read once with the page and again after each lesson she
   // adds: the form suggests them and Your students lists them.
   const [students, setStudents] = useState<{ list: AdminStudent[]; cardsAccepted: boolean } | null>(null);
   const openStudentById = (studentId: string, panel: StudentOpenRequest["panel"] = "history") => {
     const found = students?.list.find((entry) => entry.id === studentId);
-    if (!found) return;
-    setSelectedBooking(null);
-    openStudent(found, panel);
+    if (found && openStudent(found, panel)) setSelectedBooking(null);
   };
   const [studentsError, setStudentsError] = useState("");
   // Notices she has dismissed, kept by the Worker for all her devices; one
@@ -1239,10 +1241,7 @@ export function TeacherSchedule() {
       now={now}
       presentation={showDesktopRail ? "panel" : "dialog"}
       afterChangeFocusRef={calendarTitleRef}
-      onOpenStudent={(student) => {
-        setSelectedBooking(null);
-        openStudent(student, "history");
-      }}
+      onOpenStudent={(student) => { if (openStudent(student, "history")) setSelectedBooking(null); }}
       onClose={() => setSelectedBooking(null)}
       onNoteSaved={(bookingId, text) => {
         setBookings((current) => current.map((entry) => entry.id === bookingId ? { ...entry, teacher_note: text } : entry));
@@ -1635,6 +1634,8 @@ export function TeacherSchedule() {
               onBusyChange={setAccountBusy}
               onSettingsSynced={(updated) => {
                 if (updated.slot_interval_minutes) setIntervalMinutes(updated.slot_interval_minutes);
+                // Homework to review comes and goes with its switch.
+                void reloadStudents();
               }}
             />
           ) : null}

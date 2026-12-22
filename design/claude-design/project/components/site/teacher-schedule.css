@@ -2934,7 +2934,7 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
     column-gap: clamp(1.5rem, 4cqi, 3.5rem);
   }
   /* Their profile needs a line's length to read well. */
-  .teacher-dashboard--notes { grid-template-columns: minmax(15rem, 46%) minmax(0, 1fr); }
+  .teacher-dashboard--notes:not(:has(.teacher-homework)) { grid-template-columns: minmax(15rem, 46%) minmax(0, 1fr); }
   .teacher-dashboard > .teacher-history {
     grid-column: 2;
     align-self: stretch;
@@ -4238,7 +4238,7 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
 /* Set as its box is, so opening it to type moves nothing she is reading. */
 .teacher-fact__value > .profile-text { padding-block: 0.55rem 0.35rem; }
 .teacher-prep .profile-text { margin-top: 0.3rem; }
-.teacher-prep .profile-text p { font-size: inherit; }
+.teacher-prep .profile-text p { margin: 0; font-size: inherit; }
 .profile-section > p { margin-block: 0.6rem; font: 400 0.86rem/1.5 var(--ui); }
 /* Above the card's own press. */
 .teacher-fact__action { position: relative; }
@@ -4290,6 +4290,7 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
 .student-note__text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 5; white-space: pre-line; }
 .student-note__photo { grid-column: 1 / -1; width: 100%; height: auto; margin-block: 0.3rem 0.5rem; border-radius: var(--squiggle-field); }
 .student-note__form, .student-note__ask { display: grid; gap: 0.5rem; min-width: 0; padding-block: 0.3rem; }
+.student-note__form[hidden] { display: none; }
 .student-note__ask p { margin: 0; font-size: 0.86rem; }
 .student-note__actions { display: flex; align-items: center; justify-content: flex-end; gap: 0.6rem; }
 .student-note__actions > .teacher-quiet { margin-right: auto; }

@@ -334,7 +334,7 @@ export async function readPlan(db, studentId) {
   }
 }
 export async function studentNotes(env, studentId, now = new Date()) {
-  const rows = (await env.DB.prepare(`SELECT b.id, b.starts_at, b.ends_at, COALESCE(b.teacher_note, '') AS teacher_note, MAX(b.updated_at, COALESCE(h.updated_at, '')) AS changed_at, h.notes, h.level, h.draft_json IS NOT NULL AS drafted,
+  const rows = (await env.DB.prepare(`SELECT b.id, b.starts_at, b.ends_at, COALESCE(b.teacher_note, '') AS teacher_note, h.notes, h.level, h.draft_json IS NOT NULL AS drafted,
       h.published_at, p.submission_json IS NOT NULL AS submitted, json_extract(p.submission_json, '$.returnedAt') AS returned_at
     FROM bookings b
     LEFT JOIN lesson_homework h ON h.booking_id = b.id AND h.student_id = b.student_id
@@ -345,17 +345,17 @@ export async function studentNotes(env, studentId, now = new Date()) {
     ...await readPlan(env.DB, studentId),
     lessons: rows.map(row => ({
       bookingId: row.id, lessonAt: row.starts_at, minutes: Math.round((Date.parse(row.ends_at) - Date.parse(row.starts_at)) / 60000),
-      notes: row.notes ?? "", teacherNote: row.teacher_note ?? "", level: row.level ?? null, changedAt: row.changed_at,
+      notes: row.notes ?? "", teacherNote: row.teacher_note ?? "", level: row.level ?? null,
       homework: row.published_at ? (row.submitted ? (row.returned_at ? "done" : "review") : "published") : row.drafted ? "draft" : "none",
     })),
   };
 }
 /** Saves her plan for a student, refusing one written over a newer save. */
 export async function saveStudentPlan(env, studentId, body, authorization = null) {
-  if (typeof body.plan !== "string") throw new HomeworkProblem("Write the plan as text.");
+  if (typeof body.plan !== "string") throw new HomeworkProblem("Write this as text.");
   const plan = body.plan.trim();
-  if (plan.length > PLAN_LIMIT) throw new HomeworkProblem("Keep the plan under 4,000 characters.");
-  if (body.updatedAt !== null && typeof body.updatedAt !== "string") throw new HomeworkProblem("Reload the plan before saving.");
+  if (plan.length > PLAN_LIMIT) throw new HomeworkProblem("Keep this under 4,000 characters.");
+  if (body.updatedAt !== null && typeof body.updatedAt !== "string") throw new HomeworkProblem("Reload this before saving.");
   const { planUpdatedAt } = await readPlan(env.DB, studentId);
   let result;
   try {
@@ -363,11 +363,11 @@ export async function saveStudentPlan(env, studentId, body, authorization = null
       WHERE id = ? AND lesson_plan_updated_at IS ? AND (${authorization?.sql ?? "1"})`)
       .bind(plan, stamp(planUpdatedAt), studentId, body.updatedAt, ...(authorization?.values ?? [])).run();
   } catch (error) {
-    if (planMissing(error)) throw new HomeworkProblem("Plans can’t be saved yet. Please try again after the website update.", 503);
+    if (planMissing(error)) throw new HomeworkProblem("This can’t be saved yet. Please try again after the website update.", 503);
     throw error;
   }
   await authorization?.assert();
-  if (!result.meta.changes) throw new HomeworkProblem("This plan changed in another window. Reload it before saving.", 409);
+  if (!result.meta.changes) throw new HomeworkProblem("This changed in another window. Reload it before saving.", 409);
   return studentNotes(env, studentId);
 }
 

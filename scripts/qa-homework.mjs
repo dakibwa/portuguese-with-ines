@@ -137,6 +137,10 @@ try {
     const about = page.locator(".teacher-dashboard__about"), notes = about.getByRole("region", { name: "Notes about Ana" });
     await notes.getByRole("button", { name: "Type", exact: true }).click();
     await notes.getByRole("textbox").fill("Moving to Porto in March");
+    // Not kept yet, it is asked about before another part of their page takes its place.
+    page.once("dialog", dialog => dialog.dismiss());
+    await page.getByRole("button", { name: /^Add a lesson/ }).filter({ visible: true }).first().click();
+    await expect(notes.getByRole("textbox")).toHaveValue("Moving to Porto in March");
     await notes.getByRole("button", { name: "Save note", exact: true }).click();
     await expect(notes.getByRole("listitem")).toContainText("Moving to Porto in March");
     await notes.locator('input[type="file"]').setInputFiles(photos[0]);
@@ -154,6 +158,7 @@ try {
     await expect(notes.getByRole("button", { name: "3 notes in the profile", exact: true })).toBeVisible();
     await about.screenshot({ path: `${output}/notes-2-profile-${width}.png` });
     await notes.getByRole("button", { name: "Undo organising", exact: true }).click();
+    await notes.getByRole("button", { name: "Yes, put it back", exact: true }).click();
     await expect(notes.getByRole("listitem")).toHaveCount(3);
     await expect(about.getByText("Loves cooking.")).toBeVisible();
     // Homework is written from the lesson itself: its row on their profile
@@ -242,7 +247,6 @@ try {
     }
     studentView = true;
     await page.evaluate(() => { localStorage.clear(); localStorage.setItem("ines-student-session", "isolated-homework-session"); });
-    await page.goto(`${base}/book/?view=lessons`);
     // Homework is at the end of its lesson's row beneath their calendar:
     // one schedule (9 November 2026, Dan).
     const homeworkRow = page.locator("#lesson-calendar #account-past-lessons .past-lesson__homework");
@@ -261,7 +265,8 @@ try {
       if (await back.isVisible()) await back.click();
       else await page.locator("#account-menu").getByRole("button", { name: "Your lessons", exact: true }).click();
     }
-    await openHomework();
+    // The email saying it is there opens it.
+    await page.goto(`${base}/book/?view=lessons&homework=${lesson.id}`);
     await page.locator(".student-homework textarea").first().fill("Queria.");
     await page.getByRole("button", { name: "Save answers", exact: true }).click();
     await expect(page.locator(".homework-save")).toContainText("Answers saved.");
@@ -282,6 +287,7 @@ try {
     await page.getByRole("button", { name: "Close homework", exact: true }).click();
     await page.getByRole("button", { name: /^Homework to review/ }).click();
     await expect(editor.locator(".homework-review")).toBeVisible();
+    await expect(editor.getByRole("heading", { name: "Homework", exact: true })).toBeInViewport();
     await expect(editor.getByRole("button", { name: "Approve & send back", exact: true })).toBeDisabled();
     // Settled answers fold to their mark and feedback; only the uncertain one is open.
     await expect(editor.locator(".homework-review__question--folded")).toHaveCount(5);

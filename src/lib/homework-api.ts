@@ -60,10 +60,13 @@ async function request(token: string, path: string, body?: unknown, signal?: Abo
     method: httpMethod, cache: "no-store", signal,
     headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  }).catch(caught => {
+    // The browser's own "Failed to fetch" says nothing useful.
+    throw signal?.aborted ? caught : new Error("We couldn’t reach the booking system. Please check your connection and try again.");
   });
   const data = await response.json().catch(() => null);
   if (response.status === 401) forgetSession(token);
-  if (!response.ok) throw new Error(typeof data?.error === "string" ? data.error : "Homework couldn’t be saved. Please try again.");
+  if (!response.ok) throw typeof data?.error === "string" ? new Error(data.error) : httpMethod === "GET" ? invalid() : new Error("Homework couldn’t be saved. Please try again.");
   if (!data || typeof data !== "object") throw invalid();
   return data;
 }
