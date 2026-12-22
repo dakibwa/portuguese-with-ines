@@ -167,10 +167,6 @@
   line-height: 1.05;
 }
 
-.booking-step-heading:focus-visible {
-  outline-offset: 6px;
-}
-
 /* Step 1 — lesson */
 
 .booking-selection-stack {
@@ -5920,16 +5916,6 @@ p.booking-alert,
   .tick { transition: none; }
 }
 .country-empty { display: block; padding: .9rem; color: var(--lavender-ink); }
-
-/* High contrast takes the washes away, and which one is on goes with them. */
-@media (forced-colors: active) {
-  .segmented__thumb,
-  .option-list [data-active=true],
-  .slider__track > i,
-  [aria-pressed=true],
-  [aria-current=true],
-  [role=tab][aria-selected=true] { outline: 2px solid Highlight; outline-offset: -2px; }
-}
 
 .email-prompt__form label {
   flex: 1 1 14rem;
