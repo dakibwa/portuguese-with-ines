@@ -1388,7 +1388,7 @@ export function pauseAdminSeries(
   seriesId: string,
   input: { until?: string; cancel_upcoming?: boolean; message?: string } = {},
 ) {
-  return adminRequest<{ ok: true; series: AdminSeries; cancelled: number; kept: number }>(
+  return adminRequest<{ ok: true; series: AdminSeries; cancelled: unknown[]; kept: unknown[] }>(
     token,
     `/admin/series/${encodeURIComponent(seriesId)}/pause`,
     { method: "POST", body: JSON.stringify(input) },
@@ -1404,7 +1404,7 @@ export function resumeAdminSeries(
   seriesId: string,
   input: { from_date?: string; fill_now?: boolean } = { fill_now: true },
 ) {
-  return adminRequest<{ ok: true; series: AdminSeries; filled: number; skipped: number }>(
+  return adminRequest<{ ok: true; series: AdminSeries; filled: unknown[]; skipped: unknown[] }>(
     token,
     `/admin/series/${encodeURIComponent(seriesId)}/resume`,
     { method: "POST", body: JSON.stringify(input) },

@@ -130,7 +130,7 @@ export function FaqSections() {
           <label className="faq-search">
             <Search aria-hidden size={19} />
             <input type="search" onFocus={() => setTopicsOpen(false)} aria-label="Search all questions" autoComplete="off" value={query}
-              placeholder="Try “price” or “where in Porto”" onChange={(event) => search(event.target.value)} />
+              placeholder="Try “price” or “Porto”" onChange={(event) => search(event.target.value)} />
           </label>
           <button type="button" className="faq-picker" ref={picker}
             aria-expanded={topicsOpen} aria-controls="faq-topics" onClick={() => setTopicsOpen(!topicsOpen)}>
@@ -139,9 +139,9 @@ export function FaqSections() {
             </span>
             <ChevronDown aria-hidden size={21} />
           </button>
-          <span className="visually-hidden" role="status">{ready && searching ? `${matches.length} answers` : ""}</span>
+          <span className="visually-hidden" role="status">{ready && searching ? `${matches.length} ${matches.length === 1 ? "answer" : "answers"}` : ""}</span>
           <ol id="faq-topics">
-            {sections.map((section, index) => (
+            {sections.map((section) => (
               <li key={section.id}>
                 <a
                   aria-current={ready && !searching && active === section.id ? "true" : undefined}
@@ -149,7 +149,6 @@ export function FaqSections() {
                   href={`#faq-${section.id}`}
                   onClick={(event) => choose(section.id, event)}
                 >
-                  <span>{String(index + 1).padStart(2, "0")}</span>
                   {section.title}
                 </a>
               </li>
@@ -172,8 +171,8 @@ export function FaqSections() {
             </header>
             {!section.questions.length && <>
               <p>Try another word, or send me your question.</p>
-              <LiveWhatsAppAction className="button answer-action">
-                Message me on WhatsApp
+              <LiveWhatsAppAction className="button button--outline button--small">
+                WhatsApp me<span className="visually-hidden"> (opens in a new tab)</span>
               </LiveWhatsAppAction>
             </>}
             {section.questions.map((item, questionIndex) => (
@@ -188,7 +187,7 @@ export function FaqSections() {
                       <p key={paragraph}>{paragraph}</p>
                     ))}
                   </div>
-                  {item.link && <Link className="button answer-action" href={item.link.href} prefetch={false}>
+                  {item.link && <Link className="button button--outline button--small" href={item.link.href} prefetch={false}>
                     {item.link.label}
                   </Link>}
                 </div>
@@ -200,10 +199,10 @@ export function FaqSections() {
           <section className="faq-contact">
             <h2>Ask me before you book.</h2>
             <div className="faq-contact__actions">
-              <LiveWhatsAppAction className="button button--coral button--compact">
+              <LiveWhatsAppAction className="button button--blue button--compact">
                 WhatsApp me<span className="visually-hidden"> (opens in a new tab)</span>
               </LiveWhatsAppAction>
-              <Link className="button button--blue button--compact" href="/book/?view=book" prefetch={false}>
+              <Link className="button button--coral button--compact" href="/book/?view=book" prefetch={false}>
                 Book a lesson
               </Link>
             </div>

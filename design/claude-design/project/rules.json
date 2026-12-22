@@ -1,10 +1,10 @@
 {
   "signature": [
     "Warm cream `paper` with its grain under everything; `blue-deep` with the same grain for the home's title column, the account bar of booking and the schedule, and the footer.",
-    "Inês's own hand: Beth Ellen for titles, headings, prices and Welcome; Montserrat for everything else; labels and buttons in capitals.",
+    "Inês's own hand: Beth Ellen for titles, headings, prices and Welcome; Montserrat for everything else. Buttons and choices in sentence case, always on a fill; capitals only for the small words that name something.",
     "Splats of paint where another site would put an icon or a picture; Lucide line icons only inside controls and facts.",
     "A squiggle edge on every drawn surface; only dots are round. Cards lie flat on the paper; only what floats or moves lifts.",
-    "Blue marks where you are and what you chose; coral is booking and money; lilac is quiet.",
+    "Blue marks where you are, what you chose and what you do next; coral is booking and money; lilac is quiet.",
     "Her voice: first person, warm and plain, with Portuguese where it is hers (`Olá Marta!`).",
     "Never: a box in a box, urgency, emoji, an exclamation mark in the interface, a gradient fade, green."
   ],
@@ -15,7 +15,7 @@
     },
     {
       "id": "coral-is-booking",
-      "text": "Coral is booking and money: booking actions, booked lessons and anything that charges. What is chosen is `blue-deep`; what is quiet is lilac."
+      "text": "Coral is booking and money: booking actions, booked lessons, anything that charges, and the last press before something is lost (`Delete`, `Discard`, `Cancel them`). Signing in, saving, sending, connecting and adding are `blue-deep` (adding a lesson books it, so it is coral), as is what is chosen; what is quiet is lilac."
     },
     {
       "id": "one-coral-fill",
@@ -39,7 +39,7 @@
     },
     {
       "id": "one-decision-at-a-time",
-      "text": "In booking, what is decided folds into a summary row with `Change`; account tools, choices, the calendar and the confirmation are never shown at equal weight (the \"booking pile-up\"). In Inês's schedule each card has one next button."
+      "text": "In booking, what is decided folds into a row that opens where it stands when pressed; account tools, choices, the calendar and the confirmation are never shown at equal weight (the \"booking pile-up\"). In Inês's schedule each card has one next button."
     },
     {
       "id": "no-box-in-a-box",
@@ -58,6 +58,22 @@
       "text": "A detail someone can change is a raised row, never loose words on the sheet: its name in capitals, what it is, and a small pencil at the row's end. The rows stand in one list, in the order they are read, every one the same shape, the rare ones too; pressed, a row lies flat and its field opens in the value's place with a tick and a cross. (Dan, 10 Dec 2026: \"the loose text doesn't feel high quality\"; of two stacks side by side, \"the order feels weird\"; of the code as a piece of its own, \"why don't we have full consistency?\")"
     },
     {
+      "id": "her-own-pickers",
+      "text": "Nothing opens a browser's own picker. Days are pressed or painted on a month, a time or a count slides, a few choices are a toggle, a longer list is the site's own, and yes or no is the dab tick. Money and a lesson's length are typed. (Dan, 21 Dec 2026: \"can that be sliders etc, rather than date selecter\"; then \"slide for a price doesn't make sense actually or lessons\".)",
+      "checks": [
+        {
+          "verb": "forbid",
+          "pattern": "<select",
+          "glob": "src/**/*.tsx"
+        },
+        {
+          "verb": "forbid",
+          "pattern": "/type=\"(date|time|number|month|week|datetime-local)\"/",
+          "glob": "src/**/*.tsx"
+        }
+      ]
+    },
+    {
       "id": "said-once",
       "text": "Each fact once on a screen: the banner names the page, so the card under it has no second title, and the full rules live only in Terms & privacy."
     },
@@ -67,7 +83,7 @@
     },
     {
       "id": "sentence-case",
-      "text": "Sentence case everywhere; labels and buttons are written in sentence case and set in capitals by the stylesheet."
+      "text": "Sentence case everywhere, buttons, toggles and tabs included. The stylesheet sets capitals only on the small words that name something: the site's menu and footer, a field, a fact, a legend, a table's head, a weekday, a status tag. So a fill with sentence case is always something to press, and capitals in the page never are. (21 Dec 2026, from Dan's \"make it feel clean as possible\".)"
     },
     {
       "id": "calm",
@@ -86,7 +102,7 @@
     },
     {
       "id": "the-words",
-      "text": "Use the words in the table below, every time: `Book a lesson` for every booking action, `Try again` for every retry, `Terms & privacy` for the policy, a time named once as `Porto time`."
+      "text": "Use the words in the table below, every time: `Book a lesson` wherever booking starts (`Book` on a lesson's own card, `Book again` on a lesson had), `Try again` for every retry, `Terms & privacy` for the policy, a time named once as `Porto time`."
     },
     {
       "id": "squiggle-edges",

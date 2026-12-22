@@ -3,17 +3,18 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { countryChoices, countryName } from "@/lib/countries";
+import { usePinnedList } from "@/lib/pinned-list";
 
-const aliases: Record<string, string> = {
-  GB: "uk great britain england wales scotland northern ireland",
-  US: "usa america",
+const aliases: Record<string, string[]> = {
+  GB: ["uk", "great britain", "england", "wales", "scotland", "northern ireland"],
+  US: ["usa", "america"],
 };
 const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\./g, "").trim();
 const foldedWordsCache = new Map<string, string>();
 const foldedWordsFor = (code: string, name: string) => {
   let words = foldedWordsCache.get(code);
   if (words === undefined) {
-    words = fold(`${name} ${aliases[code] ?? ""}`);
+    words = fold([name, ...aliases[code] ?? []].join(" "));
     foldedWordsCache.set(code, words);
   }
   return words;
@@ -60,46 +61,14 @@ export function ResidenceSelect({
     const list = [...near, ...rest].map(({ code, name }) => ({ code, name, words: foldedWordsFor(code, name) }));
     return { choices: list, suggestions: near.length };
   }, [open, suggested]);
-  const results = query ? choices.filter(({ code, words }) =>
-    code.toLowerCase() === query || words.startsWith(query) || words.includes(` ${query}`)
-  ).sort((a, b) => Number(b.code.toLowerCase() === query) - Number(a.code.toLowerCase() === query)) : choices;
+  // A country's own name in full first (Ireland, not the United Kingdom with Northern Ireland in it), then a code or short name (UK, USA),
+  // then the names that begin with what is typed, then those with a later word that does.
+  const rank = ({ code, words }: { code: string; words: string }) =>
+    words === query ? -1 : code.toLowerCase() === query || aliases[code]?.includes(query) ? 0 : words.startsWith(query) ? 1 : words.includes(` ${query}`) ? 2 : 3;
+  const results = query ? choices.filter((choice) => rank(choice) < 3).sort((a, b) => rank(a) - rank(b)) : choices;
   const current = results[active];
 
-  // The field may be in a scrolling lesson sheet or close to the phone keyboard.
-  useLayoutEffect(() => {
-    const panel = list.current;
-    const input = field.current;
-    if (!open || !panel || !input) return;
-    const viewport = window.visualViewport;
-    const position = () => {
-      const rect = input.getBoundingClientRect();
-      const top = viewport?.offsetTop ?? 0;
-      const bottom = top + (viewport?.height ?? window.innerHeight);
-      const above = rect.top - top - 14;
-      const below = bottom - rect.bottom - 14;
-      const flip = below < 215 && above > below;
-      const width = Math.min(innerWidth - 24, Math.max(260, rect.width));
-      Object.assign(panel.style, {
-        width: `${width}px`,
-        left: `${Math.max(12, Math.min(rect.left, innerWidth - width - 12))}px`,
-        top: flip ? "auto" : `${rect.bottom + 6}px`,
-        bottom: flip ? `${innerHeight - rect.top + 6}px` : "auto",
-        maxHeight: `${Math.max(56, Math.min(292, flip ? above : below))}px`
-      });
-    };
-    panel.showPopover?.();
-    position();
-    window.addEventListener("scroll", position, true);
-    window.addEventListener("resize", position);
-    viewport?.addEventListener("resize", position);
-    viewport?.addEventListener("scroll", position);
-    return () => {
-      window.removeEventListener("scroll", position, true);
-      window.removeEventListener("resize", position);
-      viewport?.removeEventListener("resize", position);
-      viewport?.removeEventListener("scroll", position);
-    };
-  }, [open]);
+  usePinnedList(open, field, list, 260);
 
   useLayoutEffect(() => {
     if (!open || !list.current) return;
@@ -137,7 +106,11 @@ export function ResidenceSelect({
         placeholder={open ? "Search countries" : "Choose a country"}
         onClick={() => { if (!open) start(); }}
         onFocus={(event) => event.currentTarget.select()}
-        onBlur={() => setSearch(null)}
+        onBlur={() => {
+          // A country typed in full is chosen, whether or not it was also pressed.
+          if (current && (fold(current.name) === query || aliases[current.code]?.includes(query))) choose(current.code);
+          else setSearch(null);
+        }}
         onChange={(event) => {
           setSearch(event.target.value);
           setActive(event.target.value ? 0 : -1);
@@ -164,8 +137,8 @@ export function ResidenceSelect({
       />
       <input type="hidden" name={name} disabled={disabled} value={value} />
       {open ? <Search aria-hidden size={18} /> : <ChevronDown aria-hidden size={18} />}
-      {open && <span id={listId} role="listbox" aria-label="Countries" className="country-options"
-        ref={list} popover="manual" onMouseDown={(event) => event.preventDefault()}>
+      {open && <span id={listId} role="listbox" aria-label="Countries" className="option-list country-options"
+        ref={list} popover="manual" tabIndex={-1} onMouseDown={(event) => event.preventDefault()}>
         {results.map(({ code, name: label }, index) => (
           <span key={code} id={`${listId}-${code}`} role="option" aria-label={label} aria-selected={code === value}
             data-suggested={!query && index < suggestions} data-active={index === active}

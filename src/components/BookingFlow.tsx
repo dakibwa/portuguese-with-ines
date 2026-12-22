@@ -3,7 +3,6 @@
 import { TUTOR_NAME } from "@/lib/tutor";
 import { useEffect, useState } from "react";
 import { publicAssetPath } from "@/lib/paths";
-import { AssetMark } from "@/components/BrandMarks";
 import { BookingCalendar } from "@/components/BookingCalendar";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -67,32 +66,17 @@ export function BookingFlow({ initialView = "book" }: { initialView?: BookingVie
 
       <main className="book-page" id="main-content">
         <section className="booking-composition" aria-labelledby="booking-title">
-          <aside className="booking-intro">
-            <h1 id="booking-title">
-              <span className="booking-title booking-title--book">
-                Book a{" "}
-                <br />
-                <span className="display-second-line">Lesson</span>
-              </span>
-              <span className="booking-title booking-title--account">
-                Your{" "}
-                <br />
-                <span className="display-second-line">Lessons</span>
-              </span>
-            </h1>
-            <div className="editorial-rule" aria-hidden="true" />
-            <AssetMark
-              asset="/visuals/v2-splats/booking-availability-splat-v2.svg"
-              className="booking-intro__time-window"
-            />
-          </aside>
+          <h1 className="visually-hidden" id="booking-title">
+            <span className="booking-title booking-title--book">Book a Lesson</span>
+            <span className="booking-title booking-title--account">Your Lessons</span>
+          </h1>
 
           <section className="booking-provider" aria-label="Your lesson calendar">
             {BOOKING_CONFIGURED ? (
               <>
                 <noscript>
                   <p>Turn on JavaScript to use your lesson calendar.</p>
-                  <a className="button button--outline button--compact" href={CONTACT_WHATSAPP_URL}>Message {TUTOR_NAME} on WhatsApp</a>
+                  <a className="button button--outline button--compact" href={CONTACT_WHATSAPP_URL}>Message {TUTOR_NAME}</a>
                 </noscript>
                 <BookingCalendar initialManageToken={manageToken} initialLessonsView={initialView === "lessons"} />
               </>

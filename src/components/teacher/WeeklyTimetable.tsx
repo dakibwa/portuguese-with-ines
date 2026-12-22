@@ -16,9 +16,12 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { CalendarCheck, CalendarMinus, CalendarPlus, ChevronDown, Plus, Trash2, Video, Globe, UserRound } from "lucide-react";
+import { CalendarCheck, CalendarMinus, CalendarPlus, ChevronDown, Plus, Trash2, Globe, UserRound } from "lucide-react";
+import { GoogleMeetLogo } from "@/components/GoogleMeetLogo";
 import { type AdminBooking, type AvailabilityException, type OnlineOnlyPeriod } from "@/lib/admin-api";
 import { meetingHref } from "@/components/MeetingLink";
+import { Segmented } from "@/components/Segmented";
+import { TimeSlider } from "@/components/Slider";
 import { formatSlotTime, portoTimeToUtc } from "@/lib/booking-api";
 import { timetableBounds } from "@/lib/timetable-bounds";
 import {
@@ -67,6 +70,8 @@ type Props = {
   disabled: boolean;
   mobileDay: number;
   dayControlHost?: HTMLElement | null;
+  /** A typed time that can't be, said by the exact hours. */
+  problem?: string | null;
   status?: ReactNode;
   /** Where Set exact hours waits, beside Done at the top of Every week mode. */
   exactHost?: HTMLElement | null;
@@ -137,6 +142,7 @@ export function WeeklyTimetable({
   disabled,
   mobileDay,
   dayControlHost,
+  problem,
   status,
   exactHost,
   onSelectDay,
@@ -356,7 +362,7 @@ export function WeeklyTimetable({
   function openSlotMenu(menu: SlotMenu) {
     setTimesError("");
     setExtraInView(false);
-    setTimes(menu.span ? { from: minuteLabel(menu.span.start), until: menu.span.end === 1440 ? "00:00" : minuteLabel(menu.span.end) } : { from: "", until: "" });
+    setTimes(menu.span ? { from: minuteLabel(menu.span.start), until: minuteLabel(menu.span.end) } : { from: "", until: "" });
     setSlotMenu(menu);
   }
 
@@ -485,7 +491,8 @@ export function WeeklyTimetable({
     const height = menu.offsetHeight;
     const left = Math.min(Math.max(8, rect.left + rect.width / 2 - width / 2), window.innerWidth - width - 8);
     const below = rect.bottom + 6;
-    const top = below + height > window.innerHeight - 8 ? Math.max(8, rect.top - height - 6) : below;
+    // Sliding its times can add a row beneath (Extra hours), so it opens with room for one.
+    const top = below + height + 52 > window.innerHeight - 8 ? Math.max(8, rect.top - height - 6) : below;
     menu.style.left = `${left}px`;
     menu.style.top = `${top}px`;
   }
@@ -506,7 +513,7 @@ export function WeeklyTimetable({
 
   /** The choice's times as minutes, or null until the end is after the start. */
   function chosenSpan(): Span | null {
-    const span = { start: parseMinute(times.from), end: times.until === "00:00" ? 1440 : parseMinute(times.until) };
+    const span = { start: parseMinute(times.from), end: parseMinute(times.until) };
     return Number.isFinite(span.start) && Number.isFinite(span.end) && span.start < span.end ? span : null;
   }
 
@@ -759,7 +766,7 @@ export function WeeklyTimetable({
   /**
    * A date is open, off or online only (11 November 2026, Dan: "a selecter
    * that ticks online only like the day off button"): two switches, and
-   * turning one on turns the other off. Past dates are as they were.
+   * turning one on turns the other off. A date that has gone has neither.
    */
   function daySwitches(index: number) {
     const date = shiftDate(weekStart, index);
@@ -767,11 +774,11 @@ export function WeeklyTimetable({
     const online = !off && onlineAllDay(date);
     return <span className="teacher-day-switches">
       <button className="teacher-day-toggle" type="button" role="switch" aria-checked={off}
-        aria-label={`Day off, ${dateLabel(date)}`} disabled={date < today} onClick={() => onDayOff(date, !off)}>
+        aria-label={`Day off, ${dateLabel(date)}`} onClick={() => onDayOff(date, !off)}>
         <span className="teacher-day-toggle__track" aria-hidden="true" />Day off
       </button>
       <button className="teacher-day-toggle teacher-day-toggle--online" type="button" role="switch" aria-checked={online}
-        aria-label={`Online only, ${dateLabel(date)}`} disabled={date < today} onClick={() => onOnlineDay(date, !online)}>
+        aria-label={`Online only, ${dateLabel(date)}`} onClick={() => onOnlineDay(date, !online)}>
         <span className="teacher-day-toggle__track" aria-hidden="true" />Online only
       </button>
     </span>;
@@ -795,7 +802,7 @@ export function WeeklyTimetable({
 
   return (
     <>
-      {editingWeek && dayControlHost ? createPortal(daySwitches(activeDay), dayControlHost) : null}
+      {editingWeek && dayControlHost && shiftDate(weekStart, activeDay) >= today ? createPortal(daySwitches(activeDay), dayControlHost) : null}
       {editing && exactHost ? createPortal(
         <button
           aria-controls={exactOpen ? exactId : undefined}
@@ -810,95 +817,60 @@ export function WeeklyTimetable({
       ) : null}
       {editing && exactOpen ? (
         <div className="teacher-exact-hours" id={exactId} ref={exactRef}>
-          <div className="teacher-form teacher-exact-hours__body">
-            <label>
-              <span>Day</span>
-              <select
-                value={exactDay}
-                onChange={(event) => setExactDay(Number(event.target.value))}
-              >
-                {WEEKDAYS.map((day) => (
-                  <option key={day.value} value={day.value}>
-                    {day.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="teacher-exact-windows">
-              {(hours[exactDay] ?? []).map((window, index) => (
-                <div className="teacher-exact-window" key={index}>
-                  <label>
-                    <span>Start</span>
-                    <input
-                      aria-label={`${WEEKDAYS.find((d) => d.value === exactDay)!.name} window ${index + 1}, start time`}
-                      type="time"
-                      disabled={disabled}
-                      value={
-                        Number.isFinite(window.start)
-                          ? minuteLabel(window.start)
-                          : ""
-                      }
-                      onChange={(event) =>
-                        updateExact(index, {
-                          start: parseMinute(event.target.value),
-                        })
-                      }
-                    />
-                  </label>
-                  <label>
-                    <span>Finish</span>
-                    <input
-                      aria-label={`${WEEKDAYS.find((d) => d.value === exactDay)!.name} window ${index + 1}, finish time`}
-                      type={window.end === 1440 ? "text" : "time"}
-                      disabled={disabled}
-                      value={
-                        Number.isFinite(window.end)
-                          ? minuteLabel(window.end)
-                          : ""
-                      }
-                      onChange={(event) =>
-                        updateExact(index, {
-                          end: parseMinute(event.target.value),
-                        })
-                      }
-                    />
-                  </label>
-                  <button
-                    className="teacher-icon-button"
-                    aria-label={`Remove teaching window ${index + 1}`}
-                    type="button"
-                    disabled={disabled}
-                    onClick={() =>
-                      onChange(
-                        exactDay,
-                        (hours[exactDay] ?? []).filter(
-                          (_, position) => position !== index,
-                        ),
-                      )
-                    }
-                  >
-                    <Trash2 size={17} aria-hidden="true" />
-                  </button>
-                </div>
-              ))}
-              <button
-                className="teacher-quiet"
-                type="button"
-                disabled={disabled}
-                onClick={() =>
-                  onChange(exactDay, [
-                    ...(hours[exactDay] ?? []),
-                    { start: 600, end: 690 },
-                  ])
-                }
-              >
-                <Plus size={15} aria-hidden="true" />
-                Add a time window
-              </button>
-            </div>
-          </div>
+          <Segmented
+            hideLegend
+            legend="Day"
+            onChange={(day) => setExactDay(Number(day))}
+            options={WEEKDAYS.map((day) => [String(day.value), day.short, day.name] as const)}
+            value={String(exactDay)}
+          />
+          {(hours[exactDay] ?? []).map((window, index) => {
+            const name = `${WEEKDAYS.find((day) => day.value === exactDay)!.name} window ${index + 1}`;
+            return (
+              <div className="teacher-exact-window" key={index}>
+                <TimeSlider
+                  disabled={disabled}
+                  invalid={window.end <= window.start}
+                  labels={[`${name}, start time`, `${name}, finish time`]}
+                  onChange={([start, end]) => updateExact(index, { start: parseMinute(start), end: parseMinute(end) })}
+                  times={[minuteLabel(window.start), minuteLabel(window.end)]}
+                />
+                <button
+                  className="teacher-icon-button"
+                  aria-label={`Remove teaching window ${index + 1}`}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() =>
+                    onChange(
+                      exactDay,
+                      (hours[exactDay] ?? []).filter(
+                        (_, position) => position !== index,
+                      ),
+                    )
+                  }
+                >
+                  <Trash2 size={17} aria-hidden="true" />
+                </button>
+              </div>
+            );
+          })}
+          <button
+            className="teacher-quiet"
+            type="button"
+            disabled={disabled}
+            onClick={() =>
+              onChange(exactDay, [
+                ...(hours[exactDay] ?? []),
+                { start: 600, end: 690 },
+              ])
+            }
+          >
+            <Plus size={15} aria-hidden="true" />
+            Add a time window
+          </button>
         </div>
       ) : null}
+      {problem ? <p className="teacher-inline-error teacher-hours-invalid" role="alert">{problem}</p> : null}
       <div
         className={`teacher-timetable ${editing ? "teacher-timetable--editing" : editingWeek ? "teacher-timetable--week-edit" : ""}${lessonDrag?.active ? " is-moving-lesson" : ""}`}
         ref={gridRef}
@@ -920,7 +892,7 @@ export function WeeklyTimetable({
                     onSelectDay(index);
                     setFocus(current => ({ ...current, day: day.value }));
                   }}>{dayLabel(index)}</button>
-                {editingWeek && !collapsed ? daySwitches(index) : null}
+                {editingWeek && !collapsed && date >= today ? daySwitches(index) : null}
               </div>
             </div>;
           })}
@@ -972,6 +944,9 @@ export function WeeklyTimetable({
               const daySegments = segments.filter(
                 (segment) => segment.date === date,
               );
+              // The day's own note stands below any lessons at its top.
+              const noteAt = [...daySegments].sort((a, b) => a.start - b.start).reduce((at, lesson) => lesson.start < at + 60 && lesson.end > at ? lesson.end : at, start);
+              const noteStyle = { top: `calc(${(noteAt - start) / step} * var(--teacher-slot-height) + 10px)` };
               const labels = off
                 ? []
                 : [
@@ -1021,12 +996,12 @@ export function WeeklyTimetable({
                     </button>
                   ) : null}
                   {off ? (
-                    <span className="teacher-off-label">
+                    <span className="teacher-off-label" style={noteStyle}>
                       Day off
                       {offDays.get(date) ? ` · ${offDays.get(date)}` : ""}
                     </span>
                   ) : onlineAllDay(date) ? (
-                    <span className="teacher-off-label">Online only</span>
+                    <span className="teacher-off-label" style={noteStyle}>Online only</span>
                   ) : null}
                   {minutes.map((minute) => {
                     const cellEnd = minute + step;
@@ -1163,7 +1138,8 @@ export function WeeklyTimetable({
                           const top = `calc(${(bookingStart - start) / step} * var(--teacher-slot-height) + 2px)`;
                           const short = bookingEnd - bookingStart < 60;
                           const height = `max(var(--teacher-lesson-min-height, 38px), calc(${(bookingEnd - bookingStart) / step} * var(--teacher-slot-height) - 4px))`;
-                          const meet = meetingHref({
+                          // A call that is over, or that nobody came to, needs no button.
+                          const meet = Date.parse(booking.ends_at) <= currentNow.getTime() || booking.attendance_status === "no_show" ? null : meetingHref({
                             meetingUrl: booking.meeting_url,
                             location: booking.location,
                             status: booking.status,
@@ -1177,12 +1153,13 @@ export function WeeklyTimetable({
                           <button
                             type="button"
                             data-booking-id={booking.id}
-                            className={`teacher-calendar-lesson ${booking.location === "porto" ? "teacher-calendar-lesson--porto" : ""}${short ? " teacher-calendar-lesson--short" : ""}${booking.attendance_status === "no_show" ? " teacher-calendar-lesson--no-show" : ""}${shownAsAdded(booking) ? " teacher-calendar-lesson--added" : ""}${isSelected ? " is-selected" : ""}${isDragging ? " is-dragging" : ""}${canDrag ? " is-draggable" : ""}`}
+                            className={`teacher-calendar-lesson${short ? " teacher-calendar-lesson--short" : ""}${booking.attendance_status === "no_show" ? " teacher-calendar-lesson--no-show" : ""}${shownAsAdded(booking) ? " teacher-calendar-lesson--added" : ""}${isSelected ? " is-selected" : ""}${isDragging ? " is-dragging" : ""}${canDrag ? " is-draggable" : ""}`}
                             style={{
                               top,
                               height,
                             }}
                             aria-current={isSelected ? "true" : undefined}
+                            data-homework-exit={isSelected ? undefined : true}
                             aria-label={`${booking.student_name}, ${dateLabel(date)}, ${formatSlotTime(booking.starts_at)} to ${formatSlotTime(booking.ends_at)}, ${booking.location === "porto" ? "in Porto" : "online"}${booking.attendance_status === "no_show" ? ", marked as a no-show" : ""}${shownAsAdded(booking) ? ", added by you" : ""}. View lesson`}
                             onPointerDown={(event) => beginLessonDrag(event, booking, date, bookingStart)}
                             onClick={() => {
@@ -1194,8 +1171,10 @@ export function WeeklyTimetable({
                             }}
                           >
                             <span className="teacher-lesson-time">
-                              {formatSlotTime(booking.starts_at)}–
-                              {formatSlotTime(booking.ends_at)}
+                              <span className="teacher-lesson-clock">
+                                {formatSlotTime(booking.starts_at)}
+                                <span className="teacher-lesson-until">–{formatSlotTime(booking.ends_at)}</span>
+                              </span>
                               {booking.attendance_status === "no_show" ? (
                                 <em className="teacher-lesson-no-show">No-show</em>
                               ) : null}
@@ -1239,7 +1218,7 @@ export function WeeklyTimetable({
                               aria-label={`Join Google Meet with ${booking.student_name}, ${formatSlotTime(booking.starts_at)}`}
                               style={{ top: short ? `calc(${top} + (${height} - 22px) / 2)` : `calc(${top} + ${height} - 26px)` }}
                             >
-                              <Video size={12} aria-hidden="true" />
+                              <GoogleMeetLogo />
                               Meet
                             </a>
                           ) : null}
@@ -1362,11 +1341,14 @@ export function WeeklyTimetable({
               {choices ? (
                 <div className="teacher-slot-menu__hours">
                   {/* Exactly, to the minute, as hours off always could be. */}
-                  <div className="teacher-form teacher-slot-menu__times">
-                    <input aria-invalid={timesError ? true : undefined} aria-label="From" onChange={(event) => { setTimesError(""); setTimes({ ...times, from: event.target.value }); }} type="time" value={times.from} />
-                    <span aria-hidden="true">–</span>
-                    <input aria-invalid={timesError ? true : undefined} aria-label="Until" onChange={(event) => { setTimesError(""); setTimes({ ...times, until: event.target.value }); }} type="time" value={times.until} />
-                  </div>
+                  <TimeSlider
+                    invalid={Boolean(timesError)}
+                    key={`${slotMenu.day} ${slotMenu.minute}`}
+                    labels={["From", "Until"]}
+                    nearby
+                    onChange={([from, until]) => { setTimesError(""); setTimes({ from, until }); }}
+                    times={[times.from, times.until]}
+                  />
                   {timesError ? <p className="teacher-inline-error teacher-slot-menu__error" role="alert">{timesError}</p> : null}
                   {/* What extra hours at these times give a student; also the chip's description. */}
                   {starts ? (

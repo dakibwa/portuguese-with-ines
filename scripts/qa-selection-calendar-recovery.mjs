@@ -156,11 +156,7 @@ function availability(starts, length, bufferMinutes = 0) {
 }
 const at = hour => new Date(Date.UTC(2026, 9, 6, 0, hour * 60)).toISOString();
 async function choose(page, start) {
-  const date = page.locator(`button[data-date-key="${start.slice(0, 10)}"]`);
-  if (await date.isVisible()) await date.click();
-  // On phones the chosen date's time picker replaces the calendar. Choosing
-  // another time on that same date does not require clicking the hidden grid.
-  else await expect(date).toHaveAttribute("aria-pressed", "true");
+  await page.locator(`button[data-date-key="${start.slice(0, 10)}"]`).click();
   const time = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Lisbon", hour: "2-digit", minute: "2-digit" }).format(new Date(start));
   const part = page.locator(`.time-picker__parts input[value="${time < "14:00" ? "early" : "late"}"]`);
   if (await part.count()) await part.locator("..").click();
@@ -180,6 +176,11 @@ async function selectRadio(page, name) {
   // visible label. A length check can immediately replace this bar with the
   // time picker; each case verifies the resulting selection and request.
   await radio.locator("..").click();
+}
+// The confirmation holds those choices in one row, which opens in place.
+async function changeChoice(page, name) {
+  await page.getByRole("button", { name: "Change lesson, place or length", exact: true }).click();
+  await selectRadio(page, name);
 }
 // Her page has no site nav (9 November 2026): the wordmark in its banner is
 // the one way out, and it leaves without a reload, as the nav did.
@@ -268,9 +269,9 @@ try {
         const { page } = state;
         await page.clock.setFixedTime(new Date("2027-03-20T10:00:00Z"));
         await startChoices(page, [startAt]);
-        await selectRadio(page, "Weekly");
+        await changeChoice(page, "Weekly");
         const warning = page.getByRole("region", { name: "Weekly lesson availability", exact: true });
-        await expect(warning).toContainText("Not included");
+        await expect(warning).toContainText("Not free");
         await expect(warning.locator(".booking-skipped > span")).toHaveText(skipped.label);
         await expect(warning.locator(".booking-skipped")).not.toContainText(/01:30|02:30/);
         await check(state); cases += 1;
@@ -314,8 +315,8 @@ try {
         await page.clock.setFixedTime(new Date("2026-10-12T00:00:00Z"));
         await page.goto(`${base}/book/?manage=fixture`, { waitUntil: "domcontentloaded" });
         const dialog = page.getByRole("dialog");
-        await dialog.getByText("Weekly lesson", { exact: true }).waitFor();
-        await dialog.getByRole("button", { name: "Move lesson", exact: true }).click();
+        await dialog.getByText("Mondays at 17:00 Porto time", { exact: true }).waitFor();
+        await dialog.getByRole("button", { name: "Change lesson", exact: true }).click();
         await selectRadio(page, "Every week");
         await expect(dialog.locator(".slot-grid button[aria-pressed=true]")).toHaveText("17:00");
         await expect(dialog.locator("button[data-date-key='2026-10-19']")).toHaveAttribute("aria-pressed", "true");
@@ -356,7 +357,7 @@ try {
         // legacy lesson-day consent or current terms. Don't promise a count.
         await page.clock.setFixedTime(new Date("2026-10-11T22:00:00Z"));
         await page.goto(`${base}/book/?manage=fixture`, { waitUntil: "domcontentloaded" });
-        await dialog.getByText("Weekly lesson", { exact: true }).waitFor();
+        await dialog.getByText("Mondays at 17:00 Porto time", { exact: true }).waitFor();
         await dialog.getByRole("button", { name: "Cancel lesson", exact: true }).click();
         await selectRadio(page, "Every week");
         await expect(dialog.getByText("May stay", { exact: true })).toBeVisible();
@@ -486,8 +487,8 @@ try {
       try {
         const { page } = state;
         await startChoices(page, order);
-        await selectRadio(page, "90-minute lesson · €35");
-        await expect(page.locator(".booking-state-note--notice")).toContainText("too close to another chosen lesson at this length");
+        await changeChoice(page, "90-minute lesson · €35");
+        await expect(page.locator(".booking-state-note--notice")).toContainText("too close to another chosen lesson");
         await check(state); assert.equal(posts.length, 0);
         if (mode === "forward" || mode === "buffer") {
           await expect(page.locator(".booking-confirm-button")).toHaveCount(0);
@@ -524,7 +525,7 @@ try {
         await startChoices(page, starts);
         const previous = await page.locator(".booking-chosen-lessons").textContent();
         switched = true;
-        await selectRadio(page, "90-minute lesson · €35");
+        await changeChoice(page, "90-minute lesson · €35");
         const warning = page.getByRole("status").filter({ hasText: "New length temporarily unavailable." });
         await expect(warning).toBeVisible();
         await expect(page.locator(".booking-chosen-lessons")).toHaveText(previous);
@@ -543,7 +544,7 @@ try {
           }
         }
         await expect(warning).toHaveCount(0);
-        await expect(page.locator(".booking-state-note--notice")).toContainText("not free at this length");
+        await expect(page.locator(".booking-state-note--notice")).toContainText("not free for this lesson");
         assert.equal(posts, 0);
         if (mode === "saved") await expect(page.locator(".booking-confirm-button")).toHaveText("Book lesson & agree to pay");
         else await expect(page.locator(".booking-confirm-button")).toHaveCount(0);
@@ -573,7 +574,7 @@ try {
         const { page } = state;
         await startChoices(page, starts);
         switched = true;
-        await selectRadio(page, "90-minute lesson · €35");
+        await changeChoice(page, "90-minute lesson · €35");
         const warning = page.getByRole("status").filter({ hasText: "New length temporarily unavailable." });
         await expect(warning).toBeVisible();
         await page.getByRole("button", { name: mode === "add" ? "Add another lesson" : mode === "change-overlap" ? "Change lesson 1" : "Change lesson 2", exact: true }).click();
@@ -587,11 +588,11 @@ try {
         } else {
           await page.getByRole("button", { name: "Back to your selection", exact: true }).click();
           if (mode === "change-taken") {
-            await expect(page.locator(".booking-state-note--notice")).toContainText("not free at this length");
+            await expect(page.locator(".booking-state-note--notice")).toContainText("not free for this lesson");
             await expect(page.locator(".booking-confirm-button")).toHaveCount(0);
             await page.getByRole("button", { name: "Back to your selection", exact: true }).click();
           } else if (mode === "change-overlap") {
-            await expect(page.locator(".booking-state-note--notice")).toContainText("too close to another chosen lesson at this length");
+            await expect(page.locator(".booking-state-note--notice")).toContainText("too close to another chosen lesson");
           }
           await expect(page.locator(".booking-confirm-button")).toHaveText("Book lesson & agree to pay");
         }
@@ -619,18 +620,17 @@ try {
       try {
         const { page } = state;
         await startChoices(page, [at(9)]);
-        if (weekly) await selectRadio(page, "Weekly");
+        if (weekly) await changeChoice(page, "Weekly");
         await page.getByRole("button", { name: "Agree to terms & privacy", exact: true }).click();
         await page.locator(".booking-confirm-button").click(); await started.promise;
-        const radios = page.locator(".booking-bar--review input[type=radio]");
-        for (const radio of await radios.all()) await expect(radio).toBeDisabled();
+        const lessonRow = page.getByLabel("Your lesson", { exact: true });
+        for (const control of await lessonRow.locator("button, input").all()) await expect(control).toBeDisabled();
         await expect(page.getByRole("button", { name: "Change date or time", exact: true })).toBeDisabled();
-        await expect(page.getByRole("radio", { name: "60-minute lesson · €25", exact: true })).toBeChecked();
-        await expect(page.getByRole("radio", { name: "Online", exact: true })).toBeChecked();
+        if (weekly) for (const name of ["60-minute lesson · €25", "Online"]) await expect(page.getByRole("radio", { name, exact: true })).toBeChecked();
         waiting.resolve();
         await expect(page.locator(".booking-payment__mount")).toHaveText("Isolated secure payment form");
-        for (const radio of await radios.all()) await expect(radio).toBeDisabled();
-        await expect(page.getByRole("button", { name: "Change date or time", exact: true })).toHaveCount(0);
+        await expect(lessonRow).toContainText("60 mins · Online · €25");
+        await expect(page.getByRole("button", { name: /^Change / })).toHaveCount(0);
         await expect(page.getByRole("button", { name: weekly ? "Add a second weekly time" : "Add another lesson", exact: true })).toHaveCount(0);
         await expect(page.locator(".booking-payment .booking-payment-facts")).toContainText("Your time is held while you save a card");
         assert.equal(posts.length, 1);
@@ -731,7 +731,7 @@ try {
             await dialog.getByRole("button", { name: "Yes, cancel it", exact: true }).click();
             await expect(dialog.locator(".lesson-manage-dialog__lesson")).toContainText("Monday, 5 October 2026, 11:00");
           } else {
-            await dialog.getByRole("button", { name: "Move lesson", exact: true }).click();
+            await dialog.getByRole("button", { name: "Change lesson", exact: true }).click();
             await dialog.getByRole("radio", { name: "Every week", exact: true }).check();
             await choose(page, at(9));
             await dialog.getByRole("button", { name: "Change every week", exact: true }).click();
@@ -765,7 +765,7 @@ try {
         const { page } = state;
         if (malformed === "preview-skipped") {
           await startChoices(page, [at(9)]);
-          await selectRadio(page, "Weekly");
+          await changeChoice(page, "Weekly");
           await expect(page.getByRole("status").filter({ hasText: "We couldn’t check the later weeks just now." })).toBeVisible();
           await expect(page.getByText("Thu 1 Jan", { exact: false })).toHaveCount(0);
           const agree = page.getByRole("button", { name: "Agree to terms & privacy", exact: true });

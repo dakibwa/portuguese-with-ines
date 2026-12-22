@@ -13,7 +13,7 @@ import { dateLabel } from "@/lib/teacher-calendar";
 export function MonthLabel({ month }: { month: string }) {
   return <>
     <span className="teacher-month-label">{dateLabel(month, { month: "long", year: "numeric" })}</span>
-    <span className="teacher-month-label--short" aria-hidden="true">{dateLabel(month, { month: "short", year: "numeric" })}</span>
+    <span className="teacher-month-label--short" aria-hidden="true">{dateLabel(month, { month: "short" })}<span> {month.slice(0, 4)}</span></span>
   </>;
 }
 

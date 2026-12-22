@@ -51,14 +51,14 @@ async function open(width, path, { session = "", me = student, reply = () => nul
 
 const noOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
 
-// Every text field shows focus as the booking notes do: one 2px deep-blue
-// border, with no coral or blue ring drawn outside it.
+// Every text field shows focus as the booking notes do: one 2px deep-blue edge,
+// half of it inside the border, with no coral or blue ring drawn outside it.
 async function oneBlueBoundary(field) {
   await expect(field).toBeFocused();
-  await expect(field).toHaveCSS("border-top-width", "2px");
+  await expect(field).toHaveCSS("border-top-width", "1px");
   await expect(field).toHaveCSS("border-top-color", "rgb(26, 49, 105)");
   await expect(field).toHaveCSS("outline-style", "none");
-  await expect(field).toHaveCSS("box-shadow", "none");
+  await expect(field).toHaveCSS("box-shadow", "rgb(26, 49, 105) 0px 0px 0px 1px inset");
 }
 
 try {
@@ -72,7 +72,7 @@ try {
         return { status: 201, json: { student: { ...student, nif: "123456789" }, session: "qa-nif-session" } };
       },
     });
-    await signUp.page.getByRole("tab", { name: "Create an account", exact: true }).click();
+    await signUp.page.getByRole("tab", { name: "Create account", exact: true }).click();
     const form = signUp.page.locator(".auth-panel__form");
     const fields = await form.locator("label > span").allInnerTexts();
     assert.match(fields.at(-1).replace(/\s+/g, " "), /^NIF$/i, `NIF should be the last field, its purpose in its placeholder: ${fields}`);
@@ -81,7 +81,7 @@ try {
     await form.getByLabel("Password").fill("a-long-password");
     const nif = form.getByLabel(/^NIF \(optional/);
     await expect(nif).toHaveAttribute("inputmode", "numeric");
-    await expect(nif).toHaveAttribute("placeholder", "Optional, for your receipts");
+    await expect(nif).toHaveAttribute("placeholder", "Optional, for receipts");
     await nif.fill(" 123456788 ");
     await oneBlueBoundary(nif);
     await form.getByRole("button", { name: "Create my account", exact: true }).click();
@@ -101,7 +101,7 @@ try {
         ? { status: 409, json: { error: "There is already an account with that email. Try signing in instead." } }
         : null,
     });
-    await taken.page.getByRole("tab", { name: "Create an account", exact: true }).click();
+    await taken.page.getByRole("tab", { name: "Create account", exact: true }).click();
     const takenForm = taken.page.locator(".auth-panel__form");
     await takenForm.getByLabel("Your name").fill("Ana");
     await takenForm.getByLabel("Email").fill("ana@example.invalid");
@@ -111,7 +111,7 @@ try {
     await expect(exists).toContainText("There is already an account with that email.");
     assert.ok(await noOverflow(taken.page));
     await exists.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(taken.page.getByRole("tab", { name: "I have an account", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(taken.page.getByRole("tab", { name: "Sign in", exact: true })).toHaveAttribute("aria-selected", "true");
     await expect(takenForm.getByLabel("Email")).toHaveValue("ana@example.invalid");
     await expect(takenForm.getByLabel("Password")).toBeFocused();
     await expect(takenForm.locator("[role=alert]")).toHaveCount(0);
@@ -147,8 +147,8 @@ try {
     await nifRow.getByRole("button", { name: "Add NIF", exact: true }).click();
     await expect(field).toBeFocused();
     await expect(save).toBeDisabled();
-    // Until it can act it is a quiet outline, not a faded coral fill.
-    await expect(save).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    // Until it can act it is a pale lilac wash, not a faded coral fill.
+    await expect(save).toHaveCSS("background-color", "rgba(170, 164, 230, 0.2)");
     // A late second account load can still reset the field after typing, so
     // type again until the edit sticks.
     await expect(async () => {
@@ -185,7 +185,7 @@ try {
     await expect(residence).toHaveValue("");
     const saveResidence = residenceRow.getByRole("button", { name: "Save where you live", exact: true });
     await expect(saveResidence).toBeDisabled();
-    await residence.fill("ire");
+    await residence.fill("Ireland");
     await residence.press("Enter");
     await expect(residence).toHaveValue("Ireland");
     await residence.click();
@@ -274,9 +274,9 @@ try {
     await schedule.page.getByRole("tab", { name: /^(Timetable|Today)$/ }).click();
     await schedule.page.getByRole("button", { name: /^Carla, .*View lesson$/ }).click();
     await schedule.page.getByRole("button", { name: "Change lesson", exact: true }).click();
-    const newDate = schedule.page.getByRole("dialog").getByLabel("Date", { exact: true });
-    await newDate.focus();
-    await oneBlueBoundary(newDate);
+    const newTime = schedule.page.getByRole("dialog").getByRole("textbox", { name: "Time in Porto", exact: true });
+    await newTime.focus();
+    await oneBlueBoundary(newTime);
     assert.deepEqual(schedule.errors, []);
     await schedule.page.close();
   }

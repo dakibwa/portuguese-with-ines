@@ -139,7 +139,11 @@ export function SiteNav({ currentPage, bar }: { currentPage: SitePage; bar?: { t
 
   function close() {
     setOpen(false);
-    requestAnimationFrame(() => openerRef.current?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => {
+      // Unless the page has moved them on since, to why a link was stopped.
+      const at = document.activeElement;
+      if (!at || at === document.body || menuRef.current?.contains(at)) openerRef.current?.focus({ preventScroll: true });
+    });
   }
 
   return (
@@ -246,7 +250,9 @@ export function SiteNav({ currentPage, bar }: { currentPage: SitePage; bar?: { t
                 className="nav-mobile__link"
                 href={item.id === "book" ? publicAssetPath(item.href) : item.href}
                 key={item.id}
-                onClick={currentPage === item.id ? close : undefined}
+                // Also when something on the page stopped the link, such as
+                // homework that could not be saved: what it says is behind this.
+                onClick={(event) => { if (currentPage === item.id || event.defaultPrevented) close(); }}
                 {...(item.id === "book" ? {} : { prefetch: false })}
               >
                 <AssetMark asset={item.mark} className="nav-mobile__mark" lands />
@@ -275,7 +281,7 @@ export function SiteNav({ currentPage, bar }: { currentPage: SitePage; bar?: { t
           </div>
           <div className="nav-mobile__cta">
             <div className="nav-mobile__cta-actions">
-              {signedIn && <a className="button button--blue button--compact" href={publicAssetPath("/book/?view=book")}>
+              {signedIn && <a className="button button--coral button--compact" href={publicAssetPath("/book/?view=book")}>
                 Book a lesson
               </a>}
               <a className="button button--outline button--compact" href={CONTACT_WHATSAPP_URL} rel="noreferrer" target="_blank">

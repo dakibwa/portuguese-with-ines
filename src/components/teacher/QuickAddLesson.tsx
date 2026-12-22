@@ -4,6 +4,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Search, UserPlus, X } from "lucide-react";
 import { type AdminStudent } from "@/lib/admin-api";
 import { AccountAvatar } from "@/components/AccountAvatar";
+import { defaultStudentMark } from "@/lib/student-marks";
 import { LessonForm } from "@/components/teacher/LessonForm";
 import { NewStudentForm } from "@/components/teacher/NewStudentForm";
 import { restoreDialogFocus } from "@/lib/dialog-focus";
@@ -103,7 +104,7 @@ export function QuickAddLesson({
         <h2 id="teacher-quick-add-title">
           {step === "new" ? "Add a student" : "New lesson"}
         </h2>
-        <p className="teacher-quick-add__slot">{slotHeading}</p>
+        {step === "lesson" ? null : <p className="teacher-quick-add__slot">{slotHeading}</p>}
       </div>
 
       {step === "pick" ? (
@@ -146,7 +147,7 @@ export function QuickAddLesson({
                       }}
                       type="button"
                     >
-                      <AccountAvatar mark={student.mark} name={student.name} />
+                      <AccountAvatar mark={student.mark || defaultStudentMark(student.id)} name={student.name} />
                       <span className="teacher-picker__who">
                         <strong>{student.name}</strong>
                         <span>
@@ -179,7 +180,7 @@ export function QuickAddLesson({
         <div className="teacher-quick-add__lesson">
           <div className="teacher-quick-add__selected">
             <span className="teacher-quick-add__student">
-              <AccountAvatar mark={selected.mark} name={selected.name} />
+              <AccountAvatar mark={selected.mark || defaultStudentMark(selected.id)} name={selected.name} />
               <strong>{selected.name}</strong>
             </span>
             <button

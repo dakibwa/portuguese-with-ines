@@ -118,7 +118,7 @@ function TranslationForm({ expressionId, token }: { expressionId: string; token:
       if (readSession() === token) setState("sent");
     } catch (caught) {
       // A lapsed session is forgotten by the API helper, and the page then asks
-      // them to sign in again, with a word about adding translations.
+      // them to sign in again.
       if (caught instanceof AuthApiError && caught.status === 401) { setState("ready"); return; }
       setState("ready");
       setError(caught instanceof Error ? caught.message : "Your translation couldn’t be sent. Please try again.");
@@ -135,7 +135,7 @@ function TranslationForm({ expressionId, token }: { expressionId: string; token:
       <textarea aria-describedby={`${ids}-left`} id={`${ids}-text`} maxLength={TRANSLATION_LIMITS.text} required rows={3} value={text} onChange={(event) => setText(event.target.value)} />
       <p className="expression-translations__left" id={`${ids}-left`}>{left === 1 ? "1 character left" : `${left} characters left`}</p>
       {error ? <p className="booking-alert" role="alert">{error}</p> : null}
-      <button className="button button--coral button--compact" disabled={state === "sending"} type="submit">{state === "sending" ? "Sending…" : `Send to ${TUTOR_NAME}`}</button>
+      <button className="button button--blue button--compact" disabled={state === "sending"} type="submit">{state === "sending" ? "Sending…" : `Send to ${TUTOR_NAME}`}</button>
     </form>
   );
 }

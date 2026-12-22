@@ -3,7 +3,7 @@
 import { readSession } from "@/lib/auth-api";
 import { LESSON_AREA, HOMEWORK, IN_PERSON, TUTOR_CITY } from "@/lib/tutor";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { X, ArrowLeft, ArrowUpRight, Check, CheckCircle2, CircleX, Lock, Mail, MessageCircle, Phone, Plus, Trash2, UserX } from "lucide-react";
+import { X, ArrowLeft, ArrowUpRight, Check, CheckCircle2, CircleX, Globe, Mail, MessageCircle, Phone, Plus, Trash2, UserRound, UserX } from "lucide-react";
 import {
   addedByTeacher,
   canPutBack,
@@ -31,7 +31,7 @@ import {
   type KeptLesson,
   type TeacherSnippet,
 } from "@/lib/admin-api";
-import { fetchAvailability, formatBookedLessonLabel, formatMoneyCents, formatPriceCents, formatShortDay, formatSlotTime, portoTimeToUtc } from "@/lib/booking-api";
+import { formatBookedLessonLabel, formatMoneyCents, formatPriceCents, formatShortDay, formatSlotTime, portoTimeToUtc } from "@/lib/booking-api";
 import { NO_SHOW_FEE_CENTS, NO_SHOW_WINDOW_HOURS_AFTER } from "@/lib/config";
 import { useLiveSiteConfig } from "@/lib/live-config";
 
@@ -40,14 +40,15 @@ import { useLiveSiteConfig } from "@/lib/live-config";
 const CHARGED = NO_SHOW_WINDOW_HOURS_AFTER ? "after the lesson" : "at the end of the lesson";
 import { dateKey, dateLabel, shownAsAdded, studentEmailHref, studentTelHref, studentWhatsAppHref } from "@/lib/teacher-calendar";
 import { AssetMark } from "@/components/BrandMarks";
-import { studentMark } from "@/lib/student-marks";
+import { defaultStudentMark, studentMark } from "@/lib/student-marks";
 import { MeetingLink } from "@/components/MeetingLink";
 import { restoreDialogFocus } from "@/lib/dialog-focus";
 import { lockPageScroll } from "@/lib/scroll-lock";
 import { useDialogBackdrop } from "@/lib/dialog-backdrop";
 import { TeacherHomework } from "@/components/homework/lazy";
 import { EditActions, EditValue } from "@/components/teacher/EditControls";
-import { PaidTick } from "@/components/teacher/PaidTick";
+import { LessonDatePicker } from "@/components/teacher/LessonDatePicker";
+import { Tick } from "@/components/Tick";
 import { CardApprovalLink } from "@/components/teacher/CardApprovalLink";
 import { priceFor, standardTrialPrice } from "@/components/teacher/StudentPrice";
 import { LessonPrice } from "@/components/teacher/LessonPrice";
@@ -308,7 +309,6 @@ export function LessonDetails({
     .filter(lesson => lesson.series_id === booking.series_id && lesson.status === "confirmed" && Date.parse(lesson.starts_at) > now.getTime())
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at)) : [];
   const [prep, setPrep] = useState<StudentNotes | null>(null);
-  const [suggestions, setSuggestions] = useState<string[] | null>(null);
   const type = booking.lesson_type_id === "trial" ? "trial" : length;
   useEffect(() => {
     const id = booking.student_id;
@@ -321,18 +321,6 @@ export function LessonDetails({
   }, [booking.student_id, action, toCome, token]);
   const previousNote = prep?.lessons.filter((lesson) => lesson.notes && lesson.lessonAt < booking.starts_at)
     .sort((a, b) => b.lessonAt.localeCompare(a.lessonAt))[0];
-  useEffect(() => {
-    if (!date || !toCome || action !== "change") return;
-    const controller = new AbortController();
-    setSuggestions(null);
-    void fetchAvailability(type, date, date, controller.signal, { session: token, teacher: true, location: place })
-      .then((reply) => {
-        if (controller.signal.aborted || readSession() !== token) return;
-        const times = (reply.slotsByDate[date] ?? []).map((slot) => formatSlotTime(slot.startAt));
-        setSuggestions(times);
-      }).catch(() => { if (!controller.signal.aborted) setSuggestions(null); });
-    return () => controller.abort();
-  }, [date, place, type, token, toCome, action]);
   const earlier = toCome ? upcomingRun.filter(lesson => lesson.starts_at < booking.starts_at) : [];
   const later = booking.series_id ? (weekly ?? [])
     .filter(lesson => lesson.series_id === booking.series_id && lesson.status === "confirmed" && lesson.starts_at >= booking.starts_at)
@@ -439,11 +427,10 @@ export function LessonDetails({
       : 0;
   const feeGrossCents = booking.same_day_fee_cents ?? liveConfig.sameDayFeeCents;
   const sameDayFeeLabel = formatPriceCents(feeGrossCents);
-  const noShowFeeLabel = formatPriceCents(
-    booking.attendance_status === "no_show" && booking.charged_cents != null
-      ? booking.charged_cents
-      : Math.min(liveConfig.noShowFeeCents, booking.agreed_no_show_fee_cents ?? NO_SHOW_FEE_CENTS),
-  );
+  const noShowFeeCents = noShow && booking.charged_cents != null
+    ? booking.charged_cents
+    : Math.min(liveConfig.noShowFeeCents, booking.agreed_no_show_fee_cents ?? NO_SHOW_FEE_CENTS);
+  const noShowFeeLabel = formatPriceCents(noShowFeeCents);
   const feeAlreadyRefunded = Math.max(0, booking.same_day_fee_refunded_cents ?? 0);
   const feeRefundableCents =
     booking.same_day_fee_status === "paid" && Boolean(booking.same_day_fee_payment_intent)
@@ -469,9 +456,11 @@ export function LessonDetails({
   // lesson, which has nothing to pay, nor on one paid, due or charging by card.
   const tickable = booking.status === "confirmed" && (ticked || (booking.payment_status === "recorded" && cents !== 0) ||
     (["scheduled", "not_required"].includes(booking.payment_status) && !booking.charge_started_at));
+  // What a card is or was charged: a no-show's fee instead of its price.
+  const charge = noShow ? noShowFeeCents : booking.charged_cents ?? cents;
   const money = booking.status === "cancelled" && !ticked && !["paid", "refunded", "waived", "disputed", "dispute_lost"].includes(booking.payment_status)
     ? ""
-    : cents ? `${formatMoneyCents(cents)} · ${paid}` : paid.charAt(0).toUpperCase() + paid.slice(1);
+    : charge ? `${formatMoneyCents(charge)}${noShow ? " no-show fee" : ""} · ${paid}` : paid.charAt(0).toUpperCase() + paid.slice(1);
   const backdropHandlers = useDialogBackdrop(() => { if (!busy && !savingNote) onClose(); });
 
   // Keep private note fresh when the note editor opens if the booking list did not include it.
@@ -580,9 +569,13 @@ export function LessonDetails({
         : null;
     const returnContainer = afterChangeFocusRef.current;
     if (panel) {
-      // Non-modal right-hand desktop inspector: never lock page scroll or jump
-      // the viewport; keep keyboard escape handling clean.
-      return;
+      // Beside the week it never locks the page or moves it. Closed from its own
+      // buttons, it hands the keyboard back to the lesson it was opened from.
+      return () => queueMicrotask(() => {
+        const active = document.activeElement;
+        if ((active && active !== document.body) || document.querySelector("dialog:modal")) return;
+        (!changed.current && previous?.isConnected && previous !== document.body ? previous : returnContainer)?.focus({ preventScroll: true });
+      });
     }
     if (inline) {
       // In place: focus moves to the named details, and back to the lesson
@@ -650,10 +643,13 @@ export function LessonDetails({
     if (inline) panelRef.current?.focus({ preventScroll: true });
   }, [action, inline]);
 
+  // Said beside what she pressed: a question's or a cancelled lesson's buttons, the note's tick, or Already paid.
+  const problem = error ? <p className="teacher-inline-error" role="alert">{error}</p> : null;
+  const paidProblem = editingNote || booking.status === "cancelled" ? null : problem;
   const backToLesson = (
     <button
       data-homework-exit
-      className="button button--outline"
+      className="button button--outline button--compact"
       type="button"
       disabled={busy}
       onClick={() => {
@@ -786,9 +782,9 @@ export function LessonDetails({
   }
 
   const status = (
-    <p className={`lesson-calendar__status${booking.status === "cancelled" ? " lesson-calendar__status--cancelled" : shownAsAdded(booking) ? " lesson-calendar__status--added" : ""}`}>
-      {booking.status === "cancelled" ? <CircleX size={13} aria-hidden="true" /> : <CheckCircle2 size={13} aria-hidden="true" />}
-      {booking.status === "cancelled" ? "Cancelled" : shownAsAdded(booking) ? "Added by you" : "Booked"}
+    <p className={`lesson-calendar__status${booking.status === "cancelled" || noShow ? " lesson-calendar__status--cancelled" : shownAsAdded(booking) ? " lesson-calendar__status--added" : ""}`}>
+      {booking.status === "cancelled" ? <CircleX size={13} aria-hidden="true" /> : noShow ? <UserX size={13} aria-hidden="true" /> : <CheckCircle2 size={13} aria-hidden="true" />}
+      {booking.status === "cancelled" ? "Cancelled" : noShow ? "No-show" : shownAsAdded(booking) ? "Added by you" : "Booked"}
     </p>
   );
   const closeButton = (
@@ -822,7 +818,7 @@ export function LessonDetails({
         {/* The student's own splat when they have chosen one, so Inês knows
             them at a glance (10 October 2026, at Dan's request). */}
         <AssetMark
-          asset={studentMark(booking.student_mark)?.src ?? "/visuals/v2-splats/one-to-one-splat-v2.svg"}
+          asset={studentMark(booking.student_mark || defaultStudentMark(booking.student_id ?? ""))?.src ?? "/visuals/v2-splats/one-to-one-splat-v2.svg"}
           className="teacher-lesson-mark"
         />
         <h2 id="teacher-lesson-title">
@@ -830,6 +826,7 @@ export function LessonDetails({
             <button
               aria-label={`Open ${booking.student_name}’s profile`}
               className="teacher-student-jump"
+              data-homework-exit
               onClick={() => onOpenStudent(student)}
               title={`Open ${booking.student_name} in Students`}
               type="button"
@@ -860,19 +857,19 @@ export function LessonDetails({
       {action === "view" && hasContactLinks ? (
         <div className="teacher-contact-links" aria-label={`Contact ${firstName}`}>
           {contactWhatsApp ? (
-            <a className="teacher-contact-chip" href={contactWhatsApp} rel="noopener noreferrer" target="_blank">
+            <a className="teacher-quiet" href={contactWhatsApp} rel="noopener noreferrer" target="_blank">
               <MessageCircle size={13} aria-hidden="true" />
               WhatsApp
             </a>
           ) : null}
           {contactTel ? (
-            <a className="teacher-contact-chip" href={contactTel}>
+            <a className="teacher-quiet" href={contactTel}>
               <Phone size={13} aria-hidden="true" />
               Call
             </a>
           ) : null}
           {contactEmail ? (
-            <a className="teacher-contact-chip" href={contactEmail}>
+            <a className="teacher-quiet" href={contactEmail}>
               <Mail size={13} aria-hidden="true" />
               Email
             </a>
@@ -887,7 +884,7 @@ export function LessonDetails({
   const recordBlock = tickable || (booking.status !== "cancelled" && (canMarkAttendance || noShowLater)) ? (
     <div className="teacher-lesson-record">
       {tickable ? (
-        <PaidTick
+        <Tick
           plain={inline}
           checked={ticked}
           disabled={busy || locked || editingPrice}
@@ -910,7 +907,7 @@ export function LessonDetails({
               setBusy(false);
             }
           }}
-        />
+        >Already paid</Tick>
       ) : null}
       {booking.status !== "cancelled" && (canMarkAttendance || noShowLater) ? (
         <div className="teacher-no-show">
@@ -919,12 +916,12 @@ export function LessonDetails({
           <button
             aria-describedby={noShowLater ? noShowHintId : undefined}
             aria-label={noShow ? "Undo no-show" : "Mark no-show"}
-            className={`paid-tick ${inline ? "paid-tick--plain" : "paid-tick--action"}${noShow ? " is-checked" : ""}`}
+            className={`tick ${inline ? "tick--plain" : "tick--action"}${noShow ? " is-checked" : ""}`}
             type="button"
             disabled={busy || !canMarkAttendance || locked}
             onClick={() => setAction("no-show")}
           >
-            <span aria-hidden="true" className="paid-tick__dab">
+            <span aria-hidden="true" className="tick__dab">
               {inline ? noShow ? <Check size={13} strokeWidth={3.4} /> : null : <UserX size={13} strokeWidth={2.6} />}
             </span>
             No-show
@@ -940,7 +937,7 @@ export function LessonDetails({
   ) : null;
   const approvalBlock = !ticked && addedByTeacher(booking) && booking.status === "confirmed" &&
     (booking.payment_status === "not_required" || recorded) && !noShow && !locked && !booking.charge_started_at && Boolean(cents && cents > 0) ? (
-    <CardApprovalLink booking={booking} token={token} busy={busy || editingPrice} onBusy={setBusy} onError={setError} quiet={inline} />
+    <CardApprovalLink booking={booking} token={token} busy={busy || editingPrice} onBusy={setBusy} quiet={inline} />
   ) : null;
   // The default actions, rendered once: in the inline header beside the date,
   // and in the timetable modal beneath what happened. Both are the quiet chip
@@ -1033,6 +1030,7 @@ export function LessonDetails({
           Students. While she confirms a change these step aside. */}
       {action === "view" ? (
         <>
+          {inline ? paidProblem : null}
           <ul className="booking-payment-facts teacher-lesson-facts">
             <li>{booking.location === "porto" ? IN_PERSON : "Online"}</li>
             <li>{formatBookedLessonLabel({ id: booking.lesson_type_id ?? "", name: booking.lesson_name, durationMinutes: minutes })}</li>
@@ -1060,7 +1058,7 @@ export function LessonDetails({
               : inline && booking.same_day_fee_status === "processing" ? <li>Change fee processing</li> : null}
             {awaiting ? <li>{noEmail ? `No email yet: add it from their details on Students${held ? ", then send their welcome" : ""}` : "Not emailed yet: send their welcome from Students"}</li> : null}
           </ul>
-          {inline ? null : recordBlock}
+          {inline ? null : <>{paidProblem}{recordBlock}</>}
         </>
       ) : null}
       {action === "view" && toCome && (prep?.plan || previousNote) && (
@@ -1076,7 +1074,7 @@ export function LessonDetails({
         <div className="teacher-private-note my-lessons__facts">
           <div className="my-lessons__fact" data-field="private-note">
             <span className="my-lessons__fact-label">
-              <Lock size={11} strokeWidth={2.4} aria-hidden="true" /> Private note
+              Private note
             </span>
             {editingNote ? (
               <form
@@ -1107,6 +1105,7 @@ export function LessonDetails({
                   rows={3}
                   value={noteDraft}
                 />
+                {problem}
                 <EditActions
                   busy={savingNote}
                   onCancel={() => {
@@ -1158,9 +1157,22 @@ export function LessonDetails({
                       ) : null}
                     </div>
                     {addingSnippet ? (
-                      <div className="teacher-snippets-picker__add">
+                      <div
+                        className="teacher-form teacher-snippets-picker__add"
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
+                            event.preventDefault();
+                            void saveNewSnippet();
+                          } else if (event.key === "Escape" && !snippetBusy) {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            setAddingSnippet(false);
+                          }
+                        }}
+                      >
                         <input
                           aria-label="Snippet title"
+                          autoFocus
                           disabled={snippetBusy}
                           maxLength={120}
                           onChange={(event) => setNewSnippetTitle(event.target.value)}
@@ -1177,22 +1189,24 @@ export function LessonDetails({
                           type="text"
                           value={newSnippetBody}
                         />
-                        <button
-                          className="teacher-quiet"
-                          disabled={snippetBusy || !newSnippetTitle.trim() || !newSnippetBody.trim()}
-                          onClick={() => void saveNewSnippet()}
-                          type="button"
-                        >
-                          {snippetBusy ? "Saving…" : "Save snippet"}
-                        </button>
-                        <button
-                          className="teacher-quiet"
-                          disabled={snippetBusy}
-                          onClick={() => setAddingSnippet(false)}
-                          type="button"
-                        >
-                          Cancel
-                        </button>
+                        <span className="teacher-snippets-picker__chips">
+                          <button
+                            className="teacher-quiet"
+                            disabled={snippetBusy || !newSnippetTitle.trim() || !newSnippetBody.trim()}
+                            onClick={() => void saveNewSnippet()}
+                            type="button"
+                          >
+                            {snippetBusy ? "Saving…" : "Save snippet"}
+                          </button>
+                          <button
+                            className="teacher-quiet"
+                            disabled={snippetBusy}
+                            onClick={() => setAddingSnippet(false)}
+                            type="button"
+                          >
+                            Cancel
+                          </button>
+                        </span>
                       </div>
                     ) : null}
                   </div>
@@ -1222,9 +1236,6 @@ export function LessonDetails({
           </div>
         </div>
       ) : null}
-      {noShow ? (
-        <p className="teacher-inline-notice">No-show · {noShowFeeLabel} after this lesson</p>
-      ) : null}
       {booking.same_day_fee_status === "paid" ? (
         <p className="teacher-inline-notice">
           {sameDayFeeLabel} late change fee paid
@@ -1250,6 +1261,7 @@ export function LessonDetails({
       {/* A cancelled lesson's actions, if any: put back while it can go back
           as it was, a card refund, a refund made by hand, or waive a fee; its close is the cross. */}
       {booking.status === "cancelled" && action === "view" ? (canRecordRefund || puttable || canStripeRefund || canWaive) ? <div className="teacher-dialog-actions">
+        {problem}
         {puttable ? <button className="teacher-quiet" type="button" disabled={busy} onClick={() => void putBack()}>Put it back</button> : null}
         {canRecordRefund ? <button className="teacher-quiet" type="button" disabled={busy} onClick={() => setAction("refund")}>Record refund</button> : null}
         {extraBillingActions}
@@ -1283,31 +1295,20 @@ export function LessonDetails({
                   onChange={(scope) => setFollowing(scope === "following")}
                 />
               ) : null}
-              <label>
-                <span>Date</span>
-                <input
-                  type="date"
-                  required
-                  disabled={busy}
-                  value={date}
-                  onChange={(event) => setDate(event.target.value)}
-                />
-              </label>
-              <label>
-                <span>Time in {TUTOR_CITY}</span>
-                <input
-                  type="time"
-                  required
-                  disabled={busy}
-                  value={time}
-                  onChange={(event) => setTime(event.target.value)}
-                />
-              </label>
-              {toCome && date && suggestions && <div className="teacher-suggested" aria-label="Suggested times">
-                <b>{suggestions.length ? "Free times on this date" : "No other times showing"}</b>
-                {suggestions.map((value) => <button key={value} disabled={busy} type="button"
-                  aria-pressed={time === value} onClick={() => setTime(value)}>{value}</button>)}
-              </div>}
+              <LessonDatePicker
+                date={date}
+                disabled={busy}
+                idPrefix={`teacher-change-${ids}`}
+                lessonType={type}
+                location={place}
+                moving
+                onChange={(when) => {
+                  setDate(when.date);
+                  if (when.time) setTime(when.time);
+                }}
+                time={time}
+                token={token}
+              />
               {lengthOffered ? (
                 // Each length with what this student pays for it, as her lesson form shows them.
                 <fieldset className="teacher-manual-choice">
@@ -1347,6 +1348,7 @@ export function LessonDetails({
                           type="radio"
                           value={value}
                         />
+                        {value === "porto" ? <UserRound size={14} strokeWidth={2.4} aria-hidden="true" /> : <Globe size={14} strokeWidth={2.4} aria-hidden="true" />}
                         {label}
                       </label>
                     ))}
@@ -1377,7 +1379,8 @@ export function LessonDetails({
                 </> : null}
               </ul>
               <div className="teacher-dialog-actions">
-                <button className="button button--coral" type="submit" disabled={busy || !changeDirty || (editable && !changing.length)}>
+                {problem}
+                <button className="button button--blue button--compact" type="submit" disabled={busy || !changeDirty || (editable && !changing.length)}>
                   {busy ? "Saving…" : "Save changes"}
                 </button>
                 {backToLesson}
@@ -1449,7 +1452,8 @@ export function LessonDetails({
                 <li>Receipts and monthly statements adjust automatically</li>
               </ul>
               <div className="teacher-dialog-actions">
-                <button className="button button--coral" disabled={busy} type="submit">
+                {problem}
+                <button className="button button--coral button--compact" disabled={busy} type="submit">
                   {busy ? "Refunding…" : `Issue €${refundAmount.trim() || "0"} refund`}
                 </button>
                 {backToLesson}
@@ -1557,8 +1561,9 @@ export function LessonDetails({
                 </div>
               ) : null}
               <div className="teacher-dialog-actions">
+                {problem}
                 <button
-                  className={`button ${(action === "no-show" && noShow) || action === "undo-no-show" ? "button--blue" : "button--coral"}`}
+                  className={`button ${(action === "no-show" && noShow) || action === "undo-no-show" ? "button--blue" : "button--coral"} button--compact`}
                   type="button"
                   disabled={busy}
                   onClick={() => void perform()}
@@ -1583,11 +1588,6 @@ export function LessonDetails({
           )}
         </div>
       )}
-      {error ? (
-        <p className="teacher-inline-error" role="alert">
-          {error}
-        </p>
-      ) : null}
     </>
   );
 

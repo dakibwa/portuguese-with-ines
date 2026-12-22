@@ -5,6 +5,7 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom";
 import { Printer, BookOpen, CheckCircle2, RotateCcw, CircleHelp, PencilLine, Eye, EyeOff } from "lucide-react";
 import { lessonDateZone, type HomeworkMark, type HomeworkSheet, type LessonPlace } from "@/lib/homework-api";
+import { Tick } from "@/components/Tick";
 import { DrawnRule, HomeworkSplat, PaperBloom } from "./HomeworkArt";
 
 /** The site's sliding two-option control, for a choice of view rather than a form value. */
@@ -88,7 +89,6 @@ export function HomeworkWorksheet({ sheet, lessonAt, location, level, minutes, a
           {paper ? <p className="homework-sheet__brand">{BRAND}</p> : null}
           <div className="homework-sheet__meta"><span>Aula de {date}</span><span>{level} · {minutes} min</span></div>
           <h3>{sheet.title}</h3>
-          {paper ? null : <span className="short-rule" aria-hidden="true" />}
           <p className="homework-sheet__objective">{sheet.objective}</p>
           {/* The name line belongs to the worksheet alone; a printout with its answer key carries none. */}
           {paper && !printAnswers ? <p className="homework-sheet__name">Nome<span aria-hidden="true" /></p> : null}
@@ -163,9 +163,9 @@ export function HomeworkWorksheet({ sheet, lessonAt, location, level, minutes, a
     {view === "print" ? <div className="homework-paper-tools">
       <p className="homework-help">Black-and-white pages with room to write. The answer key is optional and starts on a separate page.</p>
       <div className="homework-print-tools">
-        {hasAnswers ? <label><input type="checkbox" checked={includeAnswers} onChange={event => setIncludeAnswers(event.target.checked)} />{preview ? "Include student answers" : "Include my answers"}</label> : null}
-        <label><input type="checkbox" checked={printAnswers} onChange={event => setPrintAnswers(event.target.checked)} />Include answer key</label>
-        <button type="button" className="button button--outline" disabled={!mounted} onClick={() => {
+        {hasAnswers ? <Tick checked={includeAnswers} onChange={setIncludeAnswers}>{preview ? "Include student answers" : "Include my answers"}</Tick> : null}
+        <Tick checked={printAnswers} onChange={setPrintAnswers}>Include answer key</Tick>
+        <button type="button" className="button button--outline button--compact" disabled={!mounted} onClick={() => {
           document.querySelectorAll(".homework-print[data-print-active]").forEach(element => element.removeAttribute("data-print-active"));
           printed.current?.setAttribute("data-print-active", "");
           window.print();

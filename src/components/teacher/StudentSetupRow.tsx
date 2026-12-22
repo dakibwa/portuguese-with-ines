@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, CalendarPlus, Check, Euro, FileText, KeyRoun
 import { AccountAvatar } from "@/components/AccountMenu";
 import { MonthlyReceiptModal } from "@/components/MonthlyReceiptModal";
 import { ComeBackEmail, firstName } from "@/components/teacher/DormantEmail";
-import { EditActions } from "@/components/teacher/EditControls";
+import { AskFirst, EditActions } from "@/components/teacher/EditControls";
 import { LessonForm } from "@/components/teacher/LessonForm";
 import { StudentDashboard, FactRow } from "@/components/teacher/StudentDashboard";
 import { StudentPrice } from "@/components/teacher/StudentPrice";
@@ -13,35 +13,34 @@ import { WhatsAppInvite } from "@/components/teacher/WhatsAppInvite";
 import { ResidenceSelect } from "@/components/ResidenceSelect";
 import { countryName } from "@/lib/countries";
 import { deleteStudent, setStudentDormant, updateStudentDetails, type AdminStudent } from "@/lib/admin-api";
-import { dateKey, dateLabel, hasLessons, studentEmailHref, studentTelHref, studentWhatsAppHref, taughtGlanceLabel, type StudentProgress } from "@/lib/teacher-calendar";
-import { formatMoneyCents } from "@/lib/booking-api";
+import { dateKey, dateLabel, studentEmailHref, studentTelHref, studentWhatsAppHref, taughtGlanceLabel, type StudentProgress } from "@/lib/teacher-calendar";
 import { defaultStudentMark } from "@/lib/student-marks";
 import { HOMEWORK } from "@/lib/tutor";
 
 /** Their profile, or one piece of it open in its place. */
 export type StudentPanel = "history" | "lessons" | "invite" | "come-back";
-export type StudentRowSelection = { studentId: string; panel: StudentPanel; date?: string; time?: string; homeworkId?: string; homeworkRequestKey?: number; lessonToOpen?: { id: string }; openDetails?: boolean; silentFocus?: boolean };
+export type StudentRowSelection = { studentId: string; panel: StudentPanel; homeworkId?: string; homeworkRequestKey?: number; lessonToOpen?: { id: string }; openDetails?: boolean; silentFocus?: boolean };
 
 const shortDate = (at: string) => dateLabel(dateKey(new Date(at)), { day: "numeric", month: "short" });
 
 /**
  * The three checks that say how far they have got (2 November 2026, Dan:
  * "get everyone logged in, pay for previous lessons and able to book their
- * own lessons"), each done or still to do, said in a word or two.
+ * own lessons"), each done or still to do, said in a word or two. What they
+ * owe, or a card that was declined, has its own card just beneath instead.
  */
 function ProgressChecks({ progress, declined }: { progress: StudentProgress; declined: boolean }) {
-  const checks: { key: string; done: boolean; label: string; owed?: boolean }[] = [
+  const checks: { key: string; done: boolean; label: string }[] = [
     { key: "in", done: progress.signedIn, label: progress.signedIn ? "Signed in" : progress.invitedAt ? `Link sent ${shortDate(progress.invitedAt)}` : "Not signed in" },
     ...(progress.card === null ? [] : [
       { key: "card", done: progress.card, label: progress.card ? "Card saved" : progress.cardSaved ? "Lessons not on card" : "No card yet" },
-      { key: "paid", done: !declined && !progress.openLessons, owed: declined || Boolean(progress.openLessons),
-        label: declined ? "Card declined" : progress.openLessons ? `${formatMoneyCents(progress.openCents)} open` : "Paid up" },
+      ...(declined || progress.openLessons ? [] : [{ key: "paid", done: true, label: "Paid up" }]),
     ]),
   ];
   return <ul className="teacher-student__checks">
-    {checks.map(check => <li className={check.done ? "is-done" : check.owed ? "is-owed" : ""} key={check.key}>
+    {checks.map(check => <li className={check.done ? "is-done" : ""} key={check.key}>
       <i aria-hidden="true">{check.done ? <Check size={11} strokeWidth={3} /> : null}</i>
-      <span>{check.label}{check.owed && !declined ? <span className="visually-hidden"> in {progress.openLessons === 1 ? "1 lesson" : `${progress.openLessons} lessons`} not marked paid</span> : null}</span>
+      <span>{check.label}</span>
     </li>)}
   </ul>;
 }
@@ -83,11 +82,12 @@ function DetailsEdit({ student, onSave, onClose, onBusy }: { student: AdminStude
       ? <><span>Email</span><span className="teacher-details-edit__read">{student.email || "No email"}</span></>
       : field("email", "Email", { type: "email", inputMode: "email", placeholder: "name@example.com", required: Boolean(student.email) })}
     {field("phone", "Phone", { type: "tel", inputMode: "tel" })}
-    {field("nif", "NIF", { inputMode: "numeric", placeholder: "For receipts" })}
     {student.residence !== undefined ? <label>
       <span>Lives in</span>
       <ResidenceSelect ariaLabel="Lives in" disabled={busy} onChange={code => setDraft({ ...draft, residence: code })} required={false} value={draft.residence} />
     </label> : null}
+    {/* Last, being short: the tick and cross end its line. */}
+    {field("nif", "NIF", { inputMode: "numeric", placeholder: "For receipts" })}
     <EditActions busy={busy} onCancel={onClose} saveLabel="Save details" />
     {error ? <p className="teacher-inline-error" role="alert">{error}</p> : null}
   </form>;
@@ -99,15 +99,13 @@ function DetailsEdit({ student, onSave, onClose, onBusy }: { student: AdminStude
  * management stuff more simple for Ines"). Their name opens their profile in
  * the same card: details, price and lessons, and from there the rest.
  */
-export function StudentSetupRow({ student, compact, lessonToOpen, progress, token, step: requestedStep, date, time, homeworkId, homeworkRequestKey, openDetails = false, silentFocus = false, comeBackDefaultVersion, sending, locked, attention, notice, onNotice, onSelect, onHomework, onChanged, onDeleted, onWelcome, onBusy }: {
+export function StudentSetupRow({ student, compact, lessonToOpen, progress, token, step: requestedStep, homeworkId, homeworkRequestKey, openDetails = false, silentFocus = false, comeBackDefaultVersion, sending, locked, attention, notice, onNotice, onSelect, onHomework, onChanged, onDeleted, onWelcome, onBusy }: {
   student: AdminStudent;
   compact: boolean;
   lessonToOpen?: StudentRowSelection["lessonToOpen"];
   progress: StudentProgress;
   token: string;
   step: StudentPanel | null;
-  date?: string;
-  time?: string;
   homeworkId?: string;
   homeworkRequestKey?: number;
   /** Open straight into Details editing (e.g. jumped from Receipts to fix missing NIF/country). */
@@ -122,8 +120,8 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
   attention?: ReactNode;
   /**
    * What was just done, said at the card's foot. The list owns it because an
-   * open card is shown apart from the board and returns to its lane, as a new
-   * card, when it closes.
+   * open card is shown apart from the others and returns to its place, as a
+   * new card, when it closes.
    */
   notice: string;
   onNotice: (message: string) => void;
@@ -176,15 +174,15 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
     returnFocus.current = row.current?.querySelector<HTMLButtonElement>('[aria-expanded="true"]') ?? nameControl.current;
     onSelect(null);
   };
-  // A link made in the open card moves it to Waiting on them once she closes
-  // it, never while she is still sending it.
+  // A link made in the open card is taken in by the list once she closes it,
+  // never while she is still sending it.
   const linkMade = useRef(false);
   useEffect(() => {
     if (step === "invite" || !linkMade.current) return;
     linkMade.current = false;
     onChanged?.();
   }, [step, onChanged]);
-  // Closing moves the card to its lane as a new one, so this one's own
+  // Closing puts the card back in the list as a new one, so this one's own
   // closing effect never runs: its pending refresh goes as it leaves.
   const latestChanged = useRef(onChanged);
   useEffect(() => { latestChanged.current = onChanged; });
@@ -203,7 +201,7 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
   useEffect(() => {
     if (!step || !body.current) return;
     if (silentFocus && step === "history") return;
-    const field = step === "lessons" ? body.current.querySelector<HTMLButtonElement>('.teacher-lesson-picker [data-lesson-date][tabindex="0"]') : null;
+    const field = step === "lessons" ? body.current.querySelector<HTMLButtonElement>('.teacher-lesson-picker [data-day][tabindex="0"]') : null;
     (field ?? body.current).focus({ preventScroll: true });
     if (!header.current) return;
     const bounds = header.current.getBoundingClientRect();
@@ -217,7 +215,7 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
     // master-detail split, only scroll if the card header itself is clipped off top.
     if (bounds.top < top || (!inSplitDetail && body.current.getBoundingClientRect().bottom > window.innerHeight - 16))
       window.scrollBy({ top: bounds.top - top, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
-  }, [step, date, time, silentFocus]);
+  }, [step, silentFocus]);
   // Restore focus to the row after saving or cancelling.
   const wasEditing = useRef(editing);
   useEffect(() => {
@@ -284,36 +282,41 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
    * email, or on WhatsApp without an address.
    */
   const comeBack = student.dormant && Boolean(student.email);
-  const next: { panel: StudentPanel; label: string; tone: "coral" | "lilac" } | null = student.dormant
-    ? { panel: comeBack ? "come-back" : "invite", label: comeBack ? "Come-back email" : "Invite back", tone: "lilac" }
-    : progress.stage === "waiting" ? { panel: "invite", label: "Send again", tone: "lilac" }
-    : progress.next === "invite" ? { panel: "invite", label: "Invite", tone: "coral" }
+  const next: { panel: StudentPanel; label: string; tone: "coral" | "blue" | "outline" } | null = student.dormant
+    ? { panel: comeBack ? "come-back" : "invite", label: comeBack ? "Come-back email" : "Invite back", tone: "outline" }
+    : progress.stage === "waiting" ? { panel: "invite", label: "Send again", tone: "outline" }
+    : progress.next === "invite" ? { panel: "invite", label: "Invite", tone: "blue" }
     : progress.next === "pay" ? { panel: "invite", label: "Ask to pay", tone: "coral" }
     : progress.next === "card" ? { panel: "invite", label: "Ask for card", tone: "coral" } : null;
-  const nextTone = confirmingDelete && next?.tone === "coral" ? "outline" : next?.tone;
+  const profile = step === "history";
+  const overview = profile && compact;
+  // Right under the buttons it answers: the card's top row, or on a phone the page's last lines.
+  const refusal = problem ? <p className="teacher-inline-error" role="alert">{problem}</p> : null;
+  const declined = Boolean(student.cardDeclined?.length);
+  const outstanding = Boolean(student.unpaidPast);
+  // Beside a card asking her to review what they owe, the filled button is that card's.
+  const nextTone = confirmingDelete || (outstanding && !overview) ? "outline" : next?.tone;
   const nextButton = next && step === "history" ? <button
     aria-controls={paneId}
     aria-expanded={false}
-    className={`button button--${nextTone} button--compact teacher-student__next`}
+    className={`button button--${nextTone} button--small teacher-student__next`}
     disabled={disabled}
     onClick={() => open(next.panel)}
     type="button"
   >{next.label}<span className="visually-hidden"> for {student.name}</span></button> : null;
 
-  const profile = step === "history";
-  const overview = profile && compact;
-  const declined = Boolean(student.cardDeclined?.length);
-  const outstanding = Boolean(student.unpaidPast);
+  // On a phone how far they have got stands under their name, with the button
+  // that asks for what is missing; what they owe has its own card, with the
+  // button in it.
   const checks = student.dormant ? null : <ProgressChecks progress={progress} declined={declined} />;
+  const dormantLabel = student.dormant ? <span className="teacher-student__label">Dormant</span> : null;
   const heading = step === "lessons" ? "Add a lesson"
     : step === "invite" ? `Send ${first} their link` : step === "come-back" ? `Come-back email to ${first}` : "";
   const comeBackSent = student.dormantEmailedAt ? shortDate(student.dormantEmailedAt) : "";
   const help: string[] = step === "invite" ? ["Signs them in once, within 14 days."]
-    : step === "lessons" ? [
-      ...(!hasLessons(student) ? ["No lessons added yet."] : []),
-      student.awaitingWelcome ? "Lesson emails wait for the welcome email."
-        : student.email ? "Lessons to come email the student." : "No email yet, so nothing is emailed.",
-    ] : step === "come-back" ? ["Ends with a button to sign in and book.", comeBackSent ? `Last sent ${comeBackSent}.` : "Not sent yet."] : [];
+    : step === "lessons" ? student.awaitingWelcome ? ["Lesson emails wait for the welcome email."]
+      : student.email ? [] : ["No email yet, so nothing is emailed."]
+    : step === "come-back" ? ["Ends with a button to sign in and book.", comeBackSent ? `Last sent ${comeBackSent}.` : "Not sent yet."] : [];
   async function saveDetails(details: Partial<Details>) {
     setNotice(""); setProblem("");
     const { student: updated } = await updateStudentDetails(token, student.id, details);
@@ -322,7 +325,7 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
   }
   const tool = (panel: StudentPanel, label: string, Icon: typeof Euro) => <button
     aria-controls={paneId}
-    className={`button button--${panel === "lessons" && !next ? "blue" : "outline"} button--small`}
+    className={`button button--${panel === "lessons" && !next && !declined && !outstanding ? "blue" : "outline"} button--small`}
     disabled={disabled}
     onClick={() => open(panel)}
     type="button"
@@ -353,13 +356,51 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
     !student.pausedWeekly &&
     (loadedBookingCount === null || loadedBookingCount === 0);
 
+  // Rarely wanted, and only without lessons to come, or without any at all.
+  const rare = student.dormant || !student.nextLessonAt || canDeleteStudent ? <>
+    {student.dormant || !student.nextLessonAt
+      ? <button className="button button--outline button--small" disabled={disabled} onClick={() => void markDormant(!student.dormant)} type="button">
+        {marking ? "Saving…" : student.dormant ? "Mark as active" : "Mark as dormant"}
+      </button> : null}
+    {canDeleteStudent ? (
+      <button
+        className="button button--outline button--small"
+        disabled={disabled}
+        hidden={confirmingDelete}
+        onClick={() => { setProblem(""); setConfirmingDelete(true); }}
+        type="button"
+      >
+        <Trash2 size={14} aria-hidden="true" />
+        Delete student
+      </button>
+    ) : null}
+  </> : null;
+  const deleteQuestion = confirmingDelete ? (
+    <div className="teacher-ask">
+      <div>
+        <p id={`${paneId}-delete`}>Delete {student.name}?</p>
+        <ul className="booking-payment-facts">
+          <li>Removes their account for good</li>
+          <li>They have no lessons, payments or saved card</li>
+        </ul>
+      </div>
+      <AskFirst
+        busy={deleting ? "Deleting…" : ""}
+        id={`${paneId}-delete`}
+        onNo={() => setConfirmingDelete(false)}
+        onYes={() => void removeMistypedStudent()}
+        yes="Yes, delete student"
+      />
+    </div>
+  ) : null;
   // What she does with an open student sits in the card's top row, beside
-  // their name and how far they have got (9 November 2026, Dan), and wraps on
-  // a phone: the one next step, Add a lesson, then the rarer ones.
+  // their name and how far they have got (9 November 2026, Dan): the one next
+  // step, Add a lesson, then the rarer ones. On a phone each is a row or a
+  // button of the page below.
   const actions = <div className="teacher-student__actions">
-    {!outstanding || !compact ? nextButton : null}
-    {!compact && tool("lessons", "Add a lesson", CalendarPlus)}
-    {!compact && student.hasLessons ? (
+    {nextButton}
+    {tool("lessons", "Add a lesson", CalendarPlus)}
+    {student.hasLessons ? (
       <button
         className="button button--outline button--small"
         disabled={disabled}
@@ -372,22 +413,11 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
     ) : null}
     {/* Someone all set has no next step; a fresh way in for a lost link. */}
     {!next ? tool("invite", "Sign-in link", KeyRound) : null}
-    {student.dormant || !student.nextLessonAt
-      ? <button className="button button--outline button--small" disabled={disabled} onClick={() => void markDormant(!student.dormant)} type="button">
-        {marking ? "Saving…" : student.dormant ? "Mark as active" : "Mark as dormant"}
-      </button> : null}
-    {canDeleteStudent && !confirmingDelete ? (
-      <button
-        className="button button--outline button--small"
-        disabled={disabled}
-        onClick={() => { setProblem(""); setConfirmingDelete(true); }}
-        type="button"
-      >
-        <Trash2 size={14} aria-hidden="true" />
-        Delete student
-      </button>
-    ) : null}
+    {rare}
   </div>;
+  const line = (label: string, Icon: typeof Euro, onClick: () => void) => <button className="profile-line" type="button" disabled={disabled} onClick={onClick}>
+    <Icon size={17} aria-hidden="true" />{label}<ChevronRight size={16} aria-hidden="true" />
+  </button>;
 
   const contact = <FactRow label="Details"
               edit={editing.details ? null : { disabled, field: "details", label: `Change details for ${student.name}`, onClick: () => setEditing(now => ({ ...now, details: true })) }}>
@@ -399,24 +429,24 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
               /> : <>
                 <span className={student.email ? "teacher-fact__line" : "teacher-fact__line teacher-fact__empty"}>{student.email || "No email yet"}</span>
                 {student.phone && <span className="teacher-fact__line">{student.phone}</span>}
-                {student.nif ? <span className="teacher-fact__line">NIF {student.nif}</span> : null}
                 {student.residence ? <span className="teacher-fact__line">Lives in {countryName(student.residence)}</span> : null}
+                {student.nif ? <span className="teacher-fact__line">NIF {student.nif}</span> : null}
                 {hasContactLinks ? (
                   <div className="teacher-contact-links teacher-fact__contacts" aria-label={`Contact ${first}`}>
                     {contactWhatsApp ? (
-                      <a className="teacher-contact-chip" href={contactWhatsApp} rel="noopener noreferrer" target="_blank">
+                      <a className="teacher-quiet" href={contactWhatsApp} rel="noopener noreferrer" target="_blank">
                         <MessageCircle size={13} aria-hidden="true" />
                         WhatsApp
                       </a>
                     ) : null}
                     {contactTel ? (
-                      <a className="teacher-contact-chip" href={contactTel}>
+                      <a className="teacher-quiet" href={contactTel}>
                         <Phone size={13} aria-hidden="true" />
                         Call
                       </a>
                     ) : null}
                     {contactEmail ? (
-                      <a className="teacher-contact-chip" href={contactEmail}>
+                      <a className="teacher-quiet" href={contactEmail}>
                         <Mail size={13} aria-hidden="true" />
                         Email
                       </a>
@@ -429,8 +459,8 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
   return <li ref={row} data-student-id={student.id} className={`teacher-setup teacher-setup--inline teacher-student teacher-student--inline${step ? " is-open" : ""}`}>
     <div className={`teacher-setup__header${overview ? " profile-head" : ""}`} ref={header} data-homework-exit>
       {overview && <div className="profile-tools">
-        <button type="button" disabled={disabled} onClick={close}><ChevronLeft size={17} />Students</button>
-        <button type="button" data-edit="details" disabled={disabled} aria-expanded={editing.details}
+        <button className="teacher-quiet" type="button" disabled={disabled} onClick={close}><ChevronLeft size={16} aria-hidden="true" />Students</button>
+        <button className="teacher-quiet" type="button" data-edit="details" disabled={disabled} aria-expanded={editing.details}
           onClick={() => setEditing((value) => ({ ...value, details: !value.details }))}>
           Edit details
         </button>
@@ -447,7 +477,7 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
           disabled={disabled}
           onClick={() => open(profile ? null : "history")}
           type="button"
-        ><AccountAvatar mark={student.mark || defaultStudentMark(student.id)} name={student.name} /><span className="teacher-setup__identity"><strong>{student.name}</strong>{student.dormant ? <span className="teacher-student__label">Dormant</span> : null}{taughtSummary ? <span className="teacher-student__taught">{taughtSummary}</span> : null}</span></button>
+        ><AccountAvatar mark={student.mark || defaultStudentMark(student.id)} name={student.name} /><span className="teacher-setup__identity"><strong>{student.name}</strong>{overview ? null : dormantLabel}{taughtSummary ? <span className="teacher-student__taught">{taughtSummary}</span> : null}</span></button>
       </div>
       {/* Open, how far they have got and what she can do sit in this one row
           (9 November 2026, Dan: "more consolidate and simple"): their checks
@@ -458,15 +488,15 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
         {checks}
         {profile ? actions : null}
       </div> : null}
+      {overview ? <div className="profile-tools">{checks ?? dormantLabel}{outstanding ? null : nextButton}</div> : null}
       {overview ? null : step ? <div className="teacher-setup__action teacher-setup__close">
         <button className="teacher-dialog-close" aria-label="Close" aria-controls={paneId} disabled={disabled} onClick={close} type="button"><X size={20} aria-hidden="true" /></button>
       </div> : null}
     </div>
-    {attention ? <div className="teacher-setup__attention">{attention}</div> : null}
-    {HOMEWORK && student.homeworkToReview?.length ? <div className="teacher-homework-return">
-      <button type="button" data-homework-exit disabled={disabled} onClick={() => onHomework?.(student.homeworkToReview![0].bookingId)}>
-        Homework to review
-        <span className="teacher-homework-return__count" aria-label={`${student.homeworkToReview.length} waiting`}>{student.homeworkToReview.length}</span>
+    {attention && !profile ? <div className="teacher-setup__attention">{attention}</div> : null}
+    {HOMEWORK && student.homeworkToReview?.length ? <div className="teacher-setup__attention">
+      <button className="button button--blue button--small" type="button" data-homework-exit disabled={disabled} onClick={() => onHomework?.(student.homeworkToReview![0].bookingId)}>
+        Homework to review{student.homeworkToReview.length > 1 ? ` · ${student.homeworkToReview.length}` : ""}
       </button>
     </div> : null}
     {step ? <div className="teacher-setup__body" id={paneId} aria-label={`${student.name}’s profile`} role="region" ref={body} tabIndex={-1}>
@@ -477,35 +507,9 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
       {profile ? <>
         {/* Everything about them, each thing once (9 November 2026, Dan: "a
             simple dashboard for all things for that student"). */}
-        {problem ? <p className="teacher-inline-error" role="alert">{problem}</p> : null}
-        {confirmingDelete ? (
-          <div className="teacher-delete-confirm" role="region" aria-label={`Delete ${student.name}`}>
-            <p><strong>Delete {student.name}?</strong></p>
-            <ul className="booking-payment-facts">
-              <li>Removes this student account permanently</li>
-              <li>Only available because they have no lessons, payments or saved card</li>
-            </ul>
-            <div className="teacher-dialog-actions">
-              <button
-                className="button button--coral button--small"
-                disabled={deleting}
-                onClick={() => void removeMistypedStudent()}
-                type="button"
-              >
-                {deleting ? "Deleting…" : "Yes, delete student"}
-              </button>
-              <button
-                className="button button--outline button--small"
-                disabled={deleting}
-                onClick={() => setConfirmingDelete(false)}
-                type="button"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        ) : null}
-        {overview && editing.details && contact}
+        {overview ? null : refusal}
+        {overview ? editing.details && contact : deleteQuestion}
+        {attention ? <div className="teacher-setup__attention">{attention}</div> : null}
         <StudentDashboard
           key={`${student.id}-${token}`}
           student={student}
@@ -517,16 +521,19 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
           compact={compact}
           contact={!editing.details && contact}
           lessonToOpen={lessonToOpen}
-          paymentActions={compact && nextButton}
+          paymentActions={overview && outstanding && nextButton}
           addLesson={tool("lessons", "Add a lesson", CalendarPlus)}
-          receipt={student.hasLessons && <button className="profile-line" type="button" disabled={disabled} onClick={() => setReceiptOpen(true)}>
-            <FileText size={17} />Monthly receipt<ChevronRight size={16} />
-          </button>}
+          receipt={student.hasLessons && line("Monthly receipt", FileText, () => setReceiptOpen(true))}
+          more={<>
+            {!next ? line("Sign-in link", KeyRound, () => open("invite")) : null}
+            {rare ? <div className="teacher-student__actions">{rare}</div> : null}
+            {refusal}
+            {deleteQuestion}
+          </>}
           onTaughtStats={setLoadedTaught}
           onPaidChanged={() => onChanged?.()}
           facts={<>
             {!compact && contact}
-            {compact && checks}
             <FactRow label="Price" labelId={`${paneId}-price-label`}
               edit={editing.price ? null : { disabled, field: "price", label: `Change price for ${student.name}`, onClick: () => setEditing(now => ({ ...now, price: true })) }}>
               <StudentPrice
@@ -541,7 +548,6 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
               />
             </FactRow>
             {student.dormant && comeBackSent ? <FactRow label="Come-back email"><span>Sent {comeBackSent}</span></FactRow> : null}
-            {compact && actions}
           </>}
         />
       </> : step === "come-back" ? <ComeBackEmail
@@ -567,9 +573,7 @@ export function StudentSetupRow({ student, compact, lessonToOpen, progress, toke
         student={student}
         token={token}
       /> : <LessonForm
-        key={`${student.id}-${date ?? ""}-${time ?? ""}`}
-        date={date}
-        time={time}
+        key={student.id}
         idPrefix={`${paneId}-lesson`}
         onBusy={setBusy}
         onCreated={message => { setNotice(message); close(); onChanged?.({ ...student, hasLessons: true }); }}

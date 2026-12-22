@@ -35,7 +35,7 @@ export const MEASURE = {
     'nav-book': '.site-nav__book', hero: '.home-hero', 'title-word': '#home-title > span:first-child',
     'title-script': '.home-title__script', 'editorial-rule': '.home-hero .editorial-rule', lead: '.home-hero__copy > p',
     'button-coral': '.home-hero .button--coral', 'button-outline-light': '.home-hero .button--outline-light',
-    'principle-mark': '.principle .asset-mark', 'principle-title': '.principle h2', 'short-rule': '.principle .short-rule',
+    'principle-mark': '.principle .asset-mark', 'principle-title': '.principle h2',
     'principle-text': '.principle p', footer: '.site-footer', 'footer-wordmark': '.footer-wordmark',
     'footer-link': '.site-footer__nav a', 'footer-legal': '.site-footer__legal a', 'nav-toggle': '.nav-toggle',
   },
@@ -49,18 +49,17 @@ export const MEASURE = {
     title: '.lessons-hero h1', card: '.lesson-product', 'card-trial': '.lesson-product--trial', price: '.lesson-product__price',
     duration: '.lesson-product__duration', description: '.lesson-product__description', 'card-label': '.lesson-product .eyebrow',
     'card-mark': '.lesson-product__mark', 'card-button': '.lesson-product__link', 'closing-title': '.lessons-closing__title',
-    'button-outline': '.button--outline',
   },
   faq: {
     title: '.faq-hero h1', mark: '.faq-hero__mark', 'index-link': '.faq-index a', 'index-current': '.faq-index a[aria-current="true"]',
     'group-title': '.faq-group__header h2', question: '.faq-row summary', symbol: '.faq-row__symbol', answer: '.faq-row__answer p',
-    'contact-title': '.faq-contact h2',
+    'contact-title': '.faq-contact h2', 'button-small': '.faq-row .button--small',
   },
   notfound: { title: '.not-found-page h1' },
   book: {
     bar: '.site-header.is-bar', 'bar-title': '.site-header__title', 'bar-mark': '.site-header__mark', 'booking-title': '.booking-title--book',
     card: '.booking-card, .unified-calendar', day: '.unified-calendar__day, [class*="calendar__day"]', chosen: '[aria-pressed="true"], [aria-checked="true"]',
-    'lesson-choice': '[role="radio"]', time: '.booking-time, [class*="time-slot"]', 'month-title': '.unified-calendar__month',
+    'lesson-choice': '[role="radio"]', time: '.booking-time, [class*="time-slot"]', 'month-title': '.unified-calendar__month', legend: '.booking-bar legend',
   },
   schedule: {
     bar: '.site-header.is-bar', 'bar-title': '.site-header__title', tabs: '[role="tablist"]', tab: '[role="tab"]',
@@ -72,14 +71,16 @@ export const MEASURE = {
    wrappers it sits in so every rule that draws it still applies. Pieces of
    one group stand together, so each group is headed once. `show` names what
    the piece is framed by where its own boxes would be cut too close: the
-   wordmark is measured as its two letterings and shown on its two grounds. */
+   wordmark is measured as its two letterings and shown on its two grounds.
+   `view` is a shorter window for a piece that would grow to fill a page
+   standing without its header and footer. */
 export const PIECES = [
   { id: 'Wordmark', page: 'home/desktop', selector: ['.site-header__brand', '.site-footer__brand'], show: ['.site-header', '.site-footer'], group: 'Brand', subtitle: 'Her lettering: blue on the paper in the header, cream on blue in the footer' },
   { id: 'SiteHeader', page: 'home/desktop', selector: '.site-header', group: 'Frame', subtitle: 'The header on every public page: the wordmark home, the nav and its one Booking pill' },
   { id: 'AccountBar', page: 'book/desktop', selector: '.site-header.is-bar', group: 'Frame', subtitle: 'The one blue bar of booking, Your lessons and the schedule' },
   { id: 'SiteFooter', page: 'home/desktop', selector: '.site-footer', group: 'Frame', subtitle: 'The footer on blue, under every page' },
   { id: 'PhoneMenu', page: 'menu/phone', selector: '.nav-mobile', group: 'Frame', subtitle: 'The menu on a phone, open' },
-  { id: 'HomeHero', page: 'home/desktop', selector: '.home-hero', group: 'Home', subtitle: 'The home: her title, Book a lesson, and three principles on lilac' },
+  { id: 'HomeHero', page: 'home/desktop', selector: '.home-hero', view: 740, group: 'Home', subtitle: 'The home: her title, Book a lesson, and three principles on lilac' },
   { id: 'ApproachIntro', page: 'approach/desktop', selector: '.approach-composition', group: 'Approach', subtitle: 'How I teach: the title, the fan of paint and three points' },
   { id: 'TeacherBand', page: 'approach/desktop', selector: '.teacher-band', group: 'Approach', subtitle: 'Who teaches, on blue' },
   { id: 'EditorialCallout', page: 'approach/desktop', selector: '.editorial-callout', group: 'Approach', subtitle: 'A closing line and its action' },

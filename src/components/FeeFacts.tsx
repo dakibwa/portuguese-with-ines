@@ -8,9 +8,9 @@ import { formatMoneyCents } from "@/lib/booking-api";
  */
 
 /**
- * When a lesson is charged, in words that follow the charge window: an hour
- * after it today, at its end once the window is nothing (2 November 2026,
- * Dan: "charged at the time of when the lessons ends").
+ * When a lesson is charged, in words that follow the charge window: at its
+ * end (2 November 2026, Dan: "charged at the time of when the lessons ends"),
+ * or after it were there a wait.
  */
 export const CHARGED_EACH = NO_SHOW_WINDOW_HOURS_AFTER ? "after each lesson" : "at the end of each lesson";
 export const CHARGED_IT = NO_SHOW_WINDOW_HOURS_AFTER ? "after it ends" : "when it ends";

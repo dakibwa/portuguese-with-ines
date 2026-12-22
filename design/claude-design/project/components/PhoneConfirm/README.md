@@ -1,10 +1,12 @@
 # PhoneConfirm
 
-The phone confirmation shows the choices and the lessons in order. Tap a lesson row to change it. Add another lesson and confirmation follow.
+The confirm step on a phone: what is being booked, then the card that confirms it, in one column.
 
-**Markup:** as ConfirmBooking, in a `booking` container under 520px.
+**Markup:** as ConfirmBooking, its two cards stacked in the narrow `booking` container.
 
-- One column in the same order as on a wide screen; every control is at least 44px; the final action and the agreement run full width.
+- The same order as on a wide screen: the lesson’s row, the times, `Add another lesson`, then the form with `Where you live` above the note.
+- Tap anywhere on a row to change it. Its date is the short one (`Wed 16 Dec, 09:00`), the long one kept for screen readers.
+- Every control is at least 44px under a finger; the agreement and the final action run full width.
 
 ## Write
 

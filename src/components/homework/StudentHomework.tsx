@@ -27,6 +27,8 @@ export function StudentHomework({ bookingId, leaveGuard, onBack }: {
   const [notice, setNotice] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [view, setView] = useState<"online" | "print">("online");
+  // A save that failed is said by what was pressed: the way out at the top, or the buttons at the foot.
+  const [leaving, setLeaving] = useState(false);
   const errorMessage = useRef<HTMLParagraphElement>(null);
   const active = useRef(true);
   const unsaved = useRef(false);
@@ -40,7 +42,7 @@ export function StudentHomework({ bookingId, leaveGuard, onBack }: {
   }, [error, busy]);
   // Account navigation waits for a save; a failed save keeps the answers visible.
   useEffect(() => {
-    leaveGuard.current = async () => !busy && (!dirty || await save());
+    leaveGuard.current = async () => !busy && (!dirty || await save(false, true));
     return () => { leaveGuard.current = null; };
   });
 
@@ -79,7 +81,7 @@ export function StudentHomework({ bookingId, leaveGuard, onBack }: {
 
   async function refresh() {
     if (busy) return;
-    setBusy(true); setError(""); setNotice("");
+    setBusy(true); setError(""); setNotice(""); setLeaving(false);
     try {
       const result = await fetchHomeworkSheet(token, bookingId);
       if (!active.current || readSession() !== token) return;
@@ -89,7 +91,7 @@ export function StudentHomework({ bookingId, leaveGuard, onBack }: {
   }
   async function takeBack() {
     if (!selected || !draft || busy) return;
-    setBusy(true); setError(""); setNotice("");
+    setBusy(true); setError(""); setNotice(""); setLeaving(false);
     try {
       const progress = await takeBackHomework(token, selected.bookingId, draft.updatedAt);
       if (!active.current || readSession() !== token) return;
@@ -98,9 +100,9 @@ export function StudentHomework({ bookingId, leaveGuard, onBack }: {
     } catch (caught) { if (active.current) setError((caught as Error).message); }
     finally { if (active.current) setBusy(false); }
   }
-  async function save(submit = false) {
+  async function save(submit = false, toLeave = false) {
     if (!selected || !draft || busy) return false;
-    setBusy(true); setError(""); setNotice("");
+    setBusy(true); setError(""); setNotice(""); setLeaving(toLeave);
     try {
       const progress = await saveHomeworkAnswers(token, selected.bookingId, draft, submit);
       if (!active.current || readSession() !== token) return false;
@@ -112,18 +114,19 @@ export function StudentHomework({ bookingId, leaveGuard, onBack }: {
     finally { if (active.current) setBusy(false); }
   }
 
+  const problem = error ? <p className="homework-error" ref={errorMessage} role="alert" tabIndex={-1}>{error}</p> : null;
   return <div className="student-homework">
     {selected && draft ? <>
       <div className="homework-toolbar">
         <button type="button" className="homework-back" disabled={busy} onClick={async () => {
-          if (dirty && !await save()) return;
+          if (dirty && !await save(false, true)) return;
           onBack();
         }}><ArrowLeft size={16} aria-hidden="true" />Your lessons</button>
-        {submission ? <span className={`homework-status homework-status--${awaitingReview ? "sent" : "returned"}`}>
-          {awaitingReview ? <Send size={15} aria-hidden="true" /> : <CheckCircle2 size={15} aria-hidden="true" />}{awaitingReview ? `Sent to ${TUTOR_NAME}` : "Done"}
-        </span> : <span className="homework-status homework-status--quiet">{dirty ? "Unsaved answers" : draft.updatedAt ? "Saved" : "Ready to start"}</span>}
+        {awaitingReview ? <span className="homework-status homework-status--sent"><Send size={15} aria-hidden="true" />Sent to {TUTOR_NAME}</span>
+          : submission && !changedSinceSubmission ? null
+          : <span className="homework-status homework-status--quiet">{dirty ? "Unsaved answers" : draft.updatedAt ? "Saved" : "Ready to start"}</span>}
       </div>
-      {error ? <p className="homework-error" ref={errorMessage} role="alert" tabIndex={-1}>{error}</p> : null}
+      {leaving || view === "print" ? problem : null}
       {/* Approved by Inês: as plain a Done as she sees on her side. */}
       {submission?.returnedAt && !changedSinceSubmission ? <div className="homework-done">
         <span className="homework-done__dab" aria-hidden="true"><CheckCircle2 size={26} /></span>
@@ -139,15 +142,16 @@ export function StudentHomework({ bookingId, leaveGuard, onBack }: {
           : submission?.returnedAt ? "You can change your answers and send them again."
           : selected.aiMarking ? `${TUTOR_NAME} checks your answers before you see any feedback. Anthropic’s Claude suggests marks for written answers, so keep personal details out.`
           : `${TUTOR_NAME} checks your answers and sends you feedback here.`)}</p>
+        {leaving ? null : problem}
         <div className="homework-save__actions">
           {awaitingReview ? <>
             {submission?.state !== "marking" ? (
-              <button type="button" className="button button--outline" disabled={busy} onClick={() => void takeBack()}>Take back to edit</button>
+              <button type="button" className="button button--outline button--compact" disabled={busy} onClick={() => void takeBack()}>Take back to edit</button>
             ) : null}
-            <button type="button" className="button button--outline" disabled={busy} onClick={() => void refresh()}>Check for feedback</button>
+            <button type="button" className="button button--outline button--compact" disabled={busy} onClick={() => void refresh()}>Check for feedback</button>
           </> : <>
-            <button type="button" className="button button--outline" disabled={busy || !dirty} onClick={() => void save()}>Save answers</button>
-            <button type="button" className="button button--coral" disabled={busy || !answered || Boolean(submission && !changedSinceSubmission)} onClick={() => void save(true)}>{busy ? "Sending…" : submission ? "Send again" : `Submit to ${TUTOR_NAME}`}</button>
+            <button type="button" className="button button--outline button--compact" disabled={busy || !dirty} onClick={() => void save()}>Save answers</button>
+            <button type="button" className="button button--blue button--compact" disabled={busy || !answered || Boolean(submission && !changedSinceSubmission)} onClick={() => void save(true)}>{busy ? "Sending…" : submission ? "Send again" : `Submit to ${TUTOR_NAME}`}</button>
           </>}
         </div>
       </div> : <p className="homework-help homework-help--paper">Paper answers aren’t marked automatically. To send them to {TUTOR_NAME}, type them in Do online.</p>}
@@ -155,7 +159,7 @@ export function StudentHomework({ bookingId, leaveGuard, onBack }: {
       <div className="homework-toolbar">
         <button type="button" className="homework-back" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />Your lessons</button>
       </div>
-      <div className="homework-error" role="alert"><p>{error}</p><button className="button button--outline" type="button" onClick={() => { setError(""); setAttempt(value => value + 1); }}>Try again</button></div>
+      <div className="homework-error" role="alert"><p>{error}</p><button className="button button--outline button--compact" type="button" onClick={() => { setError(""); setAttempt(value => value + 1); }}>Try again</button></div>
     </> : <p className="homework-loading" role="status">Opening your homework…</p>}
   </div>;
 }

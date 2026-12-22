@@ -2,7 +2,7 @@
 
 import { CancelEdit, EditActions, EditValue } from "@/components/teacher/EditControls";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AlertCircle, Check, CheckCircle2, Copy, Mail, MapPin, RefreshCw } from "lucide-react";
+import { AlertCircle, CheckCircle2, Clock3, Mail, MapPin } from "lucide-react";
 import { AccountAvatar, AccountMenu, type AccountSection } from "@/components/AccountMenu";
 import { CardPrompt, CardTerms, type CardUpcoming } from "@/components/CardOnFile";
 import {
@@ -32,6 +32,7 @@ import { countryName } from "@/lib/countries";
 import { TUTOR_NAME, TUTOR_OBJECT } from "@/lib/tutor";
 import { hasStudentSide } from "@/lib/account-workspace";
 import { deferred } from "@/lib/deferred";
+import { holdFocus } from "@/lib/dialog-focus";
 
 /* Homework comes with its own code and stylesheet, fetched only when a
    lesson's homework opens. Nothing opens it while features.homework is false. */
@@ -79,7 +80,7 @@ function rememberLeftOut(studentId: string, ids: string[]) {
  * Where do you live, above their lessons until they answer (28 November
  * 2026): the email prompt's card, a country in the address's place.
  */
-function ResidencePrompt({ suggested, saving, onSave }: { suggested: string; saving: boolean; onSave: (code: string) => void }) {
+function ResidencePrompt({ suggested, saving, alert, onSave }: { suggested: string; saving: boolean; alert: React.ReactNode; onSave: (code: string) => void }) {
   const [code, setCode] = useState("");
   return (
     <section aria-labelledby="residence-prompt-heading" className="card-prompt card-prompt--open residence-prompt">
@@ -96,6 +97,7 @@ function ResidencePrompt({ suggested, saving, onSave }: { suggested: string; sav
             if (!saving && code) onSave(code);
           }}
         >
+          {alert}
           <ResidenceSelect ariaDescribedBy="residence-help" disabled={saving} onChange={setCode} suggested={suggested} value={code} />
           <button className="button button--blue button--compact" disabled={saving || !code} type="submit">
             {saving ? "Saving…" : "Save"}
@@ -125,6 +127,7 @@ export function MyLessons({
   cardBookingId = "",
   initialEmailPending = "",
   homeworkId = "",
+  residenceAsked = false,
   section = "upcoming"
 }: {
   /** The account the booking page has just loaded, so arriving doesn't ask for it twice. */
@@ -146,6 +149,8 @@ export function MyLessons({
   initialEmailPending?: string;
   /** The lesson whose homework is open, chosen from its row on Your lessons. */
   homeworkId?: string;
+  /** The booking being confirmed asks where they live itself, so nothing here asks too. */
+  residenceAsked?: boolean;
   section?: AccountSection;
 }) {
   const [student, setStudent] = useState<Student | null>(initialAccount?.student ?? null);
@@ -181,6 +186,8 @@ export function MyLessons({
   const [savingResidence, setSavingResidence] = useState(false);
   // Said from the prompt above their lessons, which then makes way for this.
   const [residenceSaved, setResidenceSaved] = useState(false);
+  // Set by the emailed link, which opens on Your lessons rather than here.
+  const [emailConfirmed, setEmailConfirmed] = useState(false);
   // The country their connection is in, offered first when they choose.
   const [connectionCountry, setConnectionCountry] = useState(initialAccount?.connectionCountry ?? "");
   // Your details shows each value with its own Change; one opens at a time.
@@ -189,6 +196,7 @@ export function MyLessons({
   const [calendarFeedUrl, setCalendarFeedUrl] = useState<string | null | undefined>(initialAccount?.calendarFeedUrl);
   const [calendarBusy, setCalendarBusy] = useState(false);
   const [calendarCopied, setCalendarCopied] = useState(false);
+  const [calendarByHand, setCalendarByHand] = useState(false);
   const [savingMark, setSavingMark] = useState<string | null>(null);
   // Just chosen: the new splat lands in its row (11 October 2026, at Dan's
   // request: choosing one felt abrupt).
@@ -307,17 +315,25 @@ export function MyLessons({
   useLayoutEffect(() => {
     const closed = lastOpenField.current;
     lastOpenField.current = openField;
-    if (openField && openField !== "mark" && openField !== "card" && openField !== "calendar") {
-      detailsRef.current?.querySelector<HTMLElement>(`[data-field="${openField}"] :is(input, select)`)?.focus({ preventScroll: true });
+    if (openField) {
+      const row = detailsRef.current?.querySelector(`[data-field="${openField}"]`);
+      // A row with nothing to type starts on what is chosen, or its first button.
+      const first = openField === "mark" || openField === "card" || openField === "calendar"
+        ? row?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? row?.querySelector<HTMLElement>("button:enabled")
+        : row?.querySelector<HTMLElement>("input, select");
+      first?.focus({ preventScroll: true });
     } else if (!openField && closed && (document.activeElement === document.body || !document.activeElement)) {
-      detailsRef.current?.querySelector<HTMLElement>(`[data-field="${closed}"] [data-edit]`)?.focus({ preventScroll: true });
+      // The code's row goes with the last price it can set.
+      (detailsRef.current?.querySelector<HTMLElement>(`[data-field="${closed}"] [data-edit]`) ??
+        document.getElementById("account-details-heading"))?.focus({ preventScroll: true });
     }
   }, [openField]);
-  // Escape puts an open detail back as it was.
+  // Escape puts an open detail back as it was; the card's own form sees to its own.
   const cancelOnEscape = (event: React.KeyboardEvent) => {
-    if (event.key !== "Escape") return;
+    if (event.key !== "Escape" || !openField || openField === "card") return;
     event.preventDefault();
     event.stopPropagation();
+    setError("");
     setOpenField(null);
   };
 
@@ -392,7 +408,7 @@ export function MyLessons({
   }, [load]);
 
   // Coming back to the lessons view (after a booking, a move or a
-  // cancellation) refreshes the history and the count beside Your lessons.
+  // cancellation) refreshes the history.
   // Only a later request reloads: arriving already loads once, above.
   const seenUpcomingRequest = useRef(openUpcomingRequest);
   useEffect(() => {
@@ -430,6 +446,7 @@ export function MyLessons({
           setDetails((current) => ({ ...current, email: result.student.email }));
         }
         setDetailsNote("That’s your email address updated.");
+        setEmailConfirmed(true);
         setEmailPending("");
       })
       .catch((caught) => {
@@ -513,6 +530,7 @@ export function MyLessons({
    * November 2026). Only it is sent; the endpoint keeps every other field.
    */
   async function saveResidence(code: string, fromPrompt = false) {
+    const giveFocus = holdFocus();
     const session = readSession();
     setSavingResidence(true);
     setError("");
@@ -533,6 +551,7 @@ export function MyLessons({
       setError(caught instanceof Error ? caught.message : "That couldn’t be saved.");
     } finally {
       setSavingResidence(false);
+      if (fromPrompt) giveFocus(() => document.getElementById("residence-saved"));
     }
   }
 
@@ -618,18 +637,9 @@ export function MyLessons({
     }
   }
 
-  // A repeating schedule counts once, however many of its dates are booked.
-  const activeSeriesIds = new Set(series.map((entry) => entry.id));
   const unpaidAdded = bookings.some((booking) =>
     Date.parse(booking.endAt) > clock && booking.status === "confirmed" && booking.addedByTeacher && booking.paymentStatus === "not_required" && !booking.paidByHand
   );
-  const upcomingCount = new Set(
-    bookings
-      .filter((booking) => Date.parse(booking.endAt) > clock && booking.status === "confirmed")
-      .map((booking) =>
-        booking.seriesId && activeSeriesIds.has(booking.seriesId) ? `series:${booking.seriesId}` : `booking:${booking.reference}`
-      )
-  ).size;
   if (loading) return section === "upcoming" ? null : <p className="booking-state-note" role="status">Loading your lessons…</p>;
 
   /*
@@ -675,6 +685,7 @@ export function MyLessons({
     const session = readSession();
     if (!session) return;
     const hadLink = Boolean(calendarFeedUrl);
+    const giveFocusBack = holdFocus();
     setCalendarBusy(true);
     setError("");
     setDetailsNote("");
@@ -683,13 +694,14 @@ export function MyLessons({
       const result = await rotateCalendarFeed(session);
       if (readSession() !== session) return;
       setCalendarFeedUrl(result.url);
-      setDetailsNote(hadLink ? "New calendar link created. Your old link no longer updates." : "Calendar link ready. Copy and subscribe in your calendar app.");
+      setDetailsNote(hadLink ? "New calendar link created. Your old link no longer updates." : "Calendar link ready.");
     } catch (caught) {
       if (readSession() === session) {
         setError(caught instanceof Error ? caught.message : "Your calendar link couldn’t be updated.");
       }
     } finally {
       if (readSession() === session) setCalendarBusy(false);
+      giveFocusBack();
     }
   }
 
@@ -697,6 +709,7 @@ export function MyLessons({
     if (calendarBusy) return;
     const session = readSession();
     if (!session) return;
+    const giveFocusBack = holdFocus();
     setCalendarBusy(true);
     setError("");
     setDetailsNote("");
@@ -706,13 +719,14 @@ export function MyLessons({
       if (readSession() !== session) return;
       setCalendarFeedUrl(null);
       setOpenField((field) => field === "calendar" ? null : field);
-      setDetailsNote("Calendar feed turned off.");
+      setDetailsNote("Calendar link turned off.");
     } catch (caught) {
       if (readSession() === session) {
-        setError(caught instanceof Error ? caught.message : "Your calendar feed couldn’t be turned off.");
+        setError(caught instanceof Error ? caught.message : "Your calendar link couldn’t be turned off.");
       }
     } finally {
       if (readSession() === session) setCalendarBusy(false);
+      giveFocusBack();
     }
   }
 
@@ -723,14 +737,21 @@ export function MyLessons({
       setCalendarCopied(true);
       window.setTimeout(() => setCalendarCopied(false), 2500);
     } catch {
-      setError("Select the link above and copy it.");
+      setCalendarByHand(true);
     }
   }
 
   // Opening a detail starts from what is saved, so a draft abandoned with
   // Cancel never comes back.
+  // What went wrong with a row goes when the row closes.
+  const closeDetail = () => {
+    setError("");
+    setOpenField(null);
+  };
+  const closeCalendar = <CancelEdit disabled={calendarBusy} onCancel={closeDetail} />;
   const openDetail = (field: "name" | "email" | "nif" | "residence" | "mark" | "card" | "calendar" | "code") => {
     setError("");
+    setCalendarByHand(false);
     setDetailsNote("");
     setCalendarCopied(false);
     if (field === "name") setDetails((current) => ({ ...current, name: student.name }));
@@ -751,24 +772,26 @@ export function MyLessons({
       name={student.name}
       onSelect={async (next) => { if (!homeworkLeave.current || await homeworkLeave.current()) onSelectSection?.(next); }}
       onSignOut={async () => { if (!homeworkLeave.current || await homeworkLeave.current()) onSignOut?.(); }}
-      upcomingCount={upcomingCount}
     />
   );
   const heading = (id: string, title: string, current: AccountSection, aside?: React.ReactNode) => (
     <div className="account-card__head">
       <div className="account-card__title">
-        <h2 className="eyebrow" id={id}>{title}</h2>
+        <h2 className="eyebrow" id={id} tabIndex={-1}>{title}</h2>
         {menu(current)}
       </div>
       {aside}
     </div>
   );
-  const alert = error || loadError ? (
+  const alertSaying = (message: string) => message ? (
     <div className="booking-alert booking-alert--account" role="alert">
       <AlertCircle size={18} aria-hidden="true" />
-      <p>{error || loadError}</p>
+      <p>{message}</p>
     </div>
   ) : null;
+  const alert = alertSaying(error || loadError);
+  // In Edit details an open row says what went wrong under its own field.
+  const rowAlert = (field: typeof openField) => openField === field ? alertSaying(error) : null;
 
   if (section === "homework" && homeworkId) {
     return <section className="account-card my-lessons__homework" id="account-homework" aria-labelledby="homework-heading" tabIndex={-1}>
@@ -792,12 +815,12 @@ export function MyLessons({
           "profile",
           // Signing out ends the visit, so it waits at the top right, small,
           // where Book stands on Your lessons (10 October 2026, at Dan's request).
-          <button className="my-lessons__change my-lessons__sign-out" onClick={() => onSignOut?.()} type="button">
+          <button className="teacher-quiet my-lessons__sign-out" onClick={() => onSignOut?.()} type="button">
             Sign out
           </button>
         )}
         {/* Each editable row opens in place and keeps its field name visible. */}
-        <div className="my-lessons__facts">
+        <div className="my-lessons__facts" onKeyDown={cancelOnEscape}>
           {student.mark !== undefined ? (
             <div className="my-lessons__fact" data-field="mark">
               <span className="my-lessons__fact-label">Your splat</span>
@@ -826,7 +849,8 @@ export function MyLessons({
                   </EditValue>
                 </span>
               )}
-              {openField === "mark" ? <CancelEdit onCancel={() => setOpenField(null)} /> : null}
+              {openField === "mark" ? <CancelEdit onCancel={closeDetail} /> : null}
+              {rowAlert("mark")}
             </div>
           ) : null}
 
@@ -835,7 +859,6 @@ export function MyLessons({
             {openField === "name" ? (
               <form
                 className="my-lessons__edit"
-                onKeyDown={cancelOnEscape}
                 onSubmit={(event) => {
                   event.preventDefault();
                   if (!savingName && details.name.trim() && details.name.trim() !== student.name) void saveName();
@@ -851,7 +874,7 @@ export function MyLessons({
                 />
                 <EditActions
                   busy={savingName}
-                  onCancel={() => setOpenField(null)}
+                  onCancel={closeDetail}
                   saveDisabled={!details.name.trim() || details.name.trim() === student.name}
                   saveLabel="Save name"
                 />
@@ -861,6 +884,7 @@ export function MyLessons({
                 <EditValue field="name" label="Change name" onEdit={() => openDetail("name")}>{student.name}</EditValue>
               </span>
             )}
+            {rowAlert("name")}
           </div>
 
           <div className="my-lessons__fact" data-field="email">
@@ -868,7 +892,6 @@ export function MyLessons({
             {openField === "email" ? (
               <form
                 className="my-lessons__edit"
-                onKeyDown={cancelOnEscape}
                 onSubmit={(event) => {
                   event.preventDefault();
                   if (!emailBusy && details.email.trim() && details.email.trim() !== student.email) void changeEmail();
@@ -895,7 +918,7 @@ export function MyLessons({
                   >
                     {emailBusy ? "Sending…" : "Send confirmation link"}
                   </button>
-                  <CancelEdit onCancel={() => setOpenField(null)} />
+                  <CancelEdit onCancel={closeDetail} />
                 </span>
                 <p className="my-lessons__details-note">{student.email ? "It changes once you open the link we send to the new address." : "It’s added once you open the link we send to it, on this phone or computer."}</p>
               </form>
@@ -913,6 +936,7 @@ export function MyLessons({
                 ) : null}
               </span>
             )}
+            {rowAlert("email")}
           </div>
 
           {/* Only where the booking system can take a card, and only once it
@@ -925,7 +949,7 @@ export function MyLessons({
               {openField === "card" ? (
                 <>
                   <div className="card-row-open">
-                    <CardTerms change={student.cardForAllLessons} onCancel={() => setOpenField(null)} {...cardRules} />
+                    <CardTerms change={student.cardForAllLessons} onCancel={closeDetail} {...cardRules} />
                   </div>
                   {student.cardForAllLessons ? (
                     <button
@@ -967,6 +991,7 @@ export function MyLessons({
                   </EditValue>
                 </span>
               )}
+              {rowAlert("card")}
             </div>
           ) : null}
 
@@ -975,7 +1000,6 @@ export function MyLessons({
             {openField === "nif" ? (
               <form
                 className="my-lessons__edit"
-                onKeyDown={cancelOnEscape}
                 onSubmit={(event) => {
                   event.preventDefault();
                   if (!savingNif && details.nif.trim() !== (student.nif ?? "")) void saveNif();
@@ -987,12 +1011,12 @@ export function MyLessons({
                   inputMode="numeric"
                   maxLength={20}
                   onChange={(event) => setDetails((current) => ({ ...current, nif: event.target.value }))}
-                  placeholder="Optional, for your receipts"
+                  placeholder="Optional"
                   value={details.nif}
                 />
                 <EditActions
                   busy={savingNif}
-                  onCancel={() => setOpenField(null)}
+                  onCancel={closeDetail}
                   saveDisabled={details.nif.trim() === (student.nif ?? "")}
                   saveLabel="Save NIF"
                 />
@@ -1004,6 +1028,7 @@ export function MyLessons({
                 </EditValue>
               </span>
             )}
+            {rowAlert("nif")}
           </div>
 
           {/* Where they live, which the VAT on receipts for online lessons
@@ -1014,7 +1039,6 @@ export function MyLessons({
               {openField === "residence" ? (
                 <form
                   className="my-lessons__edit"
-                  onKeyDown={cancelOnEscape}
                   onSubmit={(event) => {
                     event.preventDefault();
                     if (!savingResidence && details.residence && details.residence !== student.residence) void saveResidence(details.residence);
@@ -1029,7 +1053,7 @@ export function MyLessons({
                   />
                   <EditActions
                     busy={savingResidence}
-                    onCancel={() => setOpenField(null)}
+                    onCancel={closeDetail}
                     saveDisabled={!details.residence || details.residence === student.residence}
                     saveLabel="Save where you live"
                   />
@@ -1041,73 +1065,58 @@ export function MyLessons({
                   </EditValue>
                 </span>
               )}
+              {rowAlert("residence")}
             </div>
           ) : null}
 
           {/* Subscribable rotatable calendar feed row (details-are-rows). */}
           {calendarFeedUrl !== undefined && hasStudentSide(student) ? (
             <div className="my-lessons__fact" data-field="calendar">
-              <span className="my-lessons__fact-label">Calendar feed</span>
+              <span className="my-lessons__fact-label">Calendar link</span>
               {openField === "calendar" ? (
-                <div className="my-lessons__edit my-lessons__calendar-feed" onKeyDown={cancelOnEscape}>
+                // The address itself is noise: copied with one press, and
+                // written out only where the browser won't copy it.
+                <div className="my-lessons__calendar">
                   {calendarFeedUrl ? (
                     <>
-                      <input
-                        aria-label="Calendar feed link"
-                        onFocus={(event) => event.currentTarget.select()}
-                        readOnly
-                        type="url"
-                        value={calendarFeedUrl}
-                      />
-                      <span className="teacher-edit-actions">
-                        <button
-                          className="button button--blue button--small"
-                          disabled={calendarBusy}
-                          onClick={() => void copyCalendarFeedLink()}
-                          type="button"
-                        >
-                          {calendarCopied ? <><Check size={14} aria-hidden="true" />Copied</> : <><Copy size={14} aria-hidden="true" />Copy link</>}
-                        </button>
-                        <CancelEdit disabled={calendarBusy} onCancel={() => setOpenField(null)} />
-                      </span>
-                      <div className="my-lessons__calendar-actions">
-                        <button
-                          className="teacher-quiet"
-                          disabled={calendarBusy}
-                          onClick={() => void handleRotateCalendarFeed()}
-                          type="button"
-                        >
-                          <RefreshCw size={13} aria-hidden="true" />
-                          {calendarBusy ? "Updating…" : "Rotate link"}
-                        </button>
-                        <button
-                          className="teacher-quiet"
-                          disabled={calendarBusy}
-                          onClick={() => void handleRevokeCalendarFeed()}
-                          type="button"
-                        >
-                          Turn off
-                        </button>
-                      </div>
+                      <button
+                        aria-label={calendarCopied ? "Copied" : "Copy calendar link"}
+                        className="button button--blue button--small"
+                        disabled={calendarBusy}
+                        onClick={() => void copyCalendarFeedLink()}
+                        type="button"
+                      >
+                        {calendarCopied ? "Copied" : "Copy"}
+                      </button>
+                      <button className="button button--outline button--small" disabled={calendarBusy} onClick={() => void handleRotateCalendarFeed()} type="button">
+                        {calendarBusy ? "Updating…" : "New link"}
+                      </button>
+                      <button className="button button--outline button--small" disabled={calendarBusy} onClick={() => void handleRevokeCalendarFeed()} type="button">
+                        Turn off
+                      </button>
+                      {closeCalendar}
+                      {calendarByHand ? (
+                        <input
+                          aria-label="Calendar link"
+                          autoFocus
+                          onFocus={(event) => event.currentTarget.select()}
+                          readOnly
+                          type="url"
+                          value={calendarFeedUrl}
+                        />
+                      ) : null}
                       <p className="my-lessons__details-note">
-                        Subscribe in Apple Calendar, Google Calendar or Outlook. Rotating creates a new link and stops the old one.
+                        Add it to Apple Calendar, Google Calendar or Outlook. A new link stops the old one.
                       </p>
                     </>
                   ) : (
                     <>
-                      <span className="teacher-edit-actions">
-                        <button
-                          className="button button--blue button--small"
-                          disabled={calendarBusy}
-                          onClick={() => void handleRotateCalendarFeed()}
-                          type="button"
-                        >
-                          {calendarBusy ? "Creating…" : "Create calendar link"}
-                        </button>
-                        <CancelEdit disabled={calendarBusy} onCancel={() => setOpenField(null)} />
-                      </span>
+                      <button className="button button--blue button--small" disabled={calendarBusy} onClick={() => void handleRotateCalendarFeed()} type="button">
+                        {calendarBusy ? "Creating…" : "Create calendar link"}
+                      </button>
+                      {closeCalendar}
                       <p className="my-lessons__details-note">
-                        Add your lessons to Apple Calendar, Google Calendar or Outlook. Updates automatically.
+                        Keeps your lessons in Apple Calendar, Google Calendar or Outlook.
                       </p>
                     </>
                   )}
@@ -1117,13 +1126,14 @@ export function MyLessons({
                   <EditValue
                     empty={!calendarFeedUrl}
                     field="calendar"
-                    label={calendarFeedUrl ? "Manage calendar feed" : "Set up calendar feed"}
+                    label={calendarFeedUrl ? "Manage your calendar link" : "Set up your calendar link"}
                     onEdit={() => openDetail("calendar")}
                   >
                     {calendarFeedUrl ? "Active" : "Not turned on"}
                   </EditValue>
                 </span>
               )}
+              {rowAlert("calendar")}
             </div>
           ) : null}
 
@@ -1153,7 +1163,6 @@ export function MyLessons({
             {openField === "code" ? (
               <form
                 className="my-lessons__edit"
-                onKeyDown={cancelOnEscape}
                 onSubmit={(event) => {
                   event.preventDefault();
                   void addRateCode();
@@ -1172,7 +1181,7 @@ export function MyLessons({
                 />
                 <EditActions
                   busy={savingRate}
-                  onCancel={() => setOpenField(null)}
+                  onCancel={closeDetail}
                   saveDisabled={!rateCode.trim()}
                   saveLabel="Add code"
                 />
@@ -1187,6 +1196,7 @@ export function MyLessons({
                 </EditValue>
               </span>
             )}
+            {rowAlert("code")}
           </div>
           ) : null}
         </div>
@@ -1197,7 +1207,7 @@ export function MyLessons({
             <p>{detailsNote}</p>
           </div>
         ) : null}
-        {alert}
+        {openField ? alertSaying(loadError) : alert}
       </section>
     );
   }
@@ -1207,7 +1217,7 @@ export function MyLessons({
   const cardSaved = cardAdded && student.hasCard === true && student.cardForAllLessons === true;
   const cardNote = cardAdded ? (
     <div className="booking-outcome card-added" role="status">
-      {cardSaved ? <CheckCircle2 size={20} aria-hidden="true" /> : <AlertCircle size={20} aria-hidden="true" />}
+      {cardSaved ? <CheckCircle2 size={20} aria-hidden="true" /> : cardChecking ? <Clock3 size={20} aria-hidden="true" /> : <AlertCircle size={20} aria-hidden="true" />}
       <p>{cardSaved ? <>{cardAuthorised ? "Payments authorised." : "Card saved."} You&rsquo;re all set. Book, move or cancel your lessons below.</> : cardChecking ? "We’re confirming your saved card…" : "Your card hasn’t been confirmed yet. You can try adding it again."}</p>
     </div>
   ) : null;
@@ -1252,6 +1262,7 @@ export function MyLessons({
                 if (!emailBusy && details.email.trim()) void changeEmail();
               }}
             >
+              {alertSaying(error)}
               <label>
                 <span className="visually-hidden">Your email</span>
                 <input
@@ -1265,7 +1276,7 @@ export function MyLessons({
                   value={details.email}
                 />
               </label>
-              <button className="button button--coral button--compact" disabled={emailBusy || !details.email.trim()} type="submit">
+              <button className="button button--blue button--compact" disabled={emailBusy || !details.email.trim()} type="submit">
                 {emailBusy ? "Sending…" : "Add email"}
               </button>
             </form>
@@ -1278,12 +1289,12 @@ export function MyLessons({
   // just had and nothing said yet (28 November 2026). Most online lessons are
   // ones Inês adds, which no booking step asks about, so it waits here, after
   // their email and card, until they answer.
-  const askResidence = student.residence === "" && hasStudentSide(student) && bookings.some((booking) =>
+  const askResidence = !residenceAsked && student.residence === "" && hasStudentSide(student) && bookings.some((booking) =>
     booking.location === "online" && booking.status === "confirmed" && Date.parse(booking.endAt) > clock - RESIDENCE_ASK_DAYS * 86_400_000);
   const residencePrompt = askResidence ? (
-    <ResidencePrompt onSave={(code) => void saveResidence(code, true)} saving={savingResidence} suggested={connectionCountry} />
+    <ResidencePrompt alert={alertSaying(error)} onSave={(code) => void saveResidence(code, true)} saving={savingResidence} suggested={connectionCountry} />
   ) : residenceSaved && student.residence ? (
-    <div className="booking-outcome residence-saved" role="status">
+    <div className="booking-outcome residence-saved" id="residence-saved" role="status" tabIndex={-1}>
       <CheckCircle2 size={20} aria-hidden="true" />
       <p>{countryName(student.residence)} saved for your receipts. You can change it in Edit details.</p>
     </div>
@@ -1323,12 +1334,19 @@ export function MyLessons({
   return (
     <>
       {cardNote}
+      {emailConfirmed ? (
+        <div className="booking-outcome" role="status">
+          <CheckCircle2 size={20} aria-hidden="true" />
+          <p>That’s your email address updated.</p>
+        </div>
+      ) : null}
       {/* One card at a time above their lessons (2 November 2026, Dan: "super
           smooth"): their email first, then the card to confirm, then a
           reminder to open the email's link if it is still waiting, then where
           they live (28 November 2026). */}
       {emailStep ? emailPrompt : cardPrompt ?? emailPrompt ?? residencePrompt}
-      {alert}
+      {/* A question on show says what went wrong with it itself. */}
+      {emailStep || (askResidence && !cardPrompt && !emailPrompt) ? alertSaying(loadError) : alert}
     </>
   );
 }

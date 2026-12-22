@@ -48,9 +48,9 @@ function homeworkState(item: HomeworkSummary) {
  * one schedule, with each lesson's homework at the end of its own row (9
  * November 2026, Dan: "even the idea of a student having your lessons, past
  * lessons, homework, can that all be consolidated? … into a super simple
- * scheduling system for them to view of their own"). Two lines a lesson:
- * when, and its homework or Cancelled at the line's end; then how long and
- * where.
+ * scheduling system for them to view of their own"). A lesson is one line:
+ * when, then how long and where, or Cancelled. One with homework, or whose
+ * time can be booked again, takes a second for it.
  */
 export function PastLessons({ bookings, clock, onOpenHomework, onOpenLesson, zone }: {
   bookings: MyBooking[];
@@ -117,7 +117,12 @@ export function PastLessons({ bookings, clock, onOpenHomework, onOpenLesson, zon
   if (!rows.length && !failed) return null;
   const shown = showAll ? rows : rows.slice(0, SHOWN);
   const hidden = rows.length - shown.length;
-  const initialReceiptMonth = rows[0] ? portoDateKey(new Date(rows[0].at)).slice(0, 7) : undefined;
+  // The latest lesson they had. A cancelled one can be months ahead, and a
+  // month of nothing but cancelled lessons has no receipt.
+  const thisMonth = portoDateKey(new Date(clock)).slice(0, 7);
+  const latest = rows.find((row) => !row.cancelled) ?? rows[0];
+  const latestMonth = latest ? portoDateKey(new Date(latest.at)).slice(0, 7) : "";
+  const initialReceiptMonth = !latest ? undefined : latestMonth > thisMonth ? thisMonth : latestMonth;
 
   return <section className="past-lessons" id="account-past-lessons" aria-labelledby="past-lessons-heading">
     <div className="past-lessons__head">
@@ -137,7 +142,7 @@ export function PastLessons({ bookings, clock, onOpenHomework, onOpenLesson, zon
     </div>
     {failed ? <p className="past-lessons__note" role="status">
       Your homework couldn&rsquo;t be loaded.{" "}
-      <button className="past-lessons__retry" type="button" onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>Try again</button>
+      <button className="teacher-quiet" type="button" onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>Try again</button>
     </p> : null}
     {shown.length ? <ul className="past-lessons__list">
       {shown.map(row => {
@@ -170,7 +175,7 @@ export function PastLessons({ bookings, clock, onOpenHomework, onOpenLesson, zon
         </li>;
       })}
     </ul> : null}
-    {hidden > 0 || showAll && rows.length > SHOWN ? <button className="past-lessons__more" type="button" aria-expanded={showAll} onClick={() => setShowAll(value => !value)}>
+    {hidden > 0 || showAll && rows.length > SHOWN ? <button className="teacher-quiet past-lessons__more" type="button" aria-expanded={showAll} onClick={() => setShowAll(value => !value)}>
       <ChevronDown size={15} aria-hidden="true" />{showAll ? "Fewer lessons" : `${hidden} earlier ${hidden === 1 ? "lesson" : "lessons"}`}
     </button> : null}
     {receiptOpen && token ? (

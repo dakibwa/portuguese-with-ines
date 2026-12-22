@@ -5,7 +5,9 @@ import { ChevronRight, Globe, UserRound } from "lucide-react";
 import { type AdminBooking } from "@/lib/admin-api";
 import { formatSlotTime } from "@/lib/booking-api";
 import { meetingHref } from "@/components/MeetingLink";
+import { AssetMark } from "@/components/BrandMarks";
 import { GoogleMeetLogo } from "@/components/GoogleMeetLogo";
+import { defaultStudentMark, studentMark } from "@/lib/student-marks";
 import { dateKey, dateLabel, shiftDate, shownAsAdded } from "@/lib/teacher-calendar";
 
 /**
@@ -43,16 +45,19 @@ export function NextLesson({
   const laterToday = later.length;
   const meet = meetingHref({ meetingUrl: next.meeting_url, location: next.location, status: next.status });
   const porto = next.location === "porto";
+  const mark = next.student_id ? studentMark(next.student_mark || defaultStudentMark(next.student_id)) : null;
 
   return (
     <>
-    <section className={`teacher-next${live ? " is-live" : ""}`} aria-labelledby="teacher-next-title">
+    <section className="teacher-next" aria-labelledby="teacher-next-title">
+      {/* Their own splat, as at the head of the lesson itself. */}
+      {mark ? <AssetMark asset={mark.src} className="teacher-next__mark" /> : null}
       <div className="teacher-next__text">
-        <p className="teacher-eyebrow" id="teacher-next-title">
+        <h2 className="teacher-eyebrow" id="teacher-next-title">
           {live ? "Happening now" : "Next lesson"}
           {laterToday ? <span className="teacher-next__more"> · {laterToday} more today</span> : null}
           {shownAsAdded(next) ? <span className="teacher-next__added">Added by you</span> : null}
-        </p>
+        </h2>
         <div className="teacher-next__row">
           {onOpenStudent && next.student_id ? (
             <button
@@ -68,7 +73,7 @@ export function NextLesson({
             {!(onOpenStudent && next.student_id) ? <strong>{next.student_name}</strong> : null}
             {/* Happening now says when already; its times are enough. */}
             <span>
-              {live ? null : `${when}, `}{formatSlotTime(next.starts_at)}–{formatSlotTime(next.ends_at)}
+              {live ? null : `${when}, `}<span className="teacher-lesson-clock">{formatSlotTime(next.starts_at)}–{formatSlotTime(next.ends_at)}</span>
             </span>
             <span className="teacher-next__place">
               {porto ? (
@@ -87,7 +92,7 @@ export function NextLesson({
           href={meet}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={`Join Google Meet with ${next.student_name}`}
+          aria-label={`Join Meet with ${next.student_name}`}
         >
           <span className="teacher-next__logo">
             <GoogleMeetLogo />

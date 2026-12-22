@@ -4,6 +4,7 @@ import { LANGUAGE_CODE } from "@/lib/tutor";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
+import { Choice } from "@/components/Choice";
 import { ExpressionCard } from "@/components/expressions/ExpressionCard";
 import { TeacherExpressionTryOut } from "@/components/expressions/TeacherExpressionTryOut";
 import { ExpressionEditor } from "@/components/teacher/ExpressionEditor";
@@ -13,14 +14,15 @@ import { readSession } from "@/lib/auth-api";
 import { forgetTranslations } from "@/lib/expression-translations-api";
 import { searchExpression, type Expression, type ExpressionInput } from "@/lib/expressions";
 
-export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: { token: string; accountId: string; onEditingChange?: (editing: boolean) => void; onReveal?: () => void }) {
+export function ExpressionsTab({ token, accountId, onEditingChange, onNotice, onReveal }: { token: string; accountId: string; onEditingChange?: (editing: boolean) => void; onNotice: (text: string) => void; onReveal?: () => void }) {
   const [expressions, setExpressions] = useState<Expression[] | null>(null);
   /** Whether students can see expressions yet (the Worker's switch); unknown until the collection loads. */
   const [openToStudents, setOpenToStudents] = useState<boolean | null>(null);
   /** Students' translations waiting for her, from the collection's own reply. */
   const [pendingTranslations, setPendingTranslations] = useState<number | null>(null);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  /** What was turned down, said in the card it was pressed in. */
+  const [refused, setRefused] = useState<{ id: string; text: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
@@ -46,7 +48,7 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
   }, []);
   useEffect(() => {
     let current = true;
-    setExpressions(null); setError("");
+    setExpressions(null); setError(""); setRefused(null);
     fetchExpressions(token).then((collection) => {
       if (current && readSession() === token) { setExpressions(collection.expressions); setOpenToStudents(collection.openToStudents); setPendingTranslations(collection.pendingTranslations); }
     }).catch((caught) => {
@@ -63,7 +65,7 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
   }, [refocus, editing, expressions]);
 
   const canUpdate = () => active.current && readSession() === token;
-  const open = (id: string) => { setNotice(""); setError(""); setEditing(id); };
+  const open = (id: string) => { onNotice(""); setRefused(null); setEditing(id); };
   const close = (id: string) => { setEditing(null); setRefocus((saved) => saved ?? id); };
   const replace = (saved: Expression) => {
     if (!canUpdate()) return;
@@ -72,17 +74,17 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
   };
   async function save(input: ExpressionInput, previous: Expression | null) {
     const saved = await saveExpression(token, input, previous ?? undefined);
-    if (canUpdate()) { replace(saved); setRefocus(saved.id); setNotice(saved.published ? "Expression saved." : "Draft saved."); }
+    if (canUpdate()) { replace(saved); setRefocus(saved.id); onNotice(saved.published ? "Expression saved." : "Draft saved."); }
   }
   async function remove(expression: Expression) {
     await deleteExpression(token, expression);
-    if (canUpdate()) { setExpressions((rows) => rows?.filter((row) => row.id !== expression.id) ?? null); setNotice("Expression deleted."); }
+    if (canUpdate()) { setExpressions((rows) => rows?.filter((row) => row.id !== expression.id) ?? null); onNotice("Expression deleted."); }
   }
-  async function change(action: () => Promise<void>) {
+  async function change(id: string, action: () => Promise<void>) {
     if (pending.current) return;
-    pending.current = true; setBusy(true); setError(""); setNotice("");
+    pending.current = true; setBusy(true); setRefused(null); onNotice("");
     try { await action(); }
-    catch (caught) { if (canUpdate()) setError(caught instanceof Error ? caught.message : "The change couldn’t be saved. Please try again."); }
+    catch (caught) { if (canUpdate()) setRefused({ id, text: caught instanceof Error ? caught.message : "The change couldn’t be saved. Please try again." }); }
     finally { pending.current = false; if (canUpdate()) setBusy(false); }
   }
   async function publish(item: Expression) {
@@ -90,7 +92,7 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
     if (canUpdate()) {
       forgetTranslations(item.id);
       replace(saved);
-      setNotice(!saved.published ? "Moved back to draft." : openToStudents
+      onNotice(!saved.published ? "Moved back to draft." : openToStudents
         ? "Published. Your students can now pick this expression."
         : "Published. Your students will see it once expressions open to them.");
     }
@@ -101,7 +103,7 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
     const ids = [...expected];
     [ids[index], ids[index + direction]] = [ids[index + direction], ids[index]];
     const rows = await reorderExpressions(token, ids, expected);
-    if (canUpdate()) { setExpressions(rows); setNotice("Order saved."); }
+    if (canUpdate()) { setExpressions(rows); onNotice("Order saved."); }
   }
   const query = searchExpression(search.trim());
   const rows = expressions ?? [];
@@ -110,46 +112,45 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
   const visible = rows.filter((row) => row.id === editing || ((!theme || (theme === "__unthemed" ? !row.tags.length : row.tags.includes(theme))) &&
     (!query || searchExpression([row.expression, row.meaningPt, row.meaningEn, row.literalEn, ...row.examples, row.notes, ...row.tags].join(" ")).includes(query))));
   const filtered = Boolean(query || theme);
+  // Translations lead while any wait for her; with none, they follow her collection.
+  const review = pendingTranslations === null ? null : <TranslationsReview initialPending={pendingTranslations} onNotice={onNotice} token={token} />;
+  const problem = (text: string) => (
+    <div className="teacher-inline-error" role="alert"><p>{text}</p><button className="button button--outline button--small" disabled={busy} onClick={() => setAttempt((value) => value + 1)} type="button">Reload collection</button></div>
+  );
 
   return (
     <section className="teacher-expressions" aria-label="Expressions collection">
+      <h2 className="visually-hidden">Expressions</h2>
       <div className="teacher-expressions__intro">
         <dl lang={LANGUAGE_CODE}>
           <dt>expressão idiomática <span>nome feminino</span></dt>
           <dd>Conjunto de palavras com um significado próprio, diferente do seu sentido literal.</dd>
         </dl>
         <div className="teacher-expressions__intro-actions">
-          <Link className="teacher-quiet" href="/idioms/">
-            View page
-          </Link>
-          <button className="button button--coral button--small" ref={addButton} type="button" disabled={!expressions || busy || editing !== null}
+          <button className="button button--blue button--small" ref={addButton} type="button" disabled={!expressions || busy || editing !== null}
             onClick={() => open("new")}>
             <Plus size={17} aria-hidden="true" />
             Add an expression
           </button>
+          <Link className="button button--outline button--small" href="/idioms/">View page</Link>
         </div>
+        {openToStudents === false ? <ul className="booking-payment-facts teacher-expressions__help"><li>Only you can see expressions for now.</li></ul> : null}
       </div>
-      {rows.length ? <TeacherExpressionTryOut accountId={accountId} rows={rows} token={token} /> : null}
-      <ul className="booking-payment-facts teacher-expressions__help">
-        {openToStudents === true ? <li>Your students can pick published expressions from Your lessons.</li> : null}
-        {openToStudents === false ? <li>Only you can see expressions for now.</li> : null}
-      </ul>
+      {pendingTranslations ? review : null}
       <div className="teacher-form teacher-expressions__filters">
-        <label><span>Search</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="A word or phrase" /></label>
-        <label><span>Theme</span><select value={theme} onChange={(event) => setTheme(event.target.value)}>
-          <option value="">All themes</option>
-          <option value="__unthemed">Without a theme</option>
-          {themes.map((item) => <option key={item} value={item}>{item}</option>)}
-        </select></label>
+        <label><span>Search</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="A phrase" /></label>
+        <label><span>Theme</span><Choice
+          label="Theme"
+          onChange={setTheme}
+          options={[["", "All themes"], ["__unthemed", "Without a theme"], ...themes.map((item) => [item, item] as const)]}
+          value={theme}
+        /></label>
         {filtered ? <button className="teacher-quiet" type="button" onClick={() => { setSearch(""); setTheme(""); }}>Clear filters</button> : null}
       </div>
-      {pendingTranslations !== null ? <TranslationsReview initialPending={pendingTranslations} token={token} /> : null}
-      {notice ? <p className="teacher-inline-success" role="status">{notice}</p> : null}
-      {error ? <div className="teacher-inline-error" role="alert"><p>{error}</p><button className="button button--outline button--small" disabled={busy} onClick={() => setAttempt((value) => value + 1)} type="button">Reload collection</button></div> : null}
+      {error ? problem(error) : null}
       {!expressions && !error ? <p className="teacher-expressions__hint" role="status">Loading expressions…</p> : null}
       {expressions && !rows.length ? <p className="teacher-expressions__hint">Your collection is empty. Add your first expression.</p> : null}
       {rows.length > 0 && !visible.length ? <p className="teacher-expressions__hint" role="status">No expressions match those filters.</p> : null}
-      {filtered && visible.length ? <p className="teacher-expressions__hint">Clear the filters to change the order.</p> : null}
       <div className="teacher-expressions__list" ref={list}>
         {editing === "new" ? (
           <div className="teacher-expression is-editing" data-expression-id="new">
@@ -165,19 +166,23 @@ export function ExpressionsTab({ token, accountId, onEditingChange, onReveal }: 
           );
           return (
             <div className="teacher-expression" data-expression-id={item.id} key={item.id}>
-              <div className="teacher-expression__head">
-                <span className={`teacher-receipts__state${item.published ? " is-ready" : ""}`}>{item.published ? "Published" : "Draft"}</span>
-                <button className="teacher-quiet" type="button" disabled={busy} onClick={() => void change(() => publish(item))}>{item.published ? "Unpublish" : "Publish"}<span className="visually-hidden"> {item.expression}</span></button>
-                <div className="teacher-expression__order">
-                  <button className="teacher-icon-button" type="button" disabled={busy || filtered || index === 0} aria-label={`Move ${item.expression} up`} onClick={() => void change(() => move(index, -1))}><ArrowUp size={18} aria-hidden="true" /></button>
-                  <button className="teacher-icon-button" type="button" disabled={busy || filtered || index === rows.length - 1} aria-label={`Move ${item.expression} down`} onClick={() => void change(() => move(index, 1))}><ArrowDown size={18} aria-hidden="true" /></button>
-                </div>
-              </div>
-              <ExpressionCard expression={item} edit={<button type="button" className="teacher-quiet" data-edit="expression" disabled={busy || editing !== null} onClick={() => open(item.id)}>Edit</button>} />
+              {item.published ? null : <span className="teacher-receipts__state teacher-expression__draft">Draft</span>}
+              <ExpressionCard expression={item} actions={<>
+                {/* Its place in the whole collection, so not while only some of it shows. */}
+                {filtered ? null : <span className="teacher-expression__order">
+                  <button className="teacher-icon-button" type="button" disabled={busy} hidden={index === 0} aria-label={`Move ${item.expression} up`} onClick={() => void change(item.id, () => move(index, -1))}><ArrowUp size={17} aria-hidden="true" /></button>
+                  <button className="teacher-icon-button" type="button" disabled={busy} hidden={index === rows.length - 1} aria-label={`Move ${item.expression} down`} onClick={() => void change(item.id, () => move(index, 1))}><ArrowDown size={17} aria-hidden="true" /></button>
+                </span>}
+                <button className="teacher-quiet" type="button" disabled={busy} onClick={() => void change(item.id, () => publish(item))}>{item.published ? "Unpublish" : "Publish"}<span className="visually-hidden"> {item.expression}</span></button>
+                <button className="teacher-quiet" data-edit="expression" type="button" disabled={busy || editing !== null} onClick={() => open(item.id)}>Edit</button>
+              </>} />
+              {refused?.id === item.id ? problem(refused.text) : null}
             </div>
           );
         })}
       </div>
+      {pendingTranslations === 0 ? review : null}
+      {rows.length ? <TeacherExpressionTryOut accountId={accountId} rows={rows} token={token} /> : null}
     </section>
   );
 }

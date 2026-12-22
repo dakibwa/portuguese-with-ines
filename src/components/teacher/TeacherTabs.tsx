@@ -144,7 +144,7 @@ export function TeacherTabs({ current, held = false, hoursDirty, more: controlle
         </button>
       </div>
       {alsoStudent && (
-        <a id="teacher-my-lessons" className="button button--quiet button--compact teacher-my-lessons" href={`${SITE_BASE_PATH}/book/?view=lessons`}>
+        <a id="teacher-my-lessons" className="button button--outline button--compact teacher-my-lessons" href={`${SITE_BASE_PATH}/book/?view=lessons`}>
           My lessons
         </a>
       )}

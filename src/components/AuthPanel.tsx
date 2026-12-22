@@ -1,10 +1,11 @@
 "use client";
 
 import { FormEvent, type KeyboardEvent, useId, useLayoutEffect, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, Lock, Mail, ReceiptText, UserRound } from "lucide-react";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { AssetMark } from "@/components/BrandMarks";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 import { browserTimeZone } from "@/lib/booking-api";
+import { holdFocus } from "@/lib/dialog-focus";
 import { AuthApiError, SessionStorageError, SIGN_IN_LINK_SENT, login, readSession, register, requestPasswordReset, requestSignInLink, storeSession, type Student } from "@/lib/auth-api";
 
 /** `link` signs in by email, with no password (12 October 2026, Dan). */
@@ -30,15 +31,18 @@ export function AuthPanel({
   keepCopy = false,
   onSignedIn,
   heading,
+  headingLang,
   headingLevel = 3,
   intro,
-  signInOnly = false
+  signInOnly = false,
+  emailLink = !signInOnly
 }: {
   initialMode?: Mode;
   /** Why the panel opened, such as a sign-in link that had already been used. */
   initialError?: string;
   /**
-   * Hold the caller's intro (and a "Sign in" heading) across the two tabs.
+   * The last step of a booking: the button keeps the booking's coral, and the
+   * caller's intro (and a "Sign in" heading) holds across the two tabs.
    * Without it, the intro follows the tab, and so does a heading that names
    * one of them, or it would contradict it. A heading that names neither,
    * like "Your account" or "Almost there", always stays: the tabs alone name
@@ -47,10 +51,14 @@ export function AuthPanel({
   keepCopy?: boolean;
   onSignedIn: (student: Student) => void;
   heading?: string;
+  /** The heading's own language, where it is not the page's. */
+  headingLang?: string;
   headingLevel?: 2 | 3;
   intro?: string;
   /** Only signing in, with no tabs: Inês's schedule has no accounts to make. */
   signInOnly?: boolean;
+  /** Offers a sign-in link by email: every student's way in, never Inês's. */
+  emailLink?: boolean;
 }) {
   const [mode, setMode] = useState<Mode>(initialMode);
   const tabsId = useId();
@@ -61,6 +69,7 @@ export function AuthPanel({
   // Sign-up refused because the address already has an account: the error then
   // offers to sign in, with the address carried over.
   const [accountExists, setAccountExists] = useState(false);
+  const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const authRequest = useRef(0);
   useLayoutEffect(() => () => { authRequest.current += 1; }, []);
@@ -76,6 +85,12 @@ export function AuthPanel({
     setAccountExists(false);
     if (next !== "signin") setNotice("");
     setMode(next);
+  }
+  /** From the small buttons beneath the form, which go as its email takes over. */
+  function turnTo(next: Mode) {
+    const giveFocusBack = holdFocus();
+    switchMode(next);
+    giveFocusBack(() => emailRef.current);
   }
   // Asking for a link is its own small task, like a forgotten password, so it
   // leaves the tabs and Google behind.
@@ -101,9 +116,9 @@ export function AuthPanel({
   const headingNamesTab = !heading || heading === "Sign in";
   const introText =
     mode === "forgot"
-      ? `Enter the email you booked with and we’ll send you a link to choose a new password. ${RESET_LINK_LIFETIME}`
+      ? `You’ll get a link by email to choose a new one. ${RESET_LINK_LIFETIME}`
       : mode === "link"
-        ? `We’ll email you a link. Open it to sign in, no password needed. ${SIGN_IN_LINK_LIFETIME}`
+        ? `You’ll get a link by email that signs you in, no password needed. ${SIGN_IN_LINK_LIFETIME}`
       : mode === "register" && !keepCopy
         ? "Keeps all your lessons in one place, so you can change them yourself."
         : intro;
@@ -124,6 +139,7 @@ export function AuthPanel({
     event.preventDefault();
     const request = ++authRequest.current;
     const session = readSession();
+    const giveFocusBack = holdFocus();
     setBusy(true);
     setError("");
     setAccountExists(false);
@@ -168,7 +184,10 @@ export function AuthPanel({
         caught instanceof SessionStorageError || caught instanceof AuthApiError && caught.status === 409
       ));
     } finally {
-      if (request === authRequest.current) setBusy(false);
+      if (request === authRequest.current) {
+        setBusy(false);
+        giveFocusBack();
+      }
     }
   }
 
@@ -179,7 +198,7 @@ export function AuthPanel({
           tab. Any other heading, such as "Your account", stays put rather
           than repeating the selected tab above it. Forgotten password is its
           own task, so it overrides the copy either way. */}
-      <Heading>
+      <Heading lang={byEmail ? undefined : headingLang}>
         {mode === "forgot"
           ? "Forgotten password"
           : mode === "link"
@@ -220,7 +239,7 @@ export function AuthPanel({
             tabIndex={mode === "register" ? 0 : -1}
             type="button"
           >
-            Create an account
+            Create account
           </button>
           <button
             aria-controls={`${tabsId}-panel`}
@@ -234,7 +253,7 @@ export function AuthPanel({
             tabIndex={mode === "signin" ? 0 : -1}
             type="button"
           >
-            I have an account
+            Sign in
           </button>
         </div>
       ) : null}
@@ -249,10 +268,7 @@ export function AuthPanel({
       >
         {mode === "register" ? (
           <label>
-            <span>
-              <UserRound size={16} aria-hidden="true" />
-              Your name
-            </span>
+            <span>Your name</span>
             <input
               autoComplete="name"
               onChange={(event) => update({ name: event.target.value })}
@@ -263,16 +279,14 @@ export function AuthPanel({
         ) : null}
 
         <label>
-          <span>
-            <Mail size={16} aria-hidden="true" />
-            Email
-          </span>
+          <span>Email</span>
           <input
             aria-describedby={error ? `${tabsId}-error` : undefined}
             aria-invalid={Boolean(error) || undefined}
             autoCapitalize="none"
             autoComplete="email"
             onChange={(event) => update({ email: event.target.value })}
+            ref={emailRef}
             required
             spellCheck={false}
             type="email"
@@ -282,10 +296,7 @@ export function AuthPanel({
 
         {!byEmail ? (
           <label>
-            <span>
-              <Lock size={16} aria-hidden="true" />
-              Password
-            </span>
+            <span>Password</span>
             <input
               aria-describedby={[mode === "register" ? `${tabsId}-hint` : "", error ? `${tabsId}-error` : ""].filter(Boolean).join(" ") || undefined}
               aria-invalid={Boolean(error) || undefined}
@@ -303,10 +314,7 @@ export function AuthPanel({
 
         {mode === "register" ? (
           <label>
-            <span>
-              <ReceiptText size={16} aria-hidden="true" />
-              NIF
-            </span>
+            <span>NIF</span>
             {/* What it is for is its placeholder, as in Your details. */}
             <input
               aria-label="NIF (optional, for your receipts)"
@@ -314,7 +322,7 @@ export function AuthPanel({
               inputMode="numeric"
               maxLength={20}
               onChange={(event) => update({ nif: event.target.value })}
-              placeholder="Optional, for your receipts"
+              placeholder="Optional, for receipts"
               value={form.nif}
             />
           </label>
@@ -345,7 +353,7 @@ export function AuthPanel({
           </div>
         ) : null}
 
-        <button className="button button--coral booking-confirm-button" disabled={busy} type="submit">
+        <button className={`button ${keepCopy ? "button--coral" : "button--blue"} booking-confirm-button`} disabled={busy} type="submit">
           {busy
             ? mode === "register" ? "Creating your account…" : byEmail ? "Sending…" : "Signing in…"
             : mode === "register"
@@ -361,9 +369,9 @@ export function AuthPanel({
       {/* Only someone signing in has a password to forget, so creating an
           account carries no recovery link. */}
       {mode !== "register" ? (
-        <p className="auth-panel__aside">
+        <p className="auth-panel__aside" key={`aside-${mode}`}>
           {byEmail ? (
-            <button className="teacher-quiet" onClick={() => switchMode("signin")} type="button">
+            <button className="teacher-quiet" onClick={() => turnTo("signin")} type="button">
               Back to signing in
             </button>
           ) : (
@@ -372,12 +380,12 @@ export function AuthPanel({
                   her own schedule signs in with one, or with Google. Two
                   short labels, so they share a row on a phone (27 October
                   2026, Dan). */}
-              {!signInOnly ? (
-                <button className="teacher-quiet" onClick={() => switchMode("link")} type="button">
+              {emailLink ? (
+                <button className="teacher-quiet" onClick={() => turnTo("link")} type="button">
                   Email a link
                 </button>
               ) : null}
-              <button className="teacher-quiet" onClick={() => switchMode("forgot")} type="button">
+              <button className="teacher-quiet" onClick={() => turnTo("forgot")} type="button">
                 Forgot password
               </button>
             </>

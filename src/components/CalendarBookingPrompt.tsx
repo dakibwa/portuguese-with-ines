@@ -69,10 +69,10 @@ export function CalendarBookingPrompt({ date, lessons, onBook, onClose }: {
           ))}
         </ul>
         <div className="calendar-booking-prompt__actions">
-          <button className="button button--coral" onClick={onBook} type="button">
+          <button className="button button--coral button--compact" onClick={onBook} type="button">
             Book another lesson
           </button>
-          <button className="button button--quiet" onClick={onClose} type="button">Not now</button>
+          <button className="button button--outline button--compact" onClick={onClose} type="button">Not now</button>
         </div>
       </div>
     </dialog>

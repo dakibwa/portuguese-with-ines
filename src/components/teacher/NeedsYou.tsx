@@ -2,7 +2,8 @@
 
 import { ChevronRight, MailCheck, X } from "lucide-react";
 import { IN_PERSON } from "@/lib/tutor";
-import { Fragment, type MouseEvent, type ReactNode } from "react";
+import { Fragment, useState, type MouseEvent, type ReactNode } from "react";
+import { AskFirst } from "@/components/teacher/EditControls";
 import type { AdminBooking, AdminStudent } from "@/lib/admin-api";
 import { formatBookedLessonLabel, formatMoneyCents, formatShortDay, formatSlotTime } from "@/lib/booking-api";
 import type { NeedsYouItem } from "@/lib/teacher-calendar";
@@ -49,20 +50,21 @@ function was(booking: AdminBooking) {
  * said again. The choosing and the windows live in needsYou(); this only
  * words and renders them.
  */
-export function NeedsYou({ items, onMeet, onStudent, onDismiss, onWaive, waivingId = "", onSeeAll, embedded = false, heading = "Needs you" }: {
+export function NeedsYou({ items, onMeet, onStudent, onDismiss, onWaive, waivingId = "", onSeeAll, embedded = false }: {
   items: NeedsYouItem[];
   onMeet: () => void;
   /** Opens a student's card on their lessons. */
   onStudent: (student: AdminStudent, panel?: "lessons" | "history", lessonId?: string) => void;
   onDismiss: (key: string) => void;
-  /** Waive a declined charge after confirmation. */
+  /** Waives a declined charge, once she has said yes. */
   onWaive?: (bookingId: string, part: "lesson" | "fee") => void;
   waivingId?: string;
   /** The Timetable shows only the first few notices. */
   onSeeAll?: () => void;
   embedded?: boolean;
-  heading?: string;
 }) {
+  // The declined charge she is being asked about, by its notice's key.
+  const [asking, setAsking] = useState("");
   if (!items.length) return null;
 
   /** Gone at once; focus moves to the next notice, else the one before, else the card. */
@@ -126,25 +128,31 @@ export function NeedsYou({ items, onMeet, onStudent, onDismiss, onWaive, waiving
       const amount = payment.amountCents == null ? "" : formatMoneyCents(payment.amountCents);
       const part = payment.part === "fee" ? "fee" : "lesson";
       const when = Number.isFinite(Date.parse(payment.startsAt)) ? `${day(payment.startsAt)} · ${formatSlotTime(payment.startsAt)}` : "";
-      const isWaiving = waivingId === `${payment.bookingId}:${part}`;
+      const waiving = `${payment.bookingId}:${part}`;
+      const asked = asking === item.key;
       return <li key={item.key} className="teacher-decline">
         {!embedded && <strong>{student.name}</strong>}
         <div className="teacher-decline__amount">{amount && <strong>{amount}</strong>} Card declined</div>
         <div>{[what, when].filter(Boolean).join(" · ")}</div>
-        <div className="teacher-decline__sent"><MailCheck size={16} aria-hidden />Payment link sent
-          <span>{payment.reference}</span>
-        </div>
-        <div className="teacher-decline__actions">
-          <button type="button" onClick={() => onStudent(student, "history", payment.bookingId)}>
+        {asked
+          ? <div className="teacher-decline__sent" id={`waive-${waiving}`}>Waive {amount || "it"}? {student.name.split(" ")[0]} won’t owe it.</div>
+          : <div className="teacher-decline__sent"><MailCheck size={16} aria-hidden />Payment link sent</div>}
+        <div className="teacher-decline__actions" hidden={asked}>
+          <button className="button button--blue button--compact" type="button" onClick={() => onStudent(student, "history", payment.bookingId)}>
             View lesson<ChevronRight size={16} aria-hidden />
           </button>
-          {onWaive && <button type="button" disabled={Boolean(waivingId)} onClick={() => {
-            const charge = [amount, what.toLowerCase()].filter(Boolean).join(" ");
-            if (window.confirm(`Waive ${student.name}’s ${charge}${when ? " on " + when : ""}? They will no longer owe this amount.`)) {
-              onWaive(payment.bookingId, part);
-            }
-          }}>{isWaiving ? "Waiving…" : "Waive"}</button>}
+          {onWaive && <button className="button button--outline-light button--compact" type="button" disabled={Boolean(waivingId)} onClick={() => setAsking(item.key)}>Waive</button>}
         </div>
+        {asked ? <AskFirst
+          busy={waivingId === waiving ? "Waiving…" : ""}
+          className="teacher-decline__actions"
+          id={`waive-${waiving}`}
+          onNo={() => setAsking("")}
+          onYes={() => onWaive?.(payment.bookingId, part)}
+          size="compact"
+          tone="outline-light"
+          yes="Yes, waive"
+        /> : null}
       </li>;
     } else if (item.kind === "changed") {
       const { booking, count } = item;
@@ -190,8 +198,8 @@ export function NeedsYou({ items, onMeet, onStudent, onDismiss, onWaive, waiving
   if (embedded) return <ul className="teacher-lesson-cards teacher-student-notices">{items.map(card)}</ul>;
 
   return <div className="teacher-needs-you">
-    <section aria-label={heading}>
-      <h2 className="teacher-eyebrow">{heading}</h2>
+    <section aria-label="Needs you">
+      <h2 className="teacher-eyebrow">Needs you</h2>
       <ul className="teacher-lesson-cards">{(onSeeAll ? items.slice(0, SHOWN) : items).map(card)}</ul>
       {onSeeAll && items.length > SHOWN ? <button className="teacher-quiet teacher-needs-you__all" onClick={onSeeAll} type="button">See all in Students</button> : null}
     </section>

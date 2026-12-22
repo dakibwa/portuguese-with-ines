@@ -11,8 +11,7 @@ import {
 } from "@/lib/admin-api";
 import { GoogleMeetLogo } from "@/components/GoogleMeetLogo";
 
-
-/** Connection controls live beside sign-in details in Profile. */
+/** Connection controls live beside her sign-in details, under Settings. */
 export function TeacherMeetConnection({
   token,
   initialConnection,
@@ -24,6 +23,7 @@ export function TeacherMeetConnection({
 }) {
   const [connection, setConnection] = useState<GoogleMeetConnection | null>(() => initialConnection ?? null);
   const [error, setError] = useState("");
+  const [unread, setUnread] = useState(false);
   const [callbackResult, setCallbackResult] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -44,10 +44,13 @@ export function TeacherMeetConnection({
     if (attempt === 0 && initialConnection && !callbackResult) return;
     let active = true;
     setError("");
+    setUnread(false);
     fetchGoogleMeetConnection(token)
       .then(result => { if (active) setConnection(result); })
       .catch(caught => {
-        if (active) setError(caught instanceof Error ? caught.message : "Google Meet status couldn’t be loaded.");
+        if (!active) return;
+        setUnread(true);
+        setError(caught instanceof Error ? caught.message : "Google Meet status couldn’t be loaded.");
       });
     return () => { active = false; };
   }, [token, attempt, initialConnection, callbackResult]);
@@ -113,7 +116,7 @@ export function TeacherMeetConnection({
       </div>
       {!connection && !error ? <p role="status">Checking Google Meet…</p> : null}
       {feedback ? <p role="status">{feedback}</p> : null}
-      {error ? <div className="teacher-meet-error" role="alert"><p>{error}</p><button className="button button--outline button--small" onClick={() => setAttempt(value => value + 1)} type="button">Try again</button></div> : null}
+      {error && unread ? <div className="teacher-inline-error" role="alert"><p>{error}</p><button className="button button--outline button--small" onClick={() => setAttempt(value => value + 1)} type="button">Try again</button></div> : null}
       {connection?.configured ? (
         <>
           <ul className="booking-payment-facts">
@@ -129,23 +132,24 @@ export function TeacherMeetConnection({
               <li>{connection.pending} {connection.pending === 1 ? "lesson is" : "lessons are"} waiting to sync</li>
             ) : null}
           </ul>
+          {error && !unread ? <p className="teacher-inline-error" role="alert">{error}</p> : null}
           <div className="teacher-meet-actions">
             {healthy ? (
               <>
                 <a className="teacher-quiet" href="https://calendar.google.com/" target="_blank" rel="noopener noreferrer">Open Google Calendar</a>
-                <button className="teacher-quiet" disabled={busy} onClick={() => void connect()} type="button">
-                  {busy ? "Opening Google…" : "Reconnect Google Meet"}
+                <button aria-label={busy ? undefined : "Reconnect Google Meet"} className="teacher-quiet" disabled={busy} onClick={() => void connect()} type="button">
+                  {busy ? "Opening Google…" : "Reconnect"}
                 </button>
               </>
             ) : (
-              <button className="button button--coral" disabled={busy} onClick={() => void connect()} type="button">
+              <button className="button button--blue button--compact" disabled={busy} onClick={() => void connect()} type="button">
                 {busy ? "Opening Google…" : connection.connected || connection.needsReconnect ? "Reconnect Google Meet" : "Connect Google Meet"}
               </button>
             )}
+            {connection.connected ? (
+              <details className="teacher-meet-note"><summary className="teacher-quiet"><ChevronDown size={15} aria-hidden="true" />Share your calendar</summary><p>In Google Calendar, open “{BRAND} — lessons” → Settings and sharing → Add people.</p></details>
+            ) : null}
           </div>
-          {connection.connected ? (
-            <details className="teacher-meet-note"><summary className="teacher-quiet"><ChevronDown size={15} aria-hidden="true" />Share your calendar</summary><p>In Google Calendar, open “{BRAND} — lessons” → Settings and sharing → Add people.</p></details>
-          ) : null}
         </>
       ) : null}
     </section>

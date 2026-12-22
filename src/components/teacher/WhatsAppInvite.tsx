@@ -100,7 +100,7 @@ function ApprovalTerms({ first, owed, future, showOwed, onRetry }: { first: stri
     : future.status === "loading" ? "Checking their upcoming lessons…"
     : future.status === "failed" ? <>
       Their upcoming lessons couldn’t be checked, so what goes on their card besides the lessons ticked isn’t shown. If {first} agrees, lessons you add go on their card, charged {CHARGED_EACH}.
-      {" "}<button className="teacher-quiet" onClick={onRetry} type="button">Check again</button>
+      {" "}<button className="teacher-quiet" onClick={onRetry} type="button">Try again</button>
     </>
     : <>None booked yet. If {first} agrees, lessons you add go on their card, charged {CHARGED_EACH}.</>;
   return <ul className="booking-payment-facts teacher-invite__terms">
@@ -228,7 +228,7 @@ export function WhatsAppInvite({ student, token, progress, sending, onBusy, onEm
       <ApprovalTerms first={first} future={future} owed={chosen} showOwed onRetry={() => void loadFuture()} />
       {error}
       <div className="teacher-card-link__actions">
-        <button className="button button--coral button--small" disabled={busy} onClick={() => void make(chosen)} type="button">
+        <button className="button button--blue button--small" disabled={busy} onClick={() => void make(chosen)} type="button">
           {busy ? "Making their link…" : chosen.length ? `Make link with ${formatMoneyCents(sum(chosen))} to pay` : "Make link, nothing to pay"}
         </button>
       </div>
@@ -259,7 +259,7 @@ export function WhatsAppInvite({ student, token, progress, sending, onBusy, onEm
         <Copy size={15} aria-hidden="true" />{copied ? "Copied" : "Copy"}
       </button>
       <a
-        className="button button--coral button--compact"
+        className="button button--blue button--compact"
         href={`https://wa.me/${number}?text=${encodeURIComponent(text)}`}
         rel="noopener noreferrer"
         target="_blank"

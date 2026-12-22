@@ -50,7 +50,7 @@ function loadGoogleScript() {
 }
 
 /**
- * Google's own button, sat inside her coral frame.
+ * Google's own button, sat inside our white frame.
  *
  * An earlier version drew our own coral button and held Google's invisibly on
  * top of it — seen here, clicked there. It measured as fully covered in a test

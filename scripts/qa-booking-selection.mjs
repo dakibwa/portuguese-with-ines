@@ -161,7 +161,6 @@ try {
     async function readTheTerms(agreement) {
       await page.locator(".booking-agreement__control").getByRole("link", { name: "terms & privacy", exact: true }).click();
       await expect(page.locator("#terms-privacy[open]")).toContainText(`${terms.minimumNoticeHours} hours`);
-      assert.equal(await page.locator(".booking-information details").count(), 0);
       assert.equal(await page.getByRole("dialog", { name: "Terms & privacy", exact: true }).count(), 1);
       // The section headings are lilac eyebrows, capitalised by CSS; read the words.
       assert.equal(await page.locator(".policy-information h2").first().textContent(), "Booking");
@@ -183,6 +182,7 @@ try {
       await expect(page.getByRole("button", { name: "Agree to terms & privacy" })).toBeVisible();
       await expect(confirmButton).toBeDisabled();
     }
+    await page.getByRole("button", { name: "Change lesson, place or length", exact: true }).click();
     await page.getByRole("radio", { name: "In Porto", exact: true }).check();
     await expect.poll(() => availabilityPlaces.includes("porto")).toBe(true);
     // In Porto the day is marked online only and its times are shown, not offered.
@@ -240,11 +240,11 @@ try {
     assert.equal(await page.locator('.booking-chosen-lessons li').count(), 3, "Going back from Change keeps the lesson");
     const selectionBeforeChangingDay = await page.locator('.booking-chosen-lessons').innerText();
     await page.getByRole("button", { name: "Change lesson 2", exact: true }).click();
-    await page.locator('button[data-date-key="2026-09-23"]').click();
-    assert.equal(await page.locator(".unified-calendar__change-date").count(), 1, "The selected date has one Change action");
-    // A phone swaps the calendar for the day's times; a wide screen shows both.
-    if (width < 700) await page.getByRole("button", { name: "Change date", exact: true }).click();
-    await page.locator('button[data-date-key="2026-09-23"]').waitFor();
+    // The calendar stays in view with the day's times: another day is one press.
+    for (const day of ["2026-09-23", "2026-09-24"]) {
+      await page.locator(`button[data-date-key="${day}"]`).click();
+      await expect(page.locator(".calendar-weeks button[aria-pressed=true]")).toHaveAttribute("data-date-key", day);
+    }
     await page.getByRole("button", { name: "Back to your selection", exact: true }).click();
     assert.equal(await page.locator('.booking-chosen-lessons').innerText(), selectionBeforeChangingDay, "Changing the date then backing out keeps the original lessons");
     await page.getByRole("button", { name: "Change lesson 2", exact: true }).click();
@@ -281,7 +281,6 @@ try {
     await page.locator('button[data-date-key="2026-09-14"]').click();
     await choosePart("10:00");
     assert.equal(await page.getByRole("button", { name: "10:00", exact: true }).count(), 0, "An already selected or overlapping time is unavailable");
-    if (width < 700) await page.getByRole("button", { name: "Change date", exact: true }).click();
     skippedStart = "2026-09-22T09:00:00.000Z";
     await choose("2026-09-15");
     assert.equal(await page.getByRole("button", { name: /Add a second weekly time/ }).count(), 0);
@@ -346,7 +345,7 @@ try {
     // Its own dialog says it is free, beside its length and place.
     await page.locator('#lesson-calendar button[data-date-key="2026-09-14"]').click();
     const lessonDialog = page.getByRole("dialog");
-    await lessonDialog.getByRole("button", { name: "Move lesson", exact: true }).waitFor();
+    await lessonDialog.getByRole("button", { name: "Change lesson", exact: true }).waitFor();
     await lessonDialog.getByText("60 mins · Online · Free", { exact: true }).waitFor();
     assert.doesNotMatch(await lessonDialog.innerText(), /€|card/i, "Nothing about money on a free lesson");
     assert.deepEqual(errors, []);

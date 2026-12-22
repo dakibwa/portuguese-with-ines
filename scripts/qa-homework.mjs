@@ -112,10 +112,10 @@ try {
     await page.clock.setFixedTime(new Date("2026-10-15T12:00:00Z"));
     await page.goto(`${base}/schedule/`);
     await page.getByRole("tab", { name: /^Students/ }).click();
-    await page.getByRole("button", { name: "Open Ana Martins’s profile", exact: true }).click();
+    // A wide screen opens the first student's profile by itself.
+    if (width === 390) await page.getByRole("button", { name: "Open Ana Martins’s profile", exact: true }).click();
     // Homework is written from the lesson itself: its row on their profile
-    // opens it, and Homework is one of the things she does with it. (The
-    // row's pencil changes the lesson, 11 November 2026.)
+    // opens it, and Homework is one of the things she does with it.
     await page.getByRole("button", { name: /^Wed 14 Oct/ }).click();
     await page.getByRole("button", { name: "Homework", exact: true }).click();
     const editor = page.locator(".teacher-homework");
@@ -152,8 +152,8 @@ try {
     await heading("Ready");
     await expect(editor.locator(".homework-summary")).toHaveCount(3);
     await shot("04-ready");
-    // Both the lesson's close and the student card's Close protect unread photos.
-    for (const exit of [page.getByRole("button", { name: "Close lesson details", exact: true }), page.locator(".teacher-setup__close").getByRole("button", { name: "Close", exact: true })]) {
+    // Both the lesson's close and the student card's way out protect unread photos.
+    for (const exit of [page.getByRole("button", { name: "Close lesson details", exact: true }), page.locator(".teacher-setup__close, .profile-tools").getByRole("button", { name: width === 390 ? "Students" : "Close", exact: true })]) {
       page.once("dialog", dialog => dialog.dismiss());
       await exit.click();
       await expect(editor.locator(".homework-summary").first()).toContainText("2 photos");
@@ -178,7 +178,7 @@ try {
     await editor.locator(".homework-editor").screenshot({ path: `${output}/teacher-08-fine-tune-${width}.png` });
     await editor.getByRole("button", { name: "Fine-tune", exact: true }).click();
     await expect(editor.locator(".homework-sheet")).toContainText("Imagina que estás num café no Porto.");
-    await editor.getByLabel("I checked the Portuguese and the answers").check();
+    await editor.getByRole("checkbox", { name: "I checked the Portuguese and the answers" }).check();
     await editor.locator(".homework-publish").screenshot({ path: `${output}/teacher-09-publish-${width}.png` });
     await editor.getByRole("button", { name: "Publish for student", exact: true }).click();
     await expect(editor.locator(".homework-status")).toContainText("Published");
@@ -186,12 +186,12 @@ try {
     await shot("10-published");
     if (width === 1280) {
       // The inline student editor remains mounted behind the timetable. Print
-      // the lesson dialog alone, never a second worksheet hidden underneath it.
+      // the lesson beside the week alone, never a second worksheet hidden with it.
       await page.getByRole("tab", { name: "Timetable", exact: true }).click();
       await page.getByRole("button", { name: /Ana Martins.*View lesson/ }).click();
-      const dialog = page.getByRole("dialog");
-      await dialog.getByRole("button", { name: "Homework", exact: true }).click();
-      await expect(dialog.locator(".homework-sheet")).toBeVisible();
+      const inspector = page.locator(".teacher-lesson-dialog--lesson");
+      await inspector.getByRole("button", { name: "Homework", exact: true }).click();
+      await expect(inspector.locator(".homework-sheet")).toBeVisible();
       const printTitles = await page.evaluate(() => {
         window.dispatchEvent(new Event("beforeprint"));
         return [...document.querySelectorAll("body > .homework-print[data-print-active]")]
@@ -202,7 +202,7 @@ try {
       assert.equal(await page.locator("body > .homework-print:visible").count(), 1, "Print only the requested lesson");
       await page.emulateMedia({ media: "screen" });
       await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
-      await dialog.getByRole("button", { name: "Close lesson details", exact: true }).click();
+      await inspector.getByRole("button", { name: "Close lesson details", exact: true }).click();
     }
     studentView = true;
     await page.evaluate(() => { localStorage.clear(); localStorage.setItem("ines-student-session", "isolated-homework-session"); });
@@ -223,7 +223,7 @@ try {
     async function backToLessons() {
       const back = page.locator(".student-homework .homework-back");
       if (await back.isVisible()) await back.click();
-      else await page.locator("#account-menu").getByRole("button", { name: /^Your lessons/ }).click();
+      else await page.locator("#account-menu").getByRole("button", { name: "Your lessons", exact: true }).click();
     }
     await openHomework();
     await page.locator(".student-homework textarea").first().fill("Queria.");
@@ -239,12 +239,12 @@ try {
     await expect(page.locator(".student-homework textarea").first()).toBeDisabled();
     studentView = false;
     await page.evaluate(() => { localStorage.clear(); localStorage.setItem("ines-student-session", "isolated-homework-session"); });
-    await page.goto(`${base}/schedule/`);
-    await page.getByRole("tab", { name: /^Students/ }).click();
-    await page.getByRole("button", { name: /Homework to review/ }).click();
+    await page.goto(`${base}/schedule/`); await page.getByRole("tab", { name: /^Students/ }).click();
+    if (width === 390) await page.getByRole("button", { name: "Open Ana Martins’s profile", exact: true }).click();
+    await page.getByRole("button", { name: /^Homework to review/ }).click();
     await expect(editor.locator(".homework-review")).toBeVisible();
     await page.getByRole("button", { name: "Close homework", exact: true }).click();
-    await page.getByRole("button", { name: /Homework to review/ }).click();
+    await page.getByRole("button", { name: /^Homework to review/ }).click();
     await expect(editor.locator(".homework-review")).toBeVisible();
     await expect(editor.getByRole("button", { name: "Approve & send back", exact: true })).toBeDisabled();
     // Settled answers fold to their mark and feedback; only the uncertain one is open.
@@ -267,7 +267,7 @@ try {
     staleHomeworkList = true; // Inês returns the work after this list was read.
     await page.evaluate(() => { localStorage.clear(); localStorage.setItem("ines-student-session", "isolated-homework-session"); });
     await page.goto(`${base}/book/?view=lessons`); await openHomework();
-    await expect(page.locator(".student-homework .homework-status")).toHaveText("Done");
+    await expect(page.locator(".student-homework .homework-status")).toHaveCount(0);
     await expect(page.locator(".student-homework .homework-done")).toContainText("Done");
     await expect(page.locator(".student-homework .homework-feedback")).toHaveCount(6);
     await expect(page.locator(".student-homework .homework-feedback").nth(4)).toContainText("O teu pedido está claro e educado.");
@@ -283,7 +283,7 @@ try {
     if (width === 1280) {
       await page.emulateMedia({ media: null });
       await page.pdf({ path: `${output}/worksheet.pdf`, format: "A4", preferCSSPageSize: true });
-      await page.getByLabel("Include answer key").check();
+      await page.getByRole("checkbox", { name: "Include answer key" }).check();
       await page.pdf({ path: `${output}/worksheet-with-key.pdf`, format: "A4", preferCSSPageSize: true });
     }
     await page.getByRole("button", { name: "Do online", exact: true }).click();

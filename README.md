@@ -22,7 +22,8 @@ The site includes these public pages and account workspaces.
 - `/schedule` — Inês's own view: weekly hours, days off, and what is booked
   (noindex, teacher account or emergency access key required)
 
-Each public reading page puts a booking action near its closing content.
+Home opens with a booking action, Approach closes with one, and each lesson on
+the Lessons page has its own.
 The FAQ ends with a route to booking alongside the WhatsApp option.
 
 `Booking` is deliberately the only learner-calendar destination in the site
@@ -268,18 +269,17 @@ Braces is not shipped in the static Cloudflare export.
 
 ## Accessibility
 
-Every route renders the site header and footer outside `<main>`, so `banner`,
-`main`, and `contentinfo` are real landmarks, and each header opens with a
-`Skip to content` link targeting `#main-content`.
+Every route renders the site header, and all but `/schedule` the footer, outside
+`<main>`, so `banner`, `main`, and `contentinfo` are real landmarks, and each
+header opens with a `Skip to content` link targeting `#main-content`.
 
 The focus ring is a cream, deep-blue, and coral stack rather than a single
-coral outline. A coral-only ring measures 2.2:1 on the blue hero and 1.5:1 on
+coral outline. A coral-only ring measures 3.7:1 on the blue hero and 1.5:1 on
 the lavender panels; the layered ring keeps at least one band above 3:1 on
 every surface colour the site uses.
 
-Text colours are held to WCAG AA at 390, 768, and 1440 px. `--ink` is a shade
-deeper than the `--blue-deep` fill because the fill colour measured 4.42:1 as
-body text on lavender.
+Text colours are held to WCAG AA at 390, 768, and 1440 px. `--ink` is the
+`--blue-deep` fill, which measures 5.4:1 as body text on lavender.
 
 ## Motion and loading
 
@@ -296,7 +296,7 @@ Full loads such as the Booking link use the same timing through
 149 can stop drawing before the first frame of a new document, even on
 a plain link. For that version `PageTurn` skips cross-document transitions
 on `pageswap`. In-page motion still works. Browsers without view transitions
-use a 175 ms dissolve. Reduced motion turns all of these effects off.
+use a 210 ms dissolve. Reduced motion turns all of these effects off.
 
 A turn changes the address a moment before the page being left unmounts, and
 the unmount is what retires the booking flow's requests, so a new booking and a
@@ -309,9 +309,9 @@ The motion tokens are deliberately few. `--motion-spring` and
 with `cubic-bezier` fallbacks: the soft one gives about 4% for what lands or
 travels, the firm one barely 0.5% for controls. `--motion-ease-out` is a long
 deceleration for everything else, and `--motion-pen`, a sine ease-out, paces
-whatever is written or drawn. Buttons lift on hover, shift their cut to
-`--squiggle-button-shift` (`--squiggle-button-alt-shift` for outlined ones) on
-the soft spring, and sink to 97% while pressed, except when disabled; the
+whatever is written or drawn. Buttons shift their cut to
+`--squiggle-button-shift` (`--squiggle-button-alt-shift` for secondary ones) on
+the soft spring when hovered or focused, except when disabled; the
 booking journey's control grammar keeps its own radius.
 
 The wordmark is three CSS masks over one artwork, so its colour is whatever is
@@ -328,22 +328,17 @@ hat in one arc on the soft spring. `PageTurn` starts them on every page at
 unbroken across page turns and full page loads; without JavaScript, without
 `@property` and with reduced motion, the hats stay still.
 
-The hero and principle rules draw from the left with `--motion-pen`.
-Each principle’s rule follows its splat. FAQ topic changes preserve the
-reader’s position on desktop. Related actions use a lavender button with
-an arrow, and the menu shows the current page in coral.
+The hero rules draw from the left with `--motion-pen`. FAQ topic changes
+preserve the reader’s position on desktop. Related actions use a lavender
+button, and the menu shows the current page in coral.
 
-Booking decisions use a 155–285 ms same-document surface transition
-where supported. The account, lesson choice, calendar, detail, and confirmation
-surfaces each keep their place while their own geometry and content change, so
-the page no longer dissolves as one oversized snapshot. Older browsers keep the
-working flow and use a small content fade instead. Orientation scrolling waits
-for the surface change to settle and runs only when less than 160 px of the next
-decision is visible; an already visible desktop choice does not move the page.
-Delayed focus yields to a control the student has already reached, so an account
-menu opened during the handover stays open.
-Interrupted transitions from a quick second choice are treated as normal input,
-not as browser errors.
+Booking decisions use a 155–285 ms surface transition. The account, lesson
+choice, calendar, detail, and confirmation surfaces each keep their place while
+their own geometry and content change. Orientation scrolling runs only when less
+than 160 px of the next decision is visible; an already visible desktop choice
+does not move the page. Delayed focus yields to a control the student has already
+reached, so an account menu opened during the handover stays open. A quick second
+choice completes the first change before making its own.
 
 The little splats are the one decorative motion: each lands once, like a dab
 of paint, in under a second, blooming out from its middle as a widening radial
@@ -353,7 +348,7 @@ in the first screen land from CSS alone as the page arrives; `SplatArrivals`,
 in the route template, holds those further down until the reader reaches them,
 and a first-screen mark only until its picture has downloaded. The landing
 moves the `<picture>` inside the mark, never the mark's own box, so measured
-sizes (the booking banner check) and positioning transforms are untouched. A
+sizes and positioning transforms are untouched. A
 hold is only ever placed before a mark has been seen, and anything that fails
 leaves the mark showing. A Lessons card turns its mark's box, not the picture,
 a few degrees on hover or focus, so the two motions never meet. A confirmed
@@ -365,8 +360,8 @@ past the card hid it but still widened the page), and it sits beneath the
 card's text inside an isolated stacking context.
 
 `prefers-reduced-motion: reduce` removes page turns, booking transitions,
-smooth scrolling, the splat landings, the phone menu's entrance, the button
-and navigation hover and press transforms, the buttons' shifting cut, the
+smooth scrolling, the splat landings, the phone menu's entrance, the turn of its
+close button, the buttons' shifting cut, the
 cards' turning marks, the drawn rules, and the wordmark's tipping hats,
 keeping colour changes so states stay distinguishable. Splats are also
 shown at rest in print and without JavaScript, and the rules in print.

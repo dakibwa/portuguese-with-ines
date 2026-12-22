@@ -10,7 +10,6 @@ type Props = {
   token: string;
   busy: boolean;
   onBusy: (busy: boolean) => void;
-  onError: (message: string) => void;
   /** Inline on Students: its routine actions take the one small soft lilac button. */
   quiet?: boolean;
   /** The lesson she opened, which starts ticked. */
@@ -42,13 +41,13 @@ export function OwedLessonChoices({ choices, ticked, busy, onToggle }: { choices
           <li key={lesson.id}>
             <button
               aria-checked={checked}
-              className={`paid-tick teacher-card-link__choice${checked ? " is-checked" : ""}`}
+              className={`tick teacher-card-link__choice${checked ? " is-checked" : ""}`}
               disabled={busy}
               role="checkbox"
               type="button"
               onClick={() => onToggle(lesson.id)}
             >
-              <span aria-hidden="true" className="paid-tick__dab">{checked ? <Check size={13} strokeWidth={3.4} /> : null}</span>
+              <span aria-hidden="true" className="tick__dab">{checked ? <Check size={13} strokeWidth={3.4} /> : null}</span>
               <span className="teacher-card-link__when">{formatShortDay(lesson.startAt)}, {formatSlotTime(lesson.startAt)}</span>
               <b>{formatMoneyCents(lesson.amountCents)}</b>
             </button>
@@ -76,7 +75,7 @@ export function cardApprovalMessage(firstName: string, lessons: CardApprovalLess
  * WhatsApp or copies it, and agreeing on it also puts their future lessons
  * on the card.
  */
-export function CardApprovalLink({ booking, token, busy, onBusy, onError, quiet }: Props) {
+export function CardApprovalLink({ booking, token, busy, onBusy, quiet }: Props) {
   const secondary = quiet ? "teacher-quiet" : "button button--outline button--small";
   const firstName = booking.student_name.split(" ")[0];
   const phone = booking.student_phone ?? "";
@@ -88,6 +87,8 @@ export function CardApprovalLink({ booking, token, busy, onBusy, onError, quiet 
   const [copied, setCopied] = useState(false);
   // Its own press, as distinct from the dialog's other actions, names the wait.
   const [working, setWorking] = useState(false);
+  const [error, setError] = useState("");
+  const problem = error ? <p className="teacher-inline-error" role="alert">{error}</p> : null;
   const headingId = useId();
   const box = "teacher-card-link";
   const request = useRef(0);
@@ -97,12 +98,12 @@ export function CardApprovalLink({ booking, token, busy, onBusy, onError, quiet 
     const current = ++request.current;
     onBusy(true);
     setWorking(true);
-    onError("");
+    setError("");
     try {
       const result = await work();
       return current === request.current && readSession() === token ? result : null;
     } catch (caught) {
-      if (current === request.current && readSession() === token) onError(caught instanceof Error ? caught.message : fallback);
+      if (current === request.current && readSession() === token) setError(caught instanceof Error ? caught.message : fallback);
       return null;
     } finally {
       if (current === request.current) { onBusy(false); setWorking(false); }
@@ -130,13 +131,14 @@ export function CardApprovalLink({ booking, token, busy, onBusy, onError, quiet 
         <p role="status">
           Link ready: {link.lessons.length === 1 ? "1 lesson" : `${link.lessons.length} lessons`}, {total}. {copied ? "Copied. " : ""}Nothing sent or charged yet.
         </p>
+        {problem}
         <div className="teacher-card-link__actions">
           <a className="button button--blue button--small" href={`https://wa.me/${whatsAppNumber(phone)}?text=${encodeURIComponent(message)}`} rel="noreferrer" target="_blank">
             Send on WhatsApp<span className="visually-hidden"> (opens in a new tab)</span>
           </a>
           <button className={secondary} type="button" onClick={async () => {
             try { await navigator.clipboard.writeText(link.url); setCopied(true); }
-            catch { onError("The link couldn’t be copied. Please try again."); }
+            catch { setError("The link couldn’t be copied. Please try again."); }
           }}>Copy link</button>
         </div>
       </div>
@@ -159,6 +161,7 @@ export function CardApprovalLink({ booking, token, busy, onBusy, onError, quiet 
         <p className="teacher-card-link__hint">Their future lessons then go on the card too.</p>
         <OwedLessonChoices busy={busy} choices={choices} ticked={ticked}
           onToggle={id => setTicked(current => current.includes(id) ? current.filter(other => other !== id) : [...current, id])} />
+        {problem}
         <div className="teacher-card-link__actions">
           <button className="button button--blue button--small" type="button" disabled={busy || !chosen.length} onClick={() => void create(chosen)}>
             {working ? "Creating link…" : chosen.length ? `Create link for ${formatMoneyCents(sum(chosen))}` : "Create link"}
@@ -177,6 +180,7 @@ export function CardApprovalLink({ booking, token, busy, onBusy, onError, quiet 
   return (
     <div className={`${box} teacher-card-link--trigger`}>
       <p className="visually-hidden" id={headingId}>Let {firstName} pay by card for this and other unpaid lessons.</p>
+      {problem}
       <button aria-describedby={headingId} className="teacher-quiet" type="button" disabled={busy} onClick={() => void start()}>
         {working ? "Checking their lessons…" : "Create payment link"}
       </button>

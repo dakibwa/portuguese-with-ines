@@ -56,8 +56,7 @@ export function AccountMenu({
   mark,
   name,
   onSelect,
-  onSignOut,
-  upcomingCount = 0
+  onSignOut
 }: {
   /** The card showing; none while booking, when the bar stands for the account. */
   current: AccountSection | null;
@@ -67,7 +66,6 @@ export function AccountMenu({
   name: string;
   onSelect: (section: AccountSection) => void;
   onSignOut: () => void;
-  upcomingCount?: number;
 }) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -158,10 +156,10 @@ export function AccountMenu({
         <div className={`account-menu__places account-menu__places--at-${shownPlace}`}>
           <span aria-hidden="true" className="account-menu__thumb" />
           <button aria-current={lessons ? "true" : undefined} onClick={() => choose("upcoming")} type="button">
-            Your lessons {upcomingCount ? <span>{upcomingCount}<span className="visually-hidden"> upcoming</span></span> : null}
+            Your lessons
           </button>
-          <button aria-current={current === "profile" ? "true" : undefined} onClick={() => choose(current === "profile" ? "upcoming" : "profile")} type="button">
-            {current === "profile" ? "Done editing" : "Edit details"}
+          <button aria-current={current === "profile" ? "true" : undefined} onClick={() => choose("profile")} type="button">
+            Edit details
           </button>
         </div>
         <button

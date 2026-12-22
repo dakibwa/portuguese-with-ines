@@ -2,6 +2,7 @@
 
 import { LANGUAGE_CODE } from "@/lib/tutor";
 import { useEffect, useId, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { CancelEdit, EditActions } from "@/components/teacher/EditControls";
 import { EMPTY_EXPRESSION, expressionInput, type Expression, type ExpressionInput } from "@/lib/expressions";
 
@@ -126,17 +127,18 @@ export function ExpressionEditor({ expression, onSave, onDelete, onClose, onReve
         ))}
       </dl>
       <div className="expression-card__examples">
-        <h4 className="expression-card__label" id={`${id}-examples`}>Exemplos</h4>
+        <h3 className="expression-card__label" id={`${id}-examples`}>Exemplos</h3>
         <ul>
           {[0, 1].map((index) => <li key={index}><textarea aria-label={index ? "Another example" : "Example"} aria-describedby={`${id}-examples`} value={draft.examples[index] ?? ""} maxLength={1200} rows={1} disabled={busy}
             placeholder={index ? "Outro exemplo (opcional)" : undefined} onChange={(event) => example(index, event.target.value)} /></li>)}
         </ul>
       </div>
-      <div className="expression-card__extras">
-        <input aria-label="Themes" lang="en" value={themes} maxLength={334} disabled={busy} placeholder="Themes, separated by commas" onChange={(event) => setThemes(event.target.value)} />
+      <div className="expression-card__extras" lang="en">
+        <label className="expression-card__label" htmlFor={`${id}-themes`}>Themes</label>
+        <input id={`${id}-themes`} value={themes} maxLength={334} disabled={busy} placeholder="Separated by commas" onChange={(event) => setThemes(event.target.value)} />
       </div>
       <details className="expression-form__more" lang="en" open={Boolean(expression?.imageUrl || expression?.sourceUrl) || undefined}>
-        <summary>Image and link</summary>
+        <summary className="teacher-quiet"><ChevronDown size={15} aria-hidden="true" />Image and link</summary>
         <div>
           <label><span>Reference link</span><input type="url" value={draft.sourceUrl} maxLength={2048} disabled={busy} onChange={(event) => edit("sourceUrl", event.target.value)} /></label>
           <label><span>Image on this website</span><input value={draft.imageUrl} placeholder="/visuals/expressions/name.webp" maxLength={2048} disabled={busy} onChange={(event) => edit("imageUrl", event.target.value)} /></label>

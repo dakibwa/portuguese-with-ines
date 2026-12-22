@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
-import { BookOpen, Check, ChevronRight, CreditCard, UserRound } from "lucide-react";
+import { BookOpen, Check, ChevronRight, CreditCard, Pencil, UserRound } from "lucide-react";
 import { LessonDetails } from "@/components/teacher/LessonDetails";
 import { StudentLessons, sharedFacts, settles } from "@/components/teacher/StudentLessons";
 import {
@@ -24,7 +24,8 @@ import { dateKey, dateLabel } from "@/lib/teacher-calendar";
 import { formatMoneyCents, formatSlotTime } from "@/lib/booking-api";
 import { readSession } from "@/lib/auth-api";
 
-/** The section name is a real button. Its hit area covers the values too. */
+/** The section name is a real button. Its hit area covers the values too, and
+    a small pencil ends its line. */
 export function FactRow({ label, labelId, edit, extra, action, children, wide }: {
   label: string;
   /** For a control that names itself by the row. */
@@ -43,6 +44,7 @@ export function FactRow({ label, labelId, edit, extra, action, children, wide }:
         aria-label={edit.label} disabled={edit.disabled} onClick={edit.onClick}>{label}</button>
         : <span className="teacher-fact__label" id={labelId}>{label}</span>}
       {extra}
+      {edit ? <Pencil size={13} strokeWidth={2.2} aria-hidden="true" /> : null}
     </div>
     <div className="teacher-fact__value">{children}</div>
     {action ? <div className="teacher-fact__action">{action}</div> : null}
@@ -61,7 +63,7 @@ type Notes = { token: string; studentId: string; notes: StudentNotes | null; err
  * thing is said once. What she does with the student (add a lesson, a sign-in
  * link) is in their card's top row, not here.
  */
-export function StudentDashboard({ student, token, facts, compact, addLesson, paymentActions, receipt, lessonToOpen, contact, homeworkId, homeworkRequestKey, onBusy, onPaidChanged, onBookingCount, onTaughtStats }: {
+export function StudentDashboard({ student, token, facts, compact, addLesson, paymentActions, receipt, more, lessonToOpen, contact, homeworkId, homeworkRequestKey, onBusy, onPaidChanged, onBookingCount, onTaughtStats }: {
   student: AdminStudent;
   token: string;
   /** Their details and price, as rows. */
@@ -71,6 +73,8 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
   paymentActions: ReactNode;
   contact: ReactNode;
   receipt: ReactNode;
+  /** On a phone, what the card's top row holds elsewhere: their sign-in link and the rarer actions. */
+  more: ReactNode;
   lessonToOpen?: { id: string };
   /** Homework to review opens that lesson's notes. */
   homeworkId?: string;
@@ -263,7 +267,7 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
   ) : planState === "saved" ? (
     <span className="teacher-plan__status is-saved" role="status"><Check size={12} aria-hidden="true" />Saved</span>
   ) : planState === "error" ? (
-    <button className="teacher-quiet" onClick={() => queuePlanSave(planDraft)} type="button">Retry save</button>
+    <button className="teacher-quiet" onClick={() => queuePlanSave(planDraft)} type="button">Try again</button>
   ) : null;
 
   const planRow = currentNotes?.notes ? <FactRow label="Plan" wide
@@ -329,11 +333,12 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
   const dates = direct.map((item) => item.starts_at).sort();
   return <div className="teacher-dashboard" ref={root}>
     {count > 0 && <section className="profile-balance" aria-label="Outstanding payments">
-      <div><strong>{total === null ? `${count} ${count === 1 ? "payment" : "payments"}` : formatMoneyCents(total)}</strong> to check</div>
-      <p>{dates.length > 0 && dates.length <= 3 && `${dates.map(short).join(" & ")} · `}
-        {count} direct payment{count === 1 ? "" : "s"}</p>
+      <div><strong>{total === null ? `${count} ${count === 1 ? "payment" : "payments"}` : formatMoneyCents(total)}</strong> to check
+        <p>{dates.length > 0 && dates.length <= 3 && `${dates.map(short).join(" & ")} · `}
+          {count} direct payment{count === 1 ? "" : "s"}</p>
+      </div>
       <details>
-        <summary>Review payments <ChevronRight size={17} /></summary>
+        <summary className="button button--blue button--compact">Review payments <ChevronRight aria-hidden="true" size={17} /></summary>
         {direct.map((lesson) => <button className="profile-line" key={lesson.id} disabled={busy} type="button" onClick={() => inspect(lesson.id)}>
           {short(lesson.starts_at)} · {formatSlotTime(lesson.starts_at)} · Direct payment {lesson.amount_cents != null && formatMoneyCents(lesson.amount_cents)}
           <ChevronRight size={16} />
@@ -343,7 +348,7 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
     </section>}
     <div className="teacher-dashboard__about">
       {compact && <>
-        <div className="profile-tools"><span className="teacher-eyebrow">Next lesson</span>{addLesson}</div>
+        <div className="profile-tools"><span className="teacher-history__legend">Next lesson</span>{addLesson}</div>
         {next && day ? <button type="button" className="profile-line profile-next" disabled={busy} onClick={() => inspect(next.id)}>
           <span>{dateLabel(day, { month: "short" })}<b>{Number(day.slice(-2))}</b></span>
           <span><b>{day === dateKey(new Date(now)) ? "Today" : dateLabel(day, { weekday: "long" })} · {formatSlotTime(next.starts_at)}</b>
@@ -371,6 +376,7 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
         <summary className="profile-line"><UserRound size={17} />Contact details<ChevronRight size={16} /></summary>
         {contact}
       </details>}
+      {compact && more}
     </div>
     <div className="teacher-history" ref={historyRef} tabIndex={-1}>
       {/* The live region is always in place, so a saved change is announced when it is said. */}
@@ -419,9 +425,10 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
           if (readSession() !== token) return;
           setSeries((cur) => cur.map((entry) => (entry.id === seriesId ? result.series : entry)));
           setNotice(
-            result.cancelled > 0
-              ? `Weekly run paused · ${result.cancelled === 1 ? "1 upcoming lesson cancelled" : `${result.cancelled} upcoming lessons cancelled`}.`
-              : "Weekly run paused.",
+            [
+              `Weekly run paused${result.cancelled.length ? ` · ${result.cancelled.length} upcoming ${result.cancelled.length === 1 ? "lesson" : "lessons"} cancelled` : ""}.`,
+              result.kept.length ? `${result.kept.length} booked ${result.kept.length === 1 ? "lesson stays" : "lessons stay"} in place.` : "",
+            ].filter(Boolean).join(" "),
           );
           reload();
           onPaidChanged?.();
@@ -431,9 +438,7 @@ export function StudentDashboard({ student, token, facts, compact, addLesson, pa
           if (readSession() !== token) return;
           setSeries((cur) => cur.map((entry) => (entry.id === seriesId ? result.series : entry)));
           setNotice(
-            result.filled > 0
-              ? `Weekly run resumed · ${result.filled === 1 ? "1 lesson added" : `${result.filled} lessons added`}.`
-              : "Weekly run resumed.",
+            `Weekly run resumed${result.filled.length ? ` · ${result.filled.length} ${result.filled.length === 1 ? "lesson" : "lessons"} added` : ""}.`,
           );
           reload();
           onPaidChanged?.();

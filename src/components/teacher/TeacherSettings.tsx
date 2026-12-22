@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Trash2 } from "lucide-react";
 import { EditActions, EditValue } from "@/components/teacher/EditControls";
+import { Slider } from "@/components/Slider";
 import {
   createSnippet,
   deleteSnippet,
@@ -19,22 +20,45 @@ import { readSession } from "@/lib/auth-api";
 import { forgetAvailability, formatPriceCents } from "@/lib/booking-api";
 import { applyAdminToLiveConfig } from "@/lib/live-config";
 
-type RuleField =
-  | "minimum_notice_hours"
-  | "booking_horizon_days"
-  | "slot_interval_minutes"
-  | "lesson_buffer_minutes"
-  | "same_day_change_fee_cents"
-  | "no_show_fee_cents"
-  | "reply_to_email";
+type CountField = "minimum_notice_hours" | "booking_horizon_days" | "slot_interval_minutes" | "lesson_buffer_minutes";
+type FeeField = "same_day_change_fee_cents" | "no_show_fee_cents";
+type TextField = "reply_to_email" | "contact_whatsapp" | "contact_email" | "porto_address";
 
-type ContactField = "contact_whatsapp" | "contact_email" | "porto_address";
+/**
+ * A count slides, landing on the values worth having; money and a lesson's
+ * length are typed (21 December 2026, Dan: "slide for a price doesn't make
+ * sense").
+ */
+type SettingRow = {
+  label: string;
+  hint?: string;
+} & (
+  | { key: CountField; stops: readonly number[]; say: (value: number) => string }
+  | { key: FeeField }
+  | { key: TextField; inputType: "text" | "email" | "tel"; placeholder?: string; empty: string }
+);
 
 type ToggleKey =
   | "expressions_for_students"
   | "teacher_notifications_enabled"
   | "morning_briefing_enabled"
   | "monday_digest_enabled";
+
+const TOGGLES: { key: ToggleKey; label: string; detail: string }[] = [
+  { key: "expressions_for_students", label: "Expressions", detail: "Shown to students" },
+  { key: "teacher_notifications_enabled", label: "Booking emails", detail: "When a lesson is booked, moved or cancelled" },
+  { key: "morning_briefing_enabled", label: "Morning briefing", detail: "Your day’s lessons, on days you teach" },
+  { key: "monday_digest_enabled", label: "Monday summary", detail: "The week ahead" },
+];
+
+/** Every `step` from one number to another, for a slider to land on. */
+const steps = (from: number, to: number, step: number) =>
+  Array.from({ length: Math.round((to - from) / step) + 1 }, (_, index) => from + index * step);
+
+const NOTICE = [...steps(0, 24, 1), 30, 36, 48, 60, 72, 96, 120, 144, 168];
+const WEEKS_AHEAD = steps(7, 364, 7);
+const STARTS = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240];
+const BREAKS = [...steps(0, 60, 5), 75, 90, 105, 120];
 
 const euroInput = (cents: number) => (cents / 100).toFixed(cents % 100 ? 2 : 0);
 
@@ -44,20 +68,45 @@ function parseEurosToCents(raw: string): number | null {
   return Math.round(Number(cleaned) * 100);
 }
 
-function formatRuleSummary(settings: AdminSettings) {
-  const notice = settings.minimum_notice_hours === 0
-    ? "No notice window"
-    : `${settings.minimum_notice_hours} ${settings.minimum_notice_hours === 1 ? "hour" : "hours"} notice`;
-  const late = settings.same_day_change_fee_cents === 0
-    ? "No late change fee"
-    : `${formatPriceCents(settings.same_day_change_fee_cents)} late change`;
-  const noShow = settings.no_show_fee_cents === 0
-    ? "No no-show fee"
-    : `${formatPriceCents(settings.no_show_fee_cents)} no-show`;
-  const horizon = `${settings.booking_horizon_days} ${settings.booking_horizon_days === 1 ? "day" : "days"} ahead`;
-  return `${notice} · ${late} · ${noShow} · ${horizon}`;
-}
+const counted = (value: number, unit: string) => `${value} ${unit}${value === 1 ? "" : "s"}`;
+const isFee = (field: SettingRow["key"]): field is FeeField => field === "same_day_change_fee_cents" || field === "no_show_fee_cents";
 
+const RULES: SettingRow[] = [
+  {
+    key: "minimum_notice_hours",
+    label: "Notice",
+    stops: NOTICE,
+    say: (hours) => hours ? `${counted(hours, "hour")} before a lesson` : "None",
+    hint: "Students book, move or cancel free with at least this much notice.",
+  },
+  {
+    key: "booking_horizon_days",
+    label: "Open to book",
+    stops: WEEKS_AHEAD,
+    say: (days) => `${days % 7 ? counted(days, "day") : counted(days / 7, "week")} ahead`,
+  },
+  { key: "slot_interval_minutes", label: "Start times", stops: STARTS, say: (mins) => `Every ${mins} mins` },
+  { key: "lesson_buffer_minutes", label: "Break after", stops: BREAKS, say: (mins) => mins ? `${mins} mins after each lesson` : "None" },
+  {
+    key: "same_day_change_fee_cents",
+    label: "Late change fee",
+    hint: "For new bookings, when a lesson is moved or cancelled with less notice.",
+  },
+  { key: "no_show_fee_cents", label: "No-show fee", hint: "For new bookings, when you mark a no-show." },
+  { key: "reply_to_email", label: "Replies go to", inputType: "email", empty: "Default teacher email" },
+];
+
+const CONTACT: SettingRow[] = [
+  { key: "contact_whatsapp", label: "WhatsApp", inputType: "tel", placeholder: "+351 …", empty: "Not set" },
+  { key: "contact_email", label: "Public email", inputType: "email", placeholder: "name@example.com", empty: "Not set" },
+  { key: "porto_address", label: "Porto address", inputType: "text", placeholder: "Street, Porto, Portugal", empty: "Not set" },
+];
+
+/**
+ * What Inês sets for herself: her prices, her booking rules, how students
+ * reach her and the lines she keeps for her notes. Every value is a row that
+ * opens in its own place, and what goes wrong is said in that row.
+ */
 export function TeacherSettings({
   token,
   disabled,
@@ -77,20 +126,16 @@ export function TeacherSettings({
   const [attempt, setAttempt] = useState(0);
 
   const [openRow, setOpenRow] = useState<string | null>(null);
-  const [busyKey, setBusyKey] = useState("");
-  const [error, setError] = useState("");
+  const [busyRow, setBusyRow] = useState("");
+  const [error, setError] = useState<{ row: string; text: string } | null>(null);
   const [note, setNote] = useState("");
 
-  // Lesson type inline draft
   const [lessonDraft, setLessonDraft] = useState({ name: "", price: "", duration: "", description: "" });
-  // Scalar rule/contact inline draft
-  const [fieldDraft, setFieldDraft] = useState("");
+  const [fieldDraft, setFieldDraft] = useState<string | number>("");
 
-  // Snippets state
   const [snippets, setSnippets] = useState<TeacherSnippet[] | null>(null);
   const [snippetLimit, setSnippetLimit] = useState(30);
   const [snippetDraft, setSnippetDraft] = useState({ title: "", body: "" });
-  const [snippetsError, setSnippetsError] = useState("");
 
   const containerRef = useRef<HTMLDivElement>(null);
   const lastOpenRow = useRef<string | null>(null);
@@ -118,7 +163,6 @@ export function TeacherSettings({
       if (readSession() !== token) return;
       setSnippets(data.snippets);
       setSnippetLimit(data.limit);
-      setSnippetsError("");
     } catch {
       if (readSession() !== token) return;
       setSnippets(null);
@@ -131,9 +175,9 @@ export function TeacherSettings({
   }, [load, loadSnippets, attempt]);
 
   useEffect(() => {
-    onBusyChange?.(Boolean(busyKey));
+    onBusyChange?.(Boolean(busyRow));
     return () => onBusyChange?.(false);
-  }, [busyKey, onBusyChange]);
+  }, [busyRow, onBusyChange]);
 
   useEffect(() => {
     const closed = lastOpenRow.current;
@@ -145,220 +189,121 @@ export function TeacherSettings({
     }
   }, [openRow]);
 
-  const locked = disabled || Boolean(busyKey);
+  const locked = disabled || Boolean(busyRow);
 
-  const cancelRow = () => {
+  function open(row: string) {
+    setError(null);
+    setNote("");
+    setOpenRow(row);
+  }
+
+  function cancelRow() {
     setOpenRow(null);
-    setError("");
-  };
+    setError(null);
+  }
 
-  const escapeClose = (event: React.KeyboardEvent) => {
+  const escapeClose = (event: KeyboardEvent) => {
     if (event.key !== "Escape" || locked) return;
     event.preventDefault();
     event.stopPropagation();
     cancelRow();
   };
 
-  function openLessonRow(item: AdminLessonType) {
-    setError("");
+  /** One save. Its row waits, closes on the new value or keeps the draft and says what went wrong. */
+  async function save<Result>(row: string, request: () => Promise<Result>, apply: (result: Result) => void, fallback: string) {
+    if (locked) return;
+    setBusyRow(row);
+    setError(null);
     setNote("");
+    try {
+      const result = await request();
+      if (readSession() !== token) return;
+      apply(result);
+      setOpenRow((current) => current === row ? null : current);
+      setNote("Saved.");
+    } catch (caught) {
+      if (readSession() === token) setError({ row, text: caught instanceof Error ? caught.message : fallback });
+    } finally {
+      if (readSession() === token) setBusyRow("");
+    }
+  }
+
+  function openLesson(item: AdminLessonType) {
     setLessonDraft({
       name: item.name,
       price: euroInput(item.price_cents),
       duration: String(item.duration_minutes),
       description: item.description,
     });
-    setOpenRow(`lesson:${item.id}`);
+    open(`lesson:${item.id}`);
   }
 
-  async function saveLessonRow(item: AdminLessonType) {
-    if (locked) return;
+  function saveLesson(item: AdminLessonType) {
+    const row = `lesson:${item.id}`;
     const name = lessonDraft.name.trim();
-    const description = lessonDraft.description.trim();
     const priceCents = parseEurosToCents(lessonDraft.price);
-    const duration = Number(lessonDraft.duration.trim());
-    if (!name) {
-      setError("Give the lesson a title.");
-      return;
+    const duration = Number(lessonDraft.duration.trim() || NaN);
+    if (!name) return setError({ row, text: "Give the lesson a title." });
+    if (priceCents === null || priceCents > 50000 || (priceCents > 0 && priceCents < 50)) {
+      return setError({ row, text: "Lesson price must be €0 (free) or between €0.50 and €500." });
     }
-    if (priceCents === null || priceCents < 0 || priceCents > 50000 || (priceCents > 0 && priceCents < 50)) {
-      setError("Lesson price must be €0 (free) or between €0.50 and €500.");
-      return;
+    if (!Number.isInteger(duration) || duration < 15 || duration > 240 || duration % 5) {
+      return setError({ row, text: "Choose 15 to 240 minutes, in fives." });
     }
-    if (!Number.isInteger(duration) || duration < 15 || duration > 240 || duration % 5 !== 0) {
-      setError("Duration must be a multiple of 5 minutes between 15 and 240.");
-      return;
-    }
-    setBusyKey(`lesson:${item.id}`);
-    setError("");
-    setNote("");
-    try {
-      const result = await updateAdminLessonType(token, item.id, {
-        name,
-        description,
-        duration_minutes: duration,
-        price_cents: priceCents,
-      });
-      if (readSession() !== token) return;
+    void save(row, () => updateAdminLessonType(token, item.id, {
+      name,
+      description: lessonDraft.description.trim(),
+      duration_minutes: duration,
+      price_cents: priceCents,
+    }), (result) => {
       setLessonTypes(result.lessonTypes);
       forgetAvailability();
       applyAdminToLiveConfig(settings, result.lessonTypes);
       if (settings) onSettingsSynced?.(settings, result.lessonTypes);
-      setOpenRow(null);
-      setNote(`${name} updated for future bookings.`);
-    } catch (caught) {
-      if (readSession() === token) {
-        setError(caught instanceof Error ? caught.message : "That lesson couldn’t be saved.");
-      }
-    } finally {
-      if (readSession() === token) setBusyKey("");
-    }
+    }, "That lesson couldn’t be saved.");
   }
 
-  function openRuleField(field: RuleField) {
-    if (!settings) return;
-    setError("");
-    setNote("");
-    if (field === "same_day_change_fee_cents" || field === "no_show_fee_cents") {
-      setFieldDraft(euroInput(settings[field]));
-    } else {
-      setFieldDraft(String(settings[field] ?? ""));
-    }
-    setOpenRow(field);
+  function applySettings(next: AdminSettings) {
+    setSettings(next);
+    applyAdminToLiveConfig(next, lessonTypes);
+    onSettingsSynced?.(next, lessonTypes);
   }
 
-  function openContactField(field: ContactField) {
-    if (!settings) return;
-    setError("");
-    setNote("");
-    setFieldDraft(settings[field] ?? "");
-    setOpenRow(field);
-  }
-
-  async function saveScalarSetting(field: RuleField | ContactField) {
-    if (!settings || locked) return;
-    let payload: Partial<AdminSettings>;
-    if (field === "same_day_change_fee_cents" || field === "no_show_fee_cents") {
-      const cents = parseEurosToCents(fieldDraft);
-      if (cents === null || cents < 0 || cents > 10000 || (cents > 0 && cents < 50)) {
-        setError("Enter €0 (no fee) or an amount between €0.50 and €100.");
-        return;
+  function saveSetting(field: SettingRow["key"]) {
+    let value = typeof fieldDraft === "string" ? fieldDraft.trim() : fieldDraft;
+    if (isFee(field)) {
+      const cents = parseEurosToCents(String(value));
+      if (cents === null || cents > 10000 || (cents > 0 && cents < 50)) {
+        return setError({ row: field, text: "Enter 0 for no fee, or an amount between €0.50 and €100." });
       }
-      payload = { [field]: cents };
-    } else if (
-      field === "minimum_notice_hours" ||
-      field === "booking_horizon_days" ||
-      field === "slot_interval_minutes" ||
-      field === "lesson_buffer_minutes"
-    ) {
-      const parsed = Number(fieldDraft.trim());
-      const bounds: Record<typeof field, [number, number, string]> = {
-        minimum_notice_hours: [0, 168, "Notice window must be a whole number from 0 to 168 hours."],
-        booking_horizon_days: [1, 365, "Booking horizon must be a whole number from 1 to 365 days."],
-        slot_interval_minutes: [5, 240, "Slot interval must be a whole number from 5 to 240 minutes."],
-        lesson_buffer_minutes: [0, 120, "Lesson buffer must be a whole number from 0 to 120 minutes."],
-      };
-      const [min, max, message] = bounds[field];
-      if (!Number.isInteger(parsed) || parsed < min || parsed > max) {
-        setError(message);
-        return;
-      }
-      payload = { [field]: parsed };
-    } else {
-      payload = { [field]: fieldDraft.trim() };
+      value = cents;
     }
-
-    setBusyKey(field);
-    setError("");
-    setNote("");
-    try {
-      const result = await saveAdminSettings(token, payload);
-      if (readSession() !== token) return;
-      setSettings(result.settings);
+    void save(field, () => saveAdminSettings(token, { [field]: value }), (result) => {
       forgetAvailability();
-      applyAdminToLiveConfig(result.settings, lessonTypes);
-      onSettingsSynced?.(result.settings, lessonTypes);
-      setOpenRow(null);
-      setNote("Setting saved.");
-    } catch (caught) {
-      if (readSession() === token) {
-        setError(caught instanceof Error ? caught.message : "That setting couldn’t be saved.");
-      }
-    } finally {
-      if (readSession() === token) setBusyKey("");
-    }
+      applySettings(result.settings);
+    }, "That setting couldn’t be saved.");
   }
 
-  async function toggleSetting(key: ToggleKey) {
-    if (!settings || locked) return;
-    const nextValue = !settings[key];
-    setBusyKey(key);
-    setError("");
-    setNote("");
-    try {
-      const result = await saveAdminSettings(token, { [key]: nextValue });
-      if (readSession() !== token) return;
-      setSettings(result.settings);
-      applyAdminToLiveConfig(result.settings, lessonTypes);
-      onSettingsSynced?.(result.settings, lessonTypes);
-      setNote("Setting saved.");
-    } catch (caught) {
-      if (readSession() === token) {
-        setError(caught instanceof Error ? caught.message : "That setting couldn’t be saved.");
-      }
-    } finally {
-      if (readSession() === token) setBusyKey("");
-    }
+  function openSnippet(item?: TeacherSnippet) {
+    setSnippetDraft({ title: item?.title ?? "", body: item?.body ?? "" });
+    open(item ? `snippet:${item.id}` : "snippet:new");
   }
 
-  async function saveSnippetForm(existing?: TeacherSnippet) {
-    if (locked) return;
-    const title = snippetDraft.title.trim();
-    const body = snippetDraft.body.trim();
-    if (!title || !body) {
-      setSnippetsError("Give the snippet a title and text.");
-      return;
-    }
-    const key = existing ? `snippet:${existing.id}` : "snippet:new";
-    setBusyKey(key);
-    setSnippetsError("");
-    try {
-      if (existing) {
-        const updated = await updateSnippet(token, existing.id, { title, body });
-        if (readSession() !== token) return;
-        setSnippets((current) => (current ?? []).map((item) => (item.id === updated.id ? updated : item)));
-      } else {
-        const created = await createSnippet(token, { title, body });
-        if (readSession() !== token) return;
-        setSnippets((current) => [...(current ?? []), created]);
-      }
-      setOpenRow(null);
-      setSnippetDraft({ title: "", body: "" });
-    } catch (caught) {
-      if (readSession() === token) {
-        setSnippetsError(caught instanceof Error ? caught.message : "That snippet couldn’t be saved.");
-      }
-    } finally {
-      if (readSession() === token) setBusyKey("");
-    }
+  function saveSnippet(item?: TeacherSnippet) {
+    const row = item ? `snippet:${item.id}` : "snippet:new";
+    const draft = { title: snippetDraft.title.trim(), body: snippetDraft.body.trim() };
+    if (!draft.title || !draft.body) return setError({ row, text: "Give the snippet a title and text." });
+    void save(row, () => item ? updateSnippet(token, item.id, draft) : createSnippet(token, draft), (saved) => {
+      setSnippets((current) => item
+        ? (current ?? []).map((entry) => entry.id === saved.id ? saved : entry)
+        : [...(current ?? []), saved]);
+    }, "That snippet couldn’t be saved.");
   }
 
-  async function removeSnippet(item: TeacherSnippet) {
-    if (locked) return;
-    setBusyKey(`snippet:${item.id}`);
-    setSnippetsError("");
-    try {
-      await deleteSnippet(token, item.id);
-      if (readSession() !== token) return;
+  function removeSnippet(item: TeacherSnippet) {
+    void save(`snippet:${item.id}`, () => deleteSnippet(token, item.id), () => {
       setSnippets((current) => (current ?? []).filter((entry) => entry.id !== item.id));
-      if (openRow === `snippet:${item.id}`) setOpenRow(null);
-    } catch (caught) {
-      if (readSession() === token) {
-        setSnippetsError(caught instanceof Error ? caught.message : "That snippet couldn’t be removed.");
-      }
-    } finally {
-      if (readSession() === token) setBusyKey("");
-    }
+    }, "That snippet couldn’t be removed.");
   }
 
   if (loading) {
@@ -386,191 +331,159 @@ export function TeacherSettings({
     );
   }
 
-  const ruleRows: {
-    key: RuleField;
-    label: string;
-    display: string;
-    inputType: "text" | "number" | "email";
-    inputMode?: "decimal" | "numeric" | "email";
-    suffix?: string;
-    hint?: string;
-  }[] = [
-    {
-      key: "minimum_notice_hours",
-      label: "Notice window",
-      display: settings.minimum_notice_hours === 0
-        ? "None"
-        : `${settings.minimum_notice_hours} ${settings.minimum_notice_hours === 1 ? "hour" : "hours"}`,
-      inputType: "number",
-      inputMode: "numeric",
-      suffix: "hours before a lesson",
-      hint: "Students book, move or cancel free with at least this much notice.",
-    },
-    {
-      key: "booking_horizon_days",
-      label: "Booking horizon",
-      display: `${settings.booking_horizon_days} ${settings.booking_horizon_days === 1 ? "day" : "days"}`,
-      inputType: "number",
-      inputMode: "numeric",
-      suffix: "days ahead",
-      hint: "How far ahead the booking calendar opens (1 to 365 days).",
-    },
-    {
-      key: "slot_interval_minutes",
-      label: "Slot interval",
-      display: `${settings.slot_interval_minutes} mins`,
-      inputType: "number",
-      inputMode: "numeric",
-      suffix: "minutes",
-      hint: "How often lesson start times appear (for example 15, 30 or 60).",
-    },
-    {
-      key: "lesson_buffer_minutes",
-      label: "Lesson buffer",
-      display: settings.lesson_buffer_minutes === 0 ? "None" : `${settings.lesson_buffer_minutes} mins`,
-      inputType: "number",
-      inputMode: "numeric",
-      suffix: "minutes after each lesson",
-      hint: "Break kept free after every lesson before the next can start.",
-    },
-    {
-      key: "same_day_change_fee_cents",
-      label: "Late change fee",
-      display: formatPriceCents(settings.same_day_change_fee_cents),
-      inputType: "text",
-      inputMode: "decimal",
-      suffix: "euros (0 for none)",
-      hint: "Applies to future bookings when changed or cancelled inside the notice window.",
-    },
-    {
-      key: "no_show_fee_cents",
-      label: "No-show fee",
-      display: formatPriceCents(settings.no_show_fee_cents),
-      inputType: "text",
-      inputMode: "decimal",
-      suffix: "euros (0 for none)",
-      hint: "Applies to future bookings if you mark a student as a no-show.",
-    },
-    {
-      key: "reply_to_email",
-      label: "Reply-to email",
-      display: settings.reply_to_email || "Default teacher email",
-      inputType: "email",
-      inputMode: "email",
-      hint: "Where replies go when a student answers a booking email.",
-    },
-  ];
+  const rowError = (row: string) => error?.row === row
+    ? <p className="teacher-inline-error teacher-settings__error" role="alert">{error.text}</p>
+    : null;
 
-  const contactRows: {
-    key: ContactField;
-    label: string;
-    display: string;
-    empty: boolean;
-    inputType: "text" | "email" | "tel";
-    placeholder: string;
-  }[] = [
-    {
-      key: "contact_whatsapp",
-      label: "WhatsApp",
-      display: settings.contact_whatsapp || "Not set",
-      empty: !settings.contact_whatsapp,
-      inputType: "tel",
-      placeholder: "+351 …",
-    },
-    {
-      key: "contact_email",
-      label: "Public email",
-      display: settings.contact_email || "Not set",
-      empty: !settings.contact_email,
-      inputType: "email",
-      placeholder: "name@example.com",
-    },
-    {
-      key: "porto_address",
-      label: "Porto address",
-      display: settings.porto_address || "Not set",
-      empty: !settings.porto_address,
-      inputType: "text",
-      placeholder: "Street, Porto, Portugal",
-    },
-  ];
+  const settingRow = (row: SettingRow) => (
+    <div className="my-lessons__fact" data-field={row.key} key={row.key}>
+      <span className="my-lessons__fact-label">{row.label}</span>
+      {openRow === row.key ? (
+        <form
+          className="my-lessons__edit"
+          onKeyDown={escapeClose}
+          onSubmit={(event) => {
+            event.preventDefault();
+            saveSetting(row.key);
+          }}
+        >
+          {"stops" in row ? (
+            <Slider
+              disabled={locked}
+              label={row.label}
+              onChange={setFieldDraft}
+              say={row.say}
+              stops={row.stops}
+              value={Number(fieldDraft)}
+            />
+          ) : (
+            <>
+              {isFee(row.key) ? <span aria-hidden="true" className="teacher-settings__unit">€</span> : null}
+              <input
+                aria-invalid={error?.row === row.key || undefined}
+                aria-label={isFee(row.key) ? `${row.label} in euros` : row.label}
+                disabled={locked}
+                inputMode={isFee(row.key) ? "decimal" : undefined}
+                onChange={(event) => {
+                  setFieldDraft(event.target.value);
+                  setError(null);
+                }}
+                placeholder={"placeholder" in row ? row.placeholder : undefined}
+                type={"inputType" in row ? row.inputType : "text"}
+                value={fieldDraft}
+              />
+            </>
+          )}
+          <EditActions busy={busyRow === row.key} onCancel={cancelRow} saveLabel={`Save ${row.label}`} />
+          {rowError(row.key)}
+          {row.hint ? <p className="my-lessons__details-note">{row.hint}</p> : null}
+        </form>
+      ) : (
+        <span className="my-lessons__fact-value">
+          <EditValue
+            disabled={locked}
+            empty={"empty" in row && !settings[row.key]}
+            field={row.key}
+            label={`Change ${row.label}`}
+            onEdit={() => {
+              setFieldDraft(isFee(row.key) ? euroInput(settings[row.key]) : settings[row.key] ?? "");
+              open(row.key);
+            }}
+          >
+            {"stops" in row ? row.say(settings[row.key])
+              : "empty" in row ? settings[row.key] || row.empty
+              : settings[row.key] ? formatPriceCents(settings[row.key]) : "None"}
+          </EditValue>
+        </span>
+      )}
+    </div>
+  );
 
-  const toggleRows: {
-    key: ToggleKey;
-    label: string;
-    detail: string;
-  }[] = [
-    {
-      key: "expressions_for_students",
-      label: "Expressions for students",
-      detail: settings.expressions_for_students ? "On · students can pick expressions" : "Off · hidden from students",
-    },
-    {
-      key: "teacher_notifications_enabled",
-      label: "Email notifications",
-      detail: settings.teacher_notifications_enabled ? "On · booking & change emails" : "Off · quiet inbox",
-    },
-    {
-      key: "morning_briefing_enabled",
-      label: "Morning briefing",
-      detail: settings.morning_briefing_enabled ? "On · daily morning email" : "Off",
-    },
-    {
-      key: "monday_digest_enabled",
-      label: "Monday summary",
-      detail: settings.monday_digest_enabled ? "On · weekly Monday email" : "Off",
-    },
-  ];
-
-  // Live preview reflecting unsaved edits as she types.
-  const previewSettings: AdminSettings = (() => {
-    if (!openRow) return settings;
-    if (openRow === "same_day_change_fee_cents" || openRow === "no_show_fee_cents") {
-      const cents = parseEurosToCents(fieldDraft);
-      if (cents !== null && cents >= 0 && cents <= 10000) return { ...settings, [openRow]: cents };
-    } else if (openRow === "minimum_notice_hours" || openRow === "booking_horizon_days") {
-      const num = Number(fieldDraft.trim());
-      if (Number.isInteger(num) && num >= 0) return { ...settings, [openRow]: num };
-    }
-    return settings;
-  })();
+  const snippetForm = (item?: TeacherSnippet) => {
+    const row = item ? `snippet:${item.id}` : "snippet:new";
+    return (
+      <form
+        className="my-lessons__edit teacher-settings__lesson-form"
+        onKeyDown={escapeClose}
+        onSubmit={(event) => {
+          event.preventDefault();
+          saveSnippet(item);
+        }}
+      >
+        <div className="teacher-settings__lesson-fields">
+          <input
+            aria-label="Snippet title"
+            className="teacher-settings__wide-field"
+            disabled={locked}
+            maxLength={120}
+            onChange={(event) => setSnippetDraft((current) => ({ ...current, title: event.target.value }))}
+            placeholder="Title"
+            required
+            type="text"
+            value={snippetDraft.title}
+          />
+          <textarea
+            aria-label="Snippet text"
+            className="teacher-settings__textarea teacher-settings__wide-field"
+            disabled={locked}
+            maxLength={2000}
+            onChange={(event) => setSnippetDraft((current) => ({ ...current, body: event.target.value }))}
+            placeholder="What it adds to a note"
+            required
+            rows={3}
+            value={snippetDraft.body}
+          />
+        </div>
+        {rowError(row)}
+        <span className="teacher-settings__snippet-controls">
+          <EditActions
+            busy={busyRow === row}
+            onCancel={cancelRow}
+            saveDisabled={!snippetDraft.title.trim() || !snippetDraft.body.trim()}
+            saveLabel={item ? "Save snippet" : "Add snippet"}
+          />
+          {item ? (
+            <button
+              aria-label={`Delete snippet ${item.title}`}
+              className="teacher-icon-button"
+              disabled={locked}
+              onClick={() => removeSnippet(item)}
+              title="Delete snippet"
+              type="button"
+            >
+              <Trash2 size={15} aria-hidden="true" />
+            </button>
+          ) : null}
+        </span>
+      </form>
+    );
+  };
 
   return (
     <div className="teacher-settings-stack" ref={containerRef}>
-      {note ? (
-        <div className="booking-outcome teacher-settings__outcome" role="status">
-          <CheckCircle2 size={20} aria-hidden="true" />
-          <p>{note}</p>
-        </div>
-      ) : null}
-      {error ? (
-        <div className="booking-alert booking-alert--account" role="alert">
-          <AlertCircle size={18} aria-hidden="true" />
-          <p>{error}</p>
-        </div>
-      ) : null}
+      {/* The row itself shows the new value, so only a screen reader is told. */}
+      <p className="visually-hidden" role="status">{note}</p>
 
       <section className="teacher-settings-card my-lessons__details" aria-labelledby="teacher-prices-title">
         <div className="teacher-account__heading">
           <div>
             <h2 id="teacher-prices-title">Lessons &amp; prices</h2>
-            <p>Standard rates for future bookings. Students with custom prices keep theirs.</p>
+            <p>For new bookings. Students with their own price keep it.</p>
           </div>
         </div>
         <div className="my-lessons__facts">
           {lessonTypes.map((item) => {
-            const rowKey = `lesson:${item.id}`;
-            const isOpen = openRow === rowKey;
+            const row = `lesson:${item.id}`;
             return (
-              <div className="my-lessons__fact" data-field={rowKey} key={item.id}>
+              <div className="my-lessons__fact" data-field={row} key={item.id}>
                 <span className="my-lessons__fact-label">{item.name}</span>
-                {isOpen ? (
+                {openRow === row ? (
                   <form
                     className="my-lessons__edit teacher-settings__lesson-form"
                     onKeyDown={escapeClose}
                     onSubmit={(event) => {
                       event.preventDefault();
-                      void saveLessonRow(item);
+                      saveLesson(item);
                     }}
                   >
                     <div className="teacher-settings__lesson-fields">
@@ -580,66 +493,58 @@ export function TeacherSettings({
                           aria-label={`${item.name} title`}
                           disabled={locked}
                           maxLength={80}
-                          onChange={(event) => setLessonDraft((cur) => ({ ...cur, name: event.target.value }))}
+                          onChange={(event) => setLessonDraft((current) => ({ ...current, name: event.target.value }))}
                           required
                           type="text"
                           value={lessonDraft.name}
                         />
                       </label>
-                      <div className="teacher-settings__pair">
-                        <label className="teacher-settings__mini-field">
-                          <span>Price (€)</span>
-                          <input
-                            aria-label={`${item.name} price in euros`}
-                            disabled={locked}
-                            inputMode="decimal"
-                            onChange={(event) => setLessonDraft((cur) => ({ ...cur, price: event.target.value }))}
-                            required
-                            type="text"
-                            value={lessonDraft.price}
-                          />
-                        </label>
-                        <label className="teacher-settings__mini-field">
-                          <span>Minutes</span>
-                          <input
-                            aria-label={`${item.name} duration in minutes`}
-                            disabled={locked}
-                            inputMode="numeric"
-                            max={240}
-                            min={15}
-                            onChange={(event) => setLessonDraft((cur) => ({ ...cur, duration: event.target.value }))}
-                            required
-                            step={5}
-                            type="number"
-                            value={lessonDraft.duration}
-                          />
-                        </label>
-                      </div>
                       <label className="teacher-settings__mini-field">
+                        <span>Price (€)</span>
+                        <input
+                          aria-label={`${item.name} price in euros`}
+                          disabled={locked}
+                          inputMode="decimal"
+                          onChange={(event) => setLessonDraft((current) => ({ ...current, price: event.target.value }))}
+                          required
+                          type="text"
+                          value={lessonDraft.price}
+                        />
+                      </label>
+                      <label className="teacher-settings__mini-field">
+                        <span>Minutes</span>
+                        <input
+                          aria-label={`${item.name} length in minutes`}
+                          disabled={locked}
+                          inputMode="numeric"
+                          onChange={(event) => setLessonDraft((current) => ({ ...current, duration: event.target.value }))}
+                          required
+                          type="text"
+                          value={lessonDraft.duration}
+                        />
+                      </label>
+                      <label className="teacher-settings__mini-field teacher-settings__wide-field">
                         <span>Description</span>
                         <input
                           aria-label={`${item.name} description`}
                           disabled={locked}
                           maxLength={300}
-                          onChange={(event) => setLessonDraft((cur) => ({ ...cur, description: event.target.value }))}
+                          onChange={(event) => setLessonDraft((current) => ({ ...current, description: event.target.value }))}
                           type="text"
                           value={lessonDraft.description}
                         />
                       </label>
                     </div>
-                    <EditActions
-                      busy={busyKey === rowKey}
-                      onCancel={cancelRow}
-                      saveLabel={`Save ${item.name}`}
-                    />
+                    {rowError(row)}
+                    <EditActions busy={busyRow === row} onCancel={cancelRow} saveLabel={`Save ${item.name}`} />
                   </form>
                 ) : (
                   <span className="my-lessons__fact-value">
                     <EditValue
                       disabled={locked}
-                      field={rowKey}
+                      field={row}
                       label={`Change ${item.name}`}
-                      onEdit={() => openLessonRow(item)}
+                      onEdit={() => openLesson(item)}
                     >
                       <span>{formatPriceCents(item.price_cents)} · {item.duration_minutes} mins</span>
                       {item.description ? <small className="teacher-settings__sub">{item.description}</small> : null}
@@ -654,289 +559,80 @@ export function TeacherSettings({
 
       <section className="teacher-settings-card my-lessons__details" aria-labelledby="teacher-rules-title">
         <div className="teacher-account__heading">
-          <div>
-            <h2 id="teacher-rules-title">Booking rules</h2>
-            <p className="teacher-settings__preview" aria-live="polite">{formatRuleSummary(previewSettings)}</p>
-          </div>
+          <h2 id="teacher-rules-title">Booking rules</h2>
         </div>
-        <div className="my-lessons__facts">
-          {ruleRows.map((row) => {
-            const isOpen = openRow === row.key;
-            return (
-              <div className="my-lessons__fact" data-field={row.key} key={row.key}>
-                <span className="my-lessons__fact-label">{row.label}</span>
-                {isOpen ? (
-                  <form
-                    className="my-lessons__edit"
-                    onKeyDown={escapeClose}
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      void saveScalarSetting(row.key);
-                    }}
-                  >
-                    <input
-                      aria-label={row.label}
-                      disabled={locked}
-                      inputMode={row.inputMode}
-                      onChange={(event) => {
-                        setFieldDraft(event.target.value);
-                        setError("");
-                      }}
-                      type={row.inputType}
-                      value={fieldDraft}
-                    />
-                    <EditActions
-                      busy={busyKey === row.key}
-                      onCancel={cancelRow}
-                      saveLabel={`Save ${row.label}`}
-                    />
-                    {row.hint ? <p className="my-lessons__details-note">{row.hint}</p> : null}
-                  </form>
-                ) : (
-                  <span className="my-lessons__fact-value">
-                    <EditValue
-                      disabled={locked}
-                      empty={row.key === "reply_to_email" && !settings.reply_to_email}
-                      field={row.key}
-                      label={`Change ${row.label}`}
-                      onEdit={() => openRuleField(row.key)}
-                    >
-                      {row.display}
-                    </EditValue>
-                  </span>
-                )}
-              </div>
-            );
-          })}
-        </div>
+        <div className="my-lessons__facts">{RULES.map(settingRow)}</div>
       </section>
 
       <section className="teacher-settings-card my-lessons__details" aria-labelledby="teacher-contact-title">
         <div className="teacher-account__heading">
           <div>
             <h2 id="teacher-contact-title">Contact &amp; notifications</h2>
-            <p>Shown on the site and in emails. Optional digests are off until you turn them on.</p>
+            <p>Your details show on the site and in emails.</p>
           </div>
         </div>
         <div className="my-lessons__facts">
-          {contactRows.map((row) => {
-            const isOpen = openRow === row.key;
-            return (
-              <div className="my-lessons__fact" data-field={row.key} key={row.key}>
-                <span className="my-lessons__fact-label">{row.label}</span>
-                {isOpen ? (
-                  <form
-                    className="my-lessons__edit"
-                    onKeyDown={escapeClose}
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      void saveScalarSetting(row.key);
-                    }}
-                  >
-                    <input
-                      aria-label={row.label}
-                      disabled={locked}
-                      onChange={(event) => {
-                        setFieldDraft(event.target.value);
-                        setError("");
-                      }}
-                      placeholder={row.placeholder}
-                      type={row.inputType}
-                      value={fieldDraft}
-                    />
-                    <EditActions
-                      busy={busyKey === row.key}
-                      onCancel={cancelRow}
-                      saveLabel={`Save ${row.label}`}
-                    />
-                  </form>
-                ) : (
-                  <span className="my-lessons__fact-value">
-                    <EditValue
-                      disabled={locked}
-                      empty={row.empty}
-                      field={row.key}
-                      label={`Change ${row.label}`}
-                      onEdit={() => openContactField(row.key)}
-                    >
-                      {row.display}
-                    </EditValue>
-                  </span>
-                )}
-              </div>
-            );
-          })}
-
-          {toggleRows.map((row) => {
-            const checked = settings[row.key];
-            return (
-              <div className="my-lessons__fact teacher-settings__toggle-row" data-field={row.key} key={row.key}>
-                <span className="my-lessons__fact-label" id={`setting-label-${row.key}`}>{row.label}</span>
-                <span className="teacher-settings__toggle-value">
-                  <span>{row.detail}</span>
-                  <button
-                    aria-checked={checked}
-                    aria-labelledby={`setting-label-${row.key}`}
-                    className="teacher-day-toggle"
-                    disabled={locked}
-                    onClick={() => void toggleSetting(row.key)}
-                    role="switch"
-                    type="button"
-                  >
-                    <span className="teacher-day-toggle__track" aria-hidden="true" />
-                    <span className="visually-hidden">{checked ? "On" : "Off"}</span>
-                  </button>
-                </span>
-              </div>
-            );
-          })}
+          {CONTACT.map(settingRow)}
+          {TOGGLES.map((row) => (
+            <div className="my-lessons__fact teacher-settings__toggle" data-field={row.key} key={row.key}>
+              <span className="my-lessons__fact-label" id={`setting-label-${row.key}`}>{row.label}</span>
+              <span className="teacher-settings__sub" id={`setting-detail-${row.key}`}>{row.detail}</span>
+              <button
+                aria-checked={settings[row.key]}
+                aria-describedby={`setting-detail-${row.key}`}
+                aria-labelledby={`setting-label-${row.key}`}
+                className="teacher-day-toggle"
+                disabled={locked}
+                onClick={() => void save(row.key, () => saveAdminSettings(token, { [row.key]: !settings[row.key] }), (result) => applySettings(result.settings), "That setting couldn’t be saved.")}
+                role="switch"
+                type="button"
+              >
+                <span className="teacher-day-toggle__track" aria-hidden="true" />
+              </button>
+              {rowError(row.key)}
+            </div>
+          ))}
         </div>
       </section>
 
       {snippets !== null ? (
         <section className="teacher-settings-card my-lessons__details" aria-labelledby="teacher-snippets-title">
-          <div className="teacher-account__heading">
+          <div className="teacher-account__heading" data-field="snippet:new">
             <div>
               <h2 id="teacher-snippets-title">Note snippets</h2>
-              <p>Quick lines you can insert into private lesson notes ({snippets.length} of {snippetLimit}).</p>
+              <p>Ready-made lines for your private lesson notes.</p>
             </div>
+            {snippets.length < snippetLimit && openRow !== "snippet:new" ? (
+              <button className="teacher-quiet" data-edit disabled={locked} onClick={() => openSnippet()} type="button">Add a snippet</button>
+            ) : null}
           </div>
-          {snippetsError ? <p className="teacher-inline-error" role="alert">{snippetsError}</p> : null}
-          <div className="my-lessons__facts">
-            {snippets.map((item) => {
-              const rowKey = `snippet:${item.id}`;
-              const isOpen = openRow === rowKey;
-              return (
-                <div className="my-lessons__fact" data-field={rowKey} key={item.id}>
+          {snippets.length || openRow === "snippet:new" ? (
+            <div className="my-lessons__facts">
+              {snippets.map((item) => (
+                <div className="my-lessons__fact" data-field={`snippet:${item.id}`} key={item.id}>
                   <span className="my-lessons__fact-label">{item.title}</span>
-                  {isOpen ? (
-                    <form
-                      className="my-lessons__edit teacher-settings__lesson-form"
-                      onKeyDown={escapeClose}
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        void saveSnippetForm(item);
-                      }}
-                    >
-                      <div className="teacher-settings__lesson-fields">
-                        <input
-                          aria-label="Snippet title"
-                          disabled={locked}
-                          maxLength={120}
-                          onChange={(event) => setSnippetDraft((cur) => ({ ...cur, title: event.target.value }))}
-                          placeholder="Short title"
-                          required
-                          type="text"
-                          value={snippetDraft.title}
-                        />
-                        <textarea
-                          aria-label="Snippet text"
-                          className="teacher-settings__textarea"
-                          disabled={locked}
-                          maxLength={2000}
-                          onChange={(event) => setSnippetDraft((cur) => ({ ...cur, body: event.target.value }))}
-                          placeholder="What this inserts into a lesson note"
-                          required
-                          rows={3}
-                          value={snippetDraft.body}
-                        />
-                      </div>
-                      <span className="teacher-settings__snippet-controls">
-                        <EditActions busy={busyKey === rowKey} onCancel={cancelRow} saveLabel="Save snippet" />
-                        <button
-                          aria-label={`Delete snippet ${item.title}`}
-                          className="teacher-icon-button"
-                          disabled={locked}
-                          onClick={() => void removeSnippet(item)}
-                          title="Delete snippet"
-                          type="button"
-                        >
-                          <Trash2 size={15} aria-hidden="true" />
-                        </button>
-                      </span>
-                    </form>
-                  ) : (
+                  {openRow === `snippet:${item.id}` ? snippetForm(item) : (
                     <span className="my-lessons__fact-value">
                       <EditValue
                         disabled={locked}
-                        field={rowKey}
+                        field={`snippet:${item.id}`}
                         label={`Edit snippet ${item.title}`}
-                        onEdit={() => {
-                          setSnippetsError("");
-                          setSnippetDraft({ title: item.title, body: item.body });
-                          setOpenRow(rowKey);
-                        }}
+                        onEdit={() => openSnippet(item)}
                       >
                         <span className="teacher-settings__sub">{item.body}</span>
                       </EditValue>
                     </span>
                   )}
                 </div>
-              );
-            })}
-
-            {snippets.length < snippetLimit ? (
-              <div className="my-lessons__fact" data-field="snippet:new">
-                <span className="my-lessons__fact-label">New snippet</span>
-                {openRow === "snippet:new" ? (
-                  <form
-                    className="my-lessons__edit teacher-settings__lesson-form"
-                    onKeyDown={escapeClose}
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      void saveSnippetForm();
-                    }}
-                  >
-                    <div className="teacher-settings__lesson-fields">
-                      <input
-                        aria-label="New snippet title"
-                        disabled={locked}
-                        maxLength={120}
-                        onChange={(event) => setSnippetDraft((cur) => ({ ...cur, title: event.target.value }))}
-                        placeholder="Short title (e.g. Verb drill)"
-                        required
-                        type="text"
-                        value={snippetDraft.title}
-                      />
-                      <textarea
-                        aria-label="New snippet text"
-                        className="teacher-settings__textarea"
-                        disabled={locked}
-                        maxLength={2000}
-                        onChange={(event) => setSnippetDraft((cur) => ({ ...cur, body: event.target.value }))}
-                        placeholder="Line to insert into a lesson note"
-                        required
-                        rows={3}
-                        value={snippetDraft.body}
-                      />
-                    </div>
-                    <EditActions
-                      busy={busyKey === "snippet:new"}
-                      onCancel={cancelRow}
-                      saveDisabled={!snippetDraft.title.trim() || !snippetDraft.body.trim()}
-                      saveLabel="Add snippet"
-                    />
-                  </form>
-                ) : (
-                  <span className="my-lessons__fact-value">
-                    <EditValue
-                      disabled={locked}
-                      empty
-                      field="snippet:new"
-                      label="Add a snippet"
-                      onEdit={() => {
-                        setSnippetsError("");
-                        setSnippetDraft({ title: "", body: "" });
-                        setOpenRow("snippet:new");
-                      }}
-                    >
-                      Add a snippet
-                    </EditValue>
-                  </span>
-                )}
-              </div>
-            ) : null}
-          </div>
+              ))}
+              {openRow === "snippet:new" ? (
+                <div className="my-lessons__fact" data-field="snippet:new">
+                  <span className="my-lessons__fact-label">New snippet</span>
+                  {snippetForm()}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </section>
       ) : null}
     </div>

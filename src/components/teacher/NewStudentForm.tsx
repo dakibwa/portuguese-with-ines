@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { AccountAvatar } from "@/components/AccountMenu";
 import { addStudent, type AdminStudent } from "@/lib/admin-api";
 import { STUDENT_MARKS } from "@/lib/student-marks";
@@ -80,13 +81,13 @@ export function NewStudentForm({ token, onBusy, onAdded, onCancel, cancelLabel, 
         <label>
           {/* Its aside is its placeholder, as a NIF's is (10 November 2026). */}
           <span>Email</span>
-          <input autoComplete="off" disabled={busy} onChange={set("email")} placeholder="Optional, their welcome needs one" type="email" value={details.email} />
+          <input autoComplete="off" disabled={busy} onChange={set("email")} placeholder="Optional, for their welcome" type="email" value={details.email} />
         </label>
         {/* Name and email are all most students need on day one, so the rest
             waits, folded, a press away (27 October 2026, Dan: onboarding
             should feel easy). Their price still goes in from the start. */}
         <details className="teacher-profile__more" ref={more}>
-          <summary className="teacher-quiet">Phone, NIF, price and splat</summary>
+          <summary className="teacher-quiet"><ChevronDown size={15} aria-hidden="true" />Phone, NIF, price and splat</summary>
           <div className="teacher-profile__more-body">
             <label>
               <span>Phone</span>
@@ -120,17 +121,17 @@ export function NewStudentForm({ token, onBusy, onAdded, onCancel, cancelLabel, 
             </div>
           </div>
         </details>
-        {/* Two choices side by side, coral and outline: the dialog's own
+        {error ? <p className="teacher-inline-error" id="teacher-student-price-error" role="alert">{error}</p> : null}
+        {/* Two choices side by side, blue and outline: the dialog's own
             close is the way out, so Add a student needs no Cancel beside them
             (27 October 2026, Dan: one calm footer). */}
         <div className="teacher-dialog-actions">
-          <button className="button button--coral" disabled={busy} type="submit" value="lessons">{busy ? "Adding…" : "Next: their lessons"}</button>
+          <button className="button button--blue button--compact" disabled={busy} type="submit" value="lessons">{busy ? "Adding…" : "Next: their lessons"}</button>
           {/* No lessons yet: their welcome asks them to book one (16 October 2026, Inês). */}
           {offerNoLessons
-            ? <button className="button button--outline" disabled={busy} type="submit" value="welcome">No lessons yet</button>
-            : <button className="button button--outline" disabled={busy} onClick={onCancel} type="button">{cancelLabel}</button>}
+            ? <button className="button button--outline button--compact" disabled={busy} type="submit" value="welcome">No lessons yet</button>
+            : <button className="button button--outline button--compact" disabled={busy} onClick={onCancel} type="button">{cancelLabel}</button>}
         </div>
-        {error ? <p className="teacher-inline-error" id="teacher-student-price-error" role="alert">{error}</p> : null}
       </form>
     </>
   );

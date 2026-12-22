@@ -8,6 +8,7 @@ import { readSession } from "@/lib/auth-api";
 import { formatMoneyCents, formatSlotTime } from "@/lib/booking-api";
 import { dateKey, dateLabel } from "@/lib/teacher-calendar";
 import { csvCell } from "@/lib/csv";
+import { IN_PERSON } from "@/lib/tutor";
 
 function shiftMonth(month: string, amount: number) {
   const date = new Date(`${month}-01T12:00:00Z`);
@@ -51,7 +52,7 @@ function csv(lines: ReceiptLine[]) {
       paidLabel(line),
       line.ready ? "yes" : "no",
       line.stripePaymentIntent,
-      line.place === "porto" ? "In Porto" : line.place === "online" ? "Online" : "",
+      line.place === "porto" ? IN_PERSON : line.place === "online" ? "Online" : "",
       livesIn(line),
       line.vatCode ?? "",
       line.vatReason ?? "",
@@ -126,6 +127,7 @@ export function ReceiptsTab({ token, today, students = [], onOpenStudent }: {
   const total = ready.reduce((sum, line) => sum + (line.amountCents ?? 0), 0);
   const year = data?.month === month ? data.year : undefined;
   const toCheck = lines.filter((line) => line.vatCheck).length;
+  const monthName = dateLabel(`${month}-01`, { month: "long", year: "numeric" });
 
   function studentForLine(line: ReceiptLine) {
     // A receipt keeps the name and email from the lesson. Either can now
@@ -173,9 +175,9 @@ export function ReceiptsTab({ token, today, students = [], onOpenStudent }: {
               {waiting.length} to check <strong>{due}</strong>
             </button>
           </div>
-          <button className="teacher-quiet" onClick={(event) => { if (event.detail <= 1) download(); }} type="button">
+          <button className="teacher-quiet" aria-label="Download CSV · full month" title="Download CSV · full month" onClick={(event) => { if (event.detail <= 1) download(); }} type="button">
             <Download size={15} aria-hidden="true" />
-            Download CSV · full month
+            <span className="teacher-receipts__csv">Download CSV{filter === "all" ? "" : " · full month"}</span>
           </button>
         </>}
       </div>
@@ -188,7 +190,7 @@ export function ReceiptsTab({ token, today, students = [], onOpenStudent }: {
       ) : !data ? (
         <p className="teacher-receipts__lead" role="status">Loading receipts…</p>
       ) : !lines.length ? (
-        <p className="teacher-receipts__lead">Nothing paid or due this month yet.</p>
+        <p className="teacher-receipts__lead">Nothing paid or due {month === thisMonth ? "this month yet" : `in ${monthName}`}.</p>
       ) : (
         <>
           {toCheck || year?.limitCents ? (
@@ -204,8 +206,8 @@ export function ReceiptsTab({ token, today, students = [], onOpenStudent }: {
           ) : null}
           {/* A plain table, one row per amount, so her automation can read
               it as well as she can; every row carries its id and figures. */}
-          <table className="teacher-receipts__table">
-            <caption className="visually-hidden">Receipts for {dateLabel(`${month}-01`, { month: "long", year: "numeric" })}</caption>
+          {shown.length ? <table className="teacher-receipts__table">
+            <caption className="visually-hidden">Receipts for {monthName}</caption>
             <thead>
               <tr>
                 <th scope="col">Lesson</th>
@@ -226,7 +228,6 @@ export function ReceiptsTab({ token, today, students = [], onOpenStudent }: {
                 const when = `${dateLabel(dateKey(new Date(line.lessonStartsAt)), { weekday: "short", day: "numeric", month: "short" })}, ${formatSlotTime(line.lessonStartsAt)}`;
                 return (
                 <tr
-                  className={line.ready ? "is-ready" : ""}
                   data-amount-cents={line.amountCents ?? ""}
                   data-nif={line.nif}
                   data-ready={line.ready ? "true" : "false"}
@@ -257,7 +258,7 @@ export function ReceiptsTab({ token, today, students = [], onOpenStudent }: {
                 );
               })}
             </tbody>
-          </table>
+          </table> : <p className="teacher-receipts__lead">{filter === "ready" ? "Nothing ready" : "Nothing to check"} in {monthName}.</p>}
         </>
       )}
     </section>

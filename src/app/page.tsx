@@ -70,7 +70,7 @@ export default function Home() {
         </section>
         <section className="try-speaking">
           <h2>What would we talk about?</h2>
-          <Link className="button button--blue" href="/approach#coffee" prefetch={false}>Try a minute in {LANGUAGE}</Link>
+          <Link className="button button--blue button--compact" href="/approach#coffee" prefetch={false}>Try a minute in {LANGUAGE}</Link>
         </section>
       </main>
 

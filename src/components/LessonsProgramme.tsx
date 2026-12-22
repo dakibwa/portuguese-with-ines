@@ -27,12 +27,12 @@ export function LessonsProgramme() {
         const description = product.description;
         const bookingLabel = product.id === "trial"
           ? product.bookingLabel
-          : `Choose ${durationMinutes} mins`;
+          : `Book a ${durationMinutes}-minute lesson`;
 
         return (
           <article className={`lesson-product lesson-product--${product.id}`} key={product.id}>
             <div className="lesson-product__head">
-              <p className="eyebrow">{title}</p>
+              <h2 className="eyebrow">{title}</h2>
               <LessonMark
                 className="lesson-product__mark"
                 durationMinutes={durationMinutes}
@@ -48,14 +48,13 @@ export function LessonsProgramme() {
             <div className="lesson-product__action">
               {/* The link stretches over the whole card, so the card itself is the target. */}
               <Link
-                className={`button button--compact lesson-product__link ${product.id === "trial" ? "button--coral" : "button--outline"}`}
+                className={`button button--compact lesson-product__link ${product.id === "trial" ? "button--coral" : "button--blue"}`}
                 aria-label={bookingLabel}
                 href={`/book/?lesson=${product.id}`}
                 onNavigate={() => saveDraft(null)}
                 prefetch={false}
               >
-                <span className="lesson-product__full">{bookingLabel}</span>
-                <span className="lesson-product__short">{product.id === "trial" ? "Book" : "Choose"}</span>
+                Book
               </Link>
             </div>
           </article>
