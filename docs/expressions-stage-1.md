@@ -67,8 +67,8 @@ latest local copy and does not claim access to, or verification of, that app.
   student. Different students can receive the same expression. This replaces
   the earlier weekly-card plan; no weekly cadence is imposed. It is closed to
   students for now (14 October 2026, Dan: "publish them but not for students
-  just for ines currently"): students see nothing until Dan sets the Worker's
-  `EXPRESSIONS_FOR_STUDENTS` to `"1"`, and Inês paints any expression, drafts
+  just for ines currently"): students see nothing until Inês turns on
+  `Expressions` in her Settings, and she paints any expression, drafts
   included, in a try-out just under her Add an expression button.
 - Multilingual student suggestions remain deferred. They require a separate
   decision about contribution and moderation behavior.

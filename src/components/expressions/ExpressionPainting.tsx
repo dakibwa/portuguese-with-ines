@@ -17,8 +17,12 @@ export type ExpressionPaintingHandle = {
   stop(): Promise<void>;
   /** The finished painting at once. */
   show(phrase: string, id: string, paint: PaintKey, fade?: boolean): void;
-  /** The blank waiting sheet; paint only appears after the press. */
+  /** The blank waiting sheet; paint only appears after the press, or under the student's own hand. */
   rest(paint: PaintKey, fade?: boolean): void;
+  /** The brush takes over from the student's hand and paints the rest. */
+  finishHand(): void;
+  /** The words of the painted phrase do what they say, once more. */
+  act(): void;
   /**
    * The landed painting closes round its phrase as the reading opens: sets
    * its final size at once, so the card can measure it, and returns what
@@ -33,14 +37,22 @@ export type ExpressionPaintingHandle = {
  * React renders it once and never per frame. If it cannot draw at all,
  * `onUnavailable` lets the reading show the expression as its title instead.
  */
-export function ExpressionPainting({ start, onUnavailable, ref }: { start: PaintingStart; onUnavailable?: () => void; ref?: Ref<ExpressionPaintingHandle> }) {
+export function ExpressionPainting({ start, onHand, onFound, onUnavailable, ref }: {
+  start: PaintingStart;
+  /** The student has started to paint, in this colour: the phrase is wanted. */
+  onHand?: (paint: PaintKey) => void;
+  /** They have found enough of it, and the brush is painting the rest. */
+  onFound?: () => void;
+  onUnavailable?: () => void;
+  ref?: Ref<ExpressionPaintingHandle>;
+}) {
   const root = useRef<HTMLDivElement>(null);
   const painter = useRef<Painter | null>(null);
   const initial = useRef(start);
-  const unavailable = useRef(onUnavailable);
+  const calls = useRef({ onHand, onFound, onUnavailable });
 
   useEffect(() => {
-    unavailable.current = onUnavailable;
+    calls.current = { onHand, onFound, onUnavailable };
   });
 
   useEffect(() => {
@@ -50,10 +62,15 @@ export function ExpressionPainting({ start, onUnavailable, ref }: { start: Paint
     try {
       current = new Painter(element);
     } catch {
-      unavailable.current?.();
+      calls.current.onUnavailable?.();
       return;
     }
     painter.current = current;
+    // With reduced motion the button shows the painting at once instead.
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      current.onHand = (paint) => calls.current.onHand?.(paint);
+      current.onFound = () => calls.current.onFound?.();
+    }
     const first = initial.current;
     try {
       if (first.kind === "show") current.show(first.phrase, first.id, first.paint);
@@ -62,7 +79,7 @@ export function ExpressionPainting({ start, onUnavailable, ref }: { start: Paint
       // The reading carries the expression without its painting.
       current.destroy();
       painter.current = null;
-      unavailable.current?.();
+      calls.current.onUnavailable?.();
       return;
     }
     // Unmounting mid-stroke cancels everything and lets anything awaited carry on.
@@ -88,6 +105,8 @@ export function ExpressionPainting({ start, onUnavailable, ref }: { start: Paint
       stop: () => safely((current) => current.stop().catch(() => {}), Promise.resolve()),
       show: (phrase, id, paint, fade) => safely((current) => current.show(phrase, id, paint, fade), undefined),
       rest: (paint, fade) => safely((current) => current.rest(paint, fade), undefined),
+      finishHand: () => safely((current) => current.finishHand(), undefined),
+      act: () => safely((current) => current.act(), undefined),
       settle: () => safely((current) => current.settle(), () => {}),
     };
   }, []);

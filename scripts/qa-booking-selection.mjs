@@ -219,7 +219,7 @@ try {
     await expect(eotw).toContainText("Expression of the week");
     await expect(eotw).toContainText("Dar com a língua nos dentes");
     await expect(eotw).toContainText("To spill the beans");
-    await expect(eotw).toContainText("Literally: To hit your teeth with your tongue");
+    await expect(eotw.locator(".expression-turn__says")).toContainText("To hit your teeth with your tongue");
     assert.equal(await page.locator(".booking-success .booking-success__expression").count(), 0, "Expression of the week is a flat sibling, never nested inside the confirmation card");
     await checkOverflow();
     assert.deepEqual(Object.keys(requests.at(-1)).sort(), ["expectedPriceCents", "expectedTerms", "lessonType", "location", "notes", "paymentConsent", "residence", "startAt", "timezone"]);

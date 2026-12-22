@@ -167,7 +167,7 @@ const DARK = {
 const darkRules = `.pwi-page{background:${DARK.page}!important}
 .pwi-card{background:${DARK.card}!important}
 .pwi-panel{background:${DARK.panel}!important}
-.pwi-join{background:${BRAND.paperLight}!important;color:${BRAND.ink}!important}
+.pwi-join,.pwi-main{background:${BRAND.paperLight}!important;color:${BRAND.ink}!important}
 .pwi-text{color:${DARK.text}!important}
 .pwi-h1,.pwi-date{color:${DARK.heading}!important}
 .pwi-label,.pwi-quiet{color:${DARK.label}!important}
@@ -187,6 +187,7 @@ ${darkRules.split("\n").filter((rule) => !rule.startsWith(".pwi-dab")).map((rule
 .pwi-pad{padding-left:18px!important;padding-right:18px!important}
 .pwi-h1{font-size:22px!important}
 .pwi-panel-pad{padding:16px 18px!important}
+.pwi-idiom{padding:22px 74px 24px 28px!important}
 .pwi-steps-head{padding:16px 18px 0!important}
 .pwi-steps-item{padding-left:18px!important;padding-right:18px!important}
 .pwi-btn-wrap{width:100%!important}
@@ -198,6 +199,30 @@ ${darkRules.split("\n").filter((rule) => !rule.startsWith(".pwi-dab")).map((rule
 .pwi-join{padding:12px 10px!important}
 }
 </style>`;
+
+/*
+ * The idiom at a reminder's foot, painted (22 December 2026, Dan: "more
+ * beautiful and dynamic"). The brushstroke behind it paints itself once and
+ * rests (`npm run build:email-idiom`); the words are live text in the paper's
+ * cream, so they come through as the paint arrives. Its cell is blue, so where
+ * images are blocked it is simply cream words on blue. The hand is the site's
+ * where an email app loads fonts (Apple's do), and the device's own elsewhere;
+ * `@media screen` keeps Outlook for Windows from tripping over it. Gmail's dark
+ * mode on an iPhone darkens the words but not the picture under them: only
+ * Gmail matches `u + .pwi-page`, and the two blends turn them light again. In
+ * a style of their own, as Gmail drops a whole block over one rule it dislikes.
+ */
+const IDIOM_BLUE = "#203e82";
+const idiomStyles = () => `<style>@media screen{@font-face{font-family:'Beth Ellen';src:url(https://${currentTutor().site.domain}/email/beth-ellen.woff2) format('woff2')}}</style>
+<style>u + .pwi-page .pwi-screen{background:#000;mix-blend-mode:screen}u + .pwi-page .pwi-difference{background:#000;mix-blend-mode:difference}</style>`;
+const paintedIdiom = ({ phrase, gloss }, top) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;margin-top:${top}px"><tr>
+              <td class="pwi-idiom" bgcolor="${IDIOM_BLUE}" background="https://${currentTutor().site.domain}/email/idiom.gif" valign="middle" height="96" style="background-color:${IDIOM_BLUE};background-image:url(https://${currentTutor().site.domain}/email/idiom.gif);background-position:center;background-repeat:no-repeat;background-size:100% 100%;border-radius:14px;padding:24px 112px 26px 38px">
+                <div class="pwi-screen"><div class="pwi-difference">
+                <p style="margin:0;font:400 25px/1.5 'Beth Ellen','Bradley Hand','Segoe Print',cursive;color:${BRAND.paperLight};text-wrap:balance;overflow-wrap:anywhere" lang="pt-PT">${escapeRich(phrase)}</p>
+                <p style="margin:7px 0 0;font:600 14px/1.5 ${SANS};color:${BRAND.paperLight};overflow-wrap:anywhere">${richTogether(gloss)}</p>
+                </div></div>
+              </td>
+            </tr></table>`;
 
 const dab = (index) => `<img class="pwi-dab" src="${emailAsset(DABS[index % DABS.length])}" width="14" height="14" alt="" style="display:block;border:0">`;
 
@@ -300,12 +325,14 @@ function layout({ heading, preheader, intro, hero, heroNote, rows = [], callout,
           const above = index ? (rows[index - 1].title ? 10 : endsList ? 22 : fact && rows[index - 1].fact ? 8 : 14) : 0;
           const mark = dab(dabs++);
           if (fact) {
+            // Beside a call's button the line stands at its middle, and so does its dab.
+            const beside = link && meeting;
             const text = link
               ? withCall(richTogether(fact, "row") + (meeting ? "" : ` · ${escapeHtml(link)}`), meeting, link)
               : meeting ? meetLink(url, fact) : richTogether(fact, "row");
             return `
         <tr>
-          <td width="28" valign="top" style="width:28px;padding:${above + 4}px 0 0;line-height:0">${mark}</td>
+          <td width="28" valign="${beside ? "middle" : "top"}" style="width:28px;padding:${above + (beside ? 0 : 4)}px 0 0;line-height:0">${mark}</td>
           <td class="${valueClass}" valign="top" style="padding:${above}px 0 0;font:400 15px/1.5 ${SANS};color:${valueColour};overflow-wrap:anywhere">${text}</td>
         </tr>`;
           }
@@ -337,15 +364,16 @@ function layout({ heading, preheader, intro, hero, heroNote, rows = [], callout,
   const timeBlock = hour ? `<p class="pwi-text" style="margin:5px 0 0;font:700 18px/1.25 ${SANS};color:${BRAND.ink}">${escapeHtml(hour)}</p>${
     zone ? `<p class="pwi-text" style="margin:1px 0 0;font:400 14px/1.4 ${SANS};color:${BRAND.ink}">${escapeHtml(zone)}</p>` : ""
   }` : "";
+  // Coral only books or pays, as on the site; any other main button is blue.
   function button(item, secondary = false) {
     const quiet = secondary || item.secondary;
-    const colour = quiet ? BRAND.lavenderWash : BRAND.coralAction;
+    const colour = quiet ? BRAND.lavenderWash : item.coral ? BRAND.coralAction : BRAND.ink;
     const radius = quiet ? shape.alternate : shape.button;
     const ink = quiet ? BRAND.ink : BRAND.paperLight;
     const icon = safeMeetingLink(item.url) ? meetMark(!quiet) : "";
     return section(`<table class="pwi-btn-wrap" role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:separate">
           <tr><td bgcolor="${colour}" style="background:${colour};border-radius:${radius}" align="center">
-            <a class="pwi-btn${quiet ? " pwi-secondary" : ""}" href="${escapeHtml(item.url)}" style="display:block;padding:15px 30px;font:700 15px/1.2 ${SANS};color:${ink};text-decoration:none;border-radius:${radius}">${icon}${escapeHtml(item.label)}</a>
+            <a class="pwi-btn${quiet ? " pwi-secondary" : item.coral ? "" : " pwi-main"}" href="${escapeHtml(item.url)}" style="display:block;padding:15px 30px;font:700 15px/1.2 ${SANS};color:${ink};text-decoration:none;border-radius:${radius}">${icon}${escapeHtml(item.label)}</a>
           </td></tr>
         </table>`, { top: secondary ? 10 : 20, align: "center" });
   }
@@ -361,7 +389,7 @@ function layout({ heading, preheader, intro, hero, heroNote, rows = [], callout,
 <meta name="color-scheme" content="light dark">
 <meta name="supported-color-schemes" content="light dark">
 <title>${escapeHtml(heading)}</title>
-${STYLE}
+${STYLE}${signOff?.phrase && signOff?.gloss ? idiomStyles() : ""}
 </head>
 <body class="pwi-page" style="margin:0;padding:0;background:${BRAND.paper};-webkit-text-size-adjust:100%;text-size-adjust:100%">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;font-size:1px;line-height:1px;mso-hide:all">${escapeHtml(
@@ -380,7 +408,8 @@ ${STYLE}
 
       ${message?.body?.trim()
         ? section(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">
-          <tr><td style="border-left:4px solid ${BRAND.lavender};padding:2px 0 2px 18px;overflow-wrap:anywhere;word-break:break-word">
+          <tr><td width="28" valign="top" style="width:28px;padding:1px 0 0;line-height:0">${dab(1)}</td>
+          <td valign="top" style="overflow-wrap:anywhere;word-break:break-word">
             <p class="pwi-label" style="margin:0;${LABEL}">${escapeHtml(message.label)}</p>
             <p class="pwi-text" style="margin:8px 0 0;font:400 15px/1.65 ${SANS};color:${BRAND.ink}">${escapeRich(message.body)}</p>
           </td></tr>
@@ -458,8 +487,7 @@ ${STYLE}
             }
             ${
               signOff?.phrase && signOff?.gloss
-                ? `<p class="pwi-text" style="margin:${footer && footer.length ? 16 : 0}px 0 0;font:600 13px/1.5 ${SANS};color:${BRAND.ink};overflow-wrap:anywhere" lang="pt-PT">${richTogether(signOff.phrase)}</p>
-            <p class="pwi-quiet" style="margin:2px 0 0;font:${footerFont};overflow-wrap:anywhere">${richTogether(signOff.gloss)}</p>`
+                ? paintedIdiom(signOff, footer && footer.length ? 18 : 0)
                 : ""
             }
             <p class="pwi-quiet" style="margin:${(footer && footer.length) || (signOff?.phrase && signOff?.gloss) ? 12 : 0}px 0 0;font:${footerFont}">

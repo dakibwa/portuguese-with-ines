@@ -1,5 +1,6 @@
 "use client";
 
+import { Value } from "@/components/expressions/ExpressionCard";
 import { LANGUAGE_CODE, TUTOR_NAME } from "@/lib/tutor";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { publicAssetPath } from "@/lib/paths";
@@ -68,7 +69,7 @@ export function ExpressionTranslations({ expressionId, viewer }: { expressionId:
         <ul className="expression-translations__list">
           {rows.map((row) => (
             <li key={row.id}>
-              <span className="expression-card__value" lang={LANGS[row.language.trim().toLowerCase()]}>{row.text}</span>
+              <Value lang={LANGS[row.language.trim().toLowerCase()]} text={row.text} />
               <span className="expression-translations__language">{row.language}</span>
             </li>
           ))}

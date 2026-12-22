@@ -3239,16 +3239,6 @@ dialog[open]::backdrop {
   }
 }
 
-/* The painting, with its examples and other languages beneath it, sits
-   beside the facts; the button ends the facts' column at the
-   card's foot, with no rule or footer band (7 November 2026, Dan). */
-@property --paint-sheet-h {
-  syntax: "<length>";
-  inherits: true;
-  initial-value: 0px;
-}
-
-
 .try-speaking {
   display: flex;
   align-items: center;
@@ -3577,6 +3567,8 @@ input[type="search"]::-webkit-search-cancel-button {
 
   .home-hero__copy h1,
   .home-hero__copy h1 *,
+  .expression-turn .expression-turn__says dd,
+  .expression-turn__says dd *,
   .lesson-product__price,
   .booking-step-heading { forced-color-adjust: none; color: CanvasText; }
 
