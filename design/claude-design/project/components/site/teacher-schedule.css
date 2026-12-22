@@ -2764,7 +2764,6 @@
 .teacher-setup__close .teacher-dialog-close { position: static; }
 .teacher-setup--inline.is-open .teacher-setup__profile:focus-visible { outline: 2px solid var(--coral); outline-offset: 5px; box-shadow: 0 0 0 2px var(--paper-light), 0 0 0 5px var(--blue-deep); }
 .teacher-setup__body { grid-column: 1 / -1; display: grid; gap: 0.65rem; min-width: 0; border-top: 1px solid var(--rule-soft); padding-top: 0.65rem; }
-.teacher-setup__body:focus { outline: 0; }
 .teacher-setup__body-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 1rem; min-width: 0; }
 .teacher-setup__body-heading h3 { margin: 0; font-size: 0.9rem; }
 .teacher-setup__body .teacher-manual-form { grid-template-columns: minmax(0, 1fr); max-width: none; margin: 0; }
@@ -3067,8 +3066,6 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
    rule of its own. One toolbar of small buttons, then the facts. */
 .teacher-lesson-dialog.teacher-lesson-dialog--inline { position: static; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.35rem 0.75rem; width: auto; max-width: none; max-height: none; margin: 0; padding: 0.15rem 0 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
 .teacher-lesson-dialog--inline > * { grid-column: 1 / -1; }
-.teacher-lesson-dialog--inline:focus { outline: 0; }
-.teacher-lesson-dialog--inline:focus-visible { border-radius: var(--squiggle-field); }
 /* The open row's own line (10 November 2026): its date, then what she does
    with it as small buttons at their own width, beside the date where there
    is room and beneath it on a phone; the cross that closes it keeps the
@@ -3669,9 +3666,6 @@ button.teacher-fact__label:focus-visible { outline: 0; box-shadow: none; }
   box-shadow: none;
   overflow-y: auto;
   overscroll-behavior: contain;
-}
-.teacher-lesson-dialog--panel:focus {
-  outline: 0;
 }
 .teacher-lesson-dialog--panel .teacher-dialog-close {
   top: 0.65rem;

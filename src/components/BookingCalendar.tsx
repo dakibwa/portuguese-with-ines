@@ -289,6 +289,9 @@ function TimePicker({ disabled, halves, listLabel, renderTime, selected = "", sl
 /** Where Inês's day divides in Porto: the morning's times, and the rest. */
 const DAY_SPLIT = "14:00";
 
+/** Said when someone comes back to what they had chosen: a note, not a problem, so never in coral. */
+const CHOICES_KEPT = "Your choices are still here. Times aren’t held until you book.";
+
 function daysBetween(fromKey: string, toKey: string) {
   return Math.round((Date.parse(`${toKey}T12:00:00Z`) - Date.parse(`${fromKey}T12:00:00Z`)) / 86_400_000);
 }
@@ -969,6 +972,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
   const [slotsLoadedOnce, setSlotsLoadedOnce] = useState(false);
   const slotRecheck = useRef<string[]>([]);
   const [slotNotice, setSlotNotice] = useState("");
+  const slotNoteClass = `booking-state-note${slotNotice === CHOICES_KEPT ? "" : " booking-state-note--notice"}`;
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [lessonTypesError, setLessonTypesError] = useState("");
   const [availabilityError, setAvailabilityError] = useState("");
@@ -1396,7 +1400,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
         // Only check these choices against a newly fetched calendar.
         forgetAvailability();
         restoredStarts.current = draft.starts;
-        setSlotNotice("Your choices are still here. Times aren’t held until you book.");
+        setSlotNotice(CHOICES_KEPT);
       }
     } else if (lessonsByAddress) {
       // Signed out, needsLessonsSignIn asks them to sign in once the session
@@ -5392,7 +5396,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
                           : "Choose a day"}
                   </h3>
                 </div>
-                {slotNotice ? <p className="booking-state-note booking-state-note--notice">{slotNotice}</p> : null}
+                {slotNotice ? <p className={slotNoteClass}>{slotNotice}</p> : null}
 
                 {selectedDayBookings.length ? (
                   <div className="unified-calendar__bookings">
@@ -5479,7 +5483,7 @@ export function BookingCalendar({ initialManageToken = "", initialLessonsView = 
             <div className="booking-confirmation-summary">
               {choicesOpen && !payment ? bookingChoicesBar(true) : lessonFactsRow()}
               {bookingSelectionSummaries()}
-              {slotNotice ? <p className="booking-state-note booking-state-note--notice" role="status">{slotNotice}</p> : null}
+              {slotNotice ? <p className={slotNoteClass} role="status">{slotNotice}</p> : null}
               {/* Beside the repeat and length that cause them, so a clash shows
                   as soon as either changes, signed in or not. */}
               {form.repeat !== "once" ? (
