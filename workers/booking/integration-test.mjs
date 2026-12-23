@@ -6062,7 +6062,7 @@ await test("expression picks stay closed until EXPRESSIONS_FOR_STUDENTS is \"1\"
     // empty collection and cannot pick, and nothing is written.
     publish("original-1");
     assert.equal(env.EXPRESSIONS_FOR_STUDENTS, undefined);
-    assert.deepEqual(await current("expression-a"), { expression: null, canPick: false, hasPublished: false, shuffleLabels: [] });
+    assert.deepEqual(await current("expression-a"), { expression: null, painting: null, canPick: false, hasPublished: false, shuffleLabels: [] });
     const refused = await call("/me/expressions/pick", { user: "expression-a", body: { requestId: crypto.randomUUID() } });
     assert.equal(refused.status, 404);
     assert.match((await refused.json()).error, /not open yet/);
@@ -6150,6 +6150,97 @@ await test("expression picks stay closed until EXPRESSIONS_FOR_STUDENTS is \"1\"
   } finally {
     delete env.EXPRESSIONS_FOR_STUDENTS;
     db.exec("DELETE FROM expression_picks; DELETE FROM expressions; DELETE FROM students WHERE id IN ('expression-a', 'expression-b');");
+  }
+});
+
+await test("a student's painting of an idiom is kept with it, painted over or taken down by them alone, seen by Inês, and gone when they are", async () => {
+  db.exec(readFileSync(new URL("./migrations/0026-expressions.sql", import.meta.url), "utf8"));
+  const frog = crypto.randomUUID();
+  const signIn = async (id) => { sessions[id] = await createSession(id, env.BOOKING_TOKEN_SECRET, db.prepare("SELECT session_version FROM students WHERE id = ?").get(id).session_version); };
+  for (const id of ["painter-a", "painter-b"]) { student(id); await signIn(id); }
+  db.prepare("UPDATE expressions SET published = 1, examples = '[\"Exemplo.\"]' WHERE id IN ('original-3', 'original-7')").run();
+  // Both were given "Engolir sapos". Only the first went on to "Ficar a ver navios".
+  db.prepare(`INSERT INTO expression_picks (student_id, expression_id, request_id, created_at)
+    VALUES ('painter-a', 'original-7', ?, ''), ('painter-a', 'original-3', ?, ''), ('painter-b', 'original-7', ?, '')`).run(frog, crypto.randomUUID(), frog);
+  const stroke = (points, rest) => ({ colour: "navy", size: 1, points, ...rest });
+  const toad = { strokes: [stroke([0, 0, 1000, 750]), stroke([500, 375], { colour: "coral", size: 2 })] };
+  const paint = (painting, { id = "original-7", ...options } = {}) => call(`/me/expressions/${id}/painting`, { user: "painter-a", body: { painting }, ...options });
+  const read = async (path, user = "painter-a") => (await call(path, { method: "GET", user })).json();
+  const [theirs, hers] = ["/me/expressions/paintings", "/admin/students/painter-a/paintings"];
+  const rows = () => db.prepare("SELECT expression_id, student_id, painting, painted_at FROM expression_picks ORDER BY id").all().map((row) => ({ ...row }));
+  const started = clock;
+  try {
+    const unpainted = rows();
+    const early = await paint(toad);
+    assert.equal(early.status, 404, "closed to students, as picking is");
+    assert.match((await early.json()).error, /not open yet/);
+    env.EXPRESSIONS_FOR_STUDENTS = "1";
+    for (const body of [{}, { painting: toad, studentId: "painter-b" }]) assert.equal((await paint(null, { body })).status, 400);
+    for (const bad of ["Olá", [], { strokes: [] }, { ...toad, title: "Olá" }, { strokes: Array(301).fill(stroke([1, 1])) }, { strokes: Array(17).fill(stroke(Array(1000).fill(1))) },
+      ...[{ colour: "red" }, { size: 3 }, { text: "Olá" }].map((rest) => ({ strokes: [stroke([1, 1], rest)] })),
+      ...[[], [1, 2, 3], [1001, 0], [0, 751], [-1, 0], [0.5, 0], ["1", 0], Array(1002).fill(1)].map((points) => ({ strokes: [stroke(points)] }))]) {
+      const refused = await paint(bad);
+      assert.equal(refused.status, 400, JSON.stringify(bad).slice(0, 80));
+      assert.match((await refused.json()).error, /couldn’t keep that painting/);
+    }
+    assert.equal((await paint(toad, { raw: " ".repeat(102401) })).status, 413);
+    assert.equal((await paint(toad, { user: null })).status, 401);
+    assert.equal((await paint(toad, { user: "teacher" })).status, 403);
+    assert.equal((await paint(toad, { user: "painter-b", id: "original-3" })).status, 404, "an idiom they were never given");
+    assert.deepEqual(rows(), unpainted, "nothing refused is kept");
+
+    const kept = await paint(toad);
+    assert.equal(kept.status, 200, await kept.clone().text());
+    assert.deepEqual(await kept.json(), { painting: toad });
+    const card = async () => { const { expression, painting } = await read("/me/expressions"); return [expression.id, painting, "painting" in expression]; };
+    assert.deepEqual(await card(), ["original-3", null, false], "a painting belongs to its own idiom");
+    // The most a sheet can hold, past what other requests may send.
+    const full = { strokes: [...Array(15).fill(1000), ...Array(284).fill(2), 432].map((length) => stroke(Array.from({ length }, (_, at) => at % 2 ? 750 : 1000), { colour: "coral" })) };
+    const length = String(JSON.stringify({ painting: full }).length);
+    assert.equal((await paint(full, { id: "original-3", headers: { "Content-Length": length } })).status, 200);
+    assert.deepEqual(await card(), ["original-3", full, false]);
+    const picked = await (await call("/me/expressions/pick", { user: "painter-a", body: { requestId: frog } })).json();
+    assert.deepEqual([picked.expression.id, picked.painting], ["original-7", toad], "a retried pick brings its painting too");
+
+    clock += 60000;
+    const again = { strokes: [stroke([10, 10, 20, 20], { colour: "lilac" })] };
+    assert.equal((await paint(again)).status, 200);
+    const gallery = { paintings: [
+      { id: "original-7", expression: "Engolir sapos", painting: again, paintedAt: new Date(clock).toISOString() },
+      { id: "original-3", expression: "Ficar a ver navios", painting: full, paintedAt: new Date(started).toISOString() }
+    ] };
+    assert.deepEqual(await read(theirs), gallery, "one for each idiom, the newest first");
+    assert.deepEqual(await read(hers, "teacher"), gallery);
+    assert.equal((await call(hers, { method: "GET", user: "painter-b", headers: { "CF-Connecting-IP": "198.51.100.45" } })).status, 401);
+    assert.deepEqual([await read(theirs, "painter-b"), (await read("/me/expressions", "painter-b")).painting], [{ paintings: [] }, null], "the same idiom, another student");
+    db.prepare("UPDATE expressions SET published = 0 WHERE id = 'original-7'").run();
+    assert.deepEqual((await read(theirs)).paintings, gallery.paintings.slice(1), "a withdrawn idiom is put away");
+    assert.deepEqual(await read(hers, "teacher"), gallery, "and she can still see it");
+
+    const painted = rows();
+    for (const end of [`INSERT INTO revoked_sessions (token_hash, expires_at) VALUES ('${await sessionHash(sessions["painter-a"])}', 1)`,
+      "UPDATE students SET session_version = session_version + 1 WHERE id = 'painter-a'"]) {
+      beforeRun = (sql) => { if (sql.startsWith("UPDATE expression_picks")) { beforeRun = null; db.exec(end); } };
+      assert.equal((await paint(null)).status, 401);
+      assert.deepEqual(rows(), painted, "a session that ends mid-save changes nothing");
+      await signIn("painter-a");
+    }
+    assert.deepEqual(await (await paint(null)).json(), { painting: null });
+    assert.equal((await paint(toad, { user: "painter-b" })).status, 200, "still theirs to paint");
+    assert.deepEqual((await read(hers, "teacher")).paintings, gallery.paintings.slice(1), "taken down for her too");
+    delete env.EXPRESSIONS_FOR_STUDENTS;
+    assert.deepEqual(await read(theirs), { paintings: [] }, "closed again, they are kept but not shown");
+
+    db.prepare("UPDATE students SET stripe_payment_method = NULL WHERE id = 'painter-b'").run();
+    assert.equal((await call("/admin/students/painter-b", { user: "teacher", method: "DELETE" })).status, 200);
+    assert.equal((await call("/admin/students/painter-a/erase", { user: "teacher" })).status, 200);
+    assert.deepEqual(rows(), [], "deleting or erasing a student takes their paintings");
+    assert.equal((await call(hers, { method: "GET", user: "teacher" })).status, 404);
+  } finally {
+    beforeRun = null;
+    clock = started;
+    delete env.EXPRESSIONS_FOR_STUDENTS;
+    db.exec("DELETE FROM expression_picks; DELETE FROM expressions; DELETE FROM students WHERE id IN ('painter-a', 'painter-b');");
   }
 });
 

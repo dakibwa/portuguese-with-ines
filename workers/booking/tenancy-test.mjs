@@ -128,7 +128,7 @@ await test("a new tutor's database starts from their own record, with nothing of
 
 await test("Expressions is Inês's add-on: for another tutor every expressions route does not exist", async () => {
   const own = await envForTutor(env, anaTutor);
-  for (const path of ["/me/expressions", "/expressions/1/translations", "/admin/expressions", "/admin/expression-translations"]) {
+  for (const path of ["/me/expressions", "/me/expressions/paintings", "/expressions/1/translations", "/admin/expressions", "/admin/expression-translations", "/admin/students/1/paintings"]) {
     assert.equal((await worker.fetch(request(path, { origin: "https://ana.example" }), own, ctx)).status, 404, path);
   }
   assert.notEqual((await worker.fetch(request("/admin/expressions", { origin: "https://lesson.example" }), env, ctx)).status, 404, "hers still answer");

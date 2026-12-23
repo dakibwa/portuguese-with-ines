@@ -72,6 +72,7 @@ Inês on /schedule                     (her own account, role=teacher)
   → GET  /admin/students/:id/notes/:noteId/photo     that note's photo, full size
   → POST /admin/students/:id/organise                Claude sorts the new notes into her plan { updatedAt }
   → POST /admin/students/:id/organise/undo           put the plan back as it was before that
+  → GET  /admin/students/:id/paintings               what they have painted of the expressions they were given
   → POST /admin/students/:id/dormant                 mark them dormant, or active again; nothing emailed
   → GET/POST /admin/dormant-email                    the default each come-back email starts from
   → POST /admin/students/:id/dormant-email           send one dormant student theirs, at most once a day
@@ -401,10 +402,11 @@ a changed order or membership. The browser retains failed drafts; a load failure
 is distinct from an empty collection. Nothing of the collection is cached in
 browser storage; her try-out (the students' paint reveal at the foot of the tab,
 painting her whole collection, drafts included) keeps only the IDs she has
-painted this round on her device, and it never calls the student endpoints or
-writes to the Worker. `View page` opens the same painting and reading at
-`/idioms/`, under the shared site header. It checks the signed-in account before
-loading her collection and links back to the Expressions tab.
+painted this round, and her own paintings of them, on her device, and it never
+calls the student endpoints or writes to the Worker. `View page` opens the same
+painting and reading at `/idioms/`, under the shared site header. It checks the
+signed-in account before loading her collection and links back to the
+Expressions tab.
 
 The migration seeds 52 drafts from her earlier idioms app, with their original
 expression IDs, Portuguese meaning, literal English, idiomatic English
@@ -419,13 +421,14 @@ overwrites her edits.
 `EXPRESSIONS_FOR_STUDENTS` decides, and only exactly `"1"` opens it;
 `workers/booking/wrangler.jsonc` sets `"0"`. Sign-in and the student-role check
 come first, as below. Then, while closed, `GET /me/expressions` answers
-`{ expression: null, canPick: false, hasPublished: false, shuffleLabels: [] }`
+`{ expression: null, painting: null, canPick: false, hasPublished: false, shuffleLabels: [] }`
 without reading the database, so Your lessons shows no card, and
-`POST /me/expressions/pick` is refused with HTTP 404 (`Expressions are not open
-yet.`) before anything is written. `GET /admin/expressions` reports the same
-switch as `openToStudents`. Inês can still draft, publish and reorder, and paint
-any expression in her own tab. Turning the switch off closes them again without
-touching anyone's history.
+`GET /me/expressions/paintings` answers `{ paintings: [] }`. A pick or a painting
+is refused with HTTP 404 (`Expressions are not open yet.`) before anything is
+written. `GET /admin/expressions` reports the same switch as `openToStudents`.
+Inês can still draft, publish and reorder, and paint any expression in her own
+tab. Turning the switch off closes them again without touching anyone's history
+or paintings.
 
 Once open, a signed-in student can pick a published expression below Your lessons
 or at `/idioms/`, reached from that card's `Open full page` link. The
@@ -435,12 +438,15 @@ Expressions; neither anonymous callers nor teacher sessions can draw.
 
 | Method and path | Request and result |
 | --- | --- |
-| `GET /me/expressions` | The student's latest still-published pick, whether another is available, whether any published content exists, and up to eight unseen titles for the animation. |
+| `GET /me/expressions` | The student's latest still-published pick, their own painting of it or `null`, whether another is available, whether any published content exists, and up to eight unseen titles for the animation. |
 | `POST /me/expressions/pick` | Only `{ requestId }`, a UUID v4. Reserves one unseen published expression and returns the same state shape with that request's result. |
+| `POST /me/expressions/:id/painting` | Only `{ painting }`, for an expression they were given; 404 for any other. It replaces the one before, and `null` takes it down. Returns `{ painting }`, as it is now kept. |
+| `GET /me/expressions/paintings` | `{ paintings: [{ id, expression, painting, paintedAt }] }`: their last 24, newest first, of published expressions. |
+| `GET /admin/students/:id/paintings` | The same for Inês, of that student's, unpublished expressions included. |
 
-Both return `{ expression, canPick, hasPublished, shuffleLabels }`. No client
-student ID or chosen expression ID is accepted. The session supplies the
-student identity. A single SQLite INSERT selects with `ORDER BY random()` and
+The first two return `{ expression, painting, canPick, hasPublished, shuffleLabels }`.
+A pick accepts no client student ID or chosen expression ID. The session supplies
+the student identity. A single SQLite INSERT selects with `ORDER BY random()` and
 reserves the pick atomically. Migration `0027-expression-picks.sql` adds
 `expression_picks`: student and expression foreign keys, a request UUID, UTC
 creation time and an ordered ID. Unique constraints cover student + expression
@@ -448,18 +454,36 @@ and student + request. Retrying one request returns the original result without
 consuming another. History belongs to the account, across browsers and devices;
 unpublishing and republishing an expression does not reset it.
 
-The UI restores the last available result on return. The painting only
+A painting is the student's own, of what the expression says to them:
+`{ strokes: [{ colour, size, points }] }` on a sheet 1000 wide and 750 tall.
+`colour` is `navy`, `coral`, `brick`, `lilac`, `grape` or `cream`, `size` is 1 or
+2, and `points` are whole numbers: x, y, x, y. It holds 1 to 300 strokes, up to
+500 points in each and 16,000 numbers in all. Anything else in it is refused with
+HTTP 400, so a page that draws one is never handed text. Migration
+`0045-idiom-paintings.sql` adds `painting`, that JSON, and `painted_at` to
+`expression_picks`, both nullable, so there is one for each expression they were
+given. The write is one conditional UPDATE: the row is theirs and their session
+still stands. The student and Inês can see it, and only the student can change
+it. Unpublishing an expression keeps its paintings; deleting the expression, or
+deleting or erasing the student, takes them.
+
+The UI restores the last available result on return. The paint reveal only
 presents the server's already-saved result: painting by hand asks for the pick
 at the first stroke, as `Paint it` does, and shows what comes back under the
 brush. Reduced motion skips it, and navigation cancels it without undoing the
 pick. No published entries means no
 student card. An exhausted pool waits for newly published entries; there is no
 student reset or repeat action. Failed or lost replies retain the request UUID
-for retry. All replies use the existing no-cache and origin rules; POST bodies
-are bounded to 1 KiB.
+for retry. All replies use the existing no-cache and origin rules; a pick's body
+is bounded to 1 KiB and a painting's to 100 KiB.
 
-Missing tables produce a controlled 503 on the affected endpoint while the
-rest of the portal works.
+Missing tables or columns produce a controlled 503 on the student endpoints
+while the rest of the portal works.
+
+**Ship order:** apply `0045-idiom-paintings.sql` to staging and production D1,
+then deploy the Worker. The Worker before it carries on with the new columns in
+place. Until they are, `/health` answers 503, which stops the release, and
+students see no expression, because it is read with their painting of it.
 
 The content inventory, original schema and feature map are in
 [Expressions: source and scope](docs/expressions-stage-1.md). A public Expressões
