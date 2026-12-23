@@ -565,3 +565,17 @@ CREATE TABLE IF NOT EXISTS teacher_snippets (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+-- A student's year as a wrapped present, closed until `opened` (migration 0046).
+CREATE TABLE IF NOT EXISTS wraps (
+  year INTEGER NOT NULL,
+  slug TEXT NOT NULL,
+  student_id TEXT REFERENCES students(id) ON DELETE CASCADE,
+  key TEXT NOT NULL CHECK (length(key) >= 20),
+  opened INTEGER NOT NULL DEFAULT 0 CHECK (opened IN (0, 1)),
+  message TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL,
+  picture TEXT,
+  page TEXT NOT NULL,
+  PRIMARY KEY (year, slug)
+);
