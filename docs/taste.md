@@ -25,6 +25,10 @@ first business card.
 
 - **Flat shapes, no outlines.** No shading, gradients, 3D, sketchy lines or stickers from a library.
   A detail is a hole cut in the shape: an eye is one small curve.
+- **Cut by hand.** Nothing is perfectly round, straight or mirrored, but only just: you feel it before
+  you see it. When she has drawn the thing herself, keep the quirks of her drawing. Tidied up, it goes
+  generic. (Dan, 23 December 2026, of the bookmarks: “each can just look a little closer to her
+  designs”, and “only subtly a little more wonky and beautiful”.)
 - **Rounded petals and drops.** The same petal is a donkey’s mane, a hen’s tail, a splash, an
   elephant’s ear, steam. Reuse it before inventing a new shape.
 - **People are blobs:** a round head, a soft body, no face, so anyone can be them.
