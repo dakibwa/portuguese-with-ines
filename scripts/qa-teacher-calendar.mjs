@@ -523,6 +523,7 @@ async function fixture(width, options = {}) {
       state.plans[id] = { plan: data.plan ?? "", planUpdatedAt };
       return route.fulfill({ json: { plan: state.plans[id].plan, planUpdatedAt, lessons: [] } });
     }
+    if (/^\/admin\/students\/[^/]+\/paintings$/.test(path)) return route.fulfill({ json: { paintings: [] } });
     const notesMatch = path.match(/^\/admin\/students\/([^/]+)\/notes$/);
     if (notesMatch) {
       const savedPlan = state.plans[notesMatch[1]] ?? { plan: "", planUpdatedAt: null };

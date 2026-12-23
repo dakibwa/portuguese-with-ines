@@ -2295,6 +2295,7 @@ await accountPage.route(`**/expressions/${expression.id}/translations`, route =>
 await accountPage.route("**/me/expressions", route => route.fulfill({ json: {
   expression: expressionPicked ? expression : null, canPick: !expressionPicked, hasPublished: true, shuffleLabels: expressionPicked ? [] : [expression.expression],
 } }));
+await accountPage.route("**/me/expressions/paintings", route => route.fulfill({ json: { paintings: [] } }));
 await accountPage.route("**/me/expressions/pick", route => {
   if (expressionPicked || !route.request().postDataJSON().requestId) throw new Error("The picker must submit one identified draw.");
   expressionPicked = true;
