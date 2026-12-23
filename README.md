@@ -372,7 +372,10 @@ Worker, so there is no third-party iframe to wait on.
 
 ## Booking configuration
 
-Copy `.env.example` to `.env.local` and point the site at the deployed Worker:
+Nothing is needed to see the pages with `npm run dev`. To work on booking itself, copy
+`.env.example` to `.env.local` and point the site at a Worker. **The live Worker answers
+`localhost:3000`, so a booking, move or cancellation made there is a real one**: use the staging
+Worker to try anything out.
 
 ```bash
 NEXT_PUBLIC_BOOKING_API_BASE_URL=https://ines-booking.<subdomain>.workers.dev
