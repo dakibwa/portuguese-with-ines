@@ -62,6 +62,7 @@ async function fixture(width, reply = async () => null, signed = true) {
         // Her add-a-lesson form asks for her students when she reaches the email.
         if (path === "/admin/students") return await route.fulfill({ headers: cors, json: { students: [], cardsAccepted: false } });
         // An open student card is their dashboard, and reads their plan and notes.
+        if (/^\/admin\/students\/[^/]+\/paintings$/.test(path)) return await route.fulfill({ headers: cors, json: { paintings: [] } });
         if (/^\/admin\/students\/[^/]+\/notes$/.test(path)) return await route.fulfill({ headers: cors, json: { plan: "", planUpdatedAt: null, lessons: [] } });
         if (path === "/admin/bookings") return await route.fulfill({ headers: cors, json: { bookings: [] } });
         if (path === "/admin/google-calendar") return await route.fulfill({ headers: cors, json: { configured: false, connected: false, needsReconnect: false, pending: 0 } });
