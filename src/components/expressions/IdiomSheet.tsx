@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type HTMLAttributes, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import { BRUSHES, cleanSheet, Easel, GOUACHE, HALF, hang, hangInTurn, layStroke, still } from "@/components/expressions/easel";
+import { begin, BRUSHES, cleanSheet, Easel, GOUACHE, HALF, hang, hangInTurn, layStroke, still } from "@/components/expressions/easel";
 import { blob, makeCanvas, mix, rng } from "@/components/expressions/paint-art";
 import { OPEN_EASE } from "@/components/expressions/painter";
 import { AskFirst } from "@/components/teacher/EditControls";
 import { hash } from "@/lib/expression-paint";
 import { PAINT_NAMES, SHEET, type BrushSize, type IdiomPainting, type KeptPainting, type PaintName } from "@/lib/idiom-painting";
+import { startOf } from "@/lib/idiom-starts";
 import { useLeaveGuard } from "@/lib/leave-guard";
 import { LANGUAGE_CODE, TUTOR_NAME } from "@/lib/tutor";
 
@@ -15,6 +16,7 @@ type Loaded = { colour: PaintName; size: BrushSize };
 
 const NAMES: Record<PaintName, string> = { navy: "Navy", coral: "Coral", brick: "Brick", lilac: "Lilac", grape: "Grape", cream: "Cream" };
 const PROMPT = "Paint what it makes you think of.";
+const CARRY_ON = "Carry on, or undo it and start your own.";
 const SEEN = `${TUTOR_NAME} can see it once you keep it.`;
 const FULL = "This sheet is full. Keep it, or undo a little.";
 
@@ -71,6 +73,9 @@ function Pick({ children, chosen, group, name, onChoose, ref }: { children: Reac
  * them, which is how they will remember it. It is asleep until it is pressed,
  * so nobody scrolling past paints by accident; then the paints come out under
  * it, and once kept the painting stays in its place.
+ *
+ * The brush begins most idioms by itself, as soon as the sheet is in view, and
+ * whoever takes it paints on from there (startOf).
  */
 export function IdiomSheet({ expression, kept, seen, onKeep }: {
   expression: string;
@@ -82,8 +87,11 @@ export function IdiomSheet({ expression, kept, seen, onKeep }: {
 }) {
   const [awake, setAwake] = useState(false);
   const [loaded, setLoaded] = useState<Loaded>({ colour: "navy", size: 2 });
-  /** There is paint on the sheet, to undo or to keep. */
-  const [painted, setPainted] = useState(false);
+  /** How many strokes are on the sheet, and how many of them the brush had made when they took it. */
+  const [strokes, setStrokes] = useState(0);
+  const [begun, setBegun] = useState(0);
+  /** There is paint of theirs on it, to keep. */
+  const painted = strokes > begun;
   const [full, setFull] = useState(false);
   /** Whether to lose the painting: the new one, or with none on the sheet the one they kept. */
   const [asking, setAsking] = useState(false);
@@ -99,37 +107,71 @@ export function IdiomSheet({ expression, kept, seen, onKeep }: {
   const chosenPaint = useRef<HTMLInputElement>(null);
   const way = useRef<HTMLButtonElement>(null);
   /** The kept painting that is on the canvas now: undefined once their brush has been on it. */
-  const shown = useRef<IdiomPainting | null | undefined>(null);
+  const shown = useRef<IdiomPainting | null | undefined>(undefined);
   /** The height it had before it woke or went back to rest. */
   const before = useRef<number | null>(null);
+  /** What the brush begins by itself, whether it has, and the way to stop it. */
+  const start = useMemo(() => startOf(expression), [expression]);
+  const started = useRef(false);
+  const beginning = useRef<AbortController | null>(null);
   const group = useId();
-  const saying = asking ? (!painted ? "Take down the one you kept?" : kept ? "Discard the new painting?" : "Discard this painting?") : error || (full ? FULL : painted && seen ? SEEN : PROMPT);
+  const saying = asking ? (!painted ? "Take down the one you kept?" : kept ? "Discard the new painting?" : "Discard this painting?") : error || (full ? FULL : painted && seen ? SEEN : begun ? CARRY_ON : PROMPT);
   useLeaveGuard(root, { unsaved: painted && seen, busy: keeping, question: "Leave without keeping your painting?", onLeave: () => flushSync(() => turn(false)) });
 
   useEffect(() => {
     const element = canvas.current;
     if (awake || !element || shown.current === kept) return;
     shown.current = kept;
-    if (!kept) return void cleanSheet(element);
     const leaving = new AbortController();
+    if (!kept) {
+      const g = cleanSheet(element);
+      const wet = front.current;
+      if (!g || !wet || !start) return;
+      const brush = easel.current = new Easel(g, wet);
+      if (started.current || still()) return void brush.resume(start);
+      const near = new IntersectionObserver((entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        near.disconnect();
+        started.current = true;
+        wet.style.scale = String((element.clientWidth * HALF) / SHEET.width);
+        beginning.current = leaving;
+        void begin(brush, start, leaving.signal);
+      }, { threshold: 0.6 });
+      // The sheet comes in after the facts beside it, and the brush after the sheet.
+      void Promise.allSettled((root.current?.getAnimations() ?? []).map((coming) => coming.finished)).then(() => {
+        if (!leaving.signal.aborted) near.observe(element);
+      });
+      return () => {
+        near.disconnect();
+        leaving.abort();
+        shown.current = undefined;
+      };
+    }
     void hang(element, kept, leaving.signal);
     return () => {
       leaving.abort();
       shown.current = undefined;
     };
-  }, [awake, kept]);
+  }, [awake, kept, start]);
 
   function turn(next: boolean) {
     before.current = root.current?.getBoundingClientRect().height ?? null;
+    // Whoever takes the brush carries on from what it has painted.
+    beginning.current?.abort();
+    const brush = next && !kept ? easel.current : null;
+    brush?.up();
     setAwake(next);
-    setPainted(false);
+    setStrokes(brush?.strokes.length ?? 0);
+    setBegun(brush?.strokes.length ?? 0);
     setFull(false);
     setAsking(false);
     setError("");
     setSaid("");
-    easel.current = hand.current = null;
+    easel.current = brush;
+    hand.current = null;
     if (!next) return;
     shown.current = undefined;
+    if (brush) return;
     const g = canvas.current && cleanSheet(canvas.current);
     if (g && front.current) easel.current = new Easel(g, front.current);
   }
@@ -187,7 +229,7 @@ export function IdiomSheet({ expression, kept, seen, onKeep }: {
     const box = event.currentTarget.getBoundingClientRect();
     front.current.style.scale = String((box.width * HALF) / SHEET.width);
     easel.current.down(...place(event.nativeEvent, box), loaded);
-    setPainted(easel.current.strokes.length > 0);
+    setStrokes(easel.current.strokes.length);
   }
 
   function drag(event: PointerEvent<HTMLElement>) {
@@ -210,7 +252,9 @@ export function IdiomSheet({ expression, kept, seen, onKeep }: {
     if (keeping || !easel.current) return;
     easel.current.undo();
     setFull(false);
-    setPainted(easel.current.strokes.length > 0);
+    const left = easel.current.strokes.length;
+    setStrokes(left);
+    setBegun((now) => Math.min(now, left));
     if (!easel.current.strokes.length) chosenPaint.current?.focus({ preventScroll: true });
   }
 
@@ -218,15 +262,15 @@ export function IdiomSheet({ expression, kept, seen, onKeep }: {
   async function keep() {
     if (keeping || !easel.current) return;
     easel.current.up();
-    const { strokes } = easel.current;
-    const painting = strokes.length ? { strokes } : null;
+    const on = easel.current.strokes;
+    const painting = on.length ? { strokes: on } : null;
     setKeeping(true);
     setError("");
     try {
       await onKeep(painting);
       if (!root.current) return;
       turn(false);
-      shown.current = painting;
+      shown.current = painting ?? undefined;
       setSaid(painting ? "Your painting is kept." : "Your painting is taken down.");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Your painting couldn’t be kept.");
@@ -241,7 +285,7 @@ export function IdiomSheet({ expression, kept, seen, onKeep }: {
       <div className="idiom-sheet__paper" {...(awake ? { onContextMenu: (event) => event.preventDefault(), onLostPointerCapture: lift, onPointerCancel: lift, onPointerDown: press, onPointerMove: drag, onPointerUp: lift } satisfies HTMLAttributes<HTMLElement> : {})}>
         <canvas aria-hidden={kept && !awake ? undefined : true} aria-label={kept && !awake ? expression : undefined} height={SHEET.height} lang={LANGUAGE_CODE} ref={canvas} role={kept && !awake ? "img" : undefined} width={SHEET.width} />
         <div aria-hidden="true" className="idiom-sheet__front" ref={front} />
-        {kept || awake ? null : (
+        {kept || awake || start ? null : (
           <div className="idiom-sheet__invitation">
             <span lang={LANGUAGE_CODE}>Agora pinta tu</span>
             <button className="teacher-quiet idiom-sheet__wake" onClick={() => turn(true)} ref={way} type="button">Paint your own</button>
@@ -268,7 +312,7 @@ export function IdiomSheet({ expression, kept, seen, onKeep }: {
             ))}
           </fieldset>
           {/* Its place is held, so nothing moves with the first dab. */}
-          <button className="teacher-quiet" onClick={undo} style={painted ? undefined : { visibility: "hidden" }} type="button">Undo</button>
+          <button className="teacher-quiet" onClick={undo} style={strokes ? undefined : { visibility: "hidden" }} type="button">Undo</button>
           <p id={`${group}saying`} key={error} role={error && !asking ? "alert" : undefined}>{saying}</p>
           {asking ? <AskFirst busy={keeping ? "Taking it down…" : ""} className="idiom-sheet__actions" id={`${group}saying`} onNo={() => setAsking(false)} onYes={painted ? () => turn(false) : () => void keep()} size="compact" yes={painted ? "Discard" : "Take it down"} /> : null}
           <div className="idiom-sheet__actions" hidden={asking}>
@@ -279,6 +323,8 @@ export function IdiomSheet({ expression, kept, seen, onKeep }: {
         </div>
       ) : kept ? (
         <p className="idiom-sheet__kept">Painted by you<button className="teacher-quiet" onClick={() => turn(true)} ref={way} type="button">Paint it again</button></p>
+      ) : start ? (
+        <p className="idiom-sheet__kept idiom-sheet__begun"><span lang={LANGUAGE_CODE}>Agora continua tu</span><button className="teacher-quiet idiom-sheet__wake" onClick={() => turn(true)} ref={way} type="button">Take the brush</button></p>
       ) : null}
       <p className="visually-hidden" role="status">{said}</p>
     </div>

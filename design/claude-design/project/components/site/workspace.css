@@ -6277,6 +6277,10 @@ p.booking-alert,
 .idiom-sheet__actions[hidden] { display: none; }
 .idiom-sheet__actions > .button { width: auto; }
 .idiom-sheet__kept { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 0.5rem 0 0; color: var(--lavender-ink); font-size: 0.8rem; }
+/* Where the brush has begun, the words wait under it, and the whole sheet is still there to press. */
+.idiom-sheet:has(> .idiom-sheet__begun) { position: relative; }
+.idiom-sheet__begun { flex-wrap: wrap; row-gap: 0; }
+.idiom-sheet__begun > span { color: var(--blue-deep); font: 400 1.15rem/1.9 var(--display); white-space: nowrap; }
 .painting-wall__title { margin: 2rem 0 0.9rem; font: 600 1rem/1.4 var(--ui); }
 /* Two across on a phone and in her column of a student's page, more where there is room. */
 .painting-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(7rem, 34%, 13rem), 1fr)); gap: 1.25rem 1rem; width: 100%; margin: 0; padding: 0; list-style: none; }
