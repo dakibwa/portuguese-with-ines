@@ -75,9 +75,9 @@ jobs:
   # expecting Worker changes that were not live yet.
   #
   # It runs only when the repository variable DEPLOY_WORKER is "true", set once
-  # the CLOUDFLARE_API_TOKEN secret is confirmed to carry "Workers Scripts:
-  # Edit" (the Pages deploy alone needs less). Without it the job says so and
-  # the release carries on as before.
+  # the CLOUDFLARE_SITE_TOKEN secret is confirmed to carry "Individual Workers:
+  # Editor" for ines-booking (the Pages deploy alone needs less). Without it the
+  # job says so and the release carries on as before.
   #
   # D1 migrations are deliberately not applied here: the production database's
   # d1_migrations table is empty (every migration was applied by hand), so an
@@ -144,7 +144,7 @@ jobs:
         if: vars.DEPLOY_WORKER == 'true' && steps.worker_diff.outputs.changed == 'true'
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          apiToken: ${{ secrets.CLOUDFLARE_SITE_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy --config workers/booking/wrangler.jsonc
 
@@ -482,11 +482,11 @@ jobs:
     steps:
       - name: Check Cloudflare credentials are configured
         env:
-          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          TOKEN: ${{ secrets.CLOUDFLARE_SITE_TOKEN }}
           ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           missing=""
-          [ -n "$TOKEN" ] || missing="$missing CLOUDFLARE_API_TOKEN"
+          [ -n "$TOKEN" ] || missing="$missing CLOUDFLARE_SITE_TOKEN"
           [ -n "$ACCOUNT" ] || missing="$missing CLOUDFLARE_ACCOUNT_ID"
           if [ -n "$missing" ]; then
             echo "::error::Missing repository secret(s):$missing"
@@ -511,7 +511,7 @@ jobs:
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          apiToken: ${{ secrets.CLOUDFLARE_SITE_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy out --project-name=portuguese-with-ines --branch=main
 

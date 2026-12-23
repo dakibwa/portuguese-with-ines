@@ -445,8 +445,9 @@ This needs two repository secrets, under Settings → Secrets and variables →
 Actions. Without them the publish job fails loudly rather than skipping, because
 a silent skip is indistinguishable from a completed release:
 
-- `CLOUDFLARE_API_TOKEN` — a token with the **Cloudflare Pages: Edit**
-  permission on this account.
+- `CLOUDFLARE_SITE_TOKEN` — an account API token made for this project alone,
+  with **Pages: Edit**. Anyone who can push a branch here can use it, so never
+  give it more than the two permissions on this page.
 - `CLOUDFLARE_ACCOUNT_ID` — from the Cloudflare dashboard URL, or
   `npx wrangler whoami`.
 
@@ -455,10 +456,10 @@ repository variable `DEPLOY_WORKER` set to `true` (Settings → Secrets and
 variables → Actions → Variables), the workflow's `worker` job runs
 `npm run test:booking` and `wrangler deploy` for `ines-booking` before the site
 is built, so the site never goes live ahead of the Worker it calls. The same
-`CLOUDFLARE_API_TOKEN` then also needs **Workers Scripts: Edit**. Unset, the
-job only notes that the Worker was not deployed, and `npm run worker:deploy`
-stays a manual step done first. D1 migrations are always applied by hand (see
-`docs-booking-system.md`).
+`CLOUDFLARE_SITE_TOKEN` then also needs **Individual Workers: Editor** for
+`ines-booking`. Unset, the job only notes that the Worker was not deployed, and
+`npm run worker:deploy` stays a manual step done first. D1 migrations are always
+applied by hand (see `docs-booking-system.md`).
 
 To publish by hand — a local check, or CI being unavailable:
 
