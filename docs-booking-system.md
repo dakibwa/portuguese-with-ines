@@ -1055,6 +1055,35 @@ deploy the Worker. Until then `/health` answers 503, which stops the release,
 the page reads no notes, and deleting or erasing a student fails, because the
 new Worker clears this table with them.
 
+### A student's year, wrapped
+
+(22 December 2026, Dan: "save them to a link portugues.com/name ... rather than
+when they log in", "don't enable this until I say".) Each student can have an
+embrulho: one finished page that opens like a present, made from the words and
+expressions in Inês's notebook, at `portuguesewithines.com/embrulho2026/<name>`.
+portuguescomaines.com leads there too.
+
+- **Where it lives.** `wraps` holds the page, the picture its link shows and the
+  line Inês writes at the end. The site's `public/_worker.js` passes that one
+  address to the booking Worker (`wraps.mjs`), and `public/_routes.json` keeps
+  every other address a plain file. The page is code, so it runs in a sandbox
+  and can't reach a signed-in account.
+- **Closed until it's opened.** A closed one answers like any wrong address. Its
+  `key`, as `?chave=`, opens it for Inês alone, with a box on the last card where
+  she writes her own words.
+- **What may be on it.** Anyone can type a first name, so words, expressions and
+  the student's first name, and nothing about when, where or who with.
+- **Adding one.** `node scripts/wrap.mjs <name> <page.html> <picture.png>
+  [student id] > wrap.sql`, then run that file on the database. Doing it again
+  keeps the key, her words and whether it is open.
+- **Opening and closing.** `UPDATE wraps SET opened = 1 WHERE year = 2026`, with
+  `AND slug = '<name>'` for one of them, and `opened = 0` to close it. Deleting or
+  erasing a student deletes theirs.
+
+**Ship order:** apply `0046-wraps.sql` to staging and production D1, then deploy
+the Worker. Until then `/health` answers 503, which stops the release, and
+deleting or erasing a student fails.
+
 ### Dormant students and the come-back email
 
 Dormant marks a student who hasn't had a lesson in a while, so Inês can send

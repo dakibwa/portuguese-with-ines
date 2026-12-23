@@ -9050,6 +9050,7 @@ await test("GDPR account erasure scrubs PII, sessions and tokens while preservin
   db.prepare("INSERT INTO lesson_homework (booking_id, student_id, notes, updated_at) VALUES (?, ?, 'Sensitive note', ?)").run(paidLesson, s.id, nowIso);
   db.prepare("INSERT INTO homework_progress (booking_id, student_id, answers_json, updated_at) VALUES (?, ?, '{\"q1\":\"my secret\"}', ?)").run(paidLesson, s.id, nowIso);
   db.prepare("INSERT INTO student_notes (id, student_id, kind, body, created_at, updated_at) VALUES ('gdpr-note', ?, 'voice', 'Private', ?, ?)").run(s.id, nowIso, nowIso);
+  db.prepare("INSERT INTO wraps (year, slug, student_id, key, opened, page, updated_at) VALUES (2026, 'gdpr', ?, 'a-key-of-twenty-or-more', 1, 'Private', ?)").run(s.id, nowIso);
   db.prepare("INSERT INTO email_log (booking_id, kind, recipient, dedupe_key, status, created_at, request_json) VALUES (?, 'student_booked', ?, 'gdpr-mail-1', 'failed', ?, '{\"text\":\"secret body\"}')")
     .run(paidLesson, email, nowIso);
 
@@ -9090,7 +9091,7 @@ await test("GDPR account erasure scrubs PII, sessions and tokens while preservin
     assert.equal(scrubbed.residence_country, "GB", "statutory VAT residence preserved for financial receipt row");
 
     // Tokens, login attempts, homework, rates and non-financial bookings are deleted; email_log body & recipient scrubbed.
-    for (const table of ["password_resets", "sign_in_links", "email_changes", "student_recurring_rates", "lesson_homework", "homework_progress", "student_notes"]) {
+    for (const table of ["password_resets", "sign_in_links", "email_changes", "student_recurring_rates", "lesson_homework", "homework_progress", "student_notes", "wraps"]) {
       assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE student_id=?`).get(s.id).n, 0, `${table} cleared`);
     }
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM login_attempts WHERE email=?").get(email).n, 0);
@@ -9836,6 +9837,30 @@ await test("optional morning briefing and Monday digest are strictly off by defa
     db.prepare("DELETE FROM email_log WHERE dedupe_key IN ('teacher:morning-briefing:2026-09-07','teacher:monday-digest:2026-09-07')").run();
     db.prepare("DELETE FROM bookings WHERE id=?").run(lessonId);
   }
+});
+
+await test("a wrapped year is shut until it is opened, and only its key lets Inês read it and write on it", async () => {
+  const key = "k".repeat(24), page = '<meta property="og:image" content="https://site.example/embrulho2026/ana.png"><script>w = `<p>[Inês escreve aqui]</p>`</script>';
+  db.prepare("INSERT INTO wraps (year, slug, key, page, picture, updated_at) VALUES (2026, 'ana', ?, ?, 'iVBORw==', '')").run(key, page);
+  const ask = (path, form) => worker.fetch(new Request(`https://api.example/wraps/2026/${path}`, form === undefined ? {} : { method: "POST", headers: { Origin: "null" }, body: new URLSearchParams({ mensagem: form }) }), env, ctx);
+  for (const path of ["ana", "ana?chave=", "ana?chave=wrong", "ana.png", "bia", `bia?chave=${key}`]) assert.equal((await ask(path)).status, 404, path);
+  for (const path of ["ana", "ana?chave=wrong"]) assert.equal((await ask(path, "Olá")).status, 404, path);
+
+  const draft = await (await ask(`ana?chave=${key}`)).text();
+  assert.ok(draft.includes("<textarea") && draft.includes(`ana.png?chave=${key}"`) && !draft.includes("[Inês"));
+  const saved = await ask(`ana?chave=${key}`, "Olá, Ana!\n${alert(1)}`</script>");
+  assert.equal(saved.status, 303);
+  assert.equal(saved.headers.get("Location"), `?chave=${key}#mensagem`);
+  assert.equal((await ask("ana")).status, 404, "writing on it does not open it");
+
+  db.prepare("UPDATE wraps SET opened = 1 WHERE slug = 'ana'").run();
+  const open = await ask("ana"), shown = await open.text();
+  assert.equal(shown, page.replace("[Inês escreve aqui]", "Olá, Ana!<br>&#36;&#123;alert(1)&#125;&#96;&#60;&#47;script&#62;"));
+  assert.match(open.headers.get("Content-Security-Policy"), /^sandbox allow-scripts;/);
+  assert.match(open.headers.get("X-Robots-Tag"), /noindex/);
+  assert.equal((await ask("ana.png")).headers.get("Content-Type"), "image/png");
+  assert.equal((await ask("ana", "Not hers")).status, 404);
+  db.prepare("DELETE FROM wraps").run();
 });
 
 await test("waitlist unsubscribe GET never mutates, POST removes entry, and /health gates on migration 0041 schema", async () => {

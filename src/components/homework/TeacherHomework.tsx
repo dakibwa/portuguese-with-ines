@@ -14,8 +14,9 @@ import { answerText, keyOf, keyText } from "./HomeworkOptions";
 import { HomeworkWorksheet } from "./HomeworkWorksheet";
 import "@/app/homework.css";
 
-/** Sheets of hers that are ready to use, each a press away and hers to change. The Worker checks one as it does any other. */
-const readySheets = ready as unknown as { name: string; levels: string[]; minutes: number; notes: string; sheet: HomeworkSheet }[];
+/** Her own worksheets, ready to use and hers to change: a name, then its levels or its pages. The Worker checks one as it does any other. */
+const readySheets = ready as unknown as { name: string; part?: string; levels: string[]; minutes: number; notes: string; sheet: HomeworkSheet }[];
+const readyNames = [...new Set(readySheets.map(({ name }) => name))];
 
 const emptyQuestion = (): HomeworkQuestion => ({ id: `new-${Date.now()}`, prompt: "", answer: "", explanation: "", marking: "written" });
 const emptySheet = (): HomeworkSheet => ({
@@ -84,11 +85,8 @@ export function TeacherHomework({ bookingId, token, asked, onBusy }: {
   }, [bookingId, token, draft?.progress.submission?.state]);
   useEffect(() => { onBusy?.(Boolean(busy)); }, [busy, onBusy]);
   const loaded = Boolean(draft);
-  useEffect(() => {
-    if (!asked || !loaded) return;
-    editor.current?.scrollIntoView({ block: "start" });
-    editor.current?.querySelector("h3")?.focus({ preventScroll: true });
-  }, [asked, loaded]);
+  const toTop = () => { editor.current?.scrollIntoView({ block: "start" }); editor.current?.querySelector("h3")?.focus({ preventScroll: true }); };
+  useEffect(() => { if (asked && loaded) toTop(); }, [asked, loaded]);
   // Each step's question takes focus as it arrives, never on first opening.
   useEffect(() => {
     if (moved.current) stepHeading.current?.focus({ preventScroll: true });
@@ -192,9 +190,23 @@ export function TeacherHomework({ bookingId, token, asked, onBusy }: {
   </ul> : null;
   const notesField = (labelledBy?: string) => draft ? <textarea id={`${inputId}-notes`} className="homework-notes__field" aria-labelledby={labelledBy} aria-label={labelledBy ? undefined : "Lesson notes"} value={draft.notes} rows={5} maxLength={10000}
     onChange={event => edit({ notes: event.target.value })} placeholder="Words, grammar and examples from the lesson" /> : null;
-  const readyOptions = draft ? readySheets.map(({ name, levels, minutes, notes, sheet }) => <button type="button" className="homework-option" disabled={Boolean(busy)} key={name}
-    onClick={() => { edit({ level: levels.includes(draft.level) ? draft.level : levels[0], minutes, notes: draft.notes.trim() ? draft.notes : notes, sheet }); setError(""); setMode("preview"); }}>
-    <BookOpen size={17} aria-hidden="true" />{name}</button>) : null;
+  // Steps after the first stack their decisions above, as booking's do.
+  const order: Step[] = ["what", "level", "length", "ready"];
+  const go = (next: Step) => { moved.current = true; setError(""); setNotice(""); setStep(next); };
+  const back = (from: Step) => go(from === "check" ? "ready" : order[Math.max(0, order.indexOf(from) - 1)]);
+  const readyOption = <button type="button" className="homework-option" disabled={Boolean(busy)} onClick={() => go("sheet")}><BookOpen size={17} aria-hidden="true" />Your worksheets</button>;
+  // One of hers as it came, not yet changed or saved: she can still put it back and look at another.
+  const picked = readySheets.find(({ sheet }) => sheet === draft?.sheet);
+  function pick({ levels, minutes, notes, sheet }: typeof readySheets[number]) {
+    if (!draft) return;
+    edit({ level: levels.includes(draft.level) ? draft.level : levels[0], minutes, notes: draft.notes.trim() ? draft.notes : notes, sheet });
+    setError(""); setMode("preview"); setStep("what"); toTop();
+  }
+  function putBack() {
+    if (!draft || !saved) return;
+    edit({ level: saved.level, minutes: saved.minutes, notes: draft.notes === picked?.notes ? "" : draft.notes, sheet: null });
+    go("sheet");
+  }
   const uncertainList = uncertain.length ? <ul className="homework-uncertain" aria-label="Unsure readings">{uncertain.map((item, index) => <li key={index}>{item}</li>)}</ul> : null;
   // eslint-disable-next-line @next/next/no-img-element
   const fullPhoto = read[showPhoto] ? <img className="homework-photo-full" src={read[showPhoto]} alt="Lesson notes to compare with the transcription" /> : null;
@@ -210,10 +222,6 @@ export function TeacherHomework({ bookingId, token, asked, onBusy }: {
   // The one place the draft's privacy is told: a lock, its words on hover and for screen readers.
   const privateNote = `Private draft: only you can see it.${draft?.aiAvailable ? " Anthropic reads any photos; this site doesn’t keep them." : ""}`;
   const firstName = draft?.studentName.split(" ")[0] ?? "";
-  // Steps after the first stack their decisions above, as booking's do.
-  const order: Step[] = ["what", "level", "length", "ready"];
-  const go = (next: Step) => { moved.current = true; setError(""); setNotice(""); setStep(next); };
-  const back = (from: Step) => go(from === "check" ? "ready" : order[Math.max(0, order.indexOf(from) - 1)]);
   // Photos stay what they are once their notes have been read.
   const pages = photos.length ? photos : read;
   const whatSummary = pages.length ? `${pages.length} ${pages.length === 1 ? "photo" : "photos"}` : draft?.notes.trim() ? "Typed notes" : "No notes";
@@ -233,7 +241,7 @@ export function TeacherHomework({ bookingId, token, asked, onBusy }: {
         {returned ? <span className="homework-status homework-status--returned homework-status--done"><CheckCircle2 size={15} aria-hidden="true" />Done</span>
           : draft.publishedAt ? <span className="homework-status homework-status--published"><Send size={14} aria-hidden="true" />Published</span>
           : <span className="homework-private" title={privateNote}><Lock size={15} aria-hidden="true" /><span className="visually-hidden">{privateNote}</span></span>}
-        {draft.sheet || draft.publishedAt || draft.updatedAt ? (
+        {picked ? <button type="button" className="homework-link" disabled={Boolean(busy)} onClick={putBack}><ArrowLeft size={14} aria-hidden="true" />Your worksheets</button> : draft.sheet || draft.publishedAt || draft.updatedAt ? (
           <button
             type="button"
             className="homework-link"
@@ -276,15 +284,20 @@ export function TeacherHomework({ bookingId, token, asked, onBusy }: {
             <div className="homework-step__options">
               {photos.length ? <button type="button" className="button button--blue button--compact" disabled={Boolean(busy)} onClick={() => go("level")}>Next<ArrowRight size={16} aria-hidden="true" /></button> : null}
               {photos.length < HOMEWORK_PHOTO_LIMIT ? <label className="homework-option"><ImageIcon size={17} aria-hidden="true" />Gallery{photoInput(false)}</label> : null}
-              {photos.length ? null : <><button type="button" className="homework-option" onClick={() => setWriting(true)}><PenLine size={17} aria-hidden="true" />Type it</button>{readyOptions}</>}
+              {photos.length ? null : <><button type="button" className="homework-option" onClick={() => setWriting(true)}><PenLine size={17} aria-hidden="true" />Type it</button>{readyOption}</>}
             </div>
           </> : <>
             {notesField(`${inputId}-step`)}{thumbs(read, false)}{fullPhoto}
             <div className="homework-step__options">
               <button type="button" className="button button--blue button--compact" disabled={draft.aiAvailable && draft.notes.trim().length < 10} onClick={() => go("level")}>Next<ArrowRight size={16} aria-hidden="true" /></button>
-              {draft.aiAvailable ? <button type="button" className="homework-option" onClick={() => setWriting(false)}><Camera size={17} aria-hidden="true" />Photo instead</button> : readyOptions}
+              {draft.aiAvailable ? <button type="button" className="homework-option" onClick={() => setWriting(false)}><Camera size={17} aria-hidden="true" />Photo instead</button> : readyOption}
             </div>
           </>}
+        </> : step === "sheet" ? <>
+          {stepHead("Your worksheets", "sheet")}
+          <dl className="homework-ready">{readyNames.map(name => <div key={name}><dt>{name}</dt><dd className="homework-choices homework-choices--small">
+            {readySheets.filter(item => item.name === name).map(item => { const part = item.part ?? item.levels.join("–"); return <button type="button" key={part} aria-label={`${name}, ${part}`} onClick={() => pick(item)}>{part}</button>; })}
+          </dd></div>)}</dl>
         </> : step === "level" ? <>
           {stepHead("Level", "level")}
           <Choices label="Level" options={levels.map(level => [level, level])} value={draft.level} onPick={level => { edit({ level }); go("length"); }} />
@@ -350,7 +363,7 @@ export function TeacherHomework({ bookingId, token, asked, onBusy }: {
 
 const levels = ["A1", "A2", "B1", "B2", "C1", "C2"];
 const lengths = [10, 15, 20];
-type Step = "what" | "level" | "length" | "ready" | "check";
+type Step = "what" | "sheet" | "level" | "length" | "ready" | "check";
 
 /** One decision as booking's time choices: filled blobs, the current one blue. */
 function Choices({ label, options, value, onPick, wide, small }: { label: string; options: (readonly [string, string])[]; value: string; onPick: (value: string) => void; wide?: boolean; small?: boolean }) {

@@ -16,11 +16,15 @@ Inês opens **Homework** in a lesson, from the timetable or from that lesson's
 row on the student's page. A new sheet is one decision per step, as in
 the booking journey (15 October 2026, Dan: far too much text). **What did you
 work on?** offers one big **Take a photo** blob, which opens the phone's rear
-camera (`capture="environment"`), with **Gallery**, **Type it** and her ready
-sheets beneath. A ready sheet opens as a preview straight away, hers to change,
-and nothing is kept until she saves or publishes it. They live in
-`tutors/ines/homework.json`; the first, *O Principezinho*, grew out of a
-worksheet of hers (22 December 2026).
+camera (`capture="environment"`), with **Gallery**, **Type it** and **Your
+worksheets** beneath. **Your worksheets** lists her own by name, each with its
+levels or its pages to press (22 December 2026). One opens as a preview straight
+away, hers to change; nothing is kept until she saves or publishes it, and until
+she changes it **Your worksheets** in the heading puts it back. They live in
+`tutors/ines/homework.json` and grew out of her paper worksheets: a `name`, a
+`part` where one name has several of the same level, `levels`, `minutes`, `notes`
+and the `sheet`. The file ships with the site, so nothing from a book she
+teaches from goes in it: a sheet asks about the pages and never copies them.
 A photo moves straight on; typed notes take **Next**. **Level** offers A1–C2
 as blobs, starting at the student's latest earlier sheet (by lesson date),
 else A1. **Length** offers 10, 15 or 20 minutes, starting at 15. Each tap moves

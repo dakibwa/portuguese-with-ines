@@ -98,6 +98,7 @@ import { ExpressionProblem, expressionsRequest } from "./expressions.mjs";
 import { approvedTranslations, pendingTranslationCount, submitTranslation, translationsMissing, translationsReview } from "./expression-translations.mjs";
 import { HomeworkProblem, HOMEWORK_PHOTO_BODY_LIMIT, deleteHomework, teacherHomework, studentHomework, homeworkReturns, notifyHomeworkSubmissions, studentNotes, saveStudentPlan } from "./homework.mjs";
 import { NOTE_BODY_LIMIT, addStudentNote, deleteStudentNote, editStudentNote, organiseStudent, studentNotePhoto, studentRecord, undoOrganise } from "./student-notes.mjs";
+import { WRAP_PATH, handleWrap } from "./wraps.mjs";
 import { PAINTING_BODY_LIMIT, PUBLISHED_EXPRESSIONS_SQL, closedExpressions, expressionOfTheWeek, expressionsOpenToStudents, formatExpressionOfTheWeek, keepPainting, pickExpression, studentExpressions, studentPaintings } from "./student-expressions.mjs";
 import { findRecurringCode, studentRates, studentLessonType, lessonPriceSnapshot, lessonPriceSnapshotSql, studentTypePriceSql, priceForMove, teacherRate, withDerived, rateLimitAddress, takeRateLimit, recentBookingUsage, bookingBudget, prepareBookingMarkers } from "./rates.mjs";
 import { nifProblem, normaliseNif } from "./nif.mjs";
@@ -2551,6 +2552,8 @@ async function answer(request, env, ctx) {
     if (path === "/waitlist/unsubscribe" && (request.method === "GET" || request.method === "POST")) {
       return await handleWaitlistUnsubscribe(request, env, url);
     }
+    // A student's wrapped year: a page of its own, with no account and no other site's data in it.
+    if (WRAP_PATH.test(path) && ["GET", "HEAD", "POST"].includes(request.method)) return await handleWrap(request, env, url);
     const studentCalendarFeed = path.match(/^\/calendar\/student\/([A-Za-z0-9_-]{16,128})\.ics$/);
     if (studentCalendarFeed && request.method === "GET") {
       return await handleStudentCalendarFeed(request, env, studentCalendarFeed[1]);
@@ -3862,7 +3865,8 @@ async function handleHealth(request, env) {
       // Deleting or erasing a student clears their notes (0044).
       env.DB.prepare("SELECT id FROM student_notes LIMIT 0"),
       // A student's expression is read with their painting of it (0045).
-      env.DB.prepare("SELECT painting, painted_at FROM expression_picks LIMIT 0")
+      env.DB.prepare("SELECT painting, painted_at FROM expression_picks LIMIT 0"),
+      env.DB.prepare("SELECT page FROM wraps LIMIT 0")
     ]);
     lessonTypes = batchResults[0]?.results?.[0]?.count ?? 0;
     settings = parseSettingsRows(env, batchResults[10]?.results);
@@ -10144,6 +10148,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
       env.DB.prepare(`DELETE FROM lesson_homework WHERE student_id = ? AND ${emptyGuard}`).bind(student.id, ...guardValues),
       env.DB.prepare(`DELETE FROM waitlist_entries WHERE student_id = ? AND ${emptyGuard}`).bind(student.id, ...guardValues),
       env.DB.prepare(`DELETE FROM student_notes WHERE student_id = ? AND ${emptyGuard}`).bind(student.id, ...guardValues),
+      env.DB.prepare(`DELETE FROM wraps WHERE student_id = ? AND ${emptyGuard}`).bind(student.id, ...guardValues),
       env.DB.prepare(`DELETE FROM students WHERE id = ? AND ${emptyGuard}`).bind(student.id, ...guardValues)
     ]);
     const deletedStudent = results.at(-1);
@@ -10243,6 +10248,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
       env.DB.prepare(`DELETE FROM homework_progress WHERE student_id = ? AND ${erasedNowGuard}`).bind(student.id, student.id, now),
       env.DB.prepare(`DELETE FROM lesson_homework WHERE student_id = ? AND ${erasedNowGuard}`).bind(student.id, student.id, now),
       env.DB.prepare(`DELETE FROM student_notes WHERE student_id = ? AND ${erasedNowGuard}`).bind(student.id, student.id, now),
+      env.DB.prepare(`DELETE FROM wraps WHERE student_id = ? AND ${erasedNowGuard}`).bind(student.id, student.id, now),
       env.DB.prepare(`DELETE FROM waitlist_entries WHERE (student_id = ? OR lower(trim(email)) = ?) AND ${erasedNowGuard}`)
         .bind(student.id, originalEmail.trim().toLowerCase(), student.id, now),
       env.DB.prepare(

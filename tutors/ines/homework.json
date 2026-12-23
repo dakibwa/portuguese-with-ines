@@ -1,7 +1,1230 @@
 [
   {
+    "name": "Tradições de Natal",
+    "levels": [
+      "A1",
+      "A2"
+    ],
+    "minutes": 15,
+    "notes": "Natal em Portugal: símbolos, cores, «no», «na», «à», «do» e «da», presente dos verbos e uma leitura curta.",
+    "sheet": {
+      "title": "Tradições de Natal",
+      "objective": "Contar como é o Natal em Portugal e como é o teu, com as cores e os verbos na forma certa.",
+      "reminder": "Amanhã, diz em voz alta cinco palavras de Natal com o artigo, sem olhar para a ficha.",
+      "sections": [
+        {
+          "title": "De que cor é?",
+          "instruction": "Nas duas primeiras perguntas, escolhe a palavra na lista e escreve-a com o artigo, «o» ou «a». Nas duas últimas, escreve a cor na forma certa.\nLista: árvore de Natal, azevinho, boneco de neve, prenda, sino, trenó.",
+          "example": "O que é? É branco e tem um nariz de cenoura. → o boneco de neve\nAs meias são vermelhas (vermelho).",
+          "questions": [
+            {
+              "id": "q1",
+              "prompt": "O que é? É verde, com luzes e bolas de muitas cores.",
+              "answer": "a árvore de Natal",
+              "explanation": "As palavras em «-e» podem ser masculinas ou femininas. «Árvore» é feminina, por isso leva o artigo «a».",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "a árvore de Natal",
+                "É a árvore de Natal",
+                "a árvore",
+                "É a árvore",
+                "uma árvore de Natal",
+                "É uma árvore de Natal",
+                "uma árvore",
+                "É uma árvore"
+              ]
+            },
+            {
+              "id": "q2",
+              "prompt": "O que é? É o transporte do Pai Natal. Voa, mas não é um avião.",
+              "answer": "o trenó",
+              "explanation": "«Trenó» é uma palavra masculina, por isso leva o artigo «o».",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "o trenó",
+                "É o trenó",
+                "o trenó do Pai Natal",
+                "É o trenó do Pai Natal",
+                "um trenó",
+                "É um trenó"
+              ]
+            },
+            {
+              "id": "q3",
+              "prompt": "A barba do Pai Natal é ____ (branco).",
+              "answer": "branca",
+              "explanation": "«A barba» é feminino singular, por isso a cor acaba em «-a».",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "branca",
+                "é branca",
+                "A barba é branca",
+                "A barba do Pai Natal é branca"
+              ]
+            },
+            {
+              "id": "q4",
+              "prompt": "As folhas do azevinho são ____ (verde).",
+              "answer": "verdes",
+              "explanation": "«As folhas» é plural. As cores em «-e» são iguais no masculino e no feminino: só juntamos um «-s».",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "verdes",
+                "são verdes",
+                "As folhas são verdes",
+                "As folhas do azevinho são verdes"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "O Natal em Portugal",
+          "instruction": "Lê o texto e responde às duas primeiras perguntas. Nas duas últimas, completa com «no», «na», «à», «do» ou «da».",
+          "example": "Na noite de 24 de dezembro, a família junta-se para jantar: é a Consoada. O prato mais típico é o bacalhau com batatas e couves. À sobremesa, há bolo-rei, sonhos e rabanadas.\nAlgumas famílias abrem as prendas quando voltam da Missa do Galo, já depois da meia-noite. Outras esperam pela manhã do dia 25.\nEm algumas aldeias, os vizinhos conversam à volta de uma grande fogueira, perto da igreja.\nAs festas continuam até ao dia 6 de janeiro, o Dia de Reis. Nessa altura, há grupos que cantam na rua canções tradicionais: as Janeiras.",
+          "questions": [
+            {
+              "id": "q5",
+              "prompt": "No texto, quando é que as famílias abrem as prendas?",
+              "format": "choice",
+              "options": [
+                "Umas depois da meia-noite, outras no dia 25 de manhã",
+                "Umas no dia 25 de manhã, outras no Dia de Reis",
+                "Todas no dia 25 de manhã, antes do almoço"
+              ],
+              "explanation": "Não é igual em todas as casas. Procura no texto «algumas famílias» e «outras»."
+            },
+            {
+              "id": "q6",
+              "prompt": "As festas não acabam no dia 25 de dezembro. Acabam no dia ____ de janeiro.",
+              "answer": "6 de janeiro",
+              "explanation": "As festas continuam até ao Dia de Reis. A data está no fim do texto.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "6",
+                "seis",
+                "dia 6",
+                "6 de janeiro",
+                "seis de janeiro",
+                "no dia 6 de janeiro",
+                "Acabam no dia 6 de janeiro",
+                "As festas acabam no dia 6 de janeiro"
+              ]
+            },
+            {
+              "id": "q7",
+              "prompt": "A Missa do Galo é ____ meia-noite.",
+              "answer": "à",
+              "explanation": "Para dizer as horas, usamos «a». A + a meia-noite = à meia-noite.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "à",
+                "é à",
+                "à meia-noite",
+                "é à meia-noite",
+                "A Missa do Galo é à meia-noite"
+              ]
+            },
+            {
+              "id": "q8",
+              "prompt": "As prendas estão ao lado ____ árvore.",
+              "answer": "da",
+              "explanation": "Dizemos «ao lado de». De + a árvore = da árvore.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "da",
+                "ao lado da",
+                "da árvore",
+                "ao lado da árvore",
+                "estão ao lado da árvore",
+                "As prendas estão ao lado da árvore"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "A lenda do bolo-rei",
+          "instruction": "O bolo-rei é um bolo redondo, com frutas cristalizadas. Por tradição, tem uma fava escondida na massa (a fava é parecida com um feijão grande). Lê as frases e põe a lenda na ordem certa.",
+          "example": "",
+          "questions": [
+            {
+              "id": "q9",
+              "prompt": "Ordena a história, do princípio ao fim.",
+              "format": "order",
+              "options": [
+                "Os três Reis Magos veem uma estrela nova no céu.",
+                "Seguem a estrela e chegam a Belém com três presentes.",
+                "Em Belém, os três querem ser o primeiro a oferecer o presente.",
+                "Um artesão ouve a conversa e tem uma ideia.",
+                "A mulher do artesão faz um bolo com uma fava na massa.",
+                "O rei que encontra a fava oferece o presente primeiro."
+              ],
+              "explanation": "Primeiro vem a estrela, depois a viagem, o problema e a ideia. No fim, a fava decide. Diz a tradição: quem encontra a fava compra o próximo bolo-rei."
+            }
+          ]
+        },
+        {
+          "title": "E tu?",
+          "instruction": "Completa as duas primeiras frases com o verbo no presente. Depois, escreve sobre ti.",
+          "example": "A Rita encontra-se com os amigos.\nA Rita não se encontra com os amigos. (com «não», o pronome vem antes do verbo)",
+          "questions": [
+            {
+              "id": "q10",
+              "prompt": "No dia 24, nós ____ (jantar) em família.",
+              "answer": "jantamos",
+              "explanation": "Com «nós», os verbos em «-ar» acabam em «-amos», sem acento no presente.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "jantamos",
+                "nós jantamos",
+                "jantamos em família",
+                "nós jantamos em família",
+                "No dia 24, nós jantamos em família",
+                "No dia 24 nós jantamos em família",
+                "No dia 24, jantamos em família",
+                "No dia 24 jantamos em família"
+              ]
+            },
+            {
+              "id": "q11",
+              "prompt": "Eu não ____ (encontrar-se) com os meus primos no Natal.",
+              "answer": "me encontro",
+              "explanation": "Com «eu», «se» passa a «me». E «não» puxa o pronome para antes do verbo.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "me encontro",
+                "não me encontro",
+                "Eu não me encontro",
+                "me encontro com os meus primos no Natal",
+                "não me encontro com os meus primos no Natal",
+                "Eu não me encontro com os meus primos",
+                "Eu não me encontro com os meus primos no Natal"
+              ]
+            },
+            {
+              "id": "q12",
+              "prompt": "Escreve 4 ou 5 frases sobre o teu Natal ou sobre outra festa. Quando é? Com quem estás? O que comes? Podes usar «No dia…», «Na minha família…», «Janto com…» e «Gosto de…». Desafio A2: compara com Portugal e usa «mas».",
+              "answer": "No dia 24, janto com os meus pais e a minha irmã. Comemos peru com batatas. Depois do jantar, abrimos as prendas e jogamos às cartas. Gosto muito da sobremesa. Em Portugal, muitas famílias comem bacalhau, mas na minha família ninguém come peixe.",
+              "explanation": "Há muitas respostas possíveis. Frases curtas chegam: quando é, com quem estás, o que comes e de que gostas.",
+              "marking": "written"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "Tradições de Natal",
+    "levels": [
+      "B1",
+      "B2"
+    ],
+    "minutes": 20,
+    "notes": "Natal em Portugal: expressões idiomáticas, imperativo e conjuntivo, uma leitura curta, pretérito perfeito e imperfeito.",
+    "sheet": {
+      "title": "Tradições de Natal",
+      "objective": "Falar das tradições portuguesas de Natal e contar uma festa que nunca vais esquecer, com o pretérito perfeito e o imperfeito.",
+      "reminder": "Antes da próxima aula, responde em voz alta: que tradição portuguesa te surpreendeu mais, e porquê?",
+      "sections": [
+        {
+          "title": "Expressões à mesa e no céu",
+          "instruction": "Completa as duas primeiras frases com uma destas expressões, na forma certa. Na última, escolhe a resposta certa.",
+          "example": "Dar em águas de bacalhau: não dar em nada, ficar sem efeito.\nSair a fava a alguém: ter azar, ficar com a pior parte.\nCantar de galo: armar-se em chefe, querer mandar.\nCair do céu: chegar mesmo no momento certo.\n\nEu precisava mesmo de trabalho: este convite caiu do céu.",
+          "questions": [
+            {
+              "id": "q1",
+              "prompt": "O projeto parecia ótimo, mas acabou por ____.",
+              "answer": "dar em águas de bacalhau",
+              "explanation": "O projeto não deu em nada. Depois de «acabou por», o verbo fica no infinitivo.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "dar em águas de bacalhau",
+                "acabou por dar em águas de bacalhau",
+                "mas acabou por dar em águas de bacalhau",
+                "O projeto parecia ótimo, mas acabou por dar em águas de bacalhau",
+                "O projeto parecia ótimo mas acabou por dar em águas de bacalhau",
+                "ficar em águas de bacalhau",
+                "acabou por ficar em águas de bacalhau"
+              ]
+            },
+            {
+              "id": "q2",
+              "prompt": "Tirámos à sorte quem lavava a loiça e ____ a mim.",
+              "answer": "saiu-me a fava",
+              "explanation": "Foi azar: ficaste com a pior parte. O verbo «sair» vai para o passado e, com «a mim», precisa também de «me».",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "saiu-me a fava",
+                "saiu-me a fava a mim",
+                "e saiu-me a fava",
+                "e saiu-me a fava a mim",
+                "a fava saiu-me",
+                "a fava saiu-me a mim",
+                "calhou-me a fava",
+                "Tirámos à sorte quem lavava a loiça e saiu-me a fava a mim"
+              ]
+            },
+            {
+              "id": "q3",
+              "prompt": "Quem é que está a cantar de galo?",
+              "format": "choice",
+              "options": [
+                "O Rui chegou ontem à empresa e já dá ordens a toda a gente.",
+                "A Marta acordou às cinco e foi correr antes do trabalho.",
+                "O Tiago cantou na festa da empresa e toda a gente aplaudiu."
+              ],
+              "explanation": "Quem canta de galo quer mandar, como o galo na capoeira. Não tem nada a ver com música nem com acordar cedo."
+            }
+          ]
+        },
+        {
+          "title": "O que dizem eles?",
+          "instruction": "Completa com o verbo no imperativo ou no presente do conjuntivo.",
+          "example": "Imperativo: abre (tu), abram (vocês), não abras (tu), não abram (vocês).\nConjuntivo depois de «espero que», «é preciso que», «oxalá» e «talvez»: Espero que gostem das prendas.",
+          "questions": [
+            {
+              "id": "q4",
+              "prompt": "O Pai Natal diz às crianças: «____ (deixar, vocês) o sapatinho na chaminé e vão dormir.»",
+              "answer": "Deixem",
+              "explanation": "É um pedido a várias pessoas: imperativo com «vocês». Nos verbos em «-ar», acaba em «-em».",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "Deixem",
+                "Deixem o sapatinho",
+                "Deixem o sapatinho na chaminé",
+                "Deixem o sapatinho na chaminé e vão dormir"
+              ]
+            },
+            {
+              "id": "q5",
+              "prompt": "A rena diz ao Pai Natal: «Não comas mais rabanadas. É preciso que ____ (caber, tu) na chaminé.»",
+              "answer": "caibas",
+              "explanation": "Depois de «é preciso que», usamos o conjuntivo. Forma-se a partir de «eu caibo».",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "caibas",
+                "tu caibas",
+                "que caibas",
+                "que tu caibas",
+                "caibas na chaminé",
+                "É preciso que caibas na chaminé",
+                "É preciso que tu caibas na chaminé"
+              ]
+            },
+            {
+              "id": "q6",
+              "prompt": "O boneco de neve diz às crianças: «Talvez eu dure até aos Reis, mas não me ____ (pôr, vocês) ao pé da lareira.»",
+              "answer": "ponham",
+              "explanation": "Com «não», o imperativo é igual ao conjuntivo, que se forma a partir de «eu ponho».",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "ponham",
+                "me ponham",
+                "não me ponham",
+                "mas não me ponham",
+                "ponham ao pé da lareira",
+                "não me ponham ao pé da lareira",
+                "mas não me ponham ao pé da lareira",
+                "Talvez eu dure até aos Reis, mas não me ponham ao pé da lareira"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Tradições portuguesas de Natal",
+          "instruction": "Lê o texto. Depois, escolhe a resposta certa e completa a frase nova.",
+          "example": "Na noite de 24 de dezembro, a família junta-se para a Consoada. À mesa, o bacalhau cozido com batatas e couves continua a ser o rei, mas há novidades: em algumas casas, já se come peru, que antes ficava para o almoço do dia 25. Depois vêm os doces: bolo-rei, rabanadas, sonhos e filhoses.\nEmbora hoje quase todas as crianças esperem pelo Pai Natal, muitos avós ainda se lembram de outros tempos. Quem trazia as prendas era o Menino Jesus, e o sapatinho ficava na chaminé.\nEm algumas aldeias do interior, acende-se um grande madeiro perto da igreja, e os vizinhos conversam à volta do lume até tarde. As festas só acabam no Dia de Reis, a 6 de janeiro, quando ainda se cantam as Janeiras de porta em porta.",
+          "questions": [
+            {
+              "id": "q7",
+              "prompt": "Segundo o texto, o que está a mudar na Consoada?",
+              "format": "choice",
+              "options": [
+                "Além do bacalhau, já se come peru em algumas casas.",
+                "O peru tirou o lugar ao bacalhau na maior parte das casas.",
+                "As crianças deixaram de esperar pelo Pai Natal."
+              ],
+              "explanation": "O bacalhau continua a ser o rei da mesa. A novidade é o peru, mas só em algumas casas."
+            },
+            {
+              "id": "q8",
+              "prompt": "Muitas famílias comem bacalhau, mas algumas preferem peru. → Embora muitas famílias ____ (comer) bacalhau, algumas preferem peru.",
+              "answer": "comam",
+              "explanation": "«Embora» pede sempre o conjuntivo. Repara no texto: «Embora hoje quase todas as crianças esperem…».",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "comam",
+                "Embora muitas famílias comam",
+                "comam bacalhau",
+                "muitas famílias comam bacalhau",
+                "Embora muitas famílias comam bacalhau",
+                "Embora muitas famílias comam bacalhau, algumas preferem peru",
+                "Embora muitas famílias comam bacalhau algumas preferem peru"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "A lenda do bolo-rei",
+          "instruction": "Nas três primeiras, conta a lenda com o verbo no pretérito perfeito ou no imperfeito. Depois, conta uma história tua.",
+          "example": "O artesão ouviu e falou. (perfeito: ações concluídas, uma a seguir à outra)\nEra noite e eles caminhavam. (imperfeito: cenário, descrição, ações em curso)",
+          "questions": [
+            {
+              "id": "q9",
+              "prompt": "Uma noite, enquanto ____ (observar) o céu, os três Reis Magos viram uma estrela nova e seguiram-na até Belém.",
+              "answer": "observavam",
+              "explanation": "«Enquanto» mostra uma ação em curso: pretérito imperfeito. Também podes dizer «estavam a observar».",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "observavam",
+                "estavam a observar",
+                "enquanto observavam",
+                "observavam o céu",
+                "enquanto observavam o céu",
+                "estavam a observar o céu",
+                "enquanto estavam a observar o céu",
+                "Uma noite, enquanto observavam o céu, os três Reis Magos viram uma estrela nova e seguiram-na até Belém"
+              ]
+            },
+            {
+              "id": "q10",
+              "prompt": "Os reis levavam ouro, incenso e mirra, e cada um queria ser o primeiro a oferecer o seu presente. Um artesão ouviu a discussão e ____ (propor) uma solução.",
+              "answer": "propôs",
+              "explanation": "São duas ações concluídas, uma a seguir à outra: pretérito perfeito. «Propor» conjuga-se como «pôr»: ele pôs.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "propôs",
+                "e propôs",
+                "propôs uma solução",
+                "e propôs uma solução",
+                "ouviu a discussão e propôs uma solução",
+                "Um artesão ouviu a discussão e propôs uma solução"
+              ]
+            },
+            {
+              "id": "q11",
+              "prompt": "A mulher do artesão fez um bolo e escondeu uma fava na massa. O rei a quem ____ (sair) a fava foi o primeiro a oferecer o presente.",
+              "answer": "saiu",
+              "explanation": "Aconteceu uma vez, num momento preciso: pretérito perfeito. Na lenda, a fava dá sorte. Hoje, diz a tradição que quem a encontra compra o próximo bolo-rei.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "saiu",
+                "a quem saiu",
+                "saiu a fava",
+                "a quem saiu a fava",
+                "O rei a quem saiu a fava",
+                "O rei a quem saiu a fava foi o primeiro",
+                "O rei a quem saiu a fava foi o primeiro a oferecer o presente"
+              ]
+            },
+            {
+              "id": "q12",
+              "prompt": "Agora escreves tu: conta um Natal, ou outra festa, que nunca vais esquecer. Onde estavas? Com quem? O que aconteceu? Escreve entre seis e oito frases e usa os dois tempos do passado.",
+              "answer": "Há cinco anos, passei o Natal em casa da minha avó, numa aldeia pequena. Chovia muito e estava frio. A meio do jantar, faltou a luz. Acendemos velas e acabámos de jantar quase às escuras. Como não havia televisão, o meu avô contou histórias de quando era pequeno. Rimo-nos até às duas da manhã. Já ninguém se lembra das prendas desse ano, mas todos nos lembramos dessa noite.",
+              "explanation": "Usa o imperfeito para o cenário (onde, com quem, que tempo fazia) e o perfeito para o que aconteceu.",
+              "marking": "written"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "O quê? A quem?",
+    "levels": [
+      "A1",
+      "A2"
+    ],
+    "minutes": 15,
+    "notes": "Pronomes: «o», «a», «os» e «as», «lhe» e «lhes», e o lugar do pronome com «não», «nunca» e «já».",
+    "sheet": {
+      "title": "O quê? A quem?",
+      "objective": "Usar «o», «a», «lhe» e os outros pronomes para não repetir os nomes, no lugar certo da frase.",
+      "reminder": "Amanhã, pensa num amigo e acaba estas frases em voz alta: «Conheço-o há…», «Telefono-lhe…» e «Nunca lhe…».",
+      "sections": [
+        {
+          "title": "Falta alguma coisa",
+          "instruction": "Nas duas primeiras, completa a pergunta com «o quê», «quem» ou «a quem». Na última, escolhe o que falta na frase.",
+          "example": "A Ana dá um livro ao Pedro.\nDá o quê? Um livro.\nDá a quem? Ao Pedro.\n\nEla procura a amiga.\nProcura quem? A amiga.",
+          "questions": [
+            {
+              "id": "q1",
+              "prompt": "Eu telefono à minha mãe. → Telefono ____?",
+              "answer": "a quem",
+              "explanation": "Dizemos «telefonar a alguém», por isso a pergunta também leva «a».",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "a quem",
+                "Telefono a quem",
+                "Eu telefono a quem"
+              ]
+            },
+            {
+              "id": "q2",
+              "prompt": "O Pedro ajuda o Rui. → Ajuda ____?",
+              "answer": "quem",
+              "explanation": "O Rui é uma pessoa, e dizemos «ajudar alguém», sem «a».",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "quem",
+                "Ajuda quem",
+                "O Pedro ajuda quem"
+              ]
+            },
+            {
+              "id": "q3",
+              "prompt": "Nós damos uma prenda ____ no Natal.",
+              "format": "choice",
+              "options": [
+                "à avó",
+                "a avó",
+                "na avó"
+              ],
+              "explanation": "Damos uma prenda a quem? A + a avó = à avó."
+            }
+          ]
+        },
+        {
+          "title": "O quê ou a quem?",
+          "instruction": "Escreve o pronome que falta. Antes de escrever, pergunta: «o quê?», «quem?» ou «a quem?».",
+          "example": "O quê? Quem? → me, te, o, a, nos, vos, os, as\nVejo o Pedro. → Vejo-o.\n\nA quem? → me, te, lhe, nos, vos, lhes\nTelefono ao Pedro. → Telefono-lhe.\n\n«Lhe» é igual para ele e para ela.",
+          "questions": [
+            {
+              "id": "q4",
+              "prompt": "Nós conhecemos a Ana e a Ana conhece-____.",
+              "answer": "A Ana conhece-nos.",
+              "explanation": "A Ana conhece quem? «Nós» passa a «nos», sem acento.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "nos",
+                "-nos",
+                "conhece-nos",
+                "A Ana conhece-nos",
+                "e a Ana conhece-nos",
+                "Nós conhecemos a Ana e a Ana conhece-nos"
+              ]
+            },
+            {
+              "id": "q5",
+              "prompt": "Leste as revistas? Sim, li-____ ontem.",
+              "answer": "Sim, li-as ontem.",
+              "explanation": "Li o quê? As revistas: feminino plural.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "as",
+                "-as",
+                "li-as",
+                "li-as ontem",
+                "Sim, li-as",
+                "Sim, li-as ontem"
+              ]
+            },
+            {
+              "id": "q6",
+              "prompt": "A Graça e o Sérgio precisam do carro. Vou emprestar-____ o carro.",
+              "answer": "Vou emprestar-lhes o carro.",
+              "explanation": "Emprestar a quem? À Graça e ao Sérgio. São duas pessoas, por isso o pronome é plural.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "lhes",
+                "-lhes",
+                "emprestar-lhes",
+                "Vou emprestar-lhes",
+                "emprestar-lhes o carro",
+                "Vou emprestar-lhes o carro"
+              ]
+            },
+            {
+              "id": "q7",
+              "prompt": "Ajudo a Olga. → Ajudo-____.",
+              "answer": "Ajudo-a.",
+              "explanation": "Ajudo quem? A Olga. Com «quem?», usamos «o», «a», «os» ou «as».",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "a",
+                "-a",
+                "Ajudo-a",
+                "Eu ajudo-a"
+              ]
+            },
+            {
+              "id": "q8",
+              "prompt": "Escrevi à Olga. → Escrevi-____.",
+              "answer": "Escrevi-lhe.",
+              "explanation": "Escrevi a quem? À Olga. Com «a quem?», usamos «lhe», para ele e para ela.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "lhe",
+                "-lhe",
+                "Escrevi-lhe",
+                "Eu escrevi-lhe"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Muda a frase",
+          "instruction": "Escreve a frase outra vez, com a palavra entre parênteses. Na última, ordena as palavras.",
+          "example": "Convidei-a. (não) → Não a convidei.\nCom «não», «nunca», «já» e «também», o pronome vem antes do verbo.\n\nSabias que…? Em Portugal, dizemos «Eu ligo-te». No Brasil, dizem «Eu te ligo».",
+          "questions": [
+            {
+              "id": "q9",
+              "prompt": "Li-as. (já)",
+              "answer": "Já as li.",
+              "explanation": "«Já» puxa o pronome para antes do verbo.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "Já as li",
+                "Eu já as li"
+              ]
+            },
+            {
+              "id": "q10",
+              "prompt": "Ele escreveu-nos. (não)",
+              "answer": "Ele não nos escreveu.",
+              "explanation": "«Não» puxa o pronome para antes do verbo: «não nos…».",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "Ele não nos escreveu",
+                "Não nos escreveu"
+              ]
+            },
+            {
+              "id": "q11",
+              "prompt": "Telefono-lhe à noite. (nunca) Agora, ordena as palavras.",
+              "format": "order",
+              "options": [
+                "Nunca",
+                "lhe",
+                "telefono",
+                "à noite."
+              ],
+              "explanation": "«Nunca» puxa «lhe» para antes do verbo. O resto da frase fica igual."
+            }
+          ]
+        },
+        {
+          "title": "E tu?",
+          "instruction": "Escreve 4 ou 5 frases. Depois, lê o teu texto em voz alta.",
+          "example": "",
+          "questions": [
+            {
+              "id": "q12",
+              "prompt": "Pensa numa pessoa especial: vais oferecer-lhe uma prenda. Quem é? O que lhe ofereces? Porquê? Podes usar «Conheço-o há…» ou «Conheço-a há…», «Telefono-lhe…» e «Vou oferecer-lhe…». Desafio A2: usa também «não o», «não a» ou «não lhe».",
+              "answer": "É a minha amiga Sofia. Conheço-a há dez anos. Telefono-lhe todas as semanas, mas não a vejo muitas vezes. Vou oferecer-lhe um livro de receitas, porque ela adora cozinhar.",
+              "explanation": "Com «conhecer» e «ver», usa «o» ou «a». Com «telefonar» e «oferecer», usa «lhe».",
+              "marking": "written"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "O quê? A quem?",
+    "levels": [
+      "B1",
+      "B2"
+    ],
+    "minutes": 20,
+    "notes": "Pronomes: «-lo» e «-no», antes ou depois do verbo, e formas contraídas como «mo», «to» e «lho».",
+    "sheet": {
+      "title": "O quê? A quem?",
+      "objective": "Usar os pronomes como se usam em Portugal: na forma certa, no lugar certo e dois de cada vez.",
+      "reminder": "Amanhã, inventa três frases em voz alta: uma com «dá-mo», uma com «dou-to» e uma com «disse-lho».",
+      "sections": [
+        {
+          "title": "Muda a forma",
+          "instruction": "Completa com o verbo e o pronome. Atenção aos acentos. Na última, escolhe a frase certa.",
+          "example": "fazer a cama → fazê-la\nbebes o sumo → bebe-lo\nfaz os trabalhos → fá-los\nO -r, o -s e o -z caem, e o pronome passa a -lo, -la, -los, -las. Quando cai o -r ou o -z, o verbo leva acento: á, ê, ô (mas não no i).\n\napagaram o fogo → apagaram-no\npõe a mesa → põe-na\nDepois de -m, -ão e -õe, o pronome passa a -no, -na, -nos, -nas.\n\nExceção: ele quer o livro → quere-o",
+          "questions": [
+            {
+              "id": "q1",
+              "prompt": "Fomos buscar os nossos amigos à estação. → Fomos ____ à estação.",
+              "answer": "Fomos buscá-los à estação.",
+              "explanation": "«Buscar» perde o -r, o «a» ganha acento e «os» passa a «los».",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "buscá-los",
+                "Fomos buscá-los",
+                "buscá-los à estação",
+                "Fomos buscá-los à estação",
+                "Nós fomos buscá-los à estação",
+                "Fomo-los buscar à estação"
+              ]
+            },
+            {
+              "id": "q2",
+              "prompt": "Ele fez o jantar sozinho. → Ele ____ sozinho.",
+              "answer": "Ele fê-lo sozinho.",
+              "explanation": "«Fez» perde o -z, o «e» leva acento circunflexo e «o» passa a «lo».",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "fê-lo",
+                "Ele fê-lo",
+                "fê-lo sozinho",
+                "Ele fê-lo sozinho"
+              ]
+            },
+            {
+              "id": "q3",
+              "prompt": "Puseram os casacos e saíram. → ____ e saíram.",
+              "answer": "Puseram-nos e saíram.",
+              "explanation": "Depois de -m, «os» passa a «nos». Aqui, «nos» são os casacos.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "Puseram-nos",
+                "Puseram-nos e saíram",
+                "Eles puseram-nos",
+                "Eles puseram-nos e saíram",
+                "Elas puseram-nos e saíram"
+              ]
+            },
+            {
+              "id": "q4",
+              "prompt": "Como fica «Tens visto a Joana?» com o pronome?",
+              "format": "choice",
+              "options": [
+                "Tem-la visto?",
+                "Tens-a visto?",
+                "Tens-la visto?"
+              ],
+              "explanation": "«Tens» perde o -s e o «n» passa a «m». É uma exceção, como «quere-o»."
+            }
+          ]
+        },
+        {
+          "title": "Antes ou depois?",
+          "instruction": "Escreve a frase outra vez, com o pronome no lugar certo. Na última, ordena as palavras.",
+          "example": "Eu não deito tarde. (me) → Eu não me deito tarde.\n\nNormalmente, o pronome vem depois do verbo: Eu convidei-te.\nEstas palavras puxam-no para antes:\nnão, nunca, já, ainda, também, só, talvez\nquem, como, onde, quando, que, se, porque\nalguém, ninguém, tudo, todos",
+          "questions": [
+            {
+              "id": "q5",
+              "prompt": "Nós vestimos depressa. (nos)",
+              "answer": "Nós vestimo-nos depressa.",
+              "explanation": "Nada puxa o pronome, por isso ele fica depois do verbo. Antes de «nos», «vestimos» perde o -s.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "Nós vestimo-nos depressa",
+                "Vestimo-nos depressa",
+                "Nós vestimo-nos",
+                "Vestimo-nos"
+              ]
+            },
+            {
+              "id": "q6",
+              "prompt": "Talvez encontre no café. (o)",
+              "answer": "Talvez o encontre no café.",
+              "explanation": "«Talvez» puxa o pronome para antes do verbo.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "Talvez o encontre no café",
+                "Talvez eu o encontre no café",
+                "Talvez ele o encontre no café",
+                "Talvez ela o encontre no café",
+                "Talvez o encontre"
+              ]
+            },
+            {
+              "id": "q7",
+              "prompt": "Aquela é a rapariga que convidou. (nos) Agora, ordena as palavras.",
+              "format": "order",
+              "options": [
+                "Aquela é",
+                "a rapariga",
+                "que",
+                "nos",
+                "convidou"
+              ],
+              "explanation": "«Que» puxa o pronome para antes do verbo."
+            }
+          ]
+        },
+        {
+          "title": "Do longo ao curto",
+          "instruction": "Completa com uma forma contraída: dois pronomes numa só palavra.",
+          "example": "Primeiro a quem, depois o quê:\nme + o, a, os, as = mo, ma, mos, mas\nte + o, a, os, as = to, ta, tos, tas\nlhe ou lhes + o, a, os, as = lho, lha, lhos, lhas\n\nO Pedro emprestou as revistas à Olga. → O Pedro emprestou-lhas.",
+          "questions": [
+            {
+              "id": "q8",
+              "prompt": "Esses lápis são meus. Dá-____.",
+              "answer": "Dá-mos.",
+              "explanation": "Dá a quem? A mim: «me». O quê? Os lápis: «os». Agora, junta os dois.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "mos",
+                "-mos",
+                "Dá-mos",
+                "Esses lápis são meus. Dá-mos"
+              ]
+            },
+            {
+              "id": "q9",
+              "prompt": "Mostrámos o apartamento à Isabel. → Mostrámos-____.",
+              "answer": "Mostrámos-lho.",
+              "explanation": "A quem? À Isabel: «lhe». O quê? O apartamento: «o». Junta os dois. O -s do verbo não cai.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "lho",
+                "-lho",
+                "Mostrámos-lho",
+                "Nós mostrámos-lho"
+              ]
+            },
+            {
+              "id": "q10",
+              "prompt": "Já pagaste a renda ao senhorio? → Já ____ pagaste?",
+              "answer": "Já lha pagaste?",
+              "explanation": "A quem? Ao senhorio: «lhe». O quê? A renda: «a». E «já» puxa os dois pronomes para antes do verbo.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "lha",
+                "Já lha pagaste",
+                "lha pagaste",
+                "Tu já lha pagaste"
+              ]
+            },
+            {
+              "id": "q11",
+              "prompt": "O Rui e a Olga preparam uma festa surpresa. Ele pergunta: «Os meus primos já receberam os convites?» Ela responde: «Claro. Mandei-____ hoje de manhã.»",
+              "answer": "Mandei-lhos hoje de manhã.",
+              "explanation": "A quem? Aos primos: «lhes». O quê? Os convites: «os». Com «lhe» e com «lhes», a forma contraída é a mesma.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "lhos",
+                "-lhos",
+                "Mandei-lhos",
+                "Mandei-lhos hoje de manhã",
+                "Claro. Mandei-lhos hoje de manhã"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Já to disse mil vezes!",
+          "instruction": "Escreve entre seis e oito frases. A história pode ser verdadeira ou inventada.",
+          "example": "",
+          "questions": [
+            {
+              "id": "q12",
+              "prompt": "Emprestaste uma coisa a alguém e essa pessoa nunca ta devolveu. Conta a história. Usa pelo menos quatro pronomes e uma forma contraída. Podes usar também «no entanto», «por isso», «visto que» e «afinal».",
+              "answer": "No verão passado, o meu vizinho pediu-me a bicicleta emprestada. Emprestei-lha logo, porque o conheço há muitos anos. Passaram duas semanas e ele não ma devolveu. Telefonei-lhe, e ele prometeu que ma trazia no domingo. No entanto, nunca mais apareceu. Afinal, tinha-a emprestado ao irmão, que a deixou na praia. Agora, já não lhe empresto nada.",
+              "explanation": "Não há uma resposta certa. Confirma a forma do pronome, o lugar e a ordem: primeiro a quem, depois o quê.",
+              "marking": "written"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "Os Meus Amigos",
+    "levels": [
+      "A1",
+      "A2"
+    ],
+    "minutes": 15,
+    "notes": "Os Meus Amigos, de Taro Gomi: plurais, «aprendi a» com o infinitivo, presente e verbos reflexos.",
+    "sheet": {
+      "title": "Os Meus Amigos",
+      "objective": "Falar dos animais, usar os verbos no presente e contar com quem aprendeste coisas importantes.",
+      "reminder": "Amanhã, diz em voz alta três frases com «aprendi a», sem olhar para a ficha.",
+      "sections": [
+        {
+          "title": "Os animais do livro",
+          "instruction": "Nas duas primeiras perguntas, escreve o plural com o artigo (os ou as). Nas outras duas, há um intruso: um animal diferente dos outros três.",
+          "example": "cão → os cães\nAtenção: -r → -res e -al → -ais",
+          "questions": [
+            {
+              "id": "q1",
+              "prompt": "flor → ____",
+              "answer": "as flores",
+              "explanation": "«Flor» é uma palavra feminina e termina em -r. Com o artigo: a flor, as flores.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "as flores",
+                "a flor, as flores"
+              ]
+            },
+            {
+              "id": "q2",
+              "prompt": "animal → ____",
+              "answer": "os animais",
+              "explanation": "As palavras em -al fazem o plural em -ais. Com o artigo: o animal, os animais.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "os animais",
+                "o animal, os animais"
+              ]
+            },
+            {
+              "id": "q3",
+              "prompt": "macaco · gorila · galo · cavalo\nQual é o intruso, e porquê?",
+              "format": "choice",
+              "options": [
+                "O galo, porque tem penas.",
+                "O cavalo, porque tem asas.",
+                "O macaco, porque é uma ave.",
+                "O gorila, porque tem seis patas."
+              ],
+              "explanation": "O galo é uma ave e tem penas. O macaco, o gorila e o cavalo não têm."
+            },
+            {
+              "id": "q4",
+              "prompt": "borboleta · coruja · crocodilo · pássaro\nO crocodilo é o intruso porque não tem ____.",
+              "answer": "asas",
+              "explanation": "Os outros três têm asas e voam. Não pode ser «penas», porque a borboleta também não tem.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "asas",
+                "não tem asas",
+                "porque não tem asas",
+                "O crocodilo não tem asas",
+                "O crocodilo é o intruso porque não tem asas"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Com quem aprendi?",
+          "instruction": "Lê o exemplo e responde. Depois de «aprendi», usa «a» e o verbo no infinitivo.",
+          "example": "Com a minha avó aprendi a cozinhar.\ncom + pessoa ou animal + aprendi a + infinitivo",
+          "questions": [
+            {
+              "id": "q5",
+              "prompt": "No exemplo, quem ensina e quem aprende?",
+              "format": "choice",
+              "options": [
+                "A avó ensina e eu aprendo.",
+                "Eu ensino e a avó aprende.",
+                "Eu e a avó aprendemos."
+              ],
+              "explanation": "«Aprendi» mostra que quem aprende sou eu. «Com a minha avó» mostra quem ensina."
+            },
+            {
+              "id": "q6",
+              "prompt": "Com o meu avô aprendi ____ (fazer) pão.",
+              "answer": "a fazer",
+              "explanation": "Depois de «aprendi», o infinitivo leva sempre «a»: aprendi a fazer.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "a fazer",
+                "aprendi a fazer",
+                "a fazer pão",
+                "aprendi a fazer pão",
+                "Com o meu avô aprendi a fazer pão",
+                "Com o meu avô, aprendi a fazer pão"
+              ]
+            },
+            {
+              "id": "q7",
+              "prompt": "O papagaio repete tudo. Com um papagaio aprendi ____ tudo.",
+              "answer": "a repetir",
+              "explanation": "O infinitivo de «repete» é «repetir». Com o «a» antes, fica: aprendi a repetir.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "a repetir",
+                "aprendi a repetir",
+                "a repetir tudo",
+                "aprendi a repetir tudo",
+                "Com um papagaio aprendi a repetir tudo",
+                "Com um papagaio, aprendi a repetir tudo"
+              ]
+            },
+            {
+              "id": "q8",
+              "prompt": "Faz uma frase com todas estas palavras: nadar · aprendi · o meu pai · com · a",
+              "answer": "Com o meu pai aprendi a nadar.",
+              "explanation": "O «a» fica antes do infinitivo (aprendi a nadar) e «com» fica antes da pessoa (com o meu pai).",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "Com o meu pai aprendi a nadar",
+                "Com o meu pai, aprendi a nadar",
+                "Aprendi a nadar com o meu pai",
+                "Eu aprendi a nadar com o meu pai",
+                "Com o meu pai eu aprendi a nadar",
+                "Com o meu pai, eu aprendi a nadar",
+                "Aprendi com o meu pai a nadar",
+                "Eu aprendi com o meu pai a nadar"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "O presente",
+          "instruction": "Completa com o verbo no presente. Atenção ao lugar do pronome.",
+          "example": "eu escondo-me, tu escondes-te, eles escondem-se\nCom «não», o pronome vem antes: eu não me escondo.",
+          "questions": [
+            {
+              "id": "q9",
+              "prompt": "Os cavalos ____ (correr) muito.",
+              "answer": "correm",
+              "explanation": "Os cavalos são «eles». Nos verbos em -er, a forma de «eles» termina em -em: correm.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "correm",
+                "os cavalos correm",
+                "correm muito",
+                "Os cavalos correm muito",
+                "Eles correm muito",
+                "estão a correr",
+                "estão a correr muito",
+                "Os cavalos estão a correr muito"
+              ]
+            },
+            {
+              "id": "q10",
+              "prompt": "O coelho ____ (esconder-se) no milho.",
+              "answer": "esconde-se",
+              "explanation": "O coelho é «ele», por isso o pronome é «se». Vem depois do verbo: esconde-se.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "esconde-se",
+                "o coelho esconde-se",
+                "esconde-se no milho",
+                "O coelho esconde-se no milho",
+                "Ele esconde-se no milho",
+                "está a esconder-se",
+                "está-se a esconder",
+                "O coelho está a esconder-se no milho"
+              ]
+            },
+            {
+              "id": "q11",
+              "prompt": "Nós não ____ (esconder-se) do gorila.",
+              "answer": "Nós não nos escondemos do gorila.",
+              "explanation": "Com «não», o pronome vem antes do verbo: não nos escondemos.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "nos escondemos",
+                "não nos escondemos",
+                "nós não nos escondemos",
+                "nos escondemos do gorila",
+                "não nos escondemos do gorila",
+                "Nós não nos escondemos do gorila",
+                "nos estamos a esconder",
+                "estamos a esconder-nos"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "E tu?",
+          "instruction": "Escreve 4 ou 5 frases. Podes começar assim: «Com a minha mãe aprendi a…», «Com um amigo aprendi a…».\nDesafio A2: e agora? «Agora aprendo a… com…»",
+          "example": "",
+          "questions": [
+            {
+              "id": "q12",
+              "prompt": "Com quem aprendeste coisas importantes?",
+              "answer": "Com a minha mãe aprendi a cozinhar. Com o meu avô aprendi a andar de bicicleta. Com uma amiga aprendi a ter paciência. Agora aprendo a falar português com a Inês.",
+              "explanation": "«Aprendi» é para o passado e «aprendo» é para agora. Depois, usa sempre «a» e o infinitivo.",
+              "marking": "written"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "Meio ou metade?",
+    "levels": [
+      "A1",
+      "A2"
+    ],
+    "minutes": 15,
+    "notes": "«Meio», «meia» e «metade»: quantidades, horas, outros sentidos de «meio» e erros comuns.",
+    "sheet": {
+      "title": "Meio ou metade?",
+      "objective": "Usar «meio», «meia» e «metade» para falar de quantidades, das horas e do teu dia.",
+      "reminder": "Amanhã, diz em voz alta os ingredientes de uma receita simples: meio litro de leite, metade de uma cebola…",
+      "sections": [
+        {
+          "title": "Meio, meia ou metade?",
+          "instruction": "Completa as frases com «meio», «meia» ou «metade».",
+          "example": "«Meio» cola-se ao nome e concorda com ele: meio litro, meia hora.\n«Metade» pede «de» e nunca muda: metade do bolo.",
+          "questions": [
+            {
+              "id": "q1",
+              "prompt": "Comi ____ da pizza.",
+              "answer": "metade",
+              "explanation": "Depois vem «da pizza». Com «de», usamos «metade».",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "metade",
+                "metade da pizza",
+                "Comi metade da pizza",
+                "Eu comi metade da pizza"
+              ]
+            },
+            {
+              "id": "q2",
+              "prompt": "Quero ____ quilo de cenouras, por favor.",
+              "answer": "meio",
+              "explanation": "«Meio» cola-se ao nome. «Quilo» é uma palavra masculina: meio quilo.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "meio",
+                "meio quilo",
+                "meio quilo de cenouras",
+                "Quero meio quilo de cenouras",
+                "Quero meio quilo de cenouras, por favor"
+              ]
+            },
+            {
+              "id": "q3",
+              "prompt": "Bebi ____ garrafa de água.",
+              "answer": "meia",
+              "explanation": "«Meia» cola-se ao nome. «Garrafa» é uma palavra feminina: meia garrafa.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "meia",
+                "meia garrafa",
+                "meia garrafa de água",
+                "Bebi meia garrafa de água",
+                "Eu bebi meia garrafa de água"
+              ]
+            },
+            {
+              "id": "q4",
+              "prompt": "Gasto ____ do meu salário na renda.",
+              "answer": "metade",
+              "explanation": "Depois vem «do meu salário». Com «de», usamos «metade».",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "metade",
+                "metade do meu salário",
+                "Gasto metade do meu salário",
+                "Gasto metade do meu salário na renda",
+                "Eu gasto metade do meu salário na renda"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Escreve por extenso",
+          "instruction": "Escreve tudo com palavras, sem números. Usa sempre «meio» ou «meia».",
+          "example": "3,5 kg de arroz → três quilos e meio de arroz\n2h30 → São duas e meia.",
+          "questions": [
+            {
+              "id": "q5",
+              "prompt": "Que horas são? (12h30)",
+              "answer": "É meio-dia e meia.",
+              "explanation": "Nas horas, é sempre «meia», de meia hora: meio-dia e meia. E «meio-dia» leva hífen.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "É meio-dia e meia",
+                "meio-dia e meia",
+                "São doze e meia",
+                "doze e meia",
+                "É meio-dia e trinta",
+                "meio-dia e trinta"
+              ]
+            },
+            {
+              "id": "q6",
+              "prompt": "2,5 litros de água",
+              "answer": "dois litros e meio de água",
+              "explanation": "«Meio» vem depois de «litros» e é masculino, como «litro»: dois litros e meio.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "dois litros e meio de água",
+                "dois litros e meio"
+              ]
+            },
+            {
+              "id": "q7",
+              "prompt": "1h30 de aula",
+              "answer": "uma hora e meia de aula",
+              "explanation": "«Hora» é uma palavra feminina, por isso «meia»: uma hora e meia.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "uma hora e meia de aula",
+                "uma hora e meia",
+                "hora e meia de aula",
+                "hora e meia"
+              ]
+            },
+            {
+              "id": "q8",
+              "prompt": "6 ovos",
+              "answer": "meia dúzia de ovos",
+              "explanation": "Doze ovos são uma dúzia. Seis ovos são meia dúzia.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "meia dúzia de ovos",
+                "meia dúzia"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Encontra o erro",
+          "instruction": "«Meio» também pode querer dizer «um pouco». Procura a frase com esse sentido. Depois, atenção aos erros.",
+          "example": "Estou meio cansado. = Estou um pouco cansado.\nCom este sentido, «meio» não muda: ela está meio cansada.",
+          "questions": [
+            {
+              "id": "q9",
+              "prompt": "Em que frase é que «meio» quer dizer «um pouco»?",
+              "format": "choice",
+              "options": [
+                "Este café está meio frio.",
+                "O gato está no meio da cama.",
+                "Comprei meio quilo de queijo.",
+                "A bicicleta é o meu meio de transporte."
+              ],
+              "explanation": "O café está um pouco frio. Nas outras frases, temos o centro da cama, metade de um quilo e uma forma de transporte."
+            },
+            {
+              "id": "q10",
+              "prompt": "Só uma destas frases está certa. Qual é?",
+              "format": "choice",
+              "options": [
+                "Metade da turma vai à festa.",
+                "Comprei metade quilo de fiambre.",
+                "São três e metade.",
+                "O comboio parte ao meio-dia e meio."
+              ],
+              "explanation": "Com «da turma», usamos «metade». Nas outras frases, o certo é: meio quilo, três e meia, meio-dia e meia."
+            },
+            {
+              "id": "q11",
+              "prompt": "Escreve esta frase sem o erro: A Ana está meia nervosa.",
+              "answer": "A Ana está meio nervosa.",
+              "explanation": "Aqui, «meio» quer dizer «um pouco» e não muda: a Ana está meio nervosa.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "A Ana está meio nervosa",
+                "Ana está meio nervosa",
+                "Ela está meio nervosa",
+                "está meio nervosa",
+                "meio nervosa",
+                "meio"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "E tu?",
+          "instruction": "Escreve 4 ou 5 frases sobre ti com «meio», «meia» e «metade». Podes começar assim: «Passo metade do dia a…», «Compro meio quilo de…», «Às vezes, estou meio…».",
+          "example": "",
+          "questions": [
+            {
+              "id": "q12",
+              "prompt": "Como é o teu dia?",
+              "answer": "Acordo às sete e meia. Passo metade do dia a trabalhar. Ao sábado, compro meio quilo de morangos no mercado. À noite, às vezes estou meio cansada, mas leio durante meia hora.",
+              "explanation": "Confirma: «meio» e «meia» vêm antes do nome, «metade» pede «de» e, nas horas, é sempre «e meia».",
+              "marking": "written"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
     "name": "O Principezinho",
-    "levels": ["A2", "B1"],
+    "levels": [
+      "A2",
+      "B1"
+    ],
     "minutes": 20,
     "notes": "O Principezinho, capítulos I e II: compreensão, vocabulário, pretérito perfeito e imperfeito, pronomes.",
     "sheet": {
@@ -43,7 +1266,11 @@
               "id": "q3",
               "prompt": "As jiboias do capítulo I engolem os outros animais. Aqui, o que quer dizer «engolir»?",
               "format": "choice",
-              "options": ["Comer sem mastigar", "Mastigar muito bem", "Comer muito devagar"],
+              "options": [
+                "Comer sem mastigar",
+                "Mastigar muito bem",
+                "Comer muito devagar"
+              ],
               "explanation": "A jiboia come o animal inteiro, por isso o elefante aparece inteiro dentro dela."
             },
             {
@@ -64,7 +1291,11 @@
               "id": "q5",
               "prompt": "No fim do capítulo II, de que desenho é que o rapazinho gosta?",
               "format": "choice",
-              "options": ["Uma caixa com a ovelha lá dentro", "Uma jiboia com um elefante lá dentro", "Uma ovelha já muito velha"],
+              "options": [
+                "Uma caixa com a ovelha lá dentro",
+                "Uma jiboia com um elefante lá dentro",
+                "Uma ovelha já muito velha"
+              ],
               "explanation": "Só se vê a caixa. O rapazinho imagina a ovelha lá dentro."
             }
           ]
@@ -80,7 +1311,13 @@
               "answer": "disseram",
               "explanation": "Aconteceu uma vez, num momento preciso: pretérito perfeito.",
               "marking": "exact",
-              "acceptedAnswers": ["disseram", "disseram que era um chapéu", "Os adultos disseram que era um chapéu", "Quando olharam para o desenho, os adultos disseram que era um chapéu", "Quando olharam para o desenho os adultos disseram que era um chapéu"]
+              "acceptedAnswers": [
+                "disseram",
+                "disseram que era um chapéu",
+                "Os adultos disseram que era um chapéu",
+                "Quando olharam para o desenho, os adultos disseram que era um chapéu",
+                "Quando olharam para o desenho os adultos disseram que era um chapéu"
+              ]
             },
             {
               "id": "q7",
@@ -88,7 +1325,12 @@
               "answer": "tinha",
               "explanation": "Descreve a situação, tal como «estava»: pretérito imperfeito.",
               "marking": "exact",
-              "acceptedAnswers": ["tinha", "só tinha", "só tinha água para oito dias", "O narrador estava sozinho no deserto e só tinha água para oito dias"]
+              "acceptedAnswers": [
+                "tinha",
+                "só tinha",
+                "só tinha água para oito dias",
+                "O narrador estava sozinho no deserto e só tinha água para oito dias"
+              ]
             },
             {
               "id": "q8",
@@ -96,7 +1338,14 @@
               "answer": "dormia",
               "explanation": "O imperfeito mostra o que estava a acontecer quando o narrador ouviu a voz. Também podes dizer «estava a dormir».",
               "marking": "exact",
-              "acceptedAnswers": ["dormia", "estava a dormir", "dormia na areia", "estava a dormir na areia", "O narrador dormia na areia quando ouviu uma voz", "O narrador estava a dormir na areia quando ouviu uma voz"]
+              "acceptedAnswers": [
+                "dormia",
+                "estava a dormir",
+                "dormia na areia",
+                "estava a dormir na areia",
+                "O narrador dormia na areia quando ouviu uma voz",
+                "O narrador estava a dormir na areia quando ouviu uma voz"
+              ]
             },
             {
               "id": "q9",
@@ -104,7 +1353,14 @@
               "answer": "O narrador mostrou-o aos adultos.",
               "explanation": "Mostrou o quê? O desenho, por isso «o».",
               "marking": "exact",
-              "acceptedAnswers": ["o", "-o", "mostrou-o", "Mostrou-o aos adultos", "Ele mostrou-o aos adultos", "O narrador mostrou-o aos adultos"]
+              "acceptedAnswers": [
+                "o",
+                "-o",
+                "mostrou-o",
+                "Mostrou-o aos adultos",
+                "Ele mostrou-o aos adultos",
+                "O narrador mostrou-o aos adultos"
+              ]
             },
             {
               "id": "q10",
@@ -112,7 +1368,14 @@
               "answer": "O rapazinho pediu-lhe um desenho.",
               "explanation": "Pediu a quem? Ao narrador, por isso «lhe».",
               "marking": "exact",
-              "acceptedAnswers": ["lhe", "-lhe", "pediu-lhe", "Pediu-lhe um desenho", "Ele pediu-lhe um desenho", "O rapazinho pediu-lhe um desenho"]
+              "acceptedAnswers": [
+                "lhe",
+                "-lhe",
+                "pediu-lhe",
+                "Pediu-lhe um desenho",
+                "Ele pediu-lhe um desenho",
+                "O rapazinho pediu-lhe um desenho"
+              ]
             }
           ]
         },
@@ -126,6 +1389,2086 @@
               "prompt": "Conta uma situação em que alguém não percebeu o que querias dizer. Onde estavas? O que aconteceu?",
               "answer": "Estava num café e queria um copo de água. O empregado não percebeu e trouxe-me uma garrafa grande. Rimo-nos muito e agora já sei pedir.",
               "explanation": "Usa o imperfeito para descrever a situação e o perfeito para contar o que aconteceu.",
+              "marking": "written"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "Miau",
+    "part": "p. 1–4",
+    "levels": [
+      "A1",
+      "A2"
+    ],
+    "minutes": 15,
+    "notes": "Miau, páginas 1 a 4: o quarto, onde estão as coisas, adjetivos, presente e verbos reflexos.",
+    "sheet": {
+      "title": "Miau, páginas 1 a 4",
+      "objective": "Dizer onde estão as coisas num quarto, falar dos dois gatos e contar como é a tua manhã.",
+      "reminder": "Amanhã, conta a história em voz alta, sem olhar para a ficha. Desta vez, a menina és tu.",
+      "sections": [
+        {
+          "title": "O quarto",
+          "instruction": "Nas duas primeiras perguntas, adivinha o objeto: escolhe a palavra na lista e escreve-a com o artigo (o ou a). Nas outras duas, diz onde estão os gatos e o quadro.",
+          "example": "Abres isto de manhã para ver a rua. O que é? A janela.\nLista: almofada · cama · candeeiro · edredão · mesa de cabeceira · quadro\nem + o = no · em + a = na · de + o = do · de + a = da",
+          "questions": [
+            {
+              "id": "q1",
+              "prompt": "Dá luz ao quarto à noite. O que é?",
+              "answer": "o candeeiro",
+              "explanation": "O candeeiro dá luz. É uma palavra masculina, por isso o artigo é «o»: o candeeiro.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "o candeeiro",
+                "é o candeeiro",
+                "um candeeiro",
+                "é um candeeiro"
+              ]
+            },
+            {
+              "id": "q2",
+              "prompt": "Quando tens frio, puxas isto para cima. O que é?",
+              "answer": "o edredão",
+              "explanation": "O edredão é quente e fica em cima da cama. É uma palavra masculina, por isso o artigo é «o»: o edredão.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "o edredão",
+                "é o edredão",
+                "um edredão",
+                "é um edredão"
+              ]
+            },
+            {
+              "id": "q3",
+              "prompt": "Onde dormem os dois gatos?",
+              "format": "choice",
+              "options": [
+                "Em cima da cama",
+                "Debaixo da cama",
+                "Ao lado da cama"
+              ],
+              "explanation": "Os gatos dormem em cima da cama, com a menina. «Em cima de» é o contrário de «debaixo de»."
+            },
+            {
+              "id": "q4",
+              "prompt": "O quadro está ____ parede.",
+              "answer": "O quadro está na parede.",
+              "explanation": "«Em» e «a» juntam-se: em + a parede = na parede.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "na",
+                "na parede",
+                "está na parede",
+                "O quadro está na parede",
+                "numa",
+                "numa parede",
+                "O quadro está numa parede"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Dois gatos",
+          "instruction": "Completa as frases. Nas duas primeiras, falta um adjetivo. Na última, falta um verbo no presente.",
+          "example": "O gato é preto. → A gata é preta.\nO gato é preto. → Os gatos são pretos.",
+          "questions": [
+            {
+              "id": "q5",
+              "prompt": "O gato é branco. → As gatas são ____.",
+              "answer": "brancas",
+              "explanation": "«As gatas» é feminino e plural, por isso o adjetivo também: brancas.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "brancas",
+                "são brancas",
+                "As gatas são brancas"
+              ]
+            },
+            {
+              "id": "q6",
+              "prompt": "O gato branco ainda dorme. Tem os olhos ____ (aberto ou fechado).",
+              "answer": "fechados",
+              "explanation": "Quem dorme tem os olhos fechados. «Olhos» é masculino e plural, por isso o adjetivo também.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "fechados",
+                "os olhos fechados",
+                "Tem os olhos fechados",
+                "O gato branco tem os olhos fechados",
+                "O gato branco ainda dorme. Tem os olhos fechados"
+              ]
+            },
+            {
+              "id": "q7",
+              "prompt": "Quando está contente, o gato ____ (bocejar, miar ou ronronar).",
+              "answer": "ronrona",
+              "explanation": "Um gato contente ronrona. Quando tem fome, mia.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "ronrona",
+                "o gato ronrona",
+                "Quando está contente, o gato ronrona",
+                "Quando está contente o gato ronrona"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "A história",
+          "instruction": "Primeiro, ordena a história. Depois, completa com o verbo no presente.",
+          "example": "eu levanto-me, tu levantas-te, eles levantam-se\nCom «não», o pronome vem antes: não me levanto cedo.",
+          "questions": [
+            {
+              "id": "q8",
+              "prompt": "Ordena os acontecimentos, do primeiro ao último.",
+              "format": "order",
+              "options": [
+                "O gato preto sobe para cima da menina.",
+                "Já em cima da menina, o gato puxa o edredão e vê a mão dela.",
+                "O gato lambe um dedo dessa mão, mas a menina ainda dorme.",
+                "A menina acorda e boceja.",
+                "A menina já está de pé e o gato roça-se nas pernas dela."
+              ],
+              "explanation": "O gato quer acordar a menina: sobe, puxa o edredão e lambe-lhe o dedo. Só depois é que ela acorda e se levanta."
+            },
+            {
+              "id": "q9",
+              "prompt": "De manhã, a menina ____ (sentar-se) na cama.",
+              "answer": "senta-se",
+              "explanation": "A menina é «ela», por isso o pronome é «se». Vem depois do verbo: senta-se.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "senta-se",
+                "a menina senta-se",
+                "senta-se na cama",
+                "A menina senta-se na cama",
+                "Ela senta-se na cama",
+                "De manhã, a menina senta-se na cama",
+                "De manhã a menina senta-se na cama"
+              ]
+            },
+            {
+              "id": "q10",
+              "prompt": "Eu ____ (fazer) festas ao gato.",
+              "answer": "faço",
+              "explanation": "«Fazer» é um verbo irregular: eu faço, tu fazes, ela faz.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "faço",
+                "eu faço",
+                "faço festas",
+                "faço festas ao gato",
+                "Eu faço festas ao gato",
+                "estou a fazer",
+                "estou a fazer festas ao gato",
+                "Eu estou a fazer festas ao gato"
+              ]
+            },
+            {
+              "id": "q11",
+              "prompt": "Ao domingo, a menina não ____ (levantar-se) cedo.",
+              "answer": "Ao domingo, a menina não se levanta cedo.",
+              "explanation": "Com «não», o pronome vem antes do verbo: não se levanta.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "se levanta",
+                "não se levanta",
+                "se levanta cedo",
+                "não se levanta cedo",
+                "A menina não se levanta cedo",
+                "Ela não se levanta cedo",
+                "Ao domingo, a menina não se levanta cedo",
+                "Ao domingo a menina não se levanta cedo"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "E tu?",
+          "instruction": "Escreve 4 ou 5 frases. Estas perguntas ajudam: A que horas acordas? Quem te acorda? Levantas-te logo? O que fazes primeiro? Tens animais de estimação?",
+          "example": "",
+          "questions": [
+            {
+              "id": "q12",
+              "prompt": "Como é a tua manhã?",
+              "answer": "Acordo às oito, porque o meu gato mia. Levanto-me logo e faço festas ao gato. Depois, tomo o pequeno-almoço. Ao domingo, não me levanto cedo: fico na cama a ler.",
+              "explanation": "Lembra-te do lugar do pronome: «levanto-me», mas «não me levanto».",
+              "marking": "written"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "Miau",
+    "part": "p. 5–8",
+    "levels": [
+      "A1",
+      "A2"
+    ],
+    "minutes": 15,
+    "notes": "Miau, páginas 5 a 8: comida, objetos da cozinha, «aos» e os verbos «comer» e «pôr» no presente.",
+    "sheet": {
+      "title": "Miau, páginas 5 a 8",
+      "objective": "Falar da comida e dos objetos da cozinha e contar como é o teu pequeno-almoço.",
+      "reminder": "Amanhã, ao pequeno-almoço, diz em voz alta o que comes, o que bebes e o que pões na mesa.",
+      "sections": [
+        {
+          "title": "A comida dos gatos",
+          "instruction": "Na primeira pergunta, escreve o plural com o artigo (os ou as). Depois, completa as frases.",
+          "example": "gato → os gatos\nDou água ao cão. (a + o = ao)",
+          "questions": [
+            {
+              "id": "q1",
+              "prompt": "mão → ____",
+              "answer": "as mãos",
+              "explanation": "«Mão» é uma palavra feminina e o plural termina em -ãos. Com o artigo: a mão, as mãos.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "as mãos",
+                "a mão, as mãos"
+              ]
+            },
+            {
+              "id": "q2",
+              "prompt": "A comida dos animais chama-se ____.",
+              "answer": "a ração",
+              "explanation": "Os gatos e os cães comem ração. É uma palavra feminina: a ração.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "a ração",
+                "ração",
+                "chama-se a ração",
+                "chama-se ração",
+                "A comida dos animais chama-se a ração",
+                "A comida dos animais chama-se ração"
+              ]
+            },
+            {
+              "id": "q3",
+              "prompt": "A menina dá comida ____ gatos.",
+              "answer": "A menina dá comida aos gatos.",
+              "explanation": "Dá comida a quem? Aos gatos: a + os = aos.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "aos",
+                "aos gatos",
+                "comida aos gatos",
+                "dá comida aos gatos",
+                "A menina dá comida aos gatos",
+                "Ela dá comida aos gatos"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Para que serve?",
+          "instruction": "De que objeto precisas? Completa as duas primeiras frases e, na última pergunta, escolhe a resposta certa.",
+          "example": "Abro a porta com uma chave.",
+          "questions": [
+            {
+              "id": "q4",
+              "prompt": "Corto o pão com uma ____.",
+              "answer": "faca",
+              "explanation": "A faca serve para cortar: o pão, o queijo, a fruta.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "faca",
+                "uma faca",
+                "com uma faca",
+                "Corto o pão com uma faca",
+                "Eu corto o pão com uma faca",
+                "a faca",
+                "com a faca",
+                "Corto o pão com a faca"
+              ]
+            },
+            {
+              "id": "q5",
+              "prompt": "Eu como a sopa com uma ____.",
+              "answer": "colher",
+              "explanation": "A colher serve para comer sopa, iogurte ou gelado.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "colher",
+                "uma colher",
+                "com uma colher",
+                "Eu como a sopa com uma colher",
+                "Como a sopa com uma colher",
+                "colher de sopa",
+                "uma colher de sopa",
+                "Eu como a sopa com uma colher de sopa"
+              ]
+            },
+            {
+              "id": "q6",
+              "prompt": "Para que serve uma caneca?",
+              "format": "choice",
+              "options": [
+                "Para beber leite",
+                "Para cortar o pão",
+                "Para levar a sandes"
+              ],
+              "explanation": "Bebemos leite, café ou chá numa caneca. Para levar a sandes, usamos a mochila."
+            }
+          ]
+        },
+        {
+          "title": "A história",
+          "instruction": "Primeiro, lembra-te da história. Depois, completa com o verbo no presente.",
+          "example": "pôr: tu pões, ele põe, eles põem\nLembras-te das formas de «eu» e de «nós»?",
+          "questions": [
+            {
+              "id": "q7",
+              "prompt": "O que come a menina ao pequeno-almoço?",
+              "format": "choice",
+              "options": [
+                "Cereais com leite",
+                "Um pão com doce",
+                "Fruta com iogurte"
+              ],
+              "explanation": "A menina come cereais. O pão com doce é para a sandes que vai na mochila."
+            },
+            {
+              "id": "q8",
+              "prompt": "O pai faz uma sandes para a menina. Ordena os passos, do primeiro ao último.",
+              "format": "order",
+              "options": [
+                "O pai corta o pão em fatias.",
+                "O pai barra as fatias com doce.",
+                "O pai junta as fatias e faz uma sandes.",
+                "O pai corta a sandes ao meio.",
+                "O pai põe a sandes na mochila."
+              ],
+              "explanation": "Para barrar as fatias, primeiro é preciso cortar o pão. A mochila vem no fim, com a sandes já cortada ao meio."
+            },
+            {
+              "id": "q9",
+              "prompt": "Eu ____ (pôr) a sandes na mochila.",
+              "answer": "ponho",
+              "explanation": "«Pôr» é um verbo irregular: eu ponho, tu pões, ele põe.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "ponho",
+                "eu ponho",
+                "ponho a sandes na mochila",
+                "Eu ponho a sandes na mochila",
+                "estou a pôr",
+                "estou a pôr a sandes na mochila",
+                "Eu estou a pôr a sandes na mochila"
+              ]
+            },
+            {
+              "id": "q10",
+              "prompt": "Nós ____ (pôr) a mesa.",
+              "answer": "pomos",
+              "explanation": "«Pôr» é um verbo irregular: nós pomos, eles põem.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "pomos",
+                "nós pomos",
+                "pomos a mesa",
+                "Nós pomos a mesa",
+                "estamos a pôr",
+                "estamos a pôr a mesa",
+                "Nós estamos a pôr a mesa"
+              ]
+            },
+            {
+              "id": "q11",
+              "prompt": "Os gatos ____ (comer) na tigela.",
+              "answer": "comem",
+              "explanation": "Os gatos são «eles». Nos verbos em -er, a forma de «eles» termina em -em: comem.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "comem",
+                "os gatos comem",
+                "comem na tigela",
+                "Os gatos comem na tigela",
+                "Eles comem na tigela",
+                "estão a comer",
+                "estão a comer na tigela",
+                "Os gatos estão a comer na tigela"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "E tu?",
+          "instruction": "Escreve 4 ou 5 frases. Podes começar assim: «Ao pequeno-almoço, eu como…», «Bebo…», «Nunca como…», «Ao fim de semana…».\nDesafio A2: compara o teu pequeno-almoço com o da menina.",
+          "example": "",
+          "questions": [
+            {
+              "id": "q12",
+              "prompt": "Como é o teu pequeno-almoço?",
+              "answer": "Ao pequeno-almoço, eu como pão com doce e bebo leite. Nunca como cereais. Ao fim de semana, ponho a mesa com calma e como fruta. A menina come cereais, mas eu prefiro pão.",
+              "explanation": "Usa os verbos no presente: eu como, eu bebo, eu ponho.",
+              "marking": "written"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "Miau",
+    "part": "p. 9–12",
+    "levels": [
+      "A1",
+      "A2"
+    ],
+    "minutes": 15,
+    "notes": "Miau, páginas 9 a 12: compreensão, artigos e contrações, verbos reflexos e «estar a» + infinitivo.",
+    "sheet": {
+      "title": "Miau, páginas 9 a 12",
+      "objective": "Contar a tua manhã com verbos reflexos e dizer o que alguém está a fazer neste momento.",
+      "reminder": "Amanhã, na casa de banho, diz em voz alta o que estás a fazer: «Estou a lavar a cara.»",
+      "sections": [
+        {
+          "title": "À porta de casa",
+          "instruction": "Escreve o artigo certo: o, a, os ou as.",
+          "example": "porta → a porta",
+          "questions": [
+            {
+              "id": "q1",
+              "prompt": "____ calças",
+              "answer": "as",
+              "explanation": "«Calças» é uma palavra feminina e usa-se no plural, mesmo quando é só um par: as calças.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "as",
+                "as calças"
+              ]
+            },
+            {
+              "id": "q2",
+              "prompt": "____ mão",
+              "answer": "a",
+              "explanation": "«Mão» acaba em «-ão», mas é uma palavra feminina: a mão, as mãos.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "a",
+                "a mão"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "A história",
+          "instruction": "Lembra-te das páginas que lemos na aula. Não precisas do livro.",
+          "example": "",
+          "questions": [
+            {
+              "id": "q3",
+              "prompt": "Com que é que a menina seca o cabelo?",
+              "format": "choice",
+              "options": [
+                "Com o secador",
+                "Com a toalha",
+                "Com a escova"
+              ],
+              "explanation": "A toalha é para a cara. Para o cabelo, a menina usa o secador."
+            },
+            {
+              "id": "q4",
+              "prompt": "A menina sai de casa. O que acontece ao gato branco?",
+              "format": "choice",
+              "options": [
+                "Fica sozinho à porta",
+                "Vai dentro da mochila",
+                "Vai atrás da menina"
+              ],
+              "explanation": "Alguém tira o gato da mochila antes de a menina sair. Por isso, ele fica em casa."
+            },
+            {
+              "id": "q5",
+              "prompt": "O gato preto espera ao pé ____ (de + o) duche.",
+              "answer": "do",
+              "explanation": "«Ao pé de» quer dizer «perto de»: ao pé de + o duche = ao pé do duche.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "do",
+                "do duche",
+                "ao pé do duche",
+                "espera ao pé do duche",
+                "O gato preto espera ao pé do duche"
+              ]
+            },
+            {
+              "id": "q6",
+              "prompt": "Ordena os acontecimentos, do primeiro ao último.",
+              "format": "order",
+              "options": [
+                "A menina toma duche.",
+                "Depois do duche, a menina seca o cabelo.",
+                "Já com o cabelo seco, a menina lava os dentes.",
+                "Na hora de sair, o gato branco cheira a mochila.",
+                "O gato entra na mochila, mas alguém o tira de lá.",
+                "A menina sai de casa e vai para a escola."
+              ],
+              "explanation": "Primeiro, a menina arranja-se na casa de banho. A mochila só aparece na hora de sair."
+            }
+          ]
+        },
+        {
+          "title": "Os verbos",
+          "instruction": "Estuda o verbo reflexo e a forma «estar a» + infinitivo. Depois, completa as frases. Na última, escreve a forma completa, como «está a lavar».",
+          "example": "lavar-se\neu lavo-me · tu lavas-te · ele/ela lava-se\nnós lavamo-nos · eles/elas lavam-se\nO pronome vai depois do verbo: lavo-me.\n\nestar a + infinitivo\neu estou a lavar · tu estás a lavar · ele/ela está a lavar\nnós estamos a lavar · eles/elas estão a lavar\nEm Portugal dizemos «estou a lavar». No Brasil dizem «estou lavando».",
+          "questions": [
+            {
+              "id": "q7",
+              "prompt": "Eu ____ (lavar-se) de manhã.",
+              "answer": "lavo-me",
+              "explanation": "Com «eu», o pronome é «me» e vem depois do verbo: lavo-me.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "lavo-me",
+                "Eu lavo-me",
+                "lavo-me de manhã",
+                "Eu lavo-me de manhã"
+              ]
+            },
+            {
+              "id": "q8",
+              "prompt": "Tu ____ (secar-se) com a toalha.",
+              "answer": "secas-te",
+              "explanation": "Com «tu», o verbo acaba em s e o pronome é «te»: secas-te.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "secas-te",
+                "Tu secas-te",
+                "secas-te com a toalha",
+                "Tu secas-te com a toalha",
+                "estás a secar-te",
+                "estás a secar-te com a toalha",
+                "Tu estás a secar-te com a toalha"
+              ]
+            },
+            {
+              "id": "q9",
+              "prompt": "Os gatos ____ (lavar-se) com a língua.",
+              "answer": "lavam-se",
+              "explanation": "«Os gatos» são eles, por isso dizemos «lavam», com o pronome «se»: lavam-se.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "lavam-se",
+                "Os gatos lavam-se",
+                "lavam-se com a língua",
+                "Os gatos lavam-se com a língua",
+                "estão a lavar-se",
+                "estão a lavar-se com a língua",
+                "Os gatos estão a lavar-se com a língua"
+              ]
+            },
+            {
+              "id": "q10",
+              "prompt": "Nós ____ (estar) a tomar o pequeno-almoço.",
+              "answer": "estamos",
+              "explanation": "Com «nós», dizemos «estamos». Depois vem «a» e o infinitivo: estamos a tomar.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "estamos",
+                "Nós estamos",
+                "estamos a tomar",
+                "estamos a tomar o pequeno-almoço",
+                "Nós estamos a tomar o pequeno-almoço"
+              ]
+            },
+            {
+              "id": "q11",
+              "prompt": "A menina seca o cabelo todas as manhãs. Neste momento, ela ____ (secar) o cabelo.",
+              "answer": "está a secar",
+              "explanation": "Acontece agora, por isso usamos «estar a» + infinitivo: está a secar.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "está a secar",
+                "ela está a secar",
+                "está a secar o cabelo",
+                "ela está a secar o cabelo",
+                "A menina está a secar o cabelo",
+                "Neste momento, ela está a secar o cabelo",
+                "Neste momento ela está a secar o cabelo",
+                "A menina seca o cabelo todas as manhãs. Neste momento, ela está a secar o cabelo"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "E tu?",
+          "instruction": "Escreve 4 ou 5 frases. Desafio A2: usa três verbos reflexos.",
+          "example": "Primeiro, … Depois, … A seguir, … No fim, …\nTomo duche · seco-me · visto-me · penteio-me",
+          "questions": [
+            {
+              "id": "q12",
+              "prompt": "O que fazes na casa de banho de manhã?",
+              "answer": "Primeiro, tomo duche e lavo o cabelo. Depois, seco-me com a toalha e visto-me. A seguir, lavo os dentes e penteio-me. No fim, abro a janela e saio.",
+              "explanation": "Há muitas respostas certas, porque cada manhã é diferente. Repara no pronome depois do verbo: seco-me, visto-me.",
+              "marking": "written"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "Miau",
+    "part": "p. 13–18",
+    "levels": [
+      "A1",
+      "A2"
+    ],
+    "minutes": 15,
+    "notes": "Miau, páginas 13 a 18: compreensão, animais e telhados, plurais e contrações, verbos «ver» e «ir».",
+    "sheet": {
+      "title": "Miau, páginas 13 a 18",
+      "objective": "Contar o que o gato faz lá fora, usar os verbos «ver» e «ir» e falar dos animais da tua rua.",
+      "reminder": "Amanhã, vai à janela e diz em voz alta três coisas que vês. Começa assim: «Vejo…»",
+      "sections": [
+        {
+          "title": "Os telhados",
+          "instruction": "Escreve a palavra que falta: um artigo, uma contração e um plural.",
+          "example": "o telhado\nde + o = do\num pássaro → dois pássaros",
+          "questions": [
+            {
+              "id": "q1",
+              "prompt": "____ chaminé (o ou a?)",
+              "answer": "a",
+              "explanation": "«Chaminé» é uma palavra feminina: a chaminé, as chaminés.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "a",
+                "a chaminé"
+              ]
+            },
+            {
+              "id": "q2",
+              "prompt": "O gato preto sai ____ (por + a) janela.",
+              "answer": "pela",
+              "explanation": "Usamos «por» para dizer por onde passamos: por + a = pela.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "pela",
+                "pela janela",
+                "sai pela janela",
+                "O gato preto sai pela janela"
+              ]
+            },
+            {
+              "id": "q3",
+              "prompt": "um cão → dois ____",
+              "answer": "cães",
+              "explanation": "«Cão» muda no plural: um cão, dois cães. É como «pão» e «pães».",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "cães",
+                "dois cães",
+                "um cão, dois cães",
+                "um cão → dois cães"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "A história",
+          "instruction": "Lembra-te das páginas que lemos na aula. Não precisas do livro.",
+          "example": "",
+          "questions": [
+            {
+              "id": "q4",
+              "prompt": "O gato mia e o cão ____.",
+              "answer": "ladra",
+              "explanation": "Cada animal tem o seu verbo: o gato mia, o cão ladra e a gaivota grasna.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "ladra",
+                "o cão ladra",
+                "e o cão ladra",
+                "O gato mia e o cão ladra"
+              ]
+            },
+            {
+              "id": "q5",
+              "prompt": "Onde está o cão quando vê o gato?",
+              "format": "choice",
+              "options": [
+                "No pátio",
+                "No telhado",
+                "Na varanda"
+              ],
+              "explanation": "O gato anda pelos telhados, mas o cão está em baixo, no pátio."
+            },
+            {
+              "id": "q6",
+              "prompt": "O que há no ninho da gaivota?",
+              "format": "choice",
+              "options": [
+                "Duas crias",
+                "Dois ovos",
+                "Uma cria e um ovo"
+              ],
+              "explanation": "São duas, e a gaivota dá-lhes comida. «Crias» são os filhos dos animais."
+            },
+            {
+              "id": "q7",
+              "prompt": "Ordena os acontecimentos, do primeiro ao último.",
+              "format": "order",
+              "options": [
+                "O gato está em casa e vê uma mosca.",
+                "Ainda em casa, o gato tenta apanhar a mosca.",
+                "O gato vai até à janela e sai para o telhado.",
+                "Lá fora, o cão vê o gato e faz muito barulho.",
+                "O dono chama o cão e ele vai para casa."
+              ],
+              "explanation": "O gato começa em casa, com a mosca. Só encontra o cão depois de sair."
+            }
+          ]
+        },
+        {
+          "title": "Os verbos",
+          "instruction": "Estuda os dois verbos irregulares e completa as frases no presente.",
+          "example": "ver\neu vejo · tu vês · ele/ela vê\nnós vemos · eles/elas veem\n\nir\neu vou · tu vais · ele/ela vai\nnós vamos · eles/elas vão\n\nir a + lugar: a + o = ao, a + a = à. Vou ao telhado. Vou à janela.\nir para + destino: O cão vai para casa.",
+          "questions": [
+            {
+              "id": "q8",
+              "prompt": "Tu ____ (ver) a gaivota?",
+              "answer": "vês",
+              "explanation": "Com «tu», o verbo acaba em s: tu vês. Não te esqueças do acento.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "vês",
+                "Tu vês",
+                "vês a gaivota",
+                "Tu vês a gaivota",
+                "estás a ver",
+                "estás a ver a gaivota",
+                "Tu estás a ver a gaivota"
+              ]
+            },
+            {
+              "id": "q9",
+              "prompt": "As crianças ____ (ver) o ninho.",
+              "answer": "veem",
+              "explanation": "No plural, escrevemos dois «e», sem acento: a criança vê, as crianças veem.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "veem",
+                "As crianças veem",
+                "veem o ninho",
+                "As crianças veem o ninho",
+                "estão a ver",
+                "estão a ver o ninho",
+                "As crianças estão a ver o ninho"
+              ]
+            },
+            {
+              "id": "q10",
+              "prompt": "Os pássaros ____ (ir) embora.",
+              "answer": "vão",
+              "explanation": "«Os pássaros» são eles: eles vão. «Ir embora» quer dizer sair de um sítio.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "vão",
+                "vão embora",
+                "Os pássaros vão",
+                "Os pássaros vão embora",
+                "vão-se",
+                "vão-se embora",
+                "Os pássaros vão-se embora",
+                "estão a ir"
+              ]
+            },
+            {
+              "id": "q11",
+              "prompt": "Amanhã, nós vamos ____ (a + artigo) Porto.",
+              "answer": "ao",
+              "explanation": "Dizemos «o Porto», com artigo, por isso a + o = ao.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "ao",
+                "ao Porto",
+                "vamos ao Porto",
+                "nós vamos ao Porto",
+                "Amanhã, nós vamos ao Porto",
+                "Amanhã nós vamos ao Porto",
+                "Amanhã vamos ao Porto",
+                "Nós vamos ao Porto amanhã"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "E tu?",
+          "instruction": "Escreve 4 ou 5 frases. Desafio A2: descreve um animal (cor, tamanho, onde vive).",
+          "example": "Na minha rua há… · Vejo muitos / muitas… · De manhã, ouço…\nO meu animal favorito é… · É grande / pequeno…",
+          "questions": [
+            {
+              "id": "q12",
+              "prompt": "Que animais vês na tua rua ou na tua cidade?",
+              "answer": "Na minha rua há muitos pombos e vejo sempre um gato preto. De manhã, ouço as gaivotas nos telhados. O meu animal favorito é o cão da minha vizinha. É pequeno, é castanho e dorme à porta de casa.",
+              "explanation": "Há muitas respostas certas. Depois de «há» e «vejo», podes dizer quantos são: muitos pombos, duas gaivotas.",
+              "marking": "written"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "Miau",
+    "part": "p. 19–24",
+    "levels": [
+      "A1",
+      "A2"
+    ],
+    "minutes": 15,
+    "notes": "Miau, páginas 19 a 24: compreensão, vocabulário da escola, adjetivos, verbos «ser», «estar» e «ter».",
+    "sheet": {
+      "title": "Miau, páginas 19 a 24",
+      "objective": "Dizer como uma pessoa é e como está hoje, e contar como era a tua escola.",
+      "reminder": "Amanhã, pensa em duas pessoas que conheces e diz em voz alta como são e como estão: «A Ana é simpática e hoje está cansada.»",
+      "sections": [
+        {
+          "title": "Na escola",
+          "instruction": "Escreve a palavra que falta: um artigo, um plural e um verbo. Na última pergunta, escolhe a resposta certa.",
+          "example": "o quadro\num livro → dois livros",
+          "questions": [
+            {
+              "id": "q1",
+              "prompt": "____ chão (o ou a?)",
+              "answer": "o",
+              "explanation": "«Chão» é uma palavra masculina: o chão. Já «mão» é feminina: a mão.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "o",
+                "o chão"
+              ]
+            },
+            {
+              "id": "q2",
+              "prompt": "um lápis → dois ____",
+              "answer": "lápis",
+              "explanation": "«Lápis» já acaba em s e não muda no plural: um lápis, dois lápis.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "lápis",
+                "dois lápis",
+                "um lápis, dois lápis",
+                "um lápis → dois lápis"
+              ]
+            },
+            {
+              "id": "q3",
+              "prompt": "No fim da aula, a campainha ____.",
+              "answer": "toca",
+              "explanation": "A campainha toca e o telefone também. Usamos o mesmo verbo para a música: tocar piano.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "toca",
+                "a campainha toca",
+                "No fim da aula, a campainha toca",
+                "No fim da aula a campainha toca",
+                "soa",
+                "a campainha soa",
+                "tocou",
+                "No fim da aula, a campainha tocou"
+              ]
+            },
+            {
+              "id": "q4",
+              "prompt": "Em Portugal, como se chama a pausa entre duas aulas?",
+              "format": "choice",
+              "options": [
+                "O intervalo",
+                "O feriado",
+                "As férias"
+              ],
+              "explanation": "O intervalo, ou recreio, é a pausa entre as aulas. O feriado é um dia sem aulas e as férias são muitos dias."
+            }
+          ]
+        },
+        {
+          "title": "A história",
+          "instruction": "Lembra-te das páginas que lemos na aula. Não precisas do livro.",
+          "example": "",
+          "questions": [
+            {
+              "id": "q5",
+              "prompt": "Porque é que a menina sorri?",
+              "format": "choice",
+              "options": [
+                "Porque a aula acabou",
+                "Porque gosta da aula",
+                "Porque vê um amigo"
+              ],
+              "explanation": "Na aula, ela está aborrecida. Quando ouve a campainha, fica contente."
+            },
+            {
+              "id": "q6",
+              "prompt": "Ordena os acontecimentos, do primeiro ao último.",
+              "format": "order",
+              "options": [
+                "Durante a aula, a professora fala muito.",
+                "A menina ouve a campainha e sorri.",
+                "As crianças saem da sala a correr.",
+                "Já no recreio, uma menina sobe à árvore."
+              ],
+              "explanation": "Primeiro há aula, depois ouve-se a campainha e só então começa o recreio."
+            }
+          ]
+        },
+        {
+          "title": "Os verbos",
+          "instruction": "Estuda os três verbos irregulares e completa as frases no presente. Na última, falta o adjetivo.",
+          "example": "ser\neu sou · tu és · ele/ela é\nnós somos · eles/elas são\n\nestar\neu estou · tu estás · ele/ela está\nnós estamos · eles/elas estão\n\nter\neu tenho · tu tens · ele/ela tem\nnós temos · eles/elas têm\n\nser = como uma pessoa é: A professora é simpática.\nestar = como está agora: A menina está aborrecida.",
+          "questions": [
+            {
+              "id": "q7",
+              "prompt": "Eu ____ (ser ou estar) estudante.",
+              "answer": "sou",
+              "explanation": "Dizemos o que uma pessoa é, por isso usamos «ser»: eu sou.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "sou",
+                "Eu sou",
+                "sou estudante",
+                "Eu sou estudante"
+              ]
+            },
+            {
+              "id": "q8",
+              "prompt": "As crianças ____ (ser ou estar) no recreio.",
+              "answer": "estão",
+              "explanation": "Dizemos onde as crianças estão agora, por isso usamos «estar»: elas estão.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "estão",
+                "As crianças estão",
+                "estão no recreio",
+                "As crianças estão no recreio"
+              ]
+            },
+            {
+              "id": "q9",
+              "prompt": "Tu ____ (ter) aulas hoje?",
+              "answer": "tens",
+              "explanation": "Com «tu», o verbo acaba em s: tu tens.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "tens",
+                "Tu tens",
+                "tens aulas hoje",
+                "Tu tens aulas hoje"
+              ]
+            },
+            {
+              "id": "q10",
+              "prompt": "As alunas ____ (ter) um livro de português.",
+              "answer": "têm",
+              "explanation": "No plural, «têm» leva acento circunflexo: a aluna tem, as alunas têm.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "têm",
+                "As alunas têm",
+                "têm um livro de português",
+                "As alunas têm um livro de português"
+              ]
+            },
+            {
+              "id": "q11",
+              "prompt": "O menino está aborrecido. As meninas também estão ____.",
+              "answer": "aborrecidas",
+              "explanation": "O adjetivo muda com a pessoa. «As meninas» é feminino e plural: aborrecidas.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "aborrecidas",
+                "estão aborrecidas",
+                "também estão aborrecidas",
+                "As meninas estão aborrecidas",
+                "As meninas também estão aborrecidas",
+                "O menino está aborrecido. As meninas também estão aborrecidas"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "E tu?",
+          "instruction": "Escreve 4 ou 5 frases. Desafio A2: usa o imperfeito (Na minha escola, havia…).",
+          "example": "A minha escola é / era… · A minha professora favorita…\nNo recreio, eu… · Gosto de… · Tenho aulas de…",
+          "questions": [
+            {
+              "id": "q12",
+              "prompt": "Como era a tua escola?",
+              "answer": "A minha escola era pequena e tinha duas árvores no recreio. A minha professora favorita era muito paciente. No recreio, eu jogava à bola com os meus amigos. Gostava de ler, mas não gostava de matemática.",
+              "explanation": "Há muitas respostas certas. Para falar do passado, podes usar «era», «tinha» e «havia».",
+              "marking": "written"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "Miau",
+    "part": "p. 25–30",
+    "levels": [
+      "A1",
+      "A2"
+    ],
+    "minutes": 15,
+    "notes": "Miau, páginas 25 a 30: compreensão, chegar a casa, contrações, verbos em -ir, «ir» e «vir».",
+    "sheet": {
+      "title": "Miau, páginas 25 a 30",
+      "objective": "Contar o que acontece quando alguém chega a casa, com verbos como «abrir», «subir» e «vir».",
+      "reminder": "Amanhã, à porta de casa, diz em voz alta o que fazes: «Subo as escadas. Abro a porta.»",
+      "sections": [
+        {
+          "title": "À saída da escola",
+          "instruction": "Escreve a palavra que falta.",
+          "example": "O gato está no (em + o) chão.",
+          "questions": [
+            {
+              "id": "q1",
+              "prompt": "A mãe e o pai são os ____.",
+              "answer": "pais",
+              "explanation": "Em português, «os pais» são a mãe e o pai juntos. «Os parentes» são todas as pessoas da família.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "pais",
+                "os pais",
+                "são os pais",
+                "A mãe e o pai são os pais",
+                "meus pais",
+                "os meus pais",
+                "A mãe e o pai são os meus pais"
+              ]
+            },
+            {
+              "id": "q2",
+              "prompt": "Às quatro horas, vamos buscar as crianças ____ (a + a) escola.",
+              "answer": "à",
+              "explanation": "Dizemos «ir buscar alguém à escola»: a + a = à, com acento grave.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "à",
+                "à escola",
+                "vamos buscar as crianças à escola",
+                "Às quatro horas, vamos buscar as crianças à escola",
+                "Às quatro horas vamos buscar as crianças à escola"
+              ]
+            },
+            {
+              "id": "q3",
+              "prompt": "Uma senhora leva um menino ____ (por + a) mão.",
+              "answer": "pela",
+              "explanation": "Dizemos «levar alguém pela mão»: por + a = pela.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "pela",
+                "pela mão",
+                "leva um menino pela mão",
+                "Uma senhora leva um menino pela mão"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "A história",
+          "instruction": "Lembra-te das páginas que lemos na aula. Não precisas do livro.",
+          "example": "",
+          "questions": [
+            {
+              "id": "q4",
+              "prompt": "Onde dorme o gato preto?",
+              "format": "choice",
+              "options": [
+                "No meio dos peluches",
+                "Em cima do sofá",
+                "Ao pé da porta"
+              ],
+              "explanation": "O gato dorme no meio dos peluches e só acorda quando alguém chega."
+            },
+            {
+              "id": "q5",
+              "prompt": "A menina pega no gato ao colo. O que faz ele depois?",
+              "format": "choice",
+              "options": [
+                "Foge dela",
+                "Adormece logo",
+                "Fica quieto"
+              ],
+              "explanation": "O gato gosta de festas, mas não fica ao colo até ao fim: foge."
+            },
+            {
+              "id": "q6",
+              "prompt": "Quando está contente, o gato faz «ronrom»: ele ____.",
+              "answer": "ronrona",
+              "explanation": "«Ronrom» é o som do gato contente e «ronronar» é o verbo: o gato ronrona.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "ronrona",
+                "ele ronrona",
+                "o gato ronrona",
+                "Quando está contente, o gato ronrona",
+                "Quando está contente o gato ronrona",
+                "está a ronronar",
+                "ele está a ronronar"
+              ]
+            },
+            {
+              "id": "q7",
+              "prompt": "Ordena os acontecimentos, do primeiro ao último.",
+              "format": "order",
+              "options": [
+                "As crianças saem da escola.",
+                "Depois da escola, alguém sobe as escadas até à porta.",
+                "Alguém põe a chave na porta.",
+                "Com o barulho da chave, o gato acorda e vai à porta.",
+                "O gato ainda está no chão e a menina faz-lhe festas.",
+                "A menina pega no gato ao colo."
+              ],
+              "explanation": "Primeiro, a escola. Depois, as escadas e a chave, que acorda o gato. Só no fim é que a menina pega nele ao colo."
+            }
+          ]
+        },
+        {
+          "title": "Os verbos",
+          "instruction": "Estuda os dois verbos e completa as frases no presente. Aqui, «subir» e «ouvir» acabam como «abrir».",
+          "example": "abrir\neu abro · tu abres · ele/ela abre\nnós abrimos · eles/elas abrem\n\nvir\neu venho · tu vens · ele/ela vem\nnós vimos · eles/elas vêm\n\nir e vir: vou para lá, venho para cá.\nA menina vem da escola. O gato vai à porta.",
+          "questions": [
+            {
+              "id": "q8",
+              "prompt": "Nós ____ (subir) as escadas.",
+              "answer": "subimos",
+              "explanation": "Com «nós», os verbos em -ir acabam em «-imos»: abrimos, subimos.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "subimos",
+                "Nós subimos",
+                "subimos as escadas",
+                "Nós subimos as escadas",
+                "estamos a subir",
+                "estamos a subir as escadas",
+                "Nós estamos a subir as escadas"
+              ]
+            },
+            {
+              "id": "q9",
+              "prompt": "Com as orelhas, o gato ____ (ouvir) a chave na porta.",
+              "answer": "ouve",
+              "explanation": "É como «abrir»: ele abre, ele ouve.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "ouve",
+                "o gato ouve",
+                "ouve a chave",
+                "ouve a chave na porta",
+                "O gato ouve a chave na porta",
+                "Com as orelhas, o gato ouve a chave na porta",
+                "Com as orelhas o gato ouve a chave na porta",
+                "está a ouvir"
+              ]
+            },
+            {
+              "id": "q10",
+              "prompt": "Tu ____ (vir) comigo?",
+              "answer": "vens",
+              "explanation": "«Vir» é um verbo irregular: eu venho, tu vens.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "vens",
+                "Tu vens",
+                "vens comigo",
+                "Tu vens comigo"
+              ]
+            },
+            {
+              "id": "q11",
+              "prompt": "Estou em casa. Hoje à noite, a minha amiga ____ (ir ou vir) cá jantar.",
+              "answer": "vem",
+              "explanation": "A amiga vem para cá, onde eu estou. Para lá, dizemos «vai».",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "vem",
+                "vem cá",
+                "vem cá jantar",
+                "a minha amiga vem",
+                "a minha amiga vem cá jantar",
+                "Hoje à noite, a minha amiga vem cá jantar",
+                "Hoje à noite a minha amiga vem cá jantar",
+                "Estou em casa. Hoje à noite, a minha amiga vem cá jantar"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "E tu?",
+          "instruction": "Escreve 4 ou 5 frases. Desafio A2: descreve um animal que conheces.",
+          "example": "Quando chego a casa… · Quem me espera é… · Ninguém me espera, mas…\nPrimeiro, … · Abro a porta e… · Depois, descanso…",
+          "questions": [
+            {
+              "id": "q12",
+              "prompt": "Quem te espera quando chegas a casa? O que fazes primeiro?",
+              "answer": "Quando chego a casa, a minha gata espera-me à porta. Primeiro, tiro os sapatos e faço-lhe festas. Depois, faço um chá e descanso no sofá. A minha gata é branca, tem os olhos verdes e dorme quase o dia todo.",
+              "explanation": "Há muitas respostas certas. Se ninguém te espera, podes começar assim: «Ninguém me espera, mas…»",
+              "marking": "written"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "Miau",
+    "part": "p. 31–36",
+    "levels": [
+      "A1",
+      "A2"
+    ],
+    "minutes": 15,
+    "notes": "Miau, páginas 31 a 36: a sala, «de» e «em» com o artigo, os sentimentos e o pretérito perfeito dos verbos regulares.",
+    "sheet": {
+      "title": "Miau, páginas 31 a 36",
+      "objective": "Dizer onde estão as coisas numa sala, contar o que aconteceu ao castelo e falar do teu brinquedo favorito.",
+      "reminder": "Amanhã, escolhe três coisas da tua sala e diz em voz alta onde estão.",
+      "sections": [
+        {
+          "title": "A sala",
+          "instruction": "Completa as frases. Quando há uma palavra entre parênteses, junta-a ao artigo certo: o, a, os ou as.",
+          "example": "A planta está debaixo do (de) quadro.\nde + o = do",
+          "questions": [
+            {
+              "id": "q1",
+              "prompt": "Um móvel com prateleiras para os livros é uma ____.",
+              "answer": "estante",
+              "explanation": "A estante é o móvel todo. Cada nível é uma prateleira.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "estante",
+                "uma estante",
+                "a estante",
+                "É uma estante",
+                "estante de livros",
+                "uma estante de livros",
+                "Um móvel com prateleiras para os livros é uma estante"
+              ]
+            },
+            {
+              "id": "q2",
+              "prompt": "O gato esconde-se debaixo ____ (de) sofá.",
+              "answer": "O gato esconde-se debaixo do sofá.",
+              "explanation": "«Sofá» é masculino, mesmo com -á no fim: o sofá. Por isso, de + o = do.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "do",
+                "do sofá",
+                "debaixo do",
+                "debaixo do sofá",
+                "esconde-se debaixo do sofá",
+                "O gato esconde-se debaixo do sofá"
+              ]
+            },
+            {
+              "id": "q3",
+              "prompt": "O castelo caiu e as peças estão ____ (em) chão.",
+              "answer": "O castelo caiu e as peças estão no chão.",
+              "explanation": "«Chão» é masculino: o chão. Por isso, em + o = no.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "no",
+                "no chão",
+                "estão no",
+                "estão no chão",
+                "As peças estão no chão",
+                "O castelo caiu e as peças estão no chão"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "A história",
+          "instruction": "Lembras-te destas páginas? Se tens dúvidas, pensa no que faz sentido.",
+          "example": "",
+          "questions": [
+            {
+              "id": "q4",
+              "prompt": "O castelo partiu-se. O que quer dizer «partiu-se»?",
+              "format": "choice",
+              "options": [
+                "Ficou em pedaços",
+                "Foi-se embora",
+                "Ficou muito bonito"
+              ],
+              "explanation": "Quando o comboio parte, vai-se embora. Quando uma coisa se parte, fica em pedaços."
+            },
+            {
+              "id": "q5",
+              "prompt": "O gato vê uma aranha e está curioso. E a menina, também está ____?",
+              "answer": "curiosa",
+              "explanation": "«Menina» é feminino, por isso «curiosa». As palavras «contente» e «triste» não mudam.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "curiosa",
+                "está curiosa",
+                "também está curiosa",
+                "A menina também está curiosa",
+                "Ela também está curiosa",
+                "E a menina, também está curiosa",
+                "E a menina também está curiosa",
+                "Sim, também está curiosa"
+              ]
+            },
+            {
+              "id": "q6",
+              "prompt": "Ordena os acontecimentos, do primeiro ao último.",
+              "format": "order",
+              "options": [
+                "A menina faz um castelo com muitas peças.",
+                "A menina põe o castelo na estante.",
+                "O gato sobe à estante e empurra o castelo.",
+                "O castelo cai e parte-se.",
+                "A menina grita e o gato foge.",
+                "O gato esconde-se da menina."
+              ],
+              "explanation": "O castelo só cai depois de o gato subir à estante. Quando a menina grita, o gato foge e esconde-se."
+            }
+          ]
+        },
+        {
+          "title": "O passado",
+          "instruction": "Pretérito perfeito: verbos regulares. Estuda os dois verbos e completa as frases. Tenta não voltar a olhar para o exemplo.",
+          "example": "arrumar · partir\neu: arrumei · parti\ntu: arrumaste · partiste\nele / ela / você: arrumou · partiu\nnós: arrumámos · partimos\neles / elas / vocês: arrumaram · partiram\n\nOs verbos em -er são parecidos: eu escondi, tu escondeste, ela escondeu.\nEm Portugal, no passado, «nós» leva acento nos verbos em -ar: arrumámos (ontem) ≠ arrumamos (hoje).",
+          "questions": [
+            {
+              "id": "q7",
+              "prompt": "Ontem, a menina ____ (brincar) com as peças.",
+              "answer": "brincou",
+              "explanation": "Com «ela», os verbos em -ar acabam em -ou no passado: arrumou, brincou.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "brincou",
+                "a menina brincou",
+                "brincou com as peças",
+                "A menina brincou com as peças",
+                "Ela brincou com as peças",
+                "Ontem, a menina brincou com as peças",
+                "Ontem a menina brincou com as peças"
+              ]
+            },
+            {
+              "id": "q8",
+              "prompt": "O gato ____ (partir) o castelo.",
+              "answer": "partiu",
+              "explanation": "Com «ele», os verbos em -ir acabam em -iu no passado: partiu, abriu.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "partiu",
+                "o gato partiu",
+                "partiu o castelo",
+                "O gato partiu o castelo",
+                "Ele partiu o castelo"
+              ]
+            },
+            {
+              "id": "q9",
+              "prompt": "Nós ____ (jogar) à bola ontem.",
+              "answer": "jogámos",
+              "explanation": "Foi ontem, por isso leva acento: jogámos. Sem acento, «jogamos» é o presente.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "jogámos",
+                "nós jogámos",
+                "jogámos à bola",
+                "jogámos à bola ontem",
+                "Nós jogámos à bola",
+                "Nós jogámos à bola ontem",
+                "Ontem, nós jogámos à bola",
+                "Ontem nós jogámos à bola"
+              ]
+            },
+            {
+              "id": "q10",
+              "prompt": "Tu ____ (comer) o bolo todo?",
+              "answer": "comeste",
+              "explanation": "Com «tu», o passado acaba em -ste, sem outro -s no fim: arrumaste, partiste, comeste.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "comeste",
+                "tu comeste",
+                "comeste o bolo",
+                "comeste o bolo todo",
+                "Tu comeste o bolo todo"
+              ]
+            },
+            {
+              "id": "q11",
+              "prompt": "Vocês ____ (abrir) a janela?",
+              "answer": "abriram",
+              "explanation": "Com «vocês», a forma é igual à de «eles»: partiram, abriram.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "abriram",
+                "vocês abriram",
+                "abriram a janela",
+                "Vocês abriram a janela"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "E tu?",
+          "instruction": "Escreve 4 ou 5 frases. Depois, lê o teu texto em voz alta.",
+          "example": "O meu brinquedo favorito era…\nEra grande / pequeno…\nBrincava com…\nUm dia, …\nParti… / Perdi…",
+          "questions": [
+            {
+              "id": "q12",
+              "prompt": "Qual era o teu brinquedo favorito quando eras criança?\nDesafio A2: conta o que aconteceu um dia com esse brinquedo.",
+              "answer": "O meu brinquedo favorito era um urso. Era pequeno e castanho. Brincava com ele todos os dias. Um dia, perdi-o no parque e fiquei muito triste.",
+              "explanation": "Para descrever o brinquedo, usa o imperfeito: era, brincava. Para contar o que aconteceu um dia, usa o perfeito: parti, perdi.",
+              "marking": "written"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "Miau",
+    "part": "p. 37–42",
+    "levels": [
+      "A1",
+      "A2"
+    ],
+    "minutes": 15,
+    "notes": "Miau, páginas 37 a 42: a cozinha, «pôr a mesa», «tirar uma fotografia» e o pretérito perfeito de «fazer» e «pôr».",
+    "sheet": {
+      "title": "Miau, páginas 37 a 42",
+      "objective": "Falar do jantar, contar o que acontece à aranha e aos gatos e usar os verbos «fazer» e «pôr» no passado.",
+      "reminder": "Amanhã, depois do jantar, diz em voz alta quem fez a comida e quem pôs a mesa.",
+      "sections": [
+        {
+          "title": "Na cozinha",
+          "instruction": "Escreve a palavra que falta em cada frase.",
+          "example": "Sabias que…? Quando temos muita fome, dizemos «Tenho uma fome de lobo» ou «Estou cheio de fome».",
+          "questions": [
+            {
+              "id": "q1",
+              "prompt": "Uma colher, duas ____.",
+              "answer": "colheres",
+              "explanation": "Quando a palavra acaba em -r, juntamos -es no plural: colher, colheres.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "colheres",
+                "duas colheres",
+                "as colheres",
+                "Uma colher, duas colheres",
+                "Uma colher duas colheres"
+              ]
+            },
+            {
+              "id": "q2",
+              "prompt": "O pai diz: «Estou cheio de fome.» A menina diz: «Estou ____ de fome.»",
+              "answer": "cheia",
+              "explanation": "Quem fala é a menina, por isso «cheia». Um homem diz «cheio», uma mulher diz «cheia».",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "cheia",
+                "cheia de fome",
+                "Estou cheia",
+                "Estou cheia de fome",
+                "«Estou cheia de fome»",
+                "«Estou cheia de fome.»",
+                "A menina diz: Estou cheia de fome",
+                "A menina diz: «Estou cheia de fome.»"
+              ]
+            },
+            {
+              "id": "q3",
+              "prompt": "Todos os dias, a menina ____ (pôr) a mesa.",
+              "answer": "põe",
+              "explanation": "«Pôr a mesa» é preparar a mesa para comer. «Todos os dias» pede o presente: ela põe.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "põe",
+                "a menina põe",
+                "põe a mesa",
+                "A menina põe a mesa",
+                "Ela põe a mesa",
+                "Todos os dias, a menina põe a mesa",
+                "Todos os dias a menina põe a mesa"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "A história",
+          "instruction": "Lembras-te destas páginas? Se tens dúvidas, pensa no que faz sentido.",
+          "example": "",
+          "questions": [
+            {
+              "id": "q4",
+              "prompt": "A aranha está debaixo de um copo. O que faz a menina?",
+              "format": "choice",
+              "options": [
+                "Leva-a para as plantas",
+                "Mata-a com um papel",
+                "Dá-a aos dois gatos"
+              ],
+              "explanation": "A menina não faz mal à aranha: leva-a para as plantas. «Leva-a» quer dizer «leva a aranha»."
+            },
+            {
+              "id": "q5",
+              "prompt": "Com o telemóvel, a menina ____ uma fotografia aos gatos.",
+              "answer": "tira",
+              "explanation": "Em português, dizemos «tirar uma fotografia»: a menina tira uma fotografia aos gatos.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "tira",
+                "tira uma fotografia",
+                "tira uma fotografia aos gatos",
+                "A menina tira uma fotografia aos gatos",
+                "Com o telemóvel, a menina tira uma fotografia aos gatos",
+                "Com o telemóvel a menina tira uma fotografia aos gatos",
+                "tirou",
+                "está a tirar"
+              ]
+            },
+            {
+              "id": "q6",
+              "prompt": "Ordena os acontecimentos: primeiro a aranha, depois os gatos e, no fim, o jantar.",
+              "format": "order",
+              "options": [
+                "Alguém apanha a aranha com um copo e um papel.",
+                "A menina leva o copo com a aranha.",
+                "Os gatos brincam à luta.",
+                "Depois da luta, os gatos dão um abraço.",
+                "Alguém cozinha e a menina olha.",
+                "A mesa está pronta: é quase a hora do jantar."
+              ],
+              "explanation": "Alguém apanha a aranha e só depois é que a menina a leva. O abraço vem depois da luta. No fim, a mesa está pronta para o jantar."
+            }
+          ]
+        },
+        {
+          "title": "O passado",
+          "instruction": "Pretérito perfeito: dois verbos irregulares. Estuda-os e completa as frases. Tenta não voltar a olhar para o exemplo.",
+          "example": "fazer · pôr\neu: fiz · pus\ntu: fizeste · puseste\nele / ela / você: fez · pôs\nnós: fizemos · pusemos\neles / elas / vocês: fizeram · puseram\n\nAtenção: «pôs» (ele, passado) tem acento; «pus» (eu) não tem. Ontem, a menina pôs a mesa.",
+          "questions": [
+            {
+              "id": "q7",
+              "prompt": "Ontem, o pai ____ (fazer) o jantar.",
+              "answer": "fez",
+              "explanation": "Com «ele», o passado de «fazer» é «fez». «Fiz» é para «eu».",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "fez",
+                "o pai fez",
+                "fez o jantar",
+                "O pai fez o jantar",
+                "Ele fez o jantar",
+                "Ontem, o pai fez o jantar",
+                "Ontem o pai fez o jantar"
+              ]
+            },
+            {
+              "id": "q8",
+              "prompt": "Nós ____ (pôr) os copos na mesa.",
+              "answer": "pusemos",
+              "explanation": "No passado, «pôr» muda muito: eu pus, nós pusemos.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "pusemos",
+                "nós pusemos",
+                "pusemos os copos",
+                "pusemos os copos na mesa",
+                "Nós pusemos os copos na mesa"
+              ]
+            },
+            {
+              "id": "q9",
+              "prompt": "Tu ____ (fazer) os trabalhos de casa?",
+              "answer": "fizeste",
+              "explanation": "Com «tu», o passado acaba em -ste: fizeste, puseste.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "fizeste",
+                "tu fizeste",
+                "fizeste os trabalhos de casa",
+                "Tu fizeste os trabalhos de casa"
+              ]
+            },
+            {
+              "id": "q10",
+              "prompt": "Vocês ____ (fazer) sopa?",
+              "answer": "fizeram",
+              "explanation": "Com «vocês», a forma é igual à de «eles»: fizeram, puseram.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "fizeram",
+                "vocês fizeram",
+                "fizeram sopa",
+                "Vocês fizeram sopa"
+              ]
+            },
+            {
+              "id": "q11",
+              "prompt": "Eu ____ (pôr) o telemóvel na mala.",
+              "answer": "pus",
+              "explanation": "Com «eu», é «pus», com «u» e sem acento. «Pôs» é para «ele» e «ela».",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "pus",
+                "eu pus",
+                "pus o telemóvel",
+                "pus o telemóvel na mala",
+                "Eu pus o telemóvel na mala"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "E tu?",
+          "instruction": "Escreve 4 ou 5 frases. Depois, lê o teu texto em voz alta.",
+          "example": "Em minha casa, quem cozinha é…\nEu ponho…\nOntem, fiz…\nComemos…\nDepois do jantar, …",
+          "questions": [
+            {
+              "id": "q12",
+              "prompt": "Quem faz o jantar em tua casa? E quem põe a mesa?\nDesafio A2: conta o que fizeste ontem ao jantar.",
+              "answer": "Em minha casa, quem cozinha é o meu pai e eu ponho a mesa. Ontem, fiz sopa e o meu irmão fez uma salada. Comemos às oito. Depois do jantar, vimos um filme.",
+              "explanation": "Para falar de todos os dias, usa o presente: cozinha, ponho. Para contar o jantar de ontem, usa o passado: fiz, comemos.",
+              "marking": "written"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "Miau",
+    "part": "p. 43–48",
+    "levels": [
+      "A1",
+      "A2"
+    ],
+    "minutes": 15,
+    "notes": "Miau, páginas 43 a 48: a hora de dormir, «vestir» e «calçar», o presente de «ler», «dar» e «deitar-se».",
+    "sheet": {
+      "title": "Miau, páginas 43 a 48",
+      "objective": "Falar da hora de dormir, usar os verbos «ler» e «dar» no presente e contar o que fazes à noite.",
+      "reminder": "Amanhã à noite, diz em voz alta três coisas que fazes sempre antes de dormir.",
+      "sections": [
+        {
+          "title": "Hora de dormir",
+          "instruction": "Completa as frases ou escolhe a resposta certa.",
+          "example": "Sabias que…? Antes de dormir, dizemos «Boa noite» e «Dorme bem».",
+          "questions": [
+            {
+              "id": "q1",
+              "prompt": "Um edredão, dois ____.",
+              "answer": "edredões",
+              "explanation": "Muitas palavras em -ão fazem o plural em -ões: um edredão, dois edredões.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "edredões",
+                "dois edredões",
+                "os edredões",
+                "Um edredão, dois edredões",
+                "Um edredão dois edredões"
+              ]
+            },
+            {
+              "id": "q2",
+              "prompt": "Só uma destas palavras é masculina. Qual é?",
+              "format": "choice",
+              "options": [
+                "pijama",
+                "almofada",
+                "cama",
+                "meia"
+              ],
+              "explanation": "Dizemos «o pijama», mesmo com -a no fim. As outras são femininas: a almofada, a cama, a meia."
+            },
+            {
+              "id": "q3",
+              "prompt": "Vestir ou calçar? Vestimos o pijama, mas ____ as meias e os sapatos.",
+              "answer": "calçamos",
+              "explanation": "Para os pés, usamos «calçar»: calçamos as meias, os sapatos e as botas.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "calçamos",
+                "nós calçamos",
+                "mas calçamos",
+                "calçamos as meias",
+                "calçamos as meias e os sapatos",
+                "mas calçamos as meias e os sapatos",
+                "Vestimos o pijama, mas calçamos as meias e os sapatos",
+                "Vestimos o pijama mas calçamos as meias e os sapatos"
+              ]
+            },
+            {
+              "id": "q4",
+              "prompt": "Antes de comer, dizemos «Bom ____».",
+              "answer": "Bom apetite",
+              "explanation": "À mesa, antes de comer, dizemos «Bom apetite». Também podes ouvir «Bom proveito».",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "apetite",
+                "Bom apetite",
+                "«Bom apetite»",
+                "Antes de comer, dizemos «Bom apetite»",
+                "Antes de comer, dizemos bom apetite",
+                "Antes de comer dizemos bom apetite",
+                "proveito",
+                "Bom proveito"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "A história",
+          "instruction": "Lembras-te destas páginas? Se tens dúvidas, pensa no que faz sentido.",
+          "example": "",
+          "questions": [
+            {
+              "id": "q5",
+              "prompt": "Ao jantar, um gato pede comida. O que faz a menina?",
+              "format": "choice",
+              "options": [
+                "Dá-lhe um bocadinho de peixe",
+                "Dá-lhe um prato de batatas",
+                "Dá-lhe um copo de água"
+              ],
+              "explanation": "Ao jantar há peixe, e a menina dá-lhe só um bocadinho. «Dá-lhe» quer dizer «dá ao gato»."
+            },
+            {
+              "id": "q6",
+              "prompt": "Ordena a noite da menina. Começa com o jantar e acaba com o gato preto.",
+              "format": "order",
+              "options": [
+                "A menina come peixe com batatas.",
+                "A menina veste o pijama.",
+                "A menina lê na cama e o pai dá-lhe um beijo.",
+                "Depois do beijo, a menina boceja.",
+                "O gato preto bebe água do copo."
+              ],
+              "explanation": "Primeiro o jantar, depois o pijama, o livro e o beijo. A menina tem sono, mas o gato preto ainda tem sede."
+            }
+          ]
+        },
+        {
+          "title": "Os verbos",
+          "instruction": "Presente do indicativo. Estuda os dois verbos irregulares e completa as frases. Tenta não voltar a olhar para o exemplo.",
+          "example": "ler · dar\neu: leio · dou\ntu: lês · dás\nele / ela / você: lê · dá\nnós: lemos · damos\neles / elas / vocês: leem · dão\n\ndar + a: A menina dá peixe ao gato. O pai dá um beijo à filha.",
+          "questions": [
+            {
+              "id": "q7",
+              "prompt": "Eu ____ (dar) comida aos gatos.",
+              "answer": "dou",
+              "explanation": "Com «eu», o verbo «dar» é irregular: eu dou.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "dou",
+                "eu dou",
+                "dou comida",
+                "dou comida aos gatos",
+                "Eu dou comida aos gatos",
+                "estou a dar",
+                "estou a dar comida aos gatos",
+                "Eu estou a dar comida aos gatos"
+              ]
+            },
+            {
+              "id": "q8",
+              "prompt": "Nós ____ (ler) um livro juntos.",
+              "answer": "lemos",
+              "explanation": "Com «nós», os verbos em -er acabam em -emos: lemos, comemos.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "lemos",
+                "nós lemos",
+                "lemos um livro",
+                "lemos um livro juntos",
+                "Nós lemos um livro juntos",
+                "estamos a ler",
+                "estamos a ler um livro juntos",
+                "Nós estamos a ler um livro juntos"
+              ]
+            },
+            {
+              "id": "q9",
+              "prompt": "Tu ____ (ler) antes de dormir?",
+              "answer": "lês",
+              "explanation": "Com «tu», o verbo acaba em -s. Aqui, também leva acento: tu lês.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "lês",
+                "tu lês",
+                "lês antes de dormir",
+                "Tu lês antes de dormir"
+              ]
+            },
+            {
+              "id": "q10",
+              "prompt": "Vocês ____ (dar) peixe ao gato?",
+              "answer": "dão",
+              "explanation": "Com «vocês», a forma é igual à de «eles»: eles dão, vocês dão.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "dão",
+                "vocês dão",
+                "dão peixe",
+                "dão peixe ao gato",
+                "Vocês dão peixe ao gato",
+                "estão a dar",
+                "estão a dar peixe ao gato",
+                "Vocês estão a dar peixe ao gato"
+              ]
+            },
+            {
+              "id": "q11",
+              "prompt": "Eu ____ (deitar-se) às dez.",
+              "answer": "deito-me",
+              "explanation": "Com «eu», «se» passa a «me». Em Portugal, vem depois do verbo: eu deito-me.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "deito-me",
+                "eu deito-me",
+                "deito-me às dez",
+                "Eu deito-me às dez"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "E tu?",
+          "instruction": "Escreve 4 ou 5 frases. Depois, lê o teu texto em voz alta.",
+          "example": "Janto às…\nDepois, …\nVisto o pijama…\nLeio… / Vejo…",
+          "questions": [
+            {
+              "id": "q12",
+              "prompt": "O que fazes à noite, antes de dormir?\nDesafio A2: usa as horas (às dez, às onze e meia).",
+              "answer": "Janto às oito. Depois, vejo uma série e lavo os dentes. Visto o pijama e deito-me às onze e meia. Antes de dormir, leio um livro.",
+              "explanation": "É uma rotina, por isso usa o presente: janto, visto, leio. Para as horas: às dez, às onze e meia, à meia-noite.",
+              "marking": "written"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "Miau",
+    "part": "p. 49–Fim",
+    "levels": [
+      "A1",
+      "A2"
+    ],
+    "minutes": 15,
+    "notes": "Miau, da página 49 ao fim: as partes do dia, a história toda, presente e pretérito perfeito.",
+    "sheet": {
+      "title": "Miau, da página 49 ao fim",
+      "objective": "Recordar o dia da menina e dos gatos, escolher entre o presente e o passado e contar o teu dia de ontem.",
+      "reminder": "Chegaste ao fim do livro, parabéns! Amanhã, conta a história a alguém em três frases: de manhã, à tarde e à noite.",
+      "sections": [
+        {
+          "title": "O dia",
+          "instruction": "Escreve a palavra que falta em cada frase.",
+          "example": "",
+          "questions": [
+            {
+              "id": "q1",
+              "prompt": "Muitas histórias começam com «Era uma ____».",
+              "answer": "Era uma vez",
+              "explanation": "É assim que começam muitas histórias em português: «Era uma vez…»",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "vez",
+                "vez…",
+                "uma vez",
+                "Era uma vez",
+                "Era uma vez…",
+                "«Era uma vez»",
+                "Muitas histórias começam com «Era uma vez»",
+                "Muitas histórias começam com Era uma vez"
+              ]
+            },
+            {
+              "id": "q2",
+              "prompt": "Todos os dias há três refeições: o ____, o almoço e o jantar.",
+              "answer": "pequeno-almoço",
+              "explanation": "De manhã, tomamos o pequeno-almoço. Atenção ao hífen: são duas palavras numa só.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "pequeno-almoço",
+                "o pequeno-almoço",
+                "o pequeno-almoço, o almoço e o jantar",
+                "Todos os dias há três refeições: o pequeno-almoço, o almoço e o jantar"
+              ]
+            },
+            {
+              "id": "q3",
+              "prompt": "Almoçamos ____ meio-dia.",
+              "answer": "Almoçamos ao meio-dia.",
+              "explanation": "Dizemos «de manhã», «à tarde» e «à noite», mas «ao meio-dia»: a + o = ao.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "ao",
+                "ao meio-dia",
+                "Almoçamos ao",
+                "Almoçamos ao meio-dia",
+                "Nós almoçamos ao meio-dia"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "A história toda",
+          "instruction": "Lembras-te do livro? Se tens dúvidas, pensa no que faz sentido.",
+          "example": "",
+          "questions": [
+            {
+              "id": "q4",
+              "prompt": "De manhã, o que come a menina?",
+              "format": "choice",
+              "options": [
+                "Cereais",
+                "Peixe",
+                "Batatas"
+              ],
+              "explanation": "De manhã, a menina come cereais. O peixe com batatas é ao jantar."
+            },
+            {
+              "id": "q5",
+              "prompt": "Por onde sai o gato preto? Ele sai ____ janela.",
+              "answer": "Ele sai pela janela.",
+              "explanation": "À pergunta «Por onde?» respondemos com «por»: por + a janela = pela janela.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "pela",
+                "sai pela",
+                "pela janela",
+                "sai pela janela",
+                "O gato sai pela janela",
+                "O gato preto sai pela janela",
+                "Ele sai pela janela",
+                "por uma"
+              ]
+            },
+            {
+              "id": "q6",
+              "prompt": "O dia todo: ordena os acontecimentos, de manhã à noite.",
+              "format": "order",
+              "options": [
+                "O gato preto acorda a menina.",
+                "De manhã, a menina lava os dentes.",
+                "Na escola, a menina está aborrecida.",
+                "Depois da escola, a menina faz um castelo.",
+                "A menina põe a mesa para o jantar.",
+                "A menina dorme com os dois gatos."
+              ],
+              "explanation": "O dia começa com o gato preto e acaba com os dois gatos. A escola vem antes do castelo, e o jantar vem antes da cama."
+            }
+          ]
+        },
+        {
+          "title": "Hoje e ontem",
+          "instruction": "Presente ou pretérito perfeito? Estuda o verbo e completa as frases. Primeiro, procura as palavras que dizem quando.",
+          "example": "acordar: presente · perfeito\neu: acordo · acordei\ntu: acordas · acordaste\nele / ela / você: acorda · acordou\nnós: acordamos · acordámos\neles / elas / vocês: acordam · acordaram\n\nagora, todos os dias → presente: Todos os dias, acordo às sete.\nontem, na semana passada → perfeito: Ontem, acordei às oito e adormeci às onze.",
+          "questions": [
+            {
+              "id": "q7",
+              "prompt": "Todos os dias, a menina ____ (ir) à escola.",
+              "answer": "vai",
+              "explanation": "«Todos os dias» é uma rotina, por isso usamos o presente: ela vai.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "vai",
+                "a menina vai",
+                "vai à escola",
+                "A menina vai à escola",
+                "Ela vai à escola",
+                "Todos os dias, a menina vai à escola",
+                "Todos os dias a menina vai à escola"
+              ]
+            },
+            {
+              "id": "q8",
+              "prompt": "Ontem, o gato ____ (ir) aos telhados.",
+              "answer": "foi",
+              "explanation": "«Ontem» já passou, por isso usamos o perfeito. O verbo «ir» é irregular: ele foi.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "foi",
+                "o gato foi",
+                "foi aos telhados",
+                "O gato foi aos telhados",
+                "Ele foi aos telhados",
+                "Ontem, o gato foi aos telhados",
+                "Ontem o gato foi aos telhados"
+              ]
+            },
+            {
+              "id": "q9",
+              "prompt": "Ontem à noite, a menina ____ (adormecer) com os dois gatos.",
+              "answer": "adormeceu",
+              "explanation": "«Ontem à noite» pede o perfeito. Com «ela», os verbos em -er acabam em -eu: adormeceu.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "adormeceu",
+                "a menina adormeceu",
+                "adormeceu com os dois gatos",
+                "A menina adormeceu com os dois gatos",
+                "Ela adormeceu com os dois gatos",
+                "Ontem à noite, a menina adormeceu com os dois gatos",
+                "Ontem à noite a menina adormeceu com os dois gatos"
+              ]
+            },
+            {
+              "id": "q10",
+              "prompt": "Na semana passada, vocês ____ (jogar) à bola?",
+              "answer": "jogaram",
+              "explanation": "A semana passada já acabou, por isso usamos o perfeito. É como «acordaram»: vocês jogaram.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "jogaram",
+                "vocês jogaram",
+                "jogaram à bola",
+                "Vocês jogaram à bola",
+                "Na semana passada, vocês jogaram à bola",
+                "Na semana passada vocês jogaram à bola"
+              ]
+            },
+            {
+              "id": "q11",
+              "prompt": "Todas as noites, os gatos ____ (dormir) na cama.",
+              "answer": "dormem",
+              "explanation": "«Todas as noites» é um hábito, por isso usamos o presente: eles dormem.",
+              "marking": "exact",
+              "acceptedAnswers": [
+                "dormem",
+                "os gatos dormem",
+                "dormem na cama",
+                "Os gatos dormem na cama",
+                "Eles dormem na cama",
+                "Todas as noites, os gatos dormem na cama",
+                "Todas as noites os gatos dormem na cama"
+              ]
+            }
+          ]
+        },
+        {
+          "title": "O meu dia",
+          "instruction": "Escreve 5 ou 6 frases. Depois, lê o teu texto em voz alta.",
+          "example": "Ontem, acordei às…\nDe manhã, …\nAo almoço, …\nÀ tarde, …\nÀ noite, …\nDeitei-me às…",
+          "questions": [
+            {
+              "id": "q12",
+              "prompt": "Conta o teu dia de ontem, de manhã à noite.\nDesafio A2: usa quatro verbos no passado e as horas.",
+              "answer": "Ontem, acordei às sete. De manhã, fui trabalhar. Ao almoço, comi uma sopa. À tarde, falei com uma amiga. À noite, li um livro e deitei-me às onze.",
+              "explanation": "O dia de ontem já acabou, por isso usa o pretérito perfeito: acordei, fui, comi, deitei-me.",
               "marking": "written"
             }
           ]
