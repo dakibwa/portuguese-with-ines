@@ -169,6 +169,18 @@ export class Easel {
     if (this.presses[this.presses.length - 1] === this.strokes.length) this.presses.pop();
   }
 
+  /** Puts down strokes made before, each of which can be undone. */
+  resume(strokes: IdiomStroke[]) {
+    for (const stroke of strokes) {
+      const index = this.strokes.length;
+      this.presses.push(index);
+      this.copy(index);
+      this.strokes.push(stroke);
+      this.numbers += stroke.points.length;
+      layStroke(this.g, stroke, index);
+    }
+  }
+
   undo() {
     this.up();
     const before = this.presses.pop();
@@ -227,5 +239,34 @@ export class Easel {
   private lift() {
     this.laying?.lift();
     this.laying = null;
+  }
+}
+
+/** How long the brush takes over its part, in milliseconds, and how many places it could reach as it goes back to the pot. */
+const BEGINS = 4200;
+const POT = 9;
+
+/** The brush begins a painting by itself, at the pace of a hand, until it has done its part or somebody takes it. */
+export async function begin(easel: Easel, strokes: IdiomStroke[], taken: AbortSignal) {
+  const places = strokes.reduce((sum, { points }) => sum + points.length / 2 + POT, 0);
+  let since = performance.now();
+  let clock = 0;
+  let reach = 0;
+  for (const { points, ...loaded } of strokes) {
+    reach -= POT;
+    for (let i = 0; i < points.length; i += 2) {
+      while (reach < 1) {
+        const now = await new Promise<number>(requestAnimationFrame);
+        if (taken.aborted) return;
+        // A tab left and come back to carries on where it was.
+        reach += (Math.min(Math.max(now - since, 0), 50) * places) / BEGINS;
+        since = now;
+      }
+      reach--;
+      clock += TICK;
+      if (i) easel.move(points[i], points[i + 1], clock);
+      else easel.down(points[0], points[1], clock, loaded);
+    }
+    easel.up();
   }
 }

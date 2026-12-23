@@ -92,16 +92,16 @@ try {
       const card = page.locator(".expression-reading__text");
       await card.getByRole("heading", { name: expression.expression }).waitFor();
       await expect(card.locator(".expression-card__meanings")).toContainText(expression.notes);
-      await expect(card.getByRole("button")).toHaveText([kept.painting ? "Paint it again" : "Paint your own", "Add yours"]);
+      await expect(card.getByRole("button")).toHaveText([kept.painting ? "Paint it again" : "Take the brush", "Add yours"]);
       return card.locator(".expression-translations");
     }
     let panel = await openTranslations();
-    // The sheet wakes when it is pressed, takes their paint, and keeps it.
+    // The brush has begun their painting. Once they take it they paint on, and it is all kept.
     const sheet = page.locator(".expression-reading__text .idiom-sheet");
     const picture = () => sheet.locator(".idiom-sheet__paper > canvas").evaluate(canvas => canvas.toDataURL());
-    await sheet.getByRole("button", { name: "Paint your own", exact: true }).click();
+    await sheet.getByRole("button", { name: "Take the brush", exact: true }).click();
     await sheet.locator("label", { hasText: "Coral" }).click();
-    const blank = await picture();
+    const begun = await picture();
     const paper = await sheet.locator(".idiom-sheet__paper").boundingBox();
     const stroke = [250, 300, 500, 450, 750, 300];
     for (let i = 0; i < stroke.length; i += 2) {
@@ -110,11 +110,12 @@ try {
     }
     await page.mouse.up();
     const painted = await picture();
-    assert.notEqual(painted, blank);
+    assert.notEqual(painted, begun);
     await sheet.getByRole("button", { name: "Keep it", exact: true }).click();
     await expect(sheet.getByRole("button", { name: "Paint it again", exact: true })).toBeFocused();
-    const { points } = kept.painting.strokes[0];
-    assert.deepEqual(kept, { painting: { strokes: [{ colour: "coral", size: 2, points }] } });
+    const { points, ...theirs } = kept.painting.strokes.at(-1);
+    assert.deepEqual(theirs, { colour: "coral", size: 2 });
+    assert.ok(kept.painting.strokes.length > 1, "what the brush began is kept with theirs");
     assert.ok(points.length === stroke.length && points.every((at, i) => Number.isInteger(at) && Math.abs(at - stroke[i]) < 5), `kept as painted: ${points}`);
     await expect(panel).toContainText("Do you say it another way in your language?");
     await panel.getByRole("button", { name: "Add yours", exact: true }).click();
