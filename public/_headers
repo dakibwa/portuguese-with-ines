@@ -28,8 +28,13 @@
 /visuals/*
   Cache-Control: public, max-age=86400, must-revalidate
 
-# An idiom's lettering in a reminder: an email app loads it from no site of its own.
+# Her lettering in a reminder, and both her fonts in a student's wrapped year: an email app, and a
+# page in a sandbox, load them from no site of their own.
 /email/beth-ellen.woff2
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=31536000, immutable
+
+/email/montserrat.woff2
   Access-Control-Allow-Origin: *
   Cache-Control: public, max-age=31536000, immutable
 
