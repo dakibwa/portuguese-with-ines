@@ -47,7 +47,7 @@ export function useLeaveGuard(inside: RefObject<HTMLElement | null>, { unsaved, 
         // A student's page stays as it is behind another tab, and goes on sending there.
         const tab = root?.closest<HTMLElement>(".teacher-tab-view");
         if (link) {
-          if (link.hasAttribute("download") || (link.target && link.target !== "_self")) return;
+          if (link.hasAttribute("download") || link.hasAttribute("data-terms-privacy") || (link.target && link.target !== "_self")) return;
           const url = new URL(link.href);
           if (!/^https?:$/.test(url.protocol) || (url.pathname === location.pathname && url.search === location.search && url.hash)) return;
         } else if (tab?.hidden || button?.getAttribute("aria-selected") === "true" || (tab && busy && button?.getAttribute("role") === "tab") || (!button?.closest("[data-homework-exit]") && !backdrop)) return;

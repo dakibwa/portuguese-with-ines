@@ -466,6 +466,9 @@ CREATE TABLE IF NOT EXISTS expression_picks (
   expression_id TEXT NOT NULL REFERENCES expressions(id) ON DELETE CASCADE,
   request_id TEXT NOT NULL,
   created_at TEXT NOT NULL,
+  -- The student's own painting of it, as strokes, and when (migration 0045).
+  painting TEXT CHECK (painting IS NULL OR json_valid(painting)),
+  painted_at TEXT,
   UNIQUE(student_id, expression_id),
   UNIQUE(student_id, request_id)
 );
@@ -564,4 +567,18 @@ CREATE TABLE IF NOT EXISTS teacher_snippets (
   body TEXT NOT NULL CHECK (length(trim(body)) BETWEEN 1 AND 2000),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
+);
+
+-- A student's year as a wrapped present, closed until `opened` (migration 0046).
+CREATE TABLE IF NOT EXISTS wraps (
+  year INTEGER NOT NULL,
+  slug TEXT NOT NULL,
+  student_id TEXT REFERENCES students(id) ON DELETE CASCADE,
+  key TEXT NOT NULL CHECK (length(key) >= 20),
+  opened INTEGER NOT NULL DEFAULT 0 CHECK (opened IN (0, 1)),
+  message TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL,
+  picture TEXT,
+  page TEXT NOT NULL,
+  PRIMARY KEY (year, slug)
 );

@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { chromium, expect } from "@playwright/test";
 
-// One UI journey for students' own versions of an expression ("Noutras
-// línguas", stored as translations): a student sends one, Inês approves it,
-// and then it shows to everyone reading the expression. Every
+// One UI journey for what students make of an expression. They paint it
+// themselves, and what they painted is what is kept. And they send how it is
+// said in their language ("Noutras línguas", stored as translations): Inês
+// approves it, and then it shows to everyone reading the expression. Every
 // Worker request is a fixture. Real SQL, the one-waiting rule, the daily limit,
 // privacy and who may review are proven in workers/booking/integration-test.mjs.
 const base = process.env.QA_BASE_URL;
@@ -25,6 +26,7 @@ try {
     let viewer = student;
     let collection = [expression];
     const translations = [];
+    let kept = { painting: null };
     await context.route("**/*", async route => {
       const request = route.request();
       const url = new URL(request.url());
@@ -35,7 +37,9 @@ try {
       if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
       const pending = () => translations.filter(row => row.status === "pending");
       if (path === "/me") return json({ student: viewer, bookings: [], series: [] });
-      if (path === "/me/expressions") return json({ expression, canPick: false, hasPublished: true, shuffleLabels: [] });
+      if (path === "/me/expressions") return json({ expression, ...kept, canPick: false, hasPublished: true, shuffleLabels: [] });
+      if (path === "/me/expressions/paintings") return json({ paintings: kept.painting ? [{ id: expression.id, expression: expression.expression, ...kept, paintedAt: new Date().toISOString() }] : [] });
+      if (path === `/me/expressions/${expression.id}/painting`) return json(kept = request.postDataJSON());
       if (path === "/me/recurring-rates") return json({ rates: {} });
       if (path === "/me/homework") return json({ homework: [] });
       if (path === "/lesson-types") return json({ lessonTypes: [{ id: "single", slug: "single", name: "60 minutes", duration_minutes: 60, price_cents: 2500 }], postpay: false });
@@ -88,10 +92,31 @@ try {
       const card = page.locator(".expression-reading__text");
       await card.getByRole("heading", { name: expression.expression }).waitFor();
       await expect(card.locator(".expression-card__meanings")).toContainText(expression.notes);
-      await expect(card.getByRole("button")).toHaveText(["Add yours"]);
+      await expect(card.getByRole("button")).toHaveText([kept.painting ? "Paint it again" : "Take the brush", "Add yours"]);
       return card.locator(".expression-translations");
     }
     let panel = await openTranslations();
+    // The brush has begun their painting. Once they take it they paint on, and it is all kept.
+    const sheet = page.locator(".expression-reading__text .idiom-sheet");
+    const picture = () => sheet.locator(".idiom-sheet__paper > canvas").evaluate(canvas => canvas.toDataURL());
+    await sheet.getByRole("button", { name: "Take the brush", exact: true }).click();
+    await sheet.locator("label", { hasText: "Coral" }).click();
+    const begun = await picture();
+    const paper = await sheet.locator(".idiom-sheet__paper").boundingBox();
+    const stroke = [250, 300, 500, 450, 750, 300];
+    for (let i = 0; i < stroke.length; i += 2) {
+      await page.mouse.move(paper.x + paper.width * stroke[i] / 1000, paper.y + paper.height * stroke[i + 1] / 750);
+      if (!i) await page.mouse.down();
+    }
+    await page.mouse.up();
+    const painted = await picture();
+    assert.notEqual(painted, begun);
+    await sheet.getByRole("button", { name: "Keep it", exact: true }).click();
+    await expect(sheet.getByRole("button", { name: "Paint it again", exact: true })).toBeFocused();
+    const { points, ...theirs } = kept.painting.strokes.at(-1);
+    assert.deepEqual(theirs, { colour: "coral", size: 2 });
+    assert.ok(kept.painting.strokes.length > 1, "what the brush began is kept with theirs");
+    assert.ok(points.length === stroke.length && points.every((at, i) => Number.isInteger(at) && Math.abs(at - stroke[i]) < 5), `kept as painted: ${points}`);
     await expect(panel).toContainText("Do you say it another way in your language?");
     await panel.getByRole("button", { name: "Add yours", exact: true }).click();
     await panel.getByLabel("How you say it", { exact: true }).fill("To laugh your head off");
@@ -120,9 +145,11 @@ try {
     await expect(review).toContainText("None just now.");
     await expect(preview).toContainText("To laugh your head off");
 
-    // Back as the student, it now shows, without any name.
+    // Back as the student, it now shows, without any name, and their painting is the one they made.
     viewer = student;
     panel = await openTranslations();
+    await expect.poll(picture).toBe(painted);
+    await expect(page.locator(".painting-wall").getByRole("img", { name: expression.expression, exact: true })).toBeVisible();
     await expect(panel.locator(".expression-translations__list li")).toHaveCount(1);
     await expect(panel.locator(".expression-translations__list")).toContainText("To laugh your head off");
     await expect(panel.locator(".expression-translations__list")).not.toContainText("Ana");
@@ -186,5 +213,5 @@ try {
     assert.deepEqual(errors, []);
     await context.close();
   }
-  console.log("Expressions passed: translation approvals update the open preview; filters, tabs, other cards, reloads and navigation preserve drafts until she discards them; desktop and phone.");
+  console.log("Expressions passed: a student’s own painting is kept as they painted it; translation approvals update the open preview; filters, tabs, other cards, reloads and navigation preserve drafts until she discards them; desktop and phone.");
 } finally { await browser.close(); }
