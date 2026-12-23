@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 import { flushSync } from "react-dom";
-import { BookOpen, Check, ChevronRight, CreditCard, Pencil, UserRound } from "lucide-react";
+import { BookOpen, Brush, Check, ChevronRight, CreditCard, Pencil, UserRound } from "lucide-react";
+import { PaintingWall } from "@/components/expressions/IdiomSheet";
 import { LessonDetails } from "@/components/teacher/LessonDetails";
 import { ProfileText } from "@/components/teacher/ProfileText";
 import { StudentLessons, sharedFacts, settles } from "@/components/teacher/StudentLessons";
@@ -12,6 +13,7 @@ import {
   fetchAdminSeries,
   fetchBookings,
   fetchStudentNotes,
+  fetchStudentPaintings,
   isStudentsBooking,
   onBookingsReloaded,
   paidByHand,
@@ -23,6 +25,7 @@ import {
   type AdminStudent,
   type StudentNotes,
 } from "@/lib/admin-api";
+import type { KeptPainting } from "@/lib/idiom-painting";
 import { useLiveSiteConfig } from "@/lib/live-config";
 import { LESSON_AREA } from "@/lib/tutor";
 import { dateKey, dateLabel } from "@/lib/teacher-calendar";
@@ -102,6 +105,7 @@ export function StudentDashboard({ student, token, card, facts, compact, addLess
   const [history, setHistory] = useState<History | null>(null);
   const [series, setSeries] = useState<AdminSeries[]>([]);
   const [notes, setNotes] = useState<Notes | null>(null);
+  const [paintings, setPaintings] = useState<KeptPainting[]>([]);
   const [attempt, setAttempt] = useState(0);
   // Bumped each time her lessons are read afresh, after every change she
   // makes to one and on her return to the page.
@@ -223,6 +227,15 @@ export function StudentDashboard({ student, token, card, facts, compact, addLess
     return () => { active = false; };
     // Again once homework is switched on or off, which adds or takes away what she has told it.
   }, [token, studentId, notesAttempt, homeworkOn, takeNotes]);
+
+  // Their paintings are a pleasure beside the rest: where they can't be read, there is simply no such part.
+  useEffect(() => {
+    let active = true;
+    void fetchStudentPaintings(token, studentId)
+      .then((list) => { if (active && readSession() === token) setPaintings(list); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [token, studentId]);
 
   useEffect(() => {
     if (planDraft.trim() === planSavedRef.current.trim()) return;
@@ -503,6 +516,10 @@ export function StudentDashboard({ student, token, card, facts, compact, addLess
         <summary className="profile-line"><UserRound size={17} />Contact details<ChevronRight size={16} /></summary>
         {contact}
       </details>}
+      {paintings.length > 0 && (compact ? <details className="profile-section" onToggle={revealSection}>
+        <summary className="profile-line"><Brush size={17} />Paintings<ChevronRight size={16} /></summary>
+        <PaintingWall paintings={paintings} />
+      </details> : <FactRow label="Paintings" wide><PaintingWall paintings={paintings} /></FactRow>)}
       {compact && more}
     </div>
     <div className="teacher-history" ref={historyRef} tabIndex={-1}>

@@ -2,6 +2,7 @@ import { BOOKING_API_BASE_URL } from "@/lib/config";
 import { forgetSession } from "@/lib/auth-api";
 import { BOOKING_REPLY_ERROR, isApiInstant, isApiRecord } from "@/lib/api-response";
 import { isExpression, type Expression, type ExpressionInput } from "@/lib/expressions";
+import { readPaintings } from "@/lib/idiom-painting";
 
 export type AdminStudent = {
   id: string;
@@ -1091,6 +1092,11 @@ function studentNotes(data: StudentNotes) {
 
 export function fetchStudentNotes(token: string, studentId: string) {
   return adminRequest<StudentNotes>(token, `/admin/students/${encodeURIComponent(studentId)}/notes`).then(studentNotes);
+}
+
+/** What a student has painted of their idioms, newest first. */
+export function fetchStudentPaintings(token: string, studentId: string) {
+  return adminRequest<{ paintings?: unknown }>(token, `/admin/students/${encodeURIComponent(studentId)}/paintings`).then((data) => readPaintings(data.paintings));
 }
 
 /** Her plan for a student; refused (409) if it changed in another window. */

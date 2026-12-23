@@ -466,6 +466,9 @@ CREATE TABLE IF NOT EXISTS expression_picks (
   expression_id TEXT NOT NULL REFERENCES expressions(id) ON DELETE CASCADE,
   request_id TEXT NOT NULL,
   created_at TEXT NOT NULL,
+  -- The student's own painting of it, as strokes, and when (migration 0045).
+  painting TEXT CHECK (painting IS NULL OR json_valid(painting)),
+  painted_at TEXT,
   UNIQUE(student_id, expression_id),
   UNIQUE(student_id, request_id)
 );

@@ -148,7 +148,7 @@ export function ExpressionEditor({ expression, onSave, onDelete, onClose, onReve
       {error ? <p className="teacher-inline-error" role="alert" lang="en">{error}</p> : null}
       <div className="teacher-expression__foot" lang="en">
         {confirm === "delete" ? <>
-          <span className="teacher-expression__confirm">Delete “{expression?.expression}”?</span>
+          <span className="teacher-expression__confirm">Delete “{expression?.expression}” and students’ paintings of it?</span>
           <button className="button button--coral button--small" type="button" disabled={busy} onClick={() => void act(true)}>{busy ? "Deleting…" : "Delete"}</button>
           <CancelEdit disabled={busy} onCancel={back} />
         </> : confirm === "discard" ? <>

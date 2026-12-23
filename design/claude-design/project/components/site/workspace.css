@@ -6234,6 +6234,58 @@ p.booking-alert,
 .expression-translations__form .booking-alert { margin: 0; }
 .expression-translations__error { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
 .expression-translations a { display: inline; min-height: 0; }
+/* Their own painting of the idiom (22 December 2026, Dan: "it's more that the
+   students themselves can paint it"): a sheet of paper in the reading, asleep
+   until it is pressed, when its paints come out under it. Kept, the painting
+   stays there, and hangs small with the others on a wall. */
+.idiom-sheet { min-width: 0; max-width: max(16rem, calc((100svh - 5.5rem) * 4 / 3)); margin: 1.15rem -0.25rem 0 calc(1rem - var(--paint-text-x)); scroll-margin-block: 0.75rem; }
+/* Awake, the sheet, the paints and the buttons are in view together. */
+.idiom-sheet[data-awake] { max-width: max(16rem, calc((100svh - 13.5rem) * 4 / 3)); }
+.idiom-sheet__paper { position: relative; aspect-ratio: 4 / 3; border-radius: var(--squiggle-field); /* Warm and a little deep, so cream paint is seen on it. */ background: color-mix(in oklab, var(--paper) 94%, var(--coral-action)); forced-color-adjust: none; }
+/* The paper's grain lies over their paint, as it does over the card's. */
+.idiom-sheet__paper::after { position: absolute; inset: 0; border-radius: inherit; background: var(--paper-texture); content: ""; pointer-events: none; }
+.idiom-sheet__paper > canvas { display: block; width: 100%; height: 100%; border-radius: inherit; }
+.idiom-sheet[data-awake] > .idiom-sheet__paper { cursor: var(--brush, crosshair); touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+/* In the brush's own px, and scaled to the sheet as they paint. */
+.idiom-sheet__front { position: absolute; top: 0; left: 0; width: 500px; height: 375px; overflow: clip; scale: 0; transform-origin: 0 0; pointer-events: none; }
+.idiom-sheet__front > canvas { position: absolute; }
+.idiom-sheet__invitation { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; color: var(--blue-deep); font: 400 1.6rem/1.6 var(--display); }
+/* Room for the tail of its g as it is written. */
+.idiom-sheet__invitation > :first-child { margin-bottom: -0.4em; padding-bottom: 0.4em; }
+/* Pressed anywhere, the sheet wakes. Her paints are set out on it, ready. */
+.idiom-sheet__wake { position: static; }
+.idiom-sheet__wake::after { inset: 0; }
+.idiom-sheet__dabs { display: flex; justify-content: space-between; width: min(17rem, 100% - 0.5rem); margin-top: 0.5rem; }
+/* While they paint, keeping it is the only thing the card asks. */
+.expression-reading:has(.idiom-sheet[data-awake]) > .expression-reading__actions { visibility: hidden; }
+.idiom-sheet__tray { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.25rem; padding-top: 0.75rem; /* Quick presses on Undo never zoom a phone. */ touch-action: manipulation; }
+.idiom-sheet__tray fieldset { display: flex; min-width: 0; margin: 0; padding: 0; border: 0; }
+.idiom-sheet__paints { flex: 1 1 17rem; justify-content: space-between; }
+.idiom-sheet__paints > .idiom-sheet__pick { flex-shrink: 1; min-width: 40px; width: 44px; }
+.idiom-sheet__brushes { gap: 0.25rem; }
+/* The one in hand is ringed, as she would ring it in pen. */
+.idiom-sheet__pick { position: relative; display: grid; flex: none; place-items: center; min-width: 44px; height: 44px; border-radius: 47% 53% 44% 56% / 55% 46% 54% 45%; cursor: pointer; }
+.idiom-sheet__pick > * { grid-area: 1 / 1; }
+.idiom-sheet__pick:has(:checked)::after { grid-area: 1 / 1; place-self: stretch; border: 2px solid var(--ink); border-radius: inherit; content: ""; }
+.idiom-sheet__pick:has(:focus-visible) { outline: 2px solid var(--coral); outline-offset: 3px; box-shadow: 0 0 0 3px var(--blue-deep); }
+.idiom-sheet__tray > p { flex-basis: 100%; margin: 0; color: var(--lavender-ink); font: 600 0.84rem/1.45 var(--ui); text-wrap: pretty; }
+.idiom-sheet__tray > p[role="alert"] { color: var(--warning-ink); }
+.idiom-sheet__tray:has(> [role="group"]) > p { color: var(--ink); }
+.idiom-sheet__actions { display: flex; flex: 1 1 100%; justify-content: space-between; gap: 0.5rem; }
+/* Asked first, the way back stands where Not now was pressed, so a second press loses nothing. */
+.idiom-sheet__actions[role="group"] { flex-direction: row-reverse; }
+.idiom-sheet__actions[hidden] { display: none; }
+.idiom-sheet__actions > .button { width: auto; }
+.idiom-sheet__kept { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 0.5rem 0 0; color: var(--lavender-ink); font-size: 0.8rem; }
+.painting-wall__title { margin: 2rem 0 0.9rem; font: 600 1rem/1.4 var(--ui); }
+/* Two across on a phone and in her column of a student's page, more where there is room. */
+.painting-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(7rem, 34%, 13rem), 1fr)); gap: 1.25rem 1rem; width: 100%; margin: 0; padding: 0; list-style: none; }
+.painting-wall li { min-width: 0; }
+.painting-wall span { display: block; margin-top: 0.4rem; font: 400 1.35rem/1.45 var(--display); text-align: center; text-wrap: balance; }
+/* On a student's page Inês looks through them, so their phrases are small and plain, and one alone has the width. */
+.teacher-dashboard .painting-wall { grid-template-columns: repeat(auto-fit, minmax(clamp(7rem, 34%, 13rem), 1fr)); gap: 1rem 0.85rem; padding-block: 0.4rem 0.3rem; }
+.teacher-dashboard .painting-wall span { font: 600 0.8rem/1.4 var(--ui); }
+.profile-section > .painting-wall { padding-bottom: 1.1rem; }
 /* "Show meaning": as the card opens, each fact follows the last in, in reading
    order (both columns together on a wide card), so nothing arrives in one
    block (7 November 2026, Dan: "animated as it comes in"). Once it has all
@@ -6244,16 +6296,20 @@ p.booking-alert,
   .expression-reading__text:not([data-settled]) .expression-turn__strike { animation: expression-strike var(--strike-for) cubic-bezier(0.45, 0, 0.2, 1) var(--strike-at) backwards; }
   /* Then each line of the rest: its dab lands, its words are written out after it, and a marker finds the idiom in its example. */
   .expression-reading__text { --line-at: calc(var(--facts-at, 0ms) + var(--fact-i, 0) * 130ms); }
-  .expression-reading__text :is(.expression-card__fact, .expression-card__examples, .expression-translations) { --line-at: calc(var(--facts-at, 0ms) + var(--fact-i, 0) * 130ms); }
+  .expression-reading__text :is(.expression-card__fact, .idiom-sheet, .expression-card__examples, .expression-translations) { --line-at: calc(var(--facts-at, 0ms) + var(--fact-i, 0) * 130ms); }
   .expression-reading__text:not([data-settled]) :is(.expression-card__fact, .expression-card__examples, .expression-translations)::before { animation: expression-dab 420ms var(--motion-ease-out) var(--line-at) backwards; }
   .expression-reading__text:not([data-settled]) :is(.expression-card__fact, .expression-card__examples, .expression-translations) > .expression-card__label { animation: expression-fact-in 360ms var(--motion-ease) calc(var(--line-at) + 60ms) backwards; }
   .expression-reading__text:not([data-settled]) .expression-turn .expression-card__label { animation: expression-fact-in 360ms var(--motion-ease) backwards; }
   .expression-reading__text:not([data-settled]) .expression-card__value { --write-for: calc(240ms + var(--letters) * 9ms); animation: expression-written var(--write-for) linear calc(var(--line-at) + 150ms) backwards; }
   .expression-reading__text:not([data-settled]) .expression-card__phrase { animation: expression-mark 520ms cubic-bezier(0.45, 0, 0.2, 1) calc(var(--line-at) + 200ms + var(--write-for)) backwards; }
   .expression-reading__text:not([data-settled]) :is(.expression-card__image, .expression-translations__language, .expression-translations > :not(.expression-card__label, .expression-translations__list)) { animation: expression-fact-in 460ms var(--motion-ease) calc(var(--line-at) + 420ms) backwards; }
+  .expression-reading__text:not([data-settled]) > .idiom-sheet { animation: expression-fact-in 460ms var(--motion-ease) var(--line-at) backwards; }
+  .expression-reading__text:not([data-settled]) .idiom-sheet__invitation > :first-child { animation: expression-written 700ms linear calc(var(--line-at) + 300ms) backwards; }
+  .expression-reading__text:not([data-settled]) .idiom-sheet__dabs > canvas { animation: expression-dab 420ms var(--motion-ease-out) calc(var(--line-at) + 700ms + var(--dab) * 90ms) backwards; }
   .expression-reading__text .expression-card__fact:nth-child(2) { --fact-i: 1; }
-  .expression-reading__text .expression-card__examples { --fact-i: 2; }
-  .expression-reading__text .expression-translations { --fact-i: 4; }
+  .expression-reading__text > .idiom-sheet { --fact-i: 2; }
+  .expression-reading__text .expression-card__examples { --fact-i: 3; }
+  .expression-reading__text .expression-translations { --fact-i: 5; }
 }
 /* A soft edge crosses the text as one long line, so it is written out line after line, whole for a screen reader throughout. */
 @keyframes expression-written {
@@ -6299,14 +6355,34 @@ p.booking-alert,
   .expression-reading__text { padding-right: 1rem; }
   .expression-reading > .expression-reading__actions { padding-inline: 0.75rem; }
 }
-/* Wide: the painting has the whole width, and beneath it the turn stands beside what else there is to know. */
+/* Wide: the painting has the whole width, and beneath it the turn stands beside what else it means, over their own sheet. */
 @container expressions (min-width: 34rem) {
   .paint-sheet { --paint-label-room: 48px; }
-  .expression-reading__text { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: clamp(1.5rem, 4cqi, 3.5rem); padding-right: 1.75rem; }
-  .expression-reading__text > .expression-reading__title { grid-column: 1 / -1; }
-  .expression-reading__text > .expression-turn { grid-row: 1 / span 2; margin-bottom: 0; }
-  .expression-reading__text > :is(.expression-reading__facts, .expression-reading__usage) { grid-column: 2; }
+  .expression-reading__text { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: clamp(1.5rem, 4cqi, 3.5rem); padding-right: 1.75rem; }
+  .expression-reading__text > * { grid-column: 1 / -1; }
+  .expression-reading__text > .expression-turn { grid-column: 1; margin-bottom: 0; }
+  .expression-reading__text > .expression-reading__facts { grid-column: 2; }
+  .expression-reading__text > .idiom-sheet { margin-right: -0.5rem; }
+  .idiom-sheet__invitation { font-size: 2rem; }
   .expression-reading > .expression-reading__actions { padding: 0.35rem 1.25rem 1.25rem; }
+}
+/* Wider still, their sheet has a column of its own beside everything there is to read. */
+@container expressions (min-width: 48rem) {
+  .expression-reading__text { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); grid-template-rows: auto auto auto 1fr; }
+  .expression-reading__text > :is(.expression-reading__facts, .expression-reading__usage) { grid-column: 1; }
+  .expression-reading__text > .expression-turn { margin-bottom: 1.15rem; }
+  .expression-reading__text > .idiom-sheet { grid-row: 1 / span 4; grid-column: 2; align-self: start; margin-block: 0; margin-left: 0; }
+  .expression-reading[data-unpainted] .idiom-sheet { grid-row-start: 2; }
+}
+/* On a phone on its side, the sheet they paint on takes the height of the screen, and the paints stand beside it. */
+@media (min-width: 30rem) and (max-height: 30rem) {
+  .expression-reading__text > .idiom-sheet[data-awake] { display: grid; grid-column: 1 / -1; grid-template-columns: min(100% - 14.5rem, (100svh - 1.5rem) * 4 / 3) minmax(0, 1fr); column-gap: 1rem; max-width: none; margin-bottom: 1.5rem; margin-left: calc(1rem - var(--paint-text-x)); }
+  .idiom-sheet[data-awake] > .idiom-sheet__tray { align-content: space-between; padding: 0; }
+  .idiom-sheet__tray > .idiom-sheet__paints { display: grid; flex-basis: 100%; grid-template-columns: repeat(3, auto); justify-content: space-between; }
+  .idiom-sheet__tray > p { min-height: 2lh; }
+  .idiom-sheet__actions { flex-wrap: wrap; }
+  .idiom-sheet__actions > .button { padding-inline: 0.8rem; font-size: 0.86rem; white-space: nowrap; }
+  @container expressions (min-width: 48rem) { .expression-reading__text > .idiom-sheet[data-awake] { grid-row: 1; } }
 }
 
 @container expressions (min-width: 44rem) {

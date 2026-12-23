@@ -24,9 +24,7 @@ export class HandBrush {
   private angle = 0;
   private run = 0;
   private speed = 0;
-  /** The wet front of the paint, riding with the brush, so it never ends in a straight cut. */
-  readonly tip: HTMLCanvasElement;
-  private readonly tipAt: [number, number];
+  private front: ReturnType<typeof paintBead> | null = null;
 
   constructor(
     private readonly g: CanvasRenderingContext2D,
@@ -37,13 +35,24 @@ export class HandBrush {
     private readonly R: Rand,
     /** Told every place the brush passes, so the sheet knows what is painted. */
     private readonly passed: (x: number, y: number) => void,
-    dpr: number,
-  ) {
-    const bead = paintBead(width * 0.93, colour, R, 1, dpr, shade, 0.5 * streaks);
-    this.tip = bead.canvas;
-    this.tipAt = [bead.bw * 0.6, bead.bh / 2];
-    this.tip.style.transformOrigin = `${this.tipAt[0]}px ${this.tipAt[1]}px`;
-    this.tip.style.opacity = "0";
+    private readonly dpr: number,
+    /** How much paint it carries: a thin brush drawing a line needs more than its width would hold. */
+    private readonly load = 1,
+  ) {}
+
+  /**
+   * The wet front of the paint, riding with the brush, so it never ends in a
+   * straight cut. Made when it is asked for, and by no chance of the brush's
+   * own: a stroke painted again without it is the same stroke.
+   */
+  get tip() {
+    if (!this.front) {
+      this.front = paintBead(this.width * 0.93, this.colour, () => 0.5, 1, this.dpr, this.shade, 0.5 * this.streaks);
+      const { canvas, bw, bh } = this.front;
+      canvas.style.transformOrigin = `${bw * 0.6}px ${bh / 2}px`;
+      canvas.style.opacity = "0";
+    }
+    return this.front.canvas;
   }
 
   /** How far it has gone since it touched down: next to nothing is a tap. */
@@ -62,7 +71,7 @@ export class HandBrush {
     // Its edges run dry before its middle, as a brush's do.
     for (let k = 0; k < BANDS; k++) {
       const v = Math.abs(((k + 0.5) / BANDS) * 2 - 1);
-      this.bands.push(width * (13 - 5 * v * v) * (0.75 + R() * 0.6));
+      this.bands.push(width * this.load * (13 - 5 * v * v) * (0.75 + R() * 0.6));
     }
     this.hairs = Array.from({ length: Math.round(width / 2.1) }, () => this.hair(0));
     this.points = [{ x, y, t }];
@@ -132,8 +141,11 @@ export class HandBrush {
     this.last = now;
     this.passed(x, y);
     if (!last) return;
-    this.tip.style.opacity = "1";
-    this.tip.style.transform = `translate(${x - this.tipAt[0]}px, ${y - this.tipAt[1]}px) rotate(${this.angle}rad) scale(${((half * 2) / width).toFixed(3)})`;
+    if (this.front) {
+      const { canvas, bw, bh } = this.front;
+      canvas.style.opacity = "1";
+      canvas.style.transform = `translate(${x - bw * 0.6}px, ${y - bh / 2}px) rotate(${this.angle}rad) scale(${((half * 2) / width).toFixed(3)})`;
+    }
     const at = (s: Section, v: number): [number, number] => [s.x + s.nx * s.half * v, s.y + s.ny * s.half * v];
     // The paint itself: every band still wet, and broken stretches of those running dry.
     g.fillStyle = this.colour;
@@ -192,7 +204,7 @@ export class HandBrush {
     const end = this.points[this.points.length - 1];
     this.points = [];
     this.last = null;
-    this.tip.style.opacity = "0";
+    if (this.front) this.front.canvas.style.opacity = "0";
     if (!last || !end) return;
     const cos = Math.cos(this.angle);
     const sin = Math.sin(this.angle);

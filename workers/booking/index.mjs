@@ -99,7 +99,7 @@ import { approvedTranslations, pendingTranslationCount, submitTranslation, trans
 import { HomeworkProblem, HOMEWORK_PHOTO_BODY_LIMIT, deleteHomework, teacherHomework, studentHomework, homeworkReturns, notifyHomeworkSubmissions, studentNotes, saveStudentPlan } from "./homework.mjs";
 import { NOTE_BODY_LIMIT, addStudentNote, deleteStudentNote, editStudentNote, organiseStudent, studentNotePhoto, studentRecord, undoOrganise } from "./student-notes.mjs";
 import { WRAP_PATH, handleWrap } from "./wraps.mjs";
-import { PUBLISHED_EXPRESSIONS_SQL, closedExpressions, expressionOfTheWeek, expressionsOpenToStudents, formatExpressionOfTheWeek, pickExpression, studentExpressions } from "./student-expressions.mjs";
+import { PAINTING_BODY_LIMIT, PUBLISHED_EXPRESSIONS_SQL, closedExpressions, expressionOfTheWeek, expressionsOpenToStudents, formatExpressionOfTheWeek, keepPainting, pickExpression, studentExpressions, studentPaintings } from "./student-expressions.mjs";
 import { findRecurringCode, studentRates, studentLessonType, lessonPriceSnapshot, lessonPriceSnapshotSql, studentTypePriceSql, priceForMove, teacherRate, withDerived, rateLimitAddress, takeRateLimit, recentBookingUsage, bookingBudget, prepareBookingMarkers } from "./rates.mjs";
 import { nifProblem, normaliseNif } from "./nif.mjs";
 import { DOMESTIC_VAT, connectionCountry, countryName, normaliseCountry, receiptVat } from "./residence.mjs";
@@ -167,8 +167,8 @@ export function bookingPaymentProblem({ paymentRequired, stripeIsReady, paymentC
  */
 /**
  * The largest body a POST may send: photos to read, a worksheet being made,
- * a student's answers, a spoken or photographed note, an expression; anything
- * else 32 KB. Checked against
+ * a student's answers or painting, a spoken or photographed note, an
+ * expression; anything else 32 KB. Checked against
  * Content-Length before anything is read, and again while reading.
  */
 function bodyLimitFor(path) {
@@ -176,6 +176,7 @@ function bodyLimitFor(path) {
   if (/^\/admin\/lessons\/[^/]+\/homework(?:\/(?:generate|publish|return))?$/.test(path)) return 1048576;
   if (/^\/me\/homework\/[^/]+(?:\/submit)?$/.test(path)) return 262144;
   if (/^\/admin\/students\/[^/]+\/notes$/.test(path)) return NOTE_BODY_LIMIT;
+  if (PAINTING_PATH.test(path)) return PAINTING_BODY_LIMIT;
   if (path === "/admin/expressions" || path.startsWith("/admin/expressions/")) return 131072;
   return 32768;
 }
@@ -2428,7 +2429,8 @@ async function handleEmailLinkConfirm(request, env) {
  * session token also verifies as a manage token, for "<student>.<expiry>.<version>";
  * only a UUID is looked up, so no other signed value can ever name a booking.
  */
-const EXPRESSIONS_PATH = /^\/(?:admin\/|me\/)?expressions(?:\/|$)|^\/admin\/expression-translations(?:\/|$)/;
+const EXPRESSIONS_PATH = /^\/(?:admin\/|me\/)?expressions(?:\/|$)|^\/admin\/expression-translations(?:\/|$)|^\/admin\/students\/[^/]+\/paintings$/;
+const PAINTING_PATH = /^\/me\/expressions\/([a-zA-Z0-9-]{1,100})\/painting$/;
 const BOOKING_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function getBookingByToken(env, token) {
@@ -2688,9 +2690,9 @@ async function answer(request, env, ctx) {
     if (deleteWaitlist && request.method === "DELETE") {
       return await handleDeleteWaitlist(request, env, url, decodeURIComponent(deleteWaitlist[1]));
     }
-    if ((request.method === "GET" && path === "/me/expressions") ||
-        (request.method === "POST" && path === "/me/expressions/pick")) {
-      return await handleStudentExpressions(request, env);
+    if ((request.method === "GET" && (path === "/me/expressions" || path === "/me/expressions/paintings")) ||
+        (request.method === "POST" && (path === "/me/expressions/pick" || PAINTING_PATH.test(path)))) {
+      return await handleStudentExpressions(request, env, path);
     }
     const newTranslation = path.match(/^\/me\/expressions\/([^/]+)\/translations$/);
     if (newTranslation && request.method === "POST") return await handleNewTranslation(request, env, newTranslation[1]);
@@ -3862,6 +3864,8 @@ async function handleHealth(request, env) {
       env.DB.prepare(SETTINGS_SQL),
       // Deleting or erasing a student clears their notes (0044).
       env.DB.prepare("SELECT id FROM student_notes LIMIT 0"),
+      // A student's expression is read with their painting of it (0045).
+      env.DB.prepare("SELECT painting, painted_at FROM expression_picks LIMIT 0"),
       env.DB.prepare("SELECT page FROM wraps LIMIT 0")
     ]);
     lessonTypes = batchResults[0]?.results?.[0]?.count ?? 0;
@@ -7225,16 +7229,19 @@ async function handleRecurringRates(request, env) {
   return json({ rates }, 200, request, env);
 }
 
-async function handleStudentExpressions(request, env) {
+async function handleStudentExpressions(request, env, path) {
   const student = await currentStudent(request, env);
   if (!student) return fail("Please sign in.", 401, request, env);
   if (!isStudentLike(student)) return fail("The picker is for student accounts. Use the preview in Expressions.", 403, request, env);
+  const listing = path === "/me/expressions/paintings";
+  const paintedId = path.match(PAINTING_PATH)?.[1];
   // Closed to students (the default): they read an empty collection, so Your
-  // lessons shows no card, and a pick is refused before anything is written.
+  // lessons shows no card, and a pick or a painting is refused before anything
+  // is written.
   if (!expressionsOpenToStudents(env, await loadSettings(env))) {
     return request.method === "POST"
       ? fail("Expressions are not open yet.", 404, request, env)
-      : json(closedExpressions(), 200, request, env);
+      : json(listing ? { paintings: [] } : closedExpressions(), 200, request, env);
   }
   try {
     const bearer = (request.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
@@ -7243,8 +7250,9 @@ async function handleStudentExpressions(request, env) {
         AND NOT EXISTS (SELECT 1 FROM revoked_sessions WHERE token_hash = ?)`,
       values: [student.id, student.session_version ?? 0, await sessionHash(bearer)]
     };
-    const data = request.method === "POST"
-      ? await pickExpression(env.DB, student.id, await readJson(request, 1024), authorization)
+    const data = paintedId ? await keepPainting(env.DB, student.id, paintedId, await readJson(request, PAINTING_BODY_LIMIT), authorization)
+      : listing ? await studentPaintings(env.DB, student.id, true)
+      : request.method === "POST" ? await pickExpression(env.DB, student.id, await readJson(request, 1024), authorization)
       : await studentExpressions(env.DB, student.id);
     const current = await currentStudent(request, env);
     if (!current || current.id !== student.id || (current.session_version ?? 0) !== (student.session_version ?? 0)) {
@@ -7254,7 +7262,7 @@ async function handleStudentExpressions(request, env) {
     return json(data, 200, request, env);
   } catch (error) {
     if (error instanceof ExpressionProblem) return fail(error.message, error.status, request, env);
-    if (/no such table: (expressions|expression_picks)/.test(String(error))) {
+    if (/no such (table: (expressions|expression_picks)|column: (p\.)?paint)/.test(String(error))) {
       return fail("The expressions are not ready yet. Please try again later.", 503, request, env);
     }
     throw error;
@@ -9981,8 +9989,9 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
   // sends nothing. Someone with a lesson to come isn't dormant, and a lesson
   // of theirs ending after the mark makes them active again by itself.
   // What she keeps on a student: her plan and each lesson's notes and, once
-  // homework is on, what she has said, snapped or typed about them.
-  const noted = path.match(/^\/admin\/students\/([^/]+)\/(notes|plan|organise)(?:\/([^/]+)(\/photo)?)?$/);
+  // homework is on, what she has said, snapped or typed about them. Beside it,
+  // what they have painted of the expressions they were given.
+  const noted = path.match(/^\/admin\/students\/([^/]+)\/(notes|plan|organise|paintings)(?:\/([^/]+)(\/photo)?)?$/);
   if (noted) {
     const [, studentId, what, noteId, notePhoto] = noted;
     const student = await env.DB.prepare(`SELECT id, name FROM students WHERE id = ? AND ${studentLikeSql()}`).bind(studentId).first();
@@ -9990,6 +9999,7 @@ async function handleAdminAction(request, env, ctx, url, path, admin, adminBody,
     const { homeworkOn } = await loadSettings(env);
     const doing = {
       "GET notes": () => (homeworkOn ? studentRecord : studentNotes)(env, student.id),
+      "GET paintings": () => studentPaintings(env.DB, student.id),
       "POST plan": async () => {
         const saved = await saveStudentPlan(env, student.id, adminBody, authorization);
         return homeworkOn ? studentRecord(env, student.id) : saved;

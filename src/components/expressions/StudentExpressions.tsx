@@ -7,12 +7,14 @@ import { ExpressionImage, ExpressionMeanings, ExpressionUsage } from "@/componen
 import { ExpressionPainting, type ExpressionPaintingHandle, type PaintingStart } from "@/components/expressions/ExpressionPainting";
 import type { TranslationsViewer } from "@/components/expressions/ExpressionTranslations";
 import { ExpressionTurn, turnedAt } from "@/components/expressions/ExpressionTurn";
+import { IdiomSheet, PaintingWall } from "@/components/expressions/IdiomSheet";
 import { OPEN_EASE, openDuration } from "@/components/expressions/painter";
 import { AuthApiError, readSession } from "@/lib/auth-api";
 import { chooseDecoy, nextPaint, paintFor, rememberPaint, type PaintKey } from "@/lib/expression-paint";
 import { workerExpressions, type ExpressionSource, type StudentExpressions as Collection } from "@/lib/student-expressions-api";
 import { prefetchTranslations } from "@/lib/expression-translations-api";
 import type { Expression } from "@/lib/expressions";
+import { MOST, type IdiomPainting, type KeptPainting } from "@/lib/idiom-painting";
 
 /** The colour the shown expression was painted in, and the one waiting for the next. */
 type Paints = { shown: PaintKey | null; next: PaintKey };
@@ -36,7 +38,7 @@ function reveal(element: HTMLElement, height: number, still: boolean) {
  * The opened reading, which takes the focus and writes itself out once. Then,
  * or as soon as the keyboard is in it, nothing in it waits for its turn.
  */
-function Reading({ item, paint, viewer, ref }: { item: Expression; paint: PaintKey; viewer: TranslationsViewer; ref: Ref<HTMLElement> }) {
+function Reading({ item, paint, painting, viewer, onKeep, ref }: { item: Expression; paint: PaintKey; /** Their own, if they have kept one. */ painting: IdiomPainting | null; viewer: TranslationsViewer; onKeep: (painting: IdiomPainting | null) => Promise<void>; ref: Ref<HTMLElement> }) {
   const [settled, setSettled] = useState(false);
   const factsAt = turnedAt(item);
   useEffect(() => {
@@ -51,6 +53,7 @@ function Reading({ item, paint, viewer, ref }: { item: Expression; paint: PaintK
         <ExpressionMeanings item={item} painted />
         {item.imageUrl ? <ExpressionImage item={item} /> : null}
       </div>
+      <IdiomSheet expression={item.expression} kept={painting} onKeep={onKeep} seen={viewer.viewer === "student"} />
       <ExpressionUsage item={item} translations={viewer} />
     </article>
   );
@@ -88,6 +91,8 @@ export function StudentExpressions({ studentId, token, source, fullPage = false 
   const [blank, setBlank] = useState(true);
   /** Counts the changes the card's height follows smoothly. */
   const [resized, setResized] = useState(0);
+  /** Their own paintings, which hang under the card on the full page. */
+  const [paintings, setPaintings] = useState<KeptPainting[]>([]);
   /** The sheet could not be painted: the reading shows the expression as its title. */
   const [unpainted, setUnpainted] = useState(false);
   const active = useRef(false);
@@ -116,13 +121,19 @@ export function StudentExpressions({ studentId, token, source, fullPage = false 
     setOpen(false);
     setBlank(true);
     setLoadError("");
+    setPaintings([]);
     // Expressions are a gift beside the lessons, never in their way: if they
     // cannot be read, the section stays away rather than raising an alarm.
-    (source ?? workerExpressions(token)).load().then((value) => {
+    const from = source ?? workerExpressions(token);
+    from.load().then((value) => {
       if (!current || readSession() !== token) return;
       const shown = value.expression ? paintFor(studentId, value.expression.id) : null;
       setPaints({ shown, next: nextPaint([shown]) });
       setCollection(value);
+      // Without the list, there is simply no wall. One kept meanwhile stays first.
+      if (fullPage && value.hasPublished) from.paintings().then((all) => {
+        if (current && readSession() === token) setPaintings((kept) => [...kept, ...all.filter(({ id }) => !kept.some((each) => each.id === id))]);
+      }).catch(() => {});
     }).catch((caught) => {
       if (current && readSession() === token && fullPage) setLoadError(caught instanceof Error ? caught.message : "Expressions couldn’t be loaded.");
     });
@@ -246,6 +257,14 @@ export function StudentExpressions({ studentId, token, source, fullPage = false 
     }
   }
 
+  /** Their own painting of an expression, kept and hung first among the rest, or taken down. */
+  async function keep({ id, expression }: Expression, painting: IdiomPainting | null) {
+    await (source ?? workerExpressions(token)).keep(id, painting);
+    if (!canUpdate()) return;
+    setCollection((now) => now?.expression?.id === id ? { ...now, painting } : now);
+    setPaintings((all) => [...(painting ? [{ id, expression, painting, paintedAt: new Date().toISOString() }] : []), ...all.filter((each) => each.id !== id)].slice(0, MOST.paintings));
+  }
+
   /** The brush has taken over from their hand. */
   function brushTakesOver() {
     refocus.current = document.activeElement === button.current;
@@ -325,11 +344,17 @@ export function StudentExpressions({ studentId, token, source, fullPage = false 
           {/* Painted, the phrase is named in words for assistive technology, or in the hand where the sheet cannot be painted. */}
           {painted && expression ? <h3 className="expression-reading__title" lang={LANGUAGE_CODE}>{expression.expression}</h3> : null}
           {reading ? (
-            <Reading item={reading} key={reading.id} paint={paints.shown ?? paints.next} ref={result} viewer={{ token, viewer: source ? "teacher" : "student" }} />
+            <Reading item={reading} key={reading.id} onKeep={(painting) => keep(reading, painting)} paint={paints.shown ?? paints.next} painting={collection.painting} ref={result} viewer={{ token, viewer: source ? "teacher" : "student" }} />
           ) : null}
           {actions}
         </div>
       ) : <p className="expression-reading__note">{EXHAUSTED}</p>}
+      {fullPage && paintings.length ? (
+        <>
+          <h3 className="painting-wall__title">Your paintings</h3>
+          <PaintingWall paintings={paintings} />
+        </>
+      ) : null}
     </section>
   );
 }

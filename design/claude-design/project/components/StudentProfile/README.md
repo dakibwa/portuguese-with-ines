@@ -6,6 +6,7 @@ A student’s card opened on their profile: who they are, how far they have got 
 
 - The name is Beth Ellen, the lessons and hours taught beneath it; the checks (`Signed in`, `Card saved`, `Paid up`) and the cross end its line. The actions share the row beneath: the one next step first, the rest `--outline`; with nothing waiting, `Add a lesson` is the blue one. A single payment notice takes the full width.
 - Each row is `raised`, `squiggle-field`, `gap-row` apart. In Details and Price the label button reaches across the values and a pencil ends the line; the `WhatsApp`, `Call` and `Email` chips stay pressable on their own. The plan is typed straight into its row and saves itself. With `Homework & notes` on in Settings it is their `Profile`, first in the column, a pencil at its end and her notes beneath: `StudentNotes`.
+- `Paintings` ends the column once they have kept one: the idioms as they painted them, small, each over its phrase, newest first (`PaintingWall`).
 - Pressed, Details or Price lies flat and its fields are what is raised, with a tick and a cross.
 - From 42rem of the card’s own width the rows are a column beside the lessons; from 30rem they pair up above them, an odd one out taking the whole line as the Plan does. In a window under 960px it is `PhoneStudentCard`.
 - Use the space: the card is as tall as what is in it, the actions on one row where they fit (Dan’s complaint of 9 Nov 2026 was wasted space on this profile).
